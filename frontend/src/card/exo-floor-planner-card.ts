@@ -142,6 +142,7 @@ export class ExoCard extends LitElement {
     this.restTimer = setTimeout(() => {
       this.floorId = null;
       this.roomId = null;
+      this.switch.closeAlarm();
       void this.updateComplete.then(() => this.view?.home());
     }, KIOSK_REST_MS);
   };
@@ -201,6 +202,7 @@ export class ExoCard extends LitElement {
       roomPanel: config?.show_room_panel ?? true,
       camera: config?.camera ?? null,
       viewOptions: !kiosk,
+      alarm: config?.show_alarm === false ? null : plan.alarm_entity,
     };
     const manyFloors = plan.floors.length > 1 && !(kiosk && config?.floor);
     return html`
@@ -208,17 +210,21 @@ export class ExoCard extends LitElement {
         kiosk && !manyFloors
           ? nothing
           : html`<div class="toolbar" style=${styleMap(stageVars(this.switch.paint(shown)))}>
-              ${manyFloors ? this.renderFloors(plan, floor) : html`<div class="floors"></div>`}
+              ${manyFloors ? this.renderFloors(shown) : html`<div class="floors"></div>`}
               ${kiosk ? nothing : this.renderButtons(shown)}
             </div>`
       }
-      ${this.switch.render(shown, (roomId) => {
-        this.roomId = roomId === this.roomId ? null : roomId;
+      ${this.switch.render(shown, {
+        onRoom: (roomId) => {
+          this.roomId = roomId === this.roomId ? null : roomId;
+        },
+        onFloor: (id) => this.showFloor(id),
       })}
     `;
   }
 
-  private renderFloors(plan: Plan, floor: Floor): TemplateResult {
+  private renderFloors(shown: ShownPlan): TemplateResult {
+    const { plan, floor } = shown;
     return html`<div class="floors" role="tablist" aria-label=${t("view.floors")}>
       ${plan.floors.map(
         (f) =>
@@ -228,7 +234,7 @@ export class ExoCard extends LitElement {
             aria-selected=${f.id === floor.id}
             @click=${() => this.showFloor(f.id)}
           >
-            ${f.name}
+            ${f.name}${this.switch.renderMark(shown, f.id)}
           </button>`,
       )}
     </div>`;

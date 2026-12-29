@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+- **Your alarm on the plan**: choose it in the settings of your home, and a shield is on every plan. Arm and disarm it,
+  with a keypad if your alarm wants a code. It works with every alarm of Home Assistant, and knows more about Alarmo:
+  its zones, what stopped the arming, "Arm anyway", and the time that is left to leave or to disarm it.
+- **When it goes off**, the plan gets a red frame, and one tap goes to the sensor that it was, on any floor.
+- **What happened**: a history of the alarm, with who armed and disarmed it. For each alarm, "Show the way" puts
+  numbers on the plan: what the sensors noticed, one after the other. It also follows an alarm that still goes on.
+- New option of the card: `show_alarm`.
+
 ## 0.3.0
 
 - **Cameras on the plan**: see where each one looks, in 2D and 3D. The view stops at walls and closed doors, and

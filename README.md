@@ -14,7 +14,8 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **Your look**: 11 themes, from a neon sign to a blueprint, and another one for the night.
 - **Import a PDF or DXF plan**: walls, doors, windows, rooms and names are found for you. You check them before anything is saved.
 - **Cameras**: see where they look and what they see, on the plan and in the list of a room. Red while something moves.
-- **Tap to control**: tap a lamp to switch it, or a room to see all of its devices. Locks, gates and garage doors always ask first.
+- **Alarm system**: arm and disarm on the plan, and see what is open. When it goes off, you see where. With [Alarmo](https://github.com/nielsfaber/alarmo) or any other alarm of Home Assistant.
+- **Tap to control**: tap a lamp to switch it, or a room to see all of its devices. Locks, gates, garage doors and the alarm always ask first.
 - **For phones, wall tablets and computers**, light and dark.
 
 ![The house with its garden, terrace, pool and driveway in 3D](docs/images/garden.webp)
@@ -24,6 +25,10 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 ![What two cameras see: the garage, and the front door, where something moves](docs/images/cameras.webp)
 
 ![The house at night in 3D](docs/images/night.webp)
+
+| The alarm goes off                                                                            | What happened that night                                                                                          |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| ![The plan with a red frame, and a ring around the open terrace door](docs/images/alarm.webp) | ![The history of the alarm, with the way through the home as numbers on the plan](docs/images/alarm-history.webp) |
 
 The house in all pictures is invented.
 
@@ -90,10 +95,23 @@ show_view_toggle: true # the button that switches between 2D and 3D
 show_room_names: true
 show_devices: true
 show_room_panel: true # tapping a room opens its devices
+show_alarm: true # the shield of the alarm, if your plan has one
 kiosk: false # only the plan, without buttons
 ```
 
 <img src="docs/images/room.webp" alt="The devices of a room on a phone" width="300">
+
+## Your alarm on the plan
+
+In the editor, tap an empty place next to the house and choose your **Alarm system** under **Home**. A shield is then on every plan, in 2D and 3D, also in kiosk mode. Tap it:
+
+- **Arm and disarm.** If your alarm wants a code, a keypad opens. The code goes to your Home Assistant and is not kept anywhere. Without a code, you are asked first.
+- **What is open.** Before you arm it, you see which doors and windows are open, and where they are. With Alarmo you can also arm it anyway.
+- **What happened.** Who armed and disarmed it, which window was in the way, and every alarm. **Show the way** puts numbers on the plan: what the sensors noticed, one after the other.
+
+When the alarm goes off, the plan gets a red frame and shows which sensor it was. The zones of Alarmo are all there. An alarm that does not tell its sensors, like most others, uses the door, window and motion sensors on your plan.
+
+The plan only shows what Home Assistant knows. Keep the siren and the messages of your alarm system.
 
 ## Keep a copy of your plans
 

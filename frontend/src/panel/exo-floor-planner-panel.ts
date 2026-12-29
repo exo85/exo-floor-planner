@@ -259,6 +259,7 @@ export class ExoPanel extends LitElement {
       roomPanel: true,
       camera: null,
       viewOptions: true,
+      alarm: plan.alarm_entity,
     };
   }
 
@@ -302,14 +303,20 @@ export class ExoPanel extends LitElement {
                     this.roomId = null;
                   }}
                 >
-                  ${f.name}
+                  ${f.name}${this.switch.renderMark(shownPlan, f.id)}
                 </button>`,
             )}
           </div>`
         : nothing
     }
-    ${this.switch.render(shownPlan, (roomId) => {
-      this.roomId = roomId === this.roomId ? null : roomId;
+    ${this.switch.render(shownPlan, {
+      onRoom: (roomId) => {
+        this.roomId = roomId === this.roomId ? null : roomId;
+      },
+      onFloor: (id) => {
+        this.floorId = id;
+        this.roomId = null;
+      },
     })}`;
   }
 

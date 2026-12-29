@@ -1,0 +1,57 @@
+/** Where an entity is on the plan. */
+import { floorGeometry } from "./floor-geometry.ts";
+import { labelPoint } from "./geometry/polygon.ts";
+import { sensorDoors } from "./piece-doors.ts";
+import type { Floor, Plan, Point } from "./types.ts";
+
+export interface Spot {
+  readonly floorId: string;
+  readonly at: Point;
+  /** Height above the floor. */
+  readonly z: number;
+}
+
+function onFloor(floor: Floor, entityId: string): Spot | null {
+  const spot = (at: Point, z: number): Spot => ({ floorId: floor.id, at, z });
+  const device = floor.devices.find((d) => d.entity_id === entityId);
+  if (device) return spot([device.x, device.y], device.z);
+  const { openings } = floorGeometry(floor);
+  const g = openings.find(({ opening: o }) =>
+    [o.contact_entity, o.cover_entity, o.lock_entity].includes(entityId),
+  );
+  if (g) return spot(g.center, g.opening.sill + g.opening.height / 2);
+  const door = sensorDoors(floor).find((d) => d.sensor === entityId);
+  if (door) return spot(door.center, door.z);
+  const camera = floor.devices.find((d) => d.camera?.motion_entity === entityId);
+  return camera ? spot([camera.x, camera.y], camera.z) : null;
+}
+
+/** Everything on the plan that can notice something: devices, doors, furniture, cameras. */
+export const placedEntities = (plan: Plan): string[] => [
+  ...new Set(
+    plan.floors.flatMap((floor) => [
+      ...floor.devices.flatMap((d) => [d.entity_id, d.camera?.motion_entity ?? []].flat()),
+      ...floor.openings.flatMap((o) => o.contact_entity ?? []),
+      ...sensorDoors(floor).map((d) => d.sensor),
+    ]),
+  ),
+];
+
+/**
+ * The device, door, window or piece of furniture with this entity. A sensor that is not on
+ * the plan is at least somewhere in its area. Null when nobody knows.
+ */
+export function locate(plan: Plan, entityId: string, areaId: string | null = null): Spot | null {
+  for (const floor of plan.floors) {
+    const spot = onFloor(floor, entityId);
+    if (spot) return spot;
+  }
+  if (!areaId) return null;
+  for (const floor of plan.floors) {
+    const place =
+      floor.rooms.find((r) => r.area_id === areaId) ??
+      floor.grounds.find((g) => g.area_id === areaId);
+    if (place) return { floorId: floor.id, at: labelPoint(place.points), z: 1 };
+  }
+  return null;
+}

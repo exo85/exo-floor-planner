@@ -57,6 +57,7 @@ const only3d = (page, config = {}) =>
         show_view_toggle: false,
         show_room_names: false,
         show_devices: false,
+        show_alarm: false,
         ...more,
       }),
     config,
@@ -183,6 +184,40 @@ const PICTURES = {
     await page.mouse.click(5, 5);
     await page.waitForTimeout(900);
     await save(page, "cameras");
+  },
+  async alarm() {
+    const page = await open("theme=dark", [900, 620], "dark");
+    const view = await show3d(page);
+    await page.evaluate(() => {
+      const { home } = window.demo;
+      home.set("sun.sun", "below_horizon", { elevation: -20, azimuth: 20 });
+      home.set("alarm_control_panel.alarmo", "armed_night", { arm_mode: "armed_night" });
+      home.set("binary_sensor.terrace_door", "on");
+    });
+    await page.locator(".alarm-chip .show").click();
+    await page.waitForTimeout(400);
+    await closer(view, 1.35);
+    await page.waitForTimeout(1200);
+    await save(page, "alarm");
+  },
+  async "alarm-history"() {
+    const page = await open("", [900, 620]);
+    // In the demo, its name also tells the code.
+    await page.evaluate(() =>
+      window.demo.home.set("alarm_control_panel.alarmo", "disarmed", { friendly_name: "Alarm" }),
+    );
+    await page.locator(".alarm-chip button").first().click();
+    const panel = page.locator("exo-floor-planner-alarm");
+    const night = panel.locator(".events li.alarm");
+    await night.getByRole("button", { name: "Show the way" }).click();
+    await night.locator(".steps").waitFor();
+    await night.evaluate((element) => {
+      const { host } = element.getRootNode();
+      host.scrollTop = element.offsetTop - 64;
+    });
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(700);
+    await save(page, "alarm-history");
   },
 };
 const wanted = process.argv.slice(2);

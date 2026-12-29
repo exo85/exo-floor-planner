@@ -18,11 +18,12 @@ Read `docs/PLAN.md` for milestones and decisions, `docs/PLAN_FORMAT.md` for the 
 - Validate every save on the server with a message a person understands.
 - Never put names or states into HTML as raw strings (no `unsafeHTML`, no `innerHTML`).
 - `unavailable`, `unknown` and deleted entities are shown as such, never as "off".
-- Locks, garage doors, gates and alarms always ask for confirmation.
+- Locks, garage doors, gates and alarms always ask for confirmation. For an alarm, typing its code is the answer.
+  A code is never stored or logged.
 - No CDN, no external fonts, no telemetry.
 - Every schema change needs a migration on both sides (`schema.py`, `core/schema.ts`) and a test.
-- All visible text is in `frontend/src/i18n/en.json` (card and views), `editor.en.json` (editor, not
-  loaded on dashboards) or `translations/en.json` (Python).
+- All visible text is in `frontend/src/i18n/en.json` (card and views), `editor.en.json` and `alarm.en.json`
+  (editor and alarm window, only loaded when needed) or `translations/en.json` (Python).
 - Before the repo becomes public: scan files and history for personal data, show the
   result, and wait for an explicit yes.
 

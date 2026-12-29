@@ -59,6 +59,21 @@ export async function callEntity(
   await hass.callService(domainOf(entityId), service, data, { entity_id: entityId });
 }
 
+/**
+ * Arms or disarms. Whoever types a code has thought about it. Without a code, it asks first.
+ * Returns whether something was sent.
+ */
+export async function callAlarm(
+  hass: HomeAssistant,
+  entityId: string,
+  what: { readonly domain: string; readonly service: string; readonly data: object },
+  question: { readonly title: string; readonly text: string; readonly confirm: string } | null,
+): Promise<boolean> {
+  if (question && !(await confirm({ ...question, careful: true }))) return false;
+  await hass.callService(what.domain, what.service, { ...what.data, entity_id: entityId });
+  return true;
+}
+
 /** Runs the tap or hold action of a device. Risky things ask first, whatever is set. */
 export async function runDeviceAction(
   host: HTMLElement,
@@ -71,6 +86,11 @@ export async function runDeviceAction(
     action: gesture === "tap" ? defaultTap(device.entity_id) : "more-info",
   };
   if (action.action === "none") return;
+  if (!chosen && gesture === "tap" && domainOf(device.entity_id) === "alarm_control_panel") {
+    // Our own window for alarms. It also has the history.
+    fireEvent(host, "alarm-opened", { entityId: device.entity_id });
+    return;
+  }
   // A dialog can explain what is wrong with the entity. A switch can not.
   if (action.action === "more-info" || !hass.states[device.entity_id]) {
     if (hass.states[device.entity_id]) showMoreInfo(host, device.entity_id);

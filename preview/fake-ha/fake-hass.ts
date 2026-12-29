@@ -9,6 +9,7 @@ import { BACKUP_PATH } from "../../frontend/src/data/backup.ts";
 import { IMAGE_PATH } from "../../frontend/src/editor/pictures.ts";
 import { cameraPicture } from "./camera-pictures.ts";
 import { AREAS, FLOORS } from "./entities.ts";
+import { FakeAlarm, alarmEntities } from "./fake-alarm.ts";
 import { FakeBackend } from "./fake-backend.ts";
 
 export interface ServiceCall {
@@ -20,6 +21,7 @@ export interface ServiceCall {
 
 export class FakeHome {
   readonly backend = new FakeBackend();
+  private readonly alarm = new FakeAlarm(this);
   /** Every action that was called, for the tests. */
   readonly calls: ServiceCall[] = [];
   hass: HomeAssistant;
@@ -46,9 +48,21 @@ export class FakeHome {
         entities[state.entity_id] = { entity_id: state.entity_id, area_id, device_id: null };
       }
     }
+    const now = new Date().toISOString();
+    for (const alarm of alarmEntities) {
+      states[alarm.entity_id] = { ...alarm, last_changed: now, last_updated: now };
+      entities[alarm.entity_id] = { entity_id: alarm.entity_id, platform: "alarmo" };
+    }
     this.backend.isAdmin = options.admin;
     const { backend } = this;
-    const ws = <T>(message: { type: string }): Promise<T> => backend.handle(message) as Promise<T>;
+    const ws = async <T>(message: { type: string }): Promise<T> => {
+      if (message.type === "history/history_during_period") {
+        return this.alarm.history(message) as T;
+      }
+      if (message.type.startsWith("alarmo/")) return this.alarm.answer(message.type) as T;
+      if (message.type === "logbook/get_events") return [] as T;
+      return backend.handle(message) as Promise<T>;
+    };
 
     this.hass = {
       states,
@@ -96,14 +110,16 @@ export class FakeHome {
   set(entityId: string, state: string, attributes: Record<string, unknown> = {}): void {
     const old = this.hass.states[entityId];
     const time = new Date().toISOString();
+    const changed = old?.state === state ? (old.last_changed ?? time) : time;
     const next: EntityState = {
       entity_id: entityId,
       state,
       attributes: { ...old?.attributes, ...attributes },
-      last_changed: time,
+      last_changed: changed,
       last_updated: time,
     };
     this.update({ states: { ...this.hass.states, [entityId]: next } });
+    this.alarm.record(entityId, state, next.attributes);
   }
 
   remove(entityId: string): void {
@@ -130,6 +146,7 @@ export class FakeHome {
   private apply(id: string, service: string, data: Record<string, unknown>): void {
     const state = this.hass.states[id];
     if (!state || state.state === "unavailable") return;
+    if (this.alarm.service(id, service, data)) return;
     const domain = id.split(".")[0];
     if (domain === "cover" && service !== "stop_cover") {
       const now = Number(state.attributes["current_position"] ?? 0);

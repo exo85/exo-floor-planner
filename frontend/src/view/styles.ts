@@ -192,6 +192,81 @@ export const markerStyles = css`
     width: 14px;
     height: 14px;
   }
+  .way {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .way path {
+    fill: none;
+    stroke: var(--ph-error);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 2 9;
+    animation: way 0.9s linear infinite;
+  }
+  @keyframes way {
+    to {
+      stroke-dashoffset: -11;
+    }
+  }
+  .pin {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: 52px;
+    height: 52px;
+    pointer-events: none;
+  }
+  .pin::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 4px solid var(--ph-error);
+    border-radius: 50%;
+    animation: pin 1s ease-out infinite;
+  }
+  @keyframes pin {
+    from {
+      transform: scale(0.55);
+    }
+    to {
+      transform: scale(1.25);
+      opacity: 0.15;
+    }
+  }
+  .pin.step::before {
+    content: none;
+  }
+  .pin b {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    min-width: 28px;
+    height: 28px;
+    box-sizing: border-box;
+    padding: 0 6px;
+    border-radius: 14px;
+    background: var(--ph-error);
+    box-shadow:
+      0 0 0 2px #fff,
+      0 2px 8px rgba(0, 0, 0, 0.45);
+    color: #fff;
+    font-size: 15px;
+    line-height: 28px;
+    text-align: center;
+    transform: translate(-50%, -50%);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .way path,
+    .pin::before {
+      animation: none;
+    }
+  }
   .device.alert {
     background: var(--ph-error);
     color: #fff;
@@ -221,6 +296,120 @@ export const switchStyles = css`
     flex-direction: column;
     min-height: 0;
   }
+  .floor-mark {
+    display: inline-block;
+    min-width: 18px;
+    height: 18px;
+    margin-inline-start: 6px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    background: var(--ph-error);
+    color: #fff;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+  }
+  .alarm-chip {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 3;
+    display: flex;
+    max-width: calc(100% - 20px);
+    overflow: hidden;
+    border-radius: 22px;
+    background: var(--ph-surface);
+    color: var(--ph-text-2);
+    box-shadow:
+      0 0 0 1px var(--ph-line),
+      0 2px 8px rgba(0, 0, 0, 0.18);
+    font-size: 14px;
+  }
+  .alarm-chip button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 11px;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 500;
+    text-align: start;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .alarm-chip button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+    border-radius: 22px;
+  }
+  .alarm-chip svg {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+  }
+  .alarm-chip span {
+    padding-inline-end: 4px;
+  }
+  .alarm-chip b {
+    display: block;
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .alarm-chip.armed {
+    color: #2e8b57;
+  }
+  .alarm-chip.arming {
+    background: #b86208;
+    color: #fff;
+  }
+  .alarm-chip.pending,
+  .alarm-chip.triggered {
+    background: var(--ph-error);
+    color: #fff;
+  }
+  .alarm-chip.triggered svg {
+    animation: warn 0.7s ease-in-out infinite alternate;
+  }
+  .alarm-chip.problem {
+    color: var(--ph-error);
+  }
+  .alarm-chip .show {
+    border-inline-start: 1px solid rgba(255, 255, 255, 0.5);
+  }
+  @keyframes warn {
+    to {
+      transform: scale(1.18);
+    }
+  }
+  /* The whole plan warns, so that one also sees it from the other side of the room. */
+  .plan-view.warns::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    box-shadow: inset 0 0 0 5px var(--ph-error);
+    pointer-events: none;
+    animation: frame 0.9s ease-in-out infinite alternate;
+  }
+  @keyframes frame {
+    to {
+      opacity: 0.25;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .alarm-chip.triggered svg,
+    .plan-view.warns::after {
+      animation: none;
+    }
+  }
   exo-floor-planner-view-2d,
   exo-floor-planner-view-3d {
     flex: 1;
@@ -228,7 +417,8 @@ export const switchStyles = css`
     min-height: 200px;
   }
   /* On a phone, the devices of a room come from below. */
-  exo-floor-planner-room-panel {
+  exo-floor-planner-room-panel,
+  exo-floor-planner-alarm {
     flex: 0 1 auto;
     max-height: 320px;
     overflow: auto;
@@ -238,7 +428,11 @@ export const switchStyles = css`
   .plan-view.wide {
     flex-direction: row;
   }
-  .plan-view.wide exo-floor-planner-room-panel {
+  exo-floor-planner-alarm {
+    max-height: 60%;
+  }
+  .plan-view.wide exo-floor-planner-room-panel,
+  .plan-view.wide exo-floor-planner-alarm {
     flex: 0 0 300px;
     /* The plan decides how high the card is, not a long list. */
     height: 0;

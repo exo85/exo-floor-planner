@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 4
+SCHEMA_VERSION: Final = 5
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -404,6 +404,7 @@ _plan = _object(
         "theme": _optional(_one_of(THEMES), "home"),
         "theme_night": _optional(_or_none(_one_of(THEMES)), None),
         "accent": _optional(_or_none(_color), None),
+        "alarm_entity": _optional(_or_none(_entity_id), None),
         "floors": _required(_list(_floor, MAX_FLOORS, 1)),
     }
 )
@@ -420,6 +421,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     2: lambda plan: plan,
     # 4 knows where cameras look.
     3: lambda plan: plan,
+    # 5 has an alarm.
+    4: lambda plan: plan,
 }
 
 

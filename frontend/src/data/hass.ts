@@ -11,6 +11,8 @@ export interface EntityRegistryEntry {
   device_id?: string | null;
   area_id?: string | null;
   hidden?: boolean;
+  /** The integration that made it. */
+  platform?: string;
   entity_category?: "config" | "diagnostic" | null;
 }
 

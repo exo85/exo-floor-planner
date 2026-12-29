@@ -28,6 +28,8 @@ export interface ExoCardConfig {
   readonly show_devices?: boolean;
   /** Tapping a room opens its devices. On by default. */
   readonly show_room_panel?: boolean;
+  /** The shield of the alarm, if the plan has one. On by default. */
+  readonly show_alarm?: boolean;
   /**
    * Where one looks from in 3D, in degrees. `azimuth` 0 is the bottom of the plan and 90 its
    * right side. `polar` 0 is straight from above.
@@ -42,6 +44,7 @@ export const SWITCHES = [
   "show_room_names",
   "show_devices",
   "show_room_panel",
+  "show_alarm",
   "kiosk",
 ] as const;
 

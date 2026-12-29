@@ -54,7 +54,15 @@ describe("parsePlan", () => {
       ...f,
       devices: f.devices.map((d) => ({ ...d, camera: null })),
     }));
-    expect(result.plan).toEqual({ ...old, schema: SCHEMA_VERSION, floors });
+    expect(result.plan).toEqual({ ...old, schema: SCHEMA_VERSION, floors, alarm_entity: null });
+  });
+
+  test("a plan of version 4 stays as it is: nobody has chosen an alarm yet", () => {
+    const old = files("valid").find(([name]) => name === "version-4.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, alarm_entity: null },
+    });
   });
 
   test("a complete plan does not change", () => {

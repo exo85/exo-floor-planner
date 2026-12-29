@@ -957,5 +957,8 @@
   "camera.angle": "Angle of view",
   "camera.range": "How far it sees",
   "camera.motion": "Motion sensor",
-  "camera.help": "The plan shows what the camera sees. It stops at walls, and gets red while the sensor sees motion. Drag the handles to turn it."
+  "camera.help": "The plan shows what the camera sees. It stops at walls, and gets red while the sensor sees motion. Drag the handles to turn it.",
+  "plan.alarm": "Alarm system",
+  "plan.alarm_help": "Puts a shield on the plan: arm, disarm, see what is open and what happened. With Alarmo it also shows which sensor it was, and the way through the home.",
+  "card_editor.show_alarm": "Shield of the alarm"
 }

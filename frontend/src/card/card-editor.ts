@@ -21,6 +21,7 @@ const STANDARD: Readonly<Record<SwitchName, boolean>> = {
   show_room_names: true,
   show_devices: true,
   show_room_panel: true,
+  show_alarm: true,
   kiosk: false,
 };
 const FIRST_CAMERA: CameraAngles = { azimuth: 25, polar: 48 };
@@ -98,9 +99,15 @@ export class ExoCardEditor extends LitElement {
           : nothing
       }
       <h3>${t("card_editor.shown")}</h3>
-      ${(["show_room_names", "show_devices", "show_room_panel", "show_view_toggle"] as const).map(
-        (name) => this.renderSwitch(name),
-      )}
+      ${(
+        [
+          "show_room_names",
+          "show_devices",
+          "show_room_panel",
+          ...(plan.alarm_entity ? (["show_alarm"] as const) : []),
+          "show_view_toggle",
+        ] as const
+      ).map((name) => this.renderSwitch(name))}
       ${this.renderSwitch("kiosk")}
       <p class="help">${t("card_editor.kiosk_help")}</p>
     `;

@@ -10,7 +10,13 @@ import {
   type FloorGeometry,
   type OpeningGeometry,
 } from "../core/floor-geometry.ts";
-import { hull, pointInPolygon, rectangle } from "../core/geometry/polygon.ts";
+import {
+  boundsOf,
+  hull,
+  pointInPolygon,
+  rectangle,
+  type Bounds,
+} from "../core/geometry/polygon.ts";
 import { distance } from "../core/geometry/vec.ts";
 import { placeLabels, type Box, type LabelRequest } from "../core/labels.ts";
 import { sensorDoors, type SensorDoor } from "../core/piece-doors.ts";
@@ -27,6 +33,8 @@ import { DOUBLE_TAP_MS } from "./taps.ts";
 /** A tap this close to a device still counts, so small icons are easy to hit. */
 const TAP_REACH = 14;
 const LABEL_SIZE = 12;
+/** Metres around places that somebody should look at, to see where that is. */
+const PLACES_AROUND = 2.5;
 
 /** The colours of a theme for things around the plan. Nothing for the standard theme. */
 export const stageVars = ({ stage, top, parts }: Paint): Record<string, string> =>
@@ -41,6 +49,18 @@ export const stageVars = ({ stage, top, parts }: Paint): Record<string, string> 
         "--ph-glass": parts.glass,
       }
     : {};
+
+/** A place that somebody should look at, for example where an alarm started. */
+export interface Pin {
+  readonly id: string;
+  readonly floorId: string;
+  readonly at: Point;
+  /** Height above the floor. */
+  readonly z: number;
+  /** A number, or nothing for a ring that pulses. */
+  readonly text: string;
+  readonly label: string;
+}
 
 /**
  * What the 2D and the 3D view have in common: the buttons of devices, doors and rooms on
@@ -62,6 +82,8 @@ export abstract class ExoPlanView extends LitElement {
   @property({ type: Boolean }) scrollPage = false;
   @property({ type: Boolean }) showRoomNames = true;
   @property({ type: Boolean }) showDevices = true;
+  /** On all floors. Pins with numbers are connected in their order. */
+  @property({ attribute: false }) pins: readonly Pin[] = [];
   /** Start with the whole garden, not only with the house. */
   @property({ type: Boolean }) wholeGarden = false;
 
@@ -80,6 +102,20 @@ export abstract class ExoPlanView extends LitElement {
    * changed by more than 1. Until then they keep their place in the plan.
    */
   protected abstract get look(): readonly number[];
+  /** Moves close to some places on this floor, so that one sees all of them. */
+  showPlaces(places: readonly { readonly at: Point }[]): void {
+    const box = boundsOf(places.map((p) => p.at));
+    if (!box || this.size.width === 0) return;
+    this.showArea({
+      minX: box.minX - PLACES_AROUND,
+      minY: box.minY - PLACES_AROUND,
+      maxX: box.maxX + PLACES_AROUND,
+      maxY: box.maxY + PLACES_AROUND,
+    });
+  }
+
+  protected abstract showArea(area: Bounds): void;
+
   /** Shows the whole floor: the house, or with `wholeGarden` everything around it as well. */
   abstract fit(animate?: boolean): void;
 
@@ -176,7 +212,29 @@ export abstract class ExoPlanView extends LitElement {
       element.style.width = `${reach}px`;
       element.style.height = `${reach}px`;
     }
+    this.placePins();
     this.placeNames(geometry);
+  }
+
+  private get floorPins(): readonly Pin[] {
+    return this.pins.filter((p) => p.floorId === this.floor?.id);
+  }
+
+  /** The numbers, and the line from one to the next. */
+  private placePins(): void {
+    const pins = this.floorPins;
+    if (pins.length === 0) return;
+    const spots = new Map(pins.map((p) => [p.id, this.screenOf(p.at, p.z)] as const));
+    for (const element of this.renderRoot.querySelectorAll<HTMLElement>("[data-pin]")) {
+      put(element, spots.get(element.dataset["pin"]!) ?? null);
+    }
+    const line = pins.flatMap((p) => {
+      const at = p.text ? spots.get(p.id) : null;
+      return at ? [`${at[0].toFixed(1)} ${at[1].toFixed(1)}`] : [];
+    });
+    this.renderRoot
+      .querySelector(".way path")
+      ?.setAttribute("d", line.length > 1 ? `M${line.join("L")}` : "");
   }
 
   private get markerSize(): number {
@@ -419,6 +477,7 @@ export abstract class ExoPlanView extends LitElement {
       (d) => d.id,
       (d) => this.renderPieceDoorButton(d),
     )}
+    ${this.floorPins.length > 0 ? this.renderPins() : nothing}
     ${
       this.showDevices
         ? repeat(
@@ -428,6 +487,22 @@ export abstract class ExoPlanView extends LitElement {
           )
         : nothing
     }`;
+  }
+
+  private renderPins(): TemplateResult {
+    return html`<svg class="way" aria-hidden="true"><path /></svg> ${repeat(
+        this.floorPins,
+        (p) => p.id,
+        (p) =>
+          html`<div
+            class=${p.text ? "pin step" : "pin"}
+            data-pin=${p.id}
+            role="img"
+            aria-label=${p.text ? `${p.text}: ${p.label}` : p.label}
+          >
+            ${p.text ? html`<b>${p.text}</b>` : nothing}
+          </div>`,
+      )}`;
   }
 
   /** Invisible, but lets the keyboard and screen readers reach doors and windows. */

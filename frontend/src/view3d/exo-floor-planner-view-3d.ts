@@ -23,7 +23,7 @@ import {
 } from "../core/camera.ts";
 import { WALL_MODES, type WallMode } from "../core/cutaway.ts";
 import { findPlace, floorGeometry } from "../core/floor-geometry.ts";
-import { boundsOf } from "../core/geometry/polygon.ts";
+import { boundsOf, type Bounds } from "../core/geometry/polygon.ts";
 import { daylight, fixedLight } from "../core/sun.ts";
 import type { Plan, Point } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
@@ -369,6 +369,10 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     }
     if (!to) return;
     this.touched = false;
+    this.flyTo(to, animate);
+  }
+
+  private flyTo(to: Camera, animate = true): void {
     if (animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       this.flight = { from: this.camera, to, start: 0 };
       this.scene?.invalidate();
@@ -376,6 +380,14 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
       this.flight = null;
       this.setCamera(to, false);
     }
+  }
+
+  protected override showArea(area: Bounds): void {
+    const { azimuth, polar } = this.camera;
+    const box: Box3 = { ...area, minZ: this.elevation, maxZ: this.elevation + 1.2 };
+    const angles = { azimuth, polar: Math.min(polar, ROOM_POLAR) };
+    this.touched = true;
+    this.flyTo(fitCamera(box, this.size, angles, this.margin));
   }
 
   /** From the gestures, unless `byUser` is false. */

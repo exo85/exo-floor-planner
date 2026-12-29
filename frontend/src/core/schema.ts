@@ -275,6 +275,7 @@ const plan = object({
   theme: optional(oneOf(THEMES), "home"),
   theme_night: optional(orNull(oneOf(THEMES)), null),
   accent: optional(orNull(color), null),
+  alarm_entity: optional(orNull(entityId), null),
   floors: required(list(floor, LIMITS.floors, 1)),
 });
 
@@ -291,6 +292,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   2: (plan) => plan,
   // 4 knows where cameras look.
   3: (plan) => plan,
+  // 5 has an alarm.
+  4: (plan) => plan,
 };
 
 export function migrate(

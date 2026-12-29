@@ -69,5 +69,16 @@
   "view3d.floors_apart": "Apart",
   "state.motion": "motion",
   "camera.no_picture": "No picture",
-  "camera.open": "Watch {name} live"
+  "camera.open": "Watch {name} live",
+  "alarm.phase.disarmed": "Disarmed",
+  "alarm.phase.arming": "Arming",
+  "alarm.phase.armed": "Armed",
+  "alarm.phase.pending": "Disarm now!",
+  "alarm.phase.triggered": "Alarm!",
+  "alarm.away": "Away",
+  "alarm.home": "At home",
+  "alarm.night": "Night",
+  "alarm.vacation": "Vacation",
+  "alarm.custom": "Custom",
+  "alarm.show": "Show"
 }

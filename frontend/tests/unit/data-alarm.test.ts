@@ -1,0 +1,162 @@
+import { describe, expect, test } from "vitest";
+import { isAlarmo, loadAlarmo, loadPast, loadWho, sensorsAmong } from "../../src/data/alarm.ts";
+import type { HomeAssistant } from "../../src/data/hass.ts";
+
+const HOME = "alarm_control_panel.home";
+
+/** A Home Assistant that only answers questions, and remembers them. */
+function fake(
+  answers: Record<string, unknown>,
+  more: Partial<HomeAssistant> = {},
+): { hass: HomeAssistant; asked: Record<string, unknown>[] } {
+  const asked: Record<string, unknown>[] = [];
+  const hass = {
+    states: {},
+    entities: {},
+    callWS: (message: { type: string }) => {
+      asked.push(message);
+      return message.type in answers
+        ? Promise.resolve(answers[message.type])
+        : Promise.reject(new Error("unknown command"));
+    },
+    ...more,
+  };
+  return { hass: hass as unknown as HomeAssistant, asked };
+}
+
+describe("the history", () => {
+  test("old states, with the same times as live ones", async () => {
+    const { hass, asked } = fake({
+      "history/history_during_period": {
+        [HOME]: [
+          { s: "disarmed", a: { changed_by: "Anna" }, lu: 1798570778.123 },
+          { s: "arming", lu: 1798570779.4567 },
+        ],
+      },
+    });
+    const from = Date.parse("2026-12-29T19:00:00Z");
+    expect(await loadPast(hass, [HOME], from, from + 60_000, true)).toEqual({
+      [HOME]: [
+        { state: "disarmed", attributes: { changed_by: "Anna" }, at: 1798570778123 },
+        { state: "arming", attributes: {}, at: 1798570779456 },
+      ],
+    });
+    expect(asked[0]).toMatchObject({
+      start_time: "2026-12-29T19:00:00.000Z",
+      end_time: "2026-12-29T19:01:00.000Z",
+      entity_ids: [HOME],
+      no_attributes: false,
+    });
+  });
+
+  test("no question without an entity: that would mean all of them", async () => {
+    const { hass, asked } = fake({});
+    expect(await loadPast(hass, [], 0, null, false)).toEqual({});
+    expect(asked).toEqual([]);
+  });
+});
+
+describe("who it was", () => {
+  const states = {
+    "person.anna": {
+      entity_id: "person.anna",
+      state: "home",
+      attributes: { user_id: "u1", friendly_name: "Anna" },
+    },
+  };
+
+  test("from the logbook, by the time", async () => {
+    const { hass } = fake(
+      {
+        "logbook/get_events": [
+          { when: 100, entity_id: HOME, context_user_id: "u1" },
+          { when: 200, entity_id: HOME, context_user_id: "u2" },
+          { when: 300, entity_id: HOME },
+        ],
+      },
+      { states, user: { id: "u2", name: "Ben", is_admin: false } },
+    );
+    const who = await loadWho(hass, HOME, 0);
+    expect([99_500, 100_900, 200_000, 300_000, 150_000].map(who)).toEqual([
+      "Anna",
+      "Anna",
+      "Ben",
+      null,
+      null,
+    ]);
+  });
+
+  test("without a logbook, the names are missing, and nothing else", async () => {
+    const who = await loadWho(fake({}, { states }).hass, HOME, 0);
+    expect(who(100_000)).toBeNull();
+  });
+});
+
+test("other alarms do not tell their sensors: they are on the plan", () => {
+  const sensor = (device_class?: string): object => ({
+    state: "off",
+    attributes: { device_class },
+  });
+  const { hass } = fake(
+    {},
+    {
+      states: {
+        "binary_sensor.hall": sensor("motion"),
+        "binary_sensor.door": sensor("door"),
+        "binary_sensor.smoke": sensor("smoke"),
+        "binary_sensor.plain": sensor(),
+        "cover.garage": sensor("garage_door"),
+      } as unknown as HomeAssistant["states"],
+    },
+  );
+  const ids = [...Object.keys(hass.states), "binary_sensor.gone"];
+  expect(sensorsAmong(hass, ids)).toEqual({
+    doors: ["binary_sensor.door"],
+    sensors: ["binary_sensor.door", "binary_sensor.hall"],
+  });
+});
+
+describe("Alarmo", () => {
+  const answers = {
+    "alarmo/entities": [
+      { entity_id: HOME, area_id: "1" },
+      { entity_id: "alarm_control_panel.garage", area_id: "2" },
+      { entity_id: "alarm_control_panel.master", area_id: 0 },
+    ],
+    "alarmo/sensors": {
+      "binary_sensor.door": { area: "1", enabled: true, type: "door" },
+      "binary_sensor.motion": { area: "1", enabled: true, type: "motion" },
+      "binary_sensor.old": { area: "1", enabled: false, type: "door" },
+      "binary_sensor.gate": { area: "2", enabled: true, type: "door" },
+    },
+  };
+  const entities = {
+    [HOME]: { entity_id: HOME, platform: "alarmo" },
+    "alarm_control_panel.master": { entity_id: "alarm_control_panel.master", platform: "alarmo" },
+  };
+
+  test("its zones, the whole home first, and the sensors of this one", async () => {
+    const { hass } = fake(answers, { entities });
+    expect(await loadAlarmo(hass, HOME)).toEqual({
+      zones: [
+        { entityId: "alarm_control_panel.master", whole: true },
+        { entityId: HOME, whole: false },
+        { entityId: "alarm_control_panel.garage", whole: false },
+      ],
+      watched: {
+        sensors: ["binary_sensor.door", "binary_sensor.motion"],
+        doors: ["binary_sensor.door"],
+      },
+    });
+    const whole = await loadAlarmo(hass, "alarm_control_panel.master");
+    expect(whole!.watched.doors).toEqual(["binary_sensor.door", "binary_sensor.gate"]);
+  });
+
+  test("other alarms are not asked, and an unknown version does no harm", async () => {
+    const other = fake(answers);
+    expect(isAlarmo(other.hass, HOME)).toBe(false);
+    expect(await loadAlarmo(other.hass, HOME)).toBeNull();
+    expect(other.asked).toEqual([]);
+    expect(await loadAlarmo(fake({}, { entities }).hass, HOME)).toBeNull();
+  });
+});

@@ -1,0 +1,14 @@
+{
+  "problems": ["alarm_entity"],
+  "plan": {
+    "schema": 5,
+    "name": "Home",
+    "alarm_entity": "the alarm",
+    "floors": [
+      {
+        "id": "ground",
+        "name": "Ground floor"
+      }
+    ]
+  }
+}

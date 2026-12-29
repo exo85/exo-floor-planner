@@ -301,6 +301,7 @@ function groundFloor(empty: Floor): Floor {
     .device("switch.coffee_machine", [6.65, 0.75])
     .device("light.hall_ceiling", [7.2, 6.2])
     .device("lock.front_door_lock", [6.4, 8])
+    .device("alarm_control_panel.alarmo", [8.3, 7.7], { z: 1.4 })
     .device("binary_sensor.hall_motion", [6.4, 4.75])
     .device("light.study_desk_lamp", [0.7, 7.5], { z: 1.1 })
     .device("sensor.study_co2", [2.3, 7])
@@ -499,5 +500,5 @@ export function buildDemoPlan(): Plan {
   plan.floors.forEach(({ id }, i) => {
     plan = updateFloor(plan, id, builders[i]!);
   });
-  return { ...plan, north: 20 };
+  return { ...plan, north: 20, alarm_entity: "alarm_control_panel.alarmo" };
 }

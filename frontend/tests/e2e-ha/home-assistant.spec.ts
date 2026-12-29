@@ -371,3 +371,77 @@ test("the picture of a camera comes from Home Assistant, on the plan and in its 
   await expect(page.locator("ha-more-info-dialog")).toContainText("Demo camera");
   expect(errors).toEqual([]);
 });
+
+test("the alarm: arm, a wrong code, disarm, and what the history knows about it", async ({
+  page,
+}) => {
+  test.slow();
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  const alarm = "alarm_control_panel.alarmo";
+  await ha.ws({
+    type: "call_service",
+    domain: "alarm_control_panel",
+    service: "alarm_disarm",
+    service_data: { code: "1234" },
+    target: { entity_id: alarm },
+  });
+  await login(page, "/plan-demo/0");
+  const card = page.locator("exo-floor-planner-card");
+  const shield = card.locator(".alarm-chip button").first();
+  await expect(shield).toHaveAccessibleName("Alarmo: Disarmed");
+  await shield.click();
+  const panel = card.locator("exo-floor-planner-alarm");
+  await panel.getByRole("button", { name: "Arm: At home" }).click();
+  await page.waitForTimeout(600);
+  await page.getByRole("dialog").getByRole("button", { name: "Arm", exact: true }).click();
+  await expect(shield).toHaveAccessibleName("Alarmo: Armed: At home", { timeout: 10_000 });
+
+  await panel.getByRole("button", { name: "Disarm" }).click();
+  await page.keyboard.type("9999");
+  await page.keyboard.press("Enter");
+  await expect(panel.getByRole("alert")).toContainText("That did not work");
+  await expect(shield).toHaveAccessibleName("Alarmo: Armed: At home");
+  await panel.getByRole("button", { name: "Disarm" }).click();
+  await page.keyboard.type("1234");
+  await page.keyboard.press("Enter");
+  await expect(shield).toHaveAccessibleName("Alarmo: Disarmed");
+
+  // From the disk of Home Assistant, with the name of the person who pressed the button.
+  const events = panel.locator(".events li");
+  await expect(events.nth(0)).toContainText("Disarmed");
+  await expect(events.nth(0)).toContainText("by Demo", { timeout: 15_000 });
+  await expect(events.nth(1)).toContainText("Armed: At home");
+  await expect(events.nth(1)).toContainText("by Demo");
+
+  // This alarm does not tell its sensors, so the ones on the plan show the way.
+  const flip = (name: string, on: boolean): Promise<unknown> =>
+    ha.ws({
+      type: "call_service",
+      domain: "input_boolean",
+      service: on ? "turn_on" : "turn_off",
+      target: { entity_id: `input_boolean.demo_${name}` },
+    });
+  const alarmService = (service: string, service_data = {}): Promise<unknown> =>
+    ha.ws({
+      type: "call_service",
+      domain: "alarm_control_panel",
+      service,
+      service_data,
+      target: { entity_id: alarm },
+    });
+  const steps = ["terrace_door", "hall_motion", "front_door"];
+  for (const name of steps) await flip(name, false);
+  await alarmService("alarm_arm_away");
+  await expect(shield).toHaveAccessibleName("Alarmo: Armed: Away", { timeout: 10_000 });
+  await alarmService("alarm_trigger");
+  await expect(card.locator(".alarm-chip")).toHaveAttribute("role", "alert");
+  for (const name of steps) await flip(name, true);
+  await events.nth(0).getByRole("button", { name: "Show the way" }).click();
+  await expect(panel.locator(".steps li")).toContainText([/Terrace/, /Hall/, /Front/]);
+  await alarmService("alarm_disarm", { code: "1234" });
+  for (const name of steps) await flip(name, false);
+  await expect(shield).toHaveAccessibleName("Alarmo: Disarmed");
+  expect(errors).toEqual([]);
+  ha.close();
+});

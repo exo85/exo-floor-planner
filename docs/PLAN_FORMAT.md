@@ -9,20 +9,21 @@ Unknown fields are left out. A complete example: [`tests/fixtures/plans/valid/de
 The smallest plan is:
 
 ```json
-{ "schema": 4, "floors": [{ "id": "ground" }] }
+{ "schema": 5, "floors": [{ "id": "ground" }] }
 ```
 
 ## Plan
 
-| Field         | Meaning                                                                                                | If missing   |
-| ------------- | ------------------------------------------------------------------------------------------------------ | ------------ |
-| `schema`      | Version of this format. Now `4`.                                                                       | **required** |
-| `name`        | Name of the home                                                                                       | `"Home"`     |
-| `north`       | Direction of north, clockwise from the top of the plan                                                 | `0`          |
-| `floors`      | List of floors, from the bottom to the top, at least one                                               | **required** |
-| `theme`       | `home`, `neon`, `synthwave`, `blueprint`, `model`, `night`, `cozy`, `pastel`, `paper`, `winter`, `ink` | `"home"`     |
-| `theme_night` | Another theme while the sun is down                                                                    | `null`       |
-| `accent`      | Colour of the lines of some themes                                                                     | `null`       |
+| Field          | Meaning                                                                                                | If missing   |
+| -------------- | ------------------------------------------------------------------------------------------------------ | ------------ |
+| `schema`       | Version of this format. Now `5`.                                                                       | **required** |
+| `name`         | Name of the home                                                                                       | `"Home"`     |
+| `north`        | Direction of north, clockwise from the top of the plan                                                 | `0`          |
+| `floors`       | List of floors, from the bottom to the top, at least one                                               | **required** |
+| `theme`        | `home`, `neon`, `synthwave`, `blueprint`, `model`, `night`, `cozy`, `pastel`, `paper`, `winter`, `ink` | `"home"`     |
+| `theme_night`  | Another theme while the sun is down                                                                    | `null`       |
+| `accent`       | Colour of the lines of some themes                                                                     | `null`       |
+| `alarm_entity` | The alarm whose shield is on the plan: an `alarm_control_panel`                                        | `null`       |
 
 ## Floor
 
@@ -156,6 +157,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `2`     | `thresholds` for devices                                                                                                                                                             |
 | `3`     | `theme`, `theme_night`, `accent`, `grounds`, more finishes, `outside_*`, `floor_color`, `wall_material`, finishes of single walls, `wood_color`, `door_entities`, and more furniture |
 | `4`     | `camera` for devices, and `picture` for `display`                                                                                                                                    |
+| `5`     | `alarm_entity`                                                                                                                                                                       |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

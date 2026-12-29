@@ -91,6 +91,7 @@ export const emptyPlan = (name: string, floorName: string): Plan => ({
   theme: "home",
   theme_night: null,
   accent: null,
+  alarm_entity: null,
   floors: [emptyFloor("floor1", floorName)],
 });
 

@@ -47,6 +47,17 @@ input_boolean:
   demo_heating:
     name: "Heating (control)"
 
+# An alarm of Home Assistant itself, with the name that Alarmo would have.
+alarm_control_panel:
+  - platform: manual
+    name: Alarmo
+    unique_id: demo_alarm
+    code: "1234"
+    code_arm_required: false
+    arming_time: 2
+    delay_time: 3
+    trigger_time: 60
+
 template:
   - light:
       - name: Living room ceiling

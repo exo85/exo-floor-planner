@@ -34,6 +34,7 @@ custom_components/exo_floor_planner           frontend/src
   websocket.py  list, get, save, subscribe ...  view3d/   three.js, loaded on demand
   __init__.py   panel, script, resource         editor/   panel only
                                                 import/   PDF and DXF, loaded on demand
+                                                alarm/    alarm window, loaded on demand
                                                 card/     dashboard card
                                                 panel/    sidebar page
 ```
@@ -131,6 +132,10 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 - **The list of a room** shows what is on the plan in this room, and from its area only what one can control.
   An area often has a hundred sensors. Everything that has no small control opens the dialog of Home Assistant.
 - **Two taps show everything**, so a single tap on a room waits a third of a second. Lamps react at once.
+- **One alarm for each plan**, chosen in the editor, so its shield is on every card and also on a wall tablet
+  without buttons. Alarmo has a panel for each area: the window switches between them.
+- **A typed code is the answer to "Are you sure?"** Without a code, the alarm asks first. The code is only in the
+  memory of the page, and is gone as soon as it was sent or the window closes.
 - **The form of the card is our own**, not `ha-form`, because floors and rooms are only known after asking the
   server, and `ha-form` is not a public part of Home Assistant.
 
@@ -162,6 +167,21 @@ Not tested, because there was no way to: a real old wall tablet, the app of Home
   smaller shadows, then no shadows. Gives everything back to the browser when the card goes away.
 - `exo-floor-planner-view-3d.ts`: the element. Buttons of devices, taps and names come from `view/plan-view.ts`,
   which the 2D view uses as well.
+
+## How the alarm works
+
+- `core/alarm.ts` reads the state of any `alarm_control_panel`, and turns its old states into events. Alarmo tells
+  more in its attributes: `open_sensors`, `bypassed_sensors`, `delay`, `arm_mode`, `changed_by`.
+- `data/alarm.ts` asks Home Assistant: the history for the past, the logbook for who pressed the button when nobody
+  typed a code, and Alarmo for its panels and sensors (`alarmo/entities`, `alarmo/sensors`). No admin is needed.
+- Home Assistant writes its history every few seconds. Until then, the window adds what it saw itself.
+- "Show the way" looks at the sensors of the alarm from one minute before it until it was over, but not
+  before it was armed. The same sensor keeps its number.
+- Alarmo does not say so when a code is wrong. When nothing changed after a moment, the window asks if the code
+  was right.
+- `core/locate.ts` finds the place of a sensor: device, door, window, furniture, motion sensor of a camera, or
+  else the room of its area.
+- Tested with Alarmo 1.10.20 and with the manual alarm of Home Assistant.
 
 ## How the import finds walls
 

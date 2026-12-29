@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export type Point = readonly [x: number, y: number];
 
@@ -241,6 +241,8 @@ export interface Plan {
   readonly theme_night: ThemeId | null;
   /** For themes with glowing lines. `null`: the colour of the theme. */
   readonly accent: string | null;
+  /** The alarm of this home. Its shield is on every plan. */
+  readonly alarm_entity: string | null;
   readonly floors: readonly Floor[];
 }
 

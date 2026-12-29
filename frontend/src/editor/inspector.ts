@@ -342,6 +342,28 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
       value: plan.name,
       change: (name) => state.commit({ ...plan, name }, { merge: "plan.name" }),
     })}
+    ${linkField({
+      label: t("plan.alarm"),
+      value: plan.alarm_entity ? entityName(hass, plan.alarm_entity) : null,
+      placeholder: t("field.choose"),
+      clearLabel: t("field.clear", {
+        name: plan.alarm_entity ? entityName(hass, plan.alarm_entity) : "",
+      }),
+      clear: () => state.commit({ ...plan, alarm_entity: null }),
+      choose: () => {
+        void host
+          .pickEntity({
+            title: t("plan.alarm"),
+            area: null,
+            filter: (id) => domainOf(id) === "alarm_control_panel",
+          })
+          .then((entity) => {
+            if (entity) state.commit({ ...state.plan, alarm_entity: entity });
+            return entity;
+          });
+      },
+    })}
+    <p class="help">${t("plan.alarm_help")}</p>
     ${themeField(plan.theme, (theme) => state.commit({ ...plan, theme }, { merge: "plan.theme" }))}
     ${selectField({
       label: t("plan.theme_night"),

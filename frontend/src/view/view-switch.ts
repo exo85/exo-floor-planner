@@ -7,8 +7,10 @@ import {
   type ReactiveControllerHost,
   type TemplateResult,
 } from "lit";
+import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { CameraAngles } from "../core/camera.ts";
+import { alarmOf } from "../core/alarm.ts";
 import { findPlace } from "../core/floor-geometry.ts";
 import { watchedEntities } from "../core/device-state.ts";
 import { chooseView, type ViewKind, type ViewOption } from "../core/view-choice.ts";
@@ -20,6 +22,7 @@ import { readSettings, writeSettings } from "../data/device-settings.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { roomEntities } from "../data/room-entities.ts";
 import { t } from "../i18n/index.ts";
+import { AlarmView } from "./alarm-view.ts";
 import { readHardware } from "./hardware.ts";
 import { stageVars } from "./plan-view.ts";
 
@@ -51,6 +54,14 @@ export interface ShownPlan {
   readonly camera: CameraAngles | null;
   /** The button in 3D to choose walls and floors. */
   readonly viewOptions: boolean;
+  /** The alarm of this home, or null to show none. */
+  readonly alarm: string | null;
+}
+
+/** What happens to the card or page around the plan. */
+export interface PlanEvents {
+  readonly onRoom: (roomId: string | null) => void;
+  readonly onFloor: (floorId: string) => void;
 }
 
 export class ViewSwitch implements ReactiveController {
@@ -66,6 +77,7 @@ export class ViewSwitch implements ReactiveController {
 
   /** What was drawn the last time. */
   showing: ViewKind = "2d";
+  private readonly alarm: AlarmView;
 
   /** There is another theme for the night. */
   private followsSun = false;
@@ -78,7 +90,19 @@ export class ViewSwitch implements ReactiveController {
 
   constructor(host: ReactiveControllerHost & LitElement) {
     this.host = host;
+    this.alarm = new AlarmView(host);
     host.addController(this);
+  }
+
+  /** A small mark for the button of a floor where the alarm wants to show something. */
+  renderMark(shown: Pick<ShownPlan, "plan" | "hass" | "alarm">, floorId: string): unknown {
+    const mark = this.alarm.marks(shown.plan, shown.hass, shown.alarm).get(floorId);
+    return mark ? html`<i class="floor-mark">${mark}</i>` : nothing;
+  }
+
+  /** Back to the start, for a tablet that nobody uses. */
+  closeAlarm(): void {
+    this.alarm.close();
   }
 
   hostUpdated(): void {
@@ -99,11 +123,14 @@ export class ViewSwitch implements ReactiveController {
     roomId: string | null,
     hass: HomeAssistant | undefined,
   ): readonly ReadonlySet<string>[] {
-    const groups = watchedEntities(
-      floor,
-      this.showing === "3d" ? (plan?.floors ?? []) : null,
-      this.followsSun,
-    );
+    const groups = [
+      ...watchedEntities(
+        floor,
+        this.showing === "3d" ? (plan?.floors ?? []) : null,
+        this.followsSun,
+      ),
+      this.alarm.watched(plan?.alarm_entity ?? null),
+    ];
     const room = findPlace(floor, roomId);
     return room && hass ? [...groups, new Set(roomEntities(hass, floor, room))] : groups;
   }
@@ -194,20 +221,34 @@ export class ViewSwitch implements ReactiveController {
     </button>`;
   }
 
-  render(shown: ShownPlan, onRoom: (roomId: string | null) => void): TemplateResult {
+  render(shown: ShownPlan, { onRoom, onFloor }: PlanEvents): TemplateResult {
     const { plan, floor, hass, roomId, rotation, scrollPage } = shown;
     const { theme, dark: isDark } = this.paint(shown);
+    const { alarm } = this;
     const select = (event: CustomEvent<{ roomId: string | null }>): void => {
       event.stopPropagation();
+      if (event.detail.roomId) alarm.close();
       onRoom(event.detail.roomId);
     };
+    const around = { onFloor, closeRoom: () => onRoom(null) };
+    const openAlarm = (event: CustomEvent<{ entityId: string }>): void => {
+      event.stopPropagation();
+      onRoom(null);
+      void alarm.open(event.detail.entityId);
+    };
+    const pins = alarm.pins(plan, hass, shown.alarm);
+    const phase = hass && shown.alarm ? alarmOf(shown.alarm, hass.states).phase : null;
+    const colors = styleMap(stageVars(this.paint(shown)));
     const before = this.showing;
     this.showing = this.kind(shown);
     if (this.showing !== before) {
       // 3D follows more, for example the sun. What it did not follow until now can be hours old.
       queueMicrotask(() => this.host.requestUpdate());
     }
-    return html`<div class="plan-view">
+    return html`<div
+      class=${classMap({ "plan-view": true, warns: phase === "triggered" })}
+      @alarm-opened=${openAlarm}
+    >
       ${
         this.showing === "3d"
           ? html`<exo-floor-planner-view-3d
@@ -224,6 +265,7 @@ export class ViewSwitch implements ReactiveController {
               .showRoomNames=${shown.showNames}
               .showDevices=${shown.showDevices}
               .wholeGarden=${shown.wholeGarden}
+              .pins=${pins}
               .startAngles=${shown.camera}
               .withOptions=${shown.viewOptions}
               @room-selected=${select}
@@ -241,17 +283,20 @@ export class ViewSwitch implements ReactiveController {
               .showRoomNames=${shown.showNames}
               .showDevices=${shown.showDevices}
               .wholeGarden=${shown.wholeGarden}
+              .pins=${pins}
               @room-selected=${select}
             ></exo-floor-planner-view-2d>`
       }
+      ${hass && shown.alarm ? alarm.renderChip(plan, floor.id, hass, shown.alarm, around) : nothing}
+      ${hass ? alarm.renderPanel(plan, floor.id, hass, isDark, colors, around) : nothing}
       ${
-        shown.roomPanel && findPlace(floor, roomId)
+        shown.roomPanel && !alarm.isOpen && findPlace(floor, roomId)
           ? html`<exo-floor-planner-room-panel
               .hass=${hass}
               .floor=${floor}
               .roomId=${roomId}
               .dark=${isDark}
-              style=${styleMap(stageVars(this.paint(shown)))}
+              style=${colors}
               @room-closed=${() => onRoom(null)}
             ></exo-floor-planner-room-panel>`
           : nothing

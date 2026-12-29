@@ -153,6 +153,11 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
     else this.applyView(target);
   }
 
+  protected override showArea(area: Bounds): void {
+    this.touched = true;
+    this.flyTo(fitView(area, this.size, this.view.rotation, this.fitMargin));
+  }
+
   zoomBy(factor: number): void {
     this.panZoom?.zoomBy(factor);
   }
