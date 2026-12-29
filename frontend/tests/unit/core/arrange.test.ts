@@ -1,12 +1,14 @@
 import { describe, expect, test } from "vitest";
 import {
   backgroundCenter,
+  commonThickness,
   freeSpot,
   resizeRoom,
   resizeWall,
   roomSize,
   rotateBackground,
   scaleBackground,
+  setThickness,
   shiftWall,
   snapMove,
   wallRun,
@@ -116,6 +118,15 @@ test("devices are placed next to each other, not on top of each other", () => {
       if (a !== b) expect(distance([a.x, a.y], [b.x, b.y])).toBeGreaterThan(0.5);
     }
   }
+});
+
+test("outer walls get another thickness in one step", () => {
+  const f = setThickness(house(), "outer", 0.3);
+  expect(commonThickness(f, "outer")).toBe(0.3);
+  expect(commonThickness(f, "inner")).toBe(0.12);
+  // Between the rooms: two pieces under the top room, and one between the lower rooms.
+  expect(f.walls.filter((w) => w.thickness === 0.12)).toHaveLength(3);
+  expect(commonThickness(floor(), "outer")).toBeNull();
 });
 
 describe("background picture", () => {

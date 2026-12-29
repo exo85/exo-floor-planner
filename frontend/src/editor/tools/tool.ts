@@ -78,3 +78,6 @@ export function snapOptions(
 
 /** "3.42 m" */
 export const metres = (v: number): string => `${v.toFixed(2)} m`;
+
+/** Keys do not help on a phone. */
+export const touchOnly = (): boolean => matchMedia("(hover: none)").matches;

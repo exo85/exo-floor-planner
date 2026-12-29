@@ -2,16 +2,23 @@
  * Fails when the browser has to load more than we allow.
  * Counts an entry together with everything it imports right away, uncompressed.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 
 const root = new URL("../custom_components/planhaus/frontend/", import.meta.url).pathname;
 const entries = JSON.parse(readFileSync(join(root, "entrypoints.json"), "utf8"));
 
+/** Chunks that load later, by the start of their name. */
+const chunk = (name) =>
+  `chunks/${readdirSync(join(root, "chunks")).find((file) => file.startsWith(`${name}-`))}`;
+
 const LIMITS = [
   { name: "Card with 2D view", file: entries.planhaus, limit: 350 },
-  { name: "Sidebar page with editor", file: entries.panel, limit: 600 },
+  { name: "Sidebar page", file: entries.panel, limit: 350 },
+  { name: "Editor", file: chunk("editor"), limit: 600, later: true },
+  { name: "PDF import", file: chunk("pdf"), limit: 1200, later: true },
 ];
+const later = new Set(LIMITS.filter((l) => l.later).map((l) => l.file));
 
 /** Files that load together with `file`: static imports only, not `import()`. */
 function closure(file, seen = new Set()) {
@@ -25,8 +32,13 @@ function closure(file, seen = new Set()) {
 }
 
 let failed = false;
-for (const { name, file, limit } of LIMITS) {
+for (const { name, file, limit, later: onDemand } of LIMITS) {
   const files = [...closure(file)];
+  const wrong = onDemand ? [] : files.filter((f) => later.has(f));
+  if (wrong.length) {
+    console.log(`FAIL ${name} always loads ${wrong.join(", ")}`);
+    failed = true;
+  }
   const size = files.reduce((sum, f) => sum + readFileSync(join(root, f)).length, 0) / 1000;
   const ok = size <= limit;
   failed ||= !ok;

@@ -32,6 +32,7 @@ import { t } from "../../i18n/editor.ts";
 import { guides, handle, line, measure, outline } from "./draw.ts";
 import {
   snapOptions,
+  touchOnly,
   type Drawing,
   type Pointer,
   type Screen,
@@ -68,9 +69,13 @@ export class SelectTool implements Tool {
 
   get hint(): string {
     const { selection } = this.host.state;
-    if (selection.length === 0) return t("hint.select");
+    const touch = touchOnly();
+    if (selection.length === 0) return t(touch ? "hint.select_touch" : "hint.select");
     if (selection.length > 1) return t("hint.selected_many", { count: selection.length });
-    return t(selection[0]!.kind === "wall" ? "hint.selected_wall" : "hint.selected");
+    if (selection[0]!.kind === "wall") {
+      return t(touch ? "hint.selected_wall_touch" : "hint.selected_wall");
+    }
+    return t(touch ? "hint.selected_touch" : "hint.selected");
   }
 
   // ---------------------------------------------------------------------------------------

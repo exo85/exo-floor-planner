@@ -208,3 +208,18 @@ test.describe("on a phone", () => {
     expect(await calls(page)).toHaveLength(1);
   });
 });
+
+test("the demo page remembers what was drawn, until it is told to start over", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Draw your own" }).click();
+  await page.getByRole("button", { name: "Start drawing" }).click();
+  await page.getByLabel("Name").nth(1).fill("My home");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Demo house" })).toBeVisible();
+  await page.getByRole("button", { name: "Draw your own" }).click();
+  await expect(page.getByRole("heading", { name: "My home" })).toBeVisible();
+  await page.getByRole("button", { name: "Start over" }).click();
+  await expect(page.getByRole("button", { name: "Start drawing" })).toBeVisible();
+});

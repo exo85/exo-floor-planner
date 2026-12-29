@@ -446,7 +446,7 @@ export class PlanhausView2d extends LitElement implements PanZoomHost {
         </g>
       </svg>
       ${
-        floor.rooms.length === 0 && floor.walls.length === 0
+        !this.editing && floor.rooms.length === 0 && floor.walls.length === 0
           ? html`<p class="empty">${t("view.empty_floor")}</p>`
           : nothing
       }

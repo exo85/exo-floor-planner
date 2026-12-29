@@ -38,8 +38,8 @@ custom_components/planhaus                    frontend/src
                                                 panel/    sidebar page
 ```
 
-Bundles: `planhaus-<hash>.js` (card with 2D view, loaded on dashboards), `panel-<hash>.js`
-(editor, loaded on the sidebar page), plus chunks for 3D and imports. File names carry a
+Bundles: `planhaus-<hash>.js` (card with 2D view, loaded on dashboards) and `panel-<hash>.js`
+(sidebar page). The editor, pdf.js and later 3D are chunks that load when they are needed. File names carry a
 content hash and Python finds them through the Vite manifest, so browsers never mix old
 and new files.
 
@@ -64,17 +64,17 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 
 ## Milestones
 
-|        | Build                                                                                   | Done when                                                                                            | Status |
-| ------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------ |
-| **M0** | Repo, tooling, CI, demo page with fake `hass`, Docker test setup                        | CI is green and the integration loads in the test Home Assistant                                     | done   |
-| **M1** | Plan format, geometry core, storage, websocket API                                      | Demo plan saves and reloads; core and Python tests pass                                              | done   |
-| **M2** | 2D view with live states and control                                                    | A light toggled in the plan changes in Home Assistant, and the other way round                       | done   |
-| **M3** | 2D editor                                                                               | Trace a picture or a PDF page, draw 3 rooms with doors, place lights and save. **Stop for feedback** |        |
-| **M4** | PDF and DXF import with review screen                                                   | All sample files import or fail with a clear message, and one real plan works. **Stop for feedback** |        |
-| **M5** | 3D view and the 2D/3D switch                                                            | The same plan shows in both views, live, and idle rendering stops                                    |        |
-| **M6** | Room panel, all device types, card editor, polish                                       | Everything for v0.1 is ticked, or listed honestly as missing. **Stop for feedback**                  |        |
-| **M7** | README, release workflow, privacy scan, go public after an explicit yes, release v0.1.0 | Installable with Marketplace > Add from link                                                         |        |
-| **M8** | v0.2 features, one at a time                                                            | Each ships in its own small release                                                                  |        |
+|        | Build                                                                                   | Done when                                                                                            | Status               |
+| ------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------- |
+| **M0** | Repo, tooling, CI, demo page with fake `hass`, Docker test setup                        | CI is green and the integration loads in the test Home Assistant                                     | done                 |
+| **M1** | Plan format, geometry core, storage, websocket API                                      | Demo plan saves and reloads; core and Python tests pass                                              | done                 |
+| **M2** | 2D view with live states and control                                                    | A light toggled in the plan changes in Home Assistant, and the other way round                       | done                 |
+| **M3** | 2D editor                                                                               | Trace a picture or a PDF page, draw 3 rooms with doors, place lights and save. **Stop for feedback** | waiting for feedback |
+| **M4** | PDF and DXF import with review screen                                                   | All sample files import or fail with a clear message, and one real plan works. **Stop for feedback** |                      |
+| **M5** | 3D view and the 2D/3D switch                                                            | The same plan shows in both views, live, and idle rendering stops                                    |                      |
+| **M6** | Room panel, all device types, card editor, polish                                       | Everything for v0.1 is ticked, or listed honestly as missing. **Stop for feedback**                  |                      |
+| **M7** | README, release workflow, privacy scan, go public after an explicit yes, release v0.1.0 | Installable with Marketplace > Add from link                                                         |                      |
+| **M8** | v0.2 features, one at a time                                                            | Each ships in its own small release                                                                  |                      |
 
 ## Decisions taken along the way
 
@@ -86,3 +86,17 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 - **oxlint instead of ESLint**, because `typescript-eslint` does not support TypeScript 7 yet.
 - **Dashboard resource**: in Home Assistant 2026.3, adding a resource before the resource list
   is loaded overwrites the user's other resources. We always load the list first. There is a test for this.
+- **Moving a wall moves its whole straight line.** A long wall is stored in pieces, because others
+  end on it. Moving only one piece would bend the rooms next to it.
+- **The scale comes from two taps on the picture.** In M4, a scale found in a PDF is suggested as well.
+- **Unsaved work is kept in the browser** until it is saved or thrown away, because Home Assistant
+  lets a user leave a page without asking.
+- **Custom pages have no height in Home Assistant** (`height: 100%` is nothing). The page uses the
+  window height. A test in the real Home Assistant checks it.
+
+## Known limits of M3
+
+- Walls are straight. Curved and sloping walls are not planned for v0.1.
+- Moving a whole room also moves the corners that it shares with its neighbours. To take a room away
+  from its neighbours, cut it (Ctrl+X) and paste it (Ctrl+V).
+- The live 3D preview beside the editor comes with M5, automatic walls from PDF and DXF with M4.

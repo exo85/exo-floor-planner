@@ -1,7 +1,7 @@
 /** Helpers that make editing feel right: straight walls, sizes, free places, scaling. */
 import type { Background, Floor, Point, Room, Wall } from "./types.ts";
 import { floorGeometry } from "./floor-geometry.ts";
-import { boundsOf, pointInPolygon } from "./geometry/polygon.ts";
+import { boundsOf, edges, pointInPolygon } from "./geometry/polygon.ts";
 import {
   add,
   cross,
@@ -19,6 +19,7 @@ import {
 } from "./geometry/vec.ts";
 import { moveCorners, type CornerMoves } from "./ops.ts";
 import { snapPoint, type SnapGuide, type SnapOptions } from "./snap.ts";
+import { edgeKey } from "./topology.ts";
 
 /**
  * The whole straight line of walls that a wall belongs to. A wall is split where others
@@ -187,6 +188,42 @@ export function resizeRoom(floor: Floor, room: Room, to: Partial<RoomSize>): Flo
 export function resizeWall(floor: Floor, wall: Wall, length: number): Floor {
   const end = roundPoint(add(wall.a, scale(unit(sub(wall.b, wall.a)), Math.max(0.05, length))));
   return moveCorners(floor, new Map([[pointKey(wall.b), end]]));
+}
+
+export type WallSide = "outer" | "inner";
+
+/** Outer walls have a room on one side only. Free-standing walls are neither. */
+function wallsOf(floor: Floor, side: WallSide): Wall[] {
+  const uses = new Map<string, number>();
+  for (const room of floor.rooms) {
+    for (const [a, b] of edges(room.points)) {
+      const key = edgeKey(a, b);
+      uses.set(key, (uses.get(key) ?? 0) + 1);
+    }
+  }
+  const wanted = side === "outer" ? 1 : 2;
+  return floor.walls.filter((w) => uses.get(edgeKey(w.a, w.b)) === wanted);
+}
+
+/** The thickness that most of these walls have, or null when there are none. */
+export function commonThickness(floor: Floor, side: WallSide): number | null {
+  const lengths = new Map<number, number>();
+  for (const { a, b, thickness } of wallsOf(floor, side)) {
+    lengths.set(thickness, (lengths.get(thickness) ?? 0) + distance(a, b));
+  }
+  let best: number | null = null;
+  for (const [thickness, length] of lengths) {
+    if (best === null || length > lengths.get(best)!) best = thickness;
+  }
+  return best;
+}
+
+export function setThickness(floor: Floor, side: WallSide, thickness: number): Floor {
+  const ids = new Set(wallsOf(floor, side).map((w) => w.id));
+  return {
+    ...floor,
+    walls: floor.walls.map((w) => (ids.has(w.id) ? { ...w, thickness } : w)),
+  };
 }
 
 // ---------------------------------------------------------------------------------------

@@ -102,7 +102,8 @@ export class PlanController implements ReactiveController {
       this.host.requestUpdate();
       return;
     }
-    if (!same) this.set({ kind: "loading" });
+    // Another plan or a new version: keep showing the old one until it is here.
+    if (status.kind !== "ready") this.set({ kind: "loading" });
     void this.load(summary);
   }
 

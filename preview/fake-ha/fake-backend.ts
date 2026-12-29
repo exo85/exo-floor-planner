@@ -28,6 +28,38 @@ export class FakeBackend {
   private readonly listeners = new Set<Listener>();
   private nextId = 1;
 
+  private store: string | null = null;
+
+  /** Keeps the plans in this browser. Returns whether there were some already. */
+  remember(store: string): boolean {
+    this.store = store;
+    try {
+      const records = JSON.parse(localStorage.getItem(store) ?? "[]") as Record_[];
+      for (const record of records) {
+        this.check(record.current.plan);
+        this.records.set(record.id, record);
+      }
+    } catch {
+      this.records.clear();
+    }
+    this.nextId = Date.now();
+    return this.records.size > 0;
+  }
+
+  forget(): void {
+    if (this.store) localStorage.removeItem(this.store);
+    for (const { id } of this.records.values()) localStorage.removeItem(`planhaus-draft-${id}`);
+  }
+
+  private write(): void {
+    if (!this.store) return;
+    try {
+      localStorage.setItem(this.store, JSON.stringify([...this.records.values()]));
+    } catch {
+      // Not allowed or full: then the demo only lasts until the page is closed.
+    }
+  }
+
   add(plan: Plan, user: string | null = null): PlanSummary {
     const id = `plan${this.nextId++}`;
     const current = this.version(1, plan, user);
@@ -46,6 +78,7 @@ export class FakeBackend {
 
   private changed(id: string): PlanSummary {
     const plan = this.summary(this.records.get(id)!);
+    this.write();
     for (const listener of this.listeners) listener({ type: "changed", plan });
     return plan;
   }
@@ -125,6 +158,7 @@ export class FakeBackend {
       case "planhaus/plan/delete": {
         const { id } = this.record(message);
         this.records.delete(id);
+        this.write();
         for (const listener of this.listeners) listener({ type: "removed", plan_id: id });
         return null;
       }

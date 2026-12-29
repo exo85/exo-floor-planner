@@ -276,12 +276,21 @@ export class PlanhausPanel extends LitElement {
     planColors,
     iconButtons,
     css`
+      /* Home Assistant gives a page no height, so 100% would be nothing. */
       :host {
         display: block;
-        height: 100%;
+        height: calc(100vh - var(--safe-area-inset-top, 0px) - var(--safe-area-inset-bottom, 0px));
+        overflow: hidden;
         background: var(--primary-background-color, #fafafa);
         color: var(--ph-text);
         font-family: var(--ha-font-family-body, Roboto, system-ui, sans-serif);
+      }
+      @supports (height: 100dvh) {
+        :host {
+          height: calc(
+            100dvh - var(--safe-area-inset-top, 0px) - var(--safe-area-inset-bottom, 0px)
+          );
+        }
       }
       .page {
         display: flex;

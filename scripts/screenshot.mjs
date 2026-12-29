@@ -17,7 +17,7 @@ await Promise.all(
       const page = await browser.newPage({ viewport: { width, height } });
       page.on("pageerror", (error) => console.error(size, theme, error.message));
       page.on("console", (m) => m.type() === "error" && console.error(size, theme, m.text()));
-      await page.goto(`${url}/?theme=${theme}&${query}`);
+      await page.goto(`${url}/?nobar&theme=${theme}&${query}`);
       await page.waitForTimeout(700);
       await page.screenshot({ path: `screenshots/${name}-${size}-${theme}.png` });
     }),

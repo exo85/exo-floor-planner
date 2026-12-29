@@ -1,6 +1,15 @@
 /** The properties of what is selected, or of the floor when nothing is. */
 import { css, html, nothing, svg, type TemplateResult } from "lit";
-import { freeSpot, resizeRoom, resizeWall, roomSize, wallRun } from "../core/arrange.ts";
+import {
+  commonThickness,
+  freeSpot,
+  resizeRoom,
+  resizeWall,
+  roomSize,
+  setThickness,
+  wallRun,
+  type WallSide,
+} from "../core/arrange.ts";
 import { FLOOR_COLORS } from "../core/colors.ts";
 import { domainOf } from "../core/device-state.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
@@ -134,6 +143,23 @@ function renderFloorSettings({ state, hass }: InspectorHost): TemplateResult {
       updateFloor(plan, floor.id, (f) => ({ ...f, ...patch })),
       { merge: `floor.${merge}` },
     );
+  const thickness = (side: WallSide, label: string): TemplateResult | typeof nothing => {
+    const now = commonThickness(floor, side);
+    return now === null
+      ? nothing
+      : numberField({
+          label,
+          value: now * 100,
+          unit: "cm",
+          digits: 1,
+          min: 1,
+          max: 200,
+          change: (cm) =>
+            state.commitFloor(setThickness(state.committedFloor, side, cm / 100), {
+              merge: `walls.${side}`,
+            }),
+        });
+  };
   const haFloors = Object.values(hass.floors ?? {}).sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
   const remove = async (): Promise<void> => {
     const ok = await confirm({
@@ -159,6 +185,9 @@ function renderFloorSettings({ state, hass }: InspectorHost): TemplateResult {
       change: (height) =>
         state.commit(setFloorHeight(plan, floor.id, height), { merge: "floor.height" }),
     })}
+    <div class="row">
+      ${thickness("outer", t("floor.outer_walls"))} ${thickness("inner", t("floor.inner_walls"))}
+    </div>
     ${
       haFloors.length > 0
         ? selectField({

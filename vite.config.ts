@@ -115,6 +115,8 @@ export default defineConfig(({ mode, command, isPreview }) => {
       modulePreload: false,
       sourcemap: false,
       reportCompressedSize: false,
+      // pdf.js is large, but only loads for an import. scripts/check-size.mjs has the limits.
+      chunkSizeWarningLimit: 1200,
       rolldownOptions: {
         input: {
           planhaus: resolve(root, "frontend/src/card/index.ts"),

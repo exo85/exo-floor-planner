@@ -1,6 +1,13 @@
 # Third-party software in the built files
 
-| Package                                                    | Licence                                     | Used for       |
-| ---------------------------------------------------------- | ------------------------------------------- | -------------- |
-| [lit](https://github.com/lit/lit)                          | BSD-3-Clause, Copyright (c) 2017 Google LLC | User interface |
-| [@mdi/js](https://github.com/Templarian/MaterialDesign-JS) | Apache-2.0, Pictogrammers                   | Icons          |
+| Package                                                    | Licence                                     | Used for                                          |
+| ---------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------- |
+| [lit](https://github.com/lit/lit)                          | BSD-3-Clause, Copyright (c) 2017 Google LLC | User interface                                    |
+| [@mdi/js](https://github.com/Templarian/MaterialDesign-JS) | Apache-2.0, Pictogrammers                   | Icons                                             |
+| [pdf.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist`) | Apache-2.0, Mozilla Foundation              | Reading PDF files, only when somebody imports one |
+
+pdf.js brings some files of others. Their licences are next to them in the `pdfjs-*` folder:
+Foxit fonts (BSD-3-Clause), Liberation fonts (SIL Open Font License 1.1), OpenJPEG (BSD-2-Clause),
+the JBIG2 decoder of PDFium (BSD-3-Clause / Apache-2.0), qcms (MIT) and a colour profile (CC0).
+
+No code, icons, models or texts of other floor plan projects are used.

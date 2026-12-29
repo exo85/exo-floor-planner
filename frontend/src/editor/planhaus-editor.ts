@@ -52,7 +52,7 @@ import { editorStyles } from "./styles.ts";
 import { OpeningTool, RoomTool, WallTool } from "./tools/draw-tools.ts";
 import { DeviceTool, FurnitureTool, PictureTool, ScaleTool } from "./tools/place-tools.ts";
 import { SelectTool } from "./tools/select-tool.ts";
-import { TOOLS, type Tool, type ToolHost, type ToolId } from "./tools/tool.ts";
+import { TOOLS, touchOnly, type Tool, type ToolHost, type ToolId } from "./tools/tool.ts";
 
 type Dialog =
   | {
@@ -153,6 +153,8 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
     if (this.planId !== this.loaded.id) {
       this.planId = this.loaded.id;
       this.start(this.loaded.plan, this.loaded.revision, this.firstFloor ?? undefined);
+      void this.offerDraft();
+      void this.updateComplete.then(() => this.canvas?.fit(false));
     } else if (this.loaded.revision > this.revision && !this.state.dirty && !this.saving) {
       // Somebody else saved, and nothing of ours can get lost.
       this.start(this.loaded.plan, this.loaded.revision, this.state.floorId);
@@ -166,10 +168,6 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
     this.stopListening = this.state.subscribe(() => this.onStateChanged());
     this.useTool(new SelectTool(this), "select");
     this.updatePicture();
-  }
-
-  protected override firstUpdated(): void {
-    void this.offerDraft();
   }
 
   private onStateChanged(): void {
@@ -266,16 +264,12 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
     this.useTool(new OpeningTool(this, type), "opening");
   }
 
-  /** Without a mouse there is nothing to follow: put the thing in the middle of the screen. */
-  private get withoutMouse(): boolean {
-    return matchMedia("(hover: none)").matches;
-  }
-
   private chooseFurniture(type: string): void {
     this.state.select([]);
     const tool = new FurnitureTool(this, type);
     this.useTool(tool, "furniture");
-    if (this.withoutMouse) this.putInTheMiddle(tool);
+    // Without a mouse there is nothing to follow.
+    if (touchOnly()) this.putInTheMiddle(tool);
   }
 
   private putInTheMiddle(tool: Tool): void {
@@ -298,7 +292,8 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
     state.select([]);
     const tool = new DeviceTool(this, entityId);
     this.useTool(tool, "device");
-    if (this.withoutMouse) this.putInTheMiddle(tool);
+    // Without a mouse there is nothing to follow.
+    if (touchOnly()) this.putInTheMiddle(tool);
   }
 
   pickEntity(options: {

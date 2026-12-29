@@ -9,6 +9,7 @@ import { t } from "../../i18n/editor.ts";
 import { guides, handle, line, measure, outline } from "./draw.ts";
 import {
   snapOptions,
+  touchOnly,
   type Drawing,
   type Pointer,
   type Screen,
@@ -33,8 +34,12 @@ export class RoomTool implements Tool {
   }
 
   get hint(): string {
+    const { state } = this.host;
+    const touch = touchOnly();
     if (this.start) return t("hint.room_drag");
-    return t(this.points.length === 0 ? "hint.room" : "hint.room_points");
+    if (this.points.length > 0) return t(touch ? "hint.room_points_touch" : "hint.room_points");
+    if (state.showPicture && state.floor.background.image_id) return t("hint.room_trace");
+    return t(touch ? "hint.room_touch" : "hint.room");
   }
 
   private snap(p: Pointer): SnapResult {
@@ -158,7 +163,8 @@ export class WallTool implements Tool {
   }
 
   get hint(): string {
-    return t(this.from ? "hint.wall_next" : "hint.wall");
+    if (!this.from) return t("hint.wall");
+    return t(touchOnly() ? "hint.wall_next_touch" : "hint.wall_next");
   }
 
   private snap(p: Pointer): SnapResult {

@@ -21,7 +21,8 @@ Read `docs/PLAN.md` for milestones and decisions, `docs/PLAN_FORMAT.md` for the 
 - Locks, garage doors, gates and alarms always ask for confirmation.
 - No CDN, no external fonts, no telemetry.
 - Every schema change needs a migration on both sides (`schema.py`, `core/schema.ts`) and a test.
-- All visible text is in `frontend/src/i18n/en.json` (frontend) or `translations/en.json` (Python).
+- All visible text is in `frontend/src/i18n/en.json` (card and views), `editor.en.json` (editor, not
+  loaded on dashboards) or `translations/en.json` (Python).
 - Before the repo becomes public: scan files and history for personal data, show the
   result, and wait for an explicit yes.
 
@@ -49,6 +50,11 @@ pytest                 # needs requirements_test.txt in a Python 3.14 environmen
 - Do not say that something works unless it was run.
 
 ## Useful facts
+
+- The editor builds on the 2D view (`PlanhausEditorCanvas extends PlanhausView2d`), so both look the same.
+- `tsconfig` allows ES2021 only. This keeps functions out that old wall tablets do not have.
+- `npm run demo-plan` writes the demo house to `tests/fixtures`. Run it after changing it.
+- `node scripts/make-samples.mjs` writes the invented PDF files for the import tests.
 
 - Home Assistant docs source: `github.com/home-assistant/contributors.home-assistant.io`
   (`src/content/docs/marketplace/`, `src/content/docs/frontend/custom-ui/`).

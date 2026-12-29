@@ -1,0 +1,496 @@
+import { devices, expect, test, type Page } from "@playwright/test";
+import { Editor, open, sample, savedPlan } from "./helpers.ts";
+
+/** Three rooms that share walls: two next to each other, and one below both. */
+async function drawThreeRooms(editor: Editor): Promise<void> {
+  await editor.tool("Room");
+  await editor.drag(0, 0, 4, 3);
+  await editor.drag(4.05, 0.04, 7, 2.97);
+  await editor.drag(0.03, 3.04, 6.96, 5.5);
+}
+
+test("draw three rooms with doors, place lights, save and load again", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("plan=none");
+  await drawThreeRooms(editor);
+
+  await editor.tool("Doors");
+  await editor.tap(4.15, 1.5); // Tapped on the right, so it opens to the right.
+  await editor.tap(2, 3.2);
+  await page.getByRole("radio", { name: "Window" }).click();
+  await editor.tap(2, 0);
+
+  await editor.tool("Select");
+  await editor.tap(1, 1);
+  await page.getByLabel("Area in Home Assistant").selectOption({ label: "Living room" });
+  await page.getByRole("button", { name: "Place Living room ceiling" }).click();
+  await page.getByRole("button", { name: "Place Living room floor lamp" }).click();
+  await editor.tap(5.5, 2.5);
+  await page.getByLabel("Area in Home Assistant").selectOption({ label: "Kitchen" });
+  await page.getByRole("button", { name: "Place Kitchen ceiling" }).click();
+
+  const plan = await editor.save();
+  // The floors come from Home Assistant.
+  expect(plan.floors.map((f) => f.name)).toEqual(["Ground floor", "First floor", "Attic"]);
+  const [floor] = plan.floors;
+  expect(floor!.rooms.map((r) => r.name)).toEqual(["Living room", "Kitchen", ""]);
+  // Four walls, three more, and three more: nothing is doubled.
+  expect(floor!.walls).toHaveLength(10);
+  expect(floor!.openings.map((o) => o.type)).toEqual(["door", "door", "window"]);
+  expect(floor!.devices.map((d) => d.entity_id)).toEqual([
+    "light.living_room_ceiling",
+    "light.living_room_floor_lamp",
+    "light.kitchen_ceiling",
+  ]);
+
+  // Close and open again: the same plan, now live.
+  await editor.button("Close the editor").click();
+  await expect(page.locator("planhaus-view-2d [data-device]")).toHaveCount(3);
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect(editor.button("Saved")).toBeVisible();
+  await expect(page.locator("planhaus-editor-canvas [data-device]")).toHaveCount(3);
+  expect(errors).toEqual([]);
+});
+
+test("a free shape is drawn corner by corner", async ({ page }) => {
+  const editor = new Editor(page);
+  await editor.start("plan=none");
+  await editor.tool("Room");
+  for (const [x, y] of [
+    [0, 0],
+    [5, 0],
+    [5, 2],
+    [2, 2],
+    [2, 4],
+    [0, 4],
+    [0, 0],
+  ] as const) {
+    await editor.tap(x, y);
+  }
+  const plan = await editor.save();
+  expect(plan.floors[0]!.rooms[0]!.points).toHaveLength(6);
+  expect(plan.floors[0]!.walls).toHaveLength(6);
+});
+
+test("a room gets the exact size that is typed, also with a comma", async ({ page }) => {
+  const editor = new Editor(page);
+  await editor.start("plan=none");
+  await editor.tool("Room");
+  await editor.drag(0, 0, 4, 3);
+  await page.getByLabel("Width").fill("3,42");
+  await page.getByLabel("Width").press("Enter");
+  await page.getByLabel("Depth").fill("2.75 m");
+  await page.getByLabel("Depth").press("Enter");
+  const plan = await editor.save();
+  const { points } = plan.floors[0]!.rooms[0]!;
+  // 12 cm walls: the centre lines are 12 cm further apart than the room is wide.
+  expect(Math.max(...points.map((p) => p[0])) - Math.min(...points.map((p) => p[0]))).toBeCloseTo(
+    3.54,
+  );
+  expect(Math.max(...points.map((p) => p[1])) - Math.min(...points.map((p) => p[1]))).toBeCloseTo(
+    2.87,
+  );
+});
+
+test("dragging a shared wall moves both rooms, and undo brings it back", async ({ page }) => {
+  const editor = new Editor(page);
+  await editor.start("plan=none");
+  await drawThreeRooms(editor);
+  await editor.tool("Select");
+  await editor.tap(4, 1.5);
+  await editor.drag(4, 1.5, 5, 1.6);
+  const moved = await editor.save();
+  const widths = (): number[] =>
+    moved.floors[0]!.rooms.map((r) => {
+      const xs = r.points.map((p) => p[0]);
+      return Math.max(...xs) - Math.min(...xs);
+    });
+  expect(widths()[0]).toBeCloseTo(5);
+  expect(widths()[1]).toBeCloseTo(2);
+  expect(widths()[2]).toBeCloseTo(7);
+
+  await page.keyboard.press("Control+z");
+  const before = await editor.save();
+  expect(before.floors[0]!.rooms[0]!.points).toContainEqual([4, 0]);
+  await page.keyboard.press("Control+Shift+z");
+  const again = await editor.save();
+  expect(again.floors).toEqual(moved.floors);
+});
+
+test("furniture snaps to the wall, turns, and is copied and deleted with keys", async ({
+  page,
+}) => {
+  const editor = new Editor(page);
+  await editor.start("plan=none");
+  await editor.tool("Room");
+  await editor.drag(0, 0, 5, 4);
+  await editor.tool("Furniture");
+  await editor.button("Sofa").click();
+  await editor.tap(0.6, 2);
+  await editor.tool("Furniture");
+  await editor.button("Table").click();
+  const p = await editor.at(3, 2);
+  await page.mouse.move(p.x, p.y);
+  await page.keyboard.press("t");
+  await editor.tap(3, 2);
+
+  let [floor] = (await editor.save()).floors;
+  const [sofa, table] = floor!.furniture;
+  expect(sofa).toMatchObject({ type: "sofa", x: 0.51, rotation: 270 });
+  expect(table).toMatchObject({ type: "dining_table", x: 3, y: 2, rotation: 90 });
+
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Control+v");
+  await page.keyboard.press("ArrowRight");
+  [floor] = (await editor.save()).floors;
+  expect(floor!.furniture).toHaveLength(3);
+  await page.keyboard.press("Delete");
+  [floor] = (await editor.save()).floors;
+  expect(floor!.furniture).toHaveLength(2);
+});
+
+test("a door flips, moves along the wall and gets its sensor", async ({ page }) => {
+  const editor = new Editor(page);
+  await editor.start("plan=none");
+  await editor.tool("Room");
+  await editor.drag(0, 0, 5, 4);
+  await editor.tool("Doors");
+  await editor.tap(2, 4.1);
+  await page.getByRole("button", { name: "Other hinge side" }).click();
+  await page.getByText("Open/closed sensor").locator("..").getByRole("button").click();
+  await page.getByPlaceholder("Search devices").fill("front");
+  await page.getByRole("button", { name: /Front door/ }).click();
+  await expect(page.getByText("Open/closed sensor").locator("..")).toContainText("Front door");
+  await editor.tool("Select");
+  await editor.drag(2, 4, 3.5, 4.02);
+  const plan = await editor.save();
+  const [door] = plan.floors[0]!.openings;
+  expect(door).toMatchObject({ hinge: "right", contact_entity: "binary_sensor.front_door" });
+  const wall = plan.floors[0]!.walls.find((w) => w.id === door!.wall_id)!;
+  const x = wall.a[0] + Math.sign(wall.b[0] - wall.a[0]) * door!.offset;
+  expect(x).toBeCloseTo(3.5, 1);
+});
+
+test("floors can be copied, renamed and deleted", async ({ page }) => {
+  const editor = new Editor(page);
+  await editor.start("plan=none");
+  await editor.tool("Room");
+  await editor.drag(0, 0, 5, 4);
+  await editor.button("Add a floor").click();
+  await page.getByRole("button", { name: "Copy of Ground floor" }).click();
+  await expect(page.getByLabel("Name").first()).toHaveValue("Ground floor (copy)");
+  await page.getByLabel("Name").first().fill("Mezzanine");
+  let plan = await editor.save();
+  expect(plan.floors.map((f) => f.name)).toEqual([
+    "Ground floor",
+    "Mezzanine",
+    "First floor",
+    "Attic",
+  ]);
+  expect(plan.floors[1]!.walls).toHaveLength(4);
+  expect(plan.floors.map((f) => f.elevation)).toEqual([0, 2.8, 5.6, 8.4]);
+  await editor.button("Delete this floor").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  plan = await editor.save();
+  expect(plan.floors).toHaveLength(3);
+});
+
+test.describe("pictures", () => {
+  const add = (page: Page, name: string): Promise<void> =>
+    page.locator("#picture-file").setInputFiles(sample(name));
+
+  test("trace a PDF page with the right scale", async ({ page }) => {
+    const editor = new Editor(page);
+    const errors = await editor.start("plan=none");
+    await editor.tool("Picture");
+    await add(page, "three-pages.pdf");
+    // Page 2 is the ground floor.
+    await expect(page.getByText("This PDF has 3 pages.")).toBeVisible();
+    await page.getByRole("button", { name: "Page 2" }).click();
+    await expect(page.locator("image.picture")).toHaveCount(1, { timeout: 10_000 });
+
+    // The outer walls are 10 m apart. On the page they are at 50 mm and 150 mm of 297 mm.
+    const ends = await page.locator("image.picture").evaluate((image) => {
+      const box = image.getBoundingClientRect();
+      const at = (mm: number): number => box.left + (box.width * mm) / 297;
+      return { y: box.top + (box.height * 60) / 210, left: at(50), right: at(150) };
+    });
+    await page.mouse.click(ends.left, ends.y);
+    await page.waitForTimeout(340);
+    await page.mouse.click(ends.right, ends.y);
+    await page.getByLabel("Type the real distance").fill("10");
+    await page.keyboard.press("Enter");
+
+    // Now the plan is as large as the real home: draw the outline over the picture.
+    await page.waitForTimeout(500); // The view flies to the new size.
+    const after = await page.locator("image.picture").evaluate((image) => {
+      const box = image.getBoundingClientRect();
+      return { x: box.left, y: box.top, w: box.width, h: box.height };
+    });
+    await editor.tool("Room");
+    await page.mouse.move(after.x + (after.w * 50) / 297, after.y + (after.h * 30) / 210);
+    await page.mouse.down();
+    await page.mouse.move(after.x + (after.w * 150) / 297, after.y + (after.h * 100) / 210, {
+      steps: 5,
+    });
+    await page.mouse.up();
+    const plan = await editor.save();
+    const xs = plan.floors[0]!.rooms[0]!.points.map((p) => p[0]);
+    const ys = plan.floors[0]!.rooms[0]!.points.map((p) => p[1]);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(10, 0);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(7, 0);
+    // 1:100 on a page of 297 mm: the whole picture is 29.7 m wide, 4096 pixels.
+    expect(plan.floors[0]!.background.scale * 4096).toBeCloseTo(29.7, 0);
+    expect(errors).toEqual([]);
+  });
+
+  test("a PDF with a password asks for it, also after a mistake", async ({ page }) => {
+    const editor = new Editor(page);
+    await editor.start("plan=none");
+    await editor.tool("Picture");
+    await add(page, "password.pdf");
+    await page.getByLabel("Password", { exact: true }).fill("wrong");
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("That is not the right password.")).toBeVisible();
+    await page.getByLabel("Password", { exact: true }).fill("open sesame");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("image.picture")).toHaveCount(1, { timeout: 10_000 });
+  });
+
+  test("files that can not be used get a clear message", async ({ page }) => {
+    const editor = new Editor(page);
+    await editor.start("plan=none");
+    await editor.tool("Picture");
+    await add(page, "damaged.pdf");
+    await expect(page.getByText("This file is damaged or not complete.")).toBeVisible();
+    const file = (name: string, text: string): Promise<void> =>
+      page
+        .locator("#picture-file")
+        .setInputFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from(text) });
+    await file("plan.dwg", "AC1032 and more");
+    await expect(page.getByText("DWG files can not be read.")).toBeVisible();
+    await file("plan.dxf", "  0\nSECTION\n  2\nHEADER\n");
+    await expect(page.getByText("comes with the next version")).toBeVisible();
+    await file("plan.svg", "<svg onload='alert(1)'/>");
+    await expect(page.getByText("Choose a PNG, JPEG, WebP or PDF file.")).toBeVisible();
+  });
+});
+
+test.describe("nothing gets lost", () => {
+  test("two people edit at the same time", async ({ page }) => {
+    const editor = new Editor(page);
+    await editor.start();
+    const saveElsewhere = (name: string): Promise<void> =>
+      page.evaluate(async (value) => {
+        const { backend } = window.demo.home;
+        const [plan] = (await backend.handle({ type: "planhaus/plan/list" })) as {
+          id: string;
+          revision: number;
+        }[];
+        const data = (await backend.handle({
+          type: "planhaus/plan/export",
+          plan_id: plan!.id,
+        })) as object;
+        await backend.handle({
+          type: "planhaus/plan/save",
+          plan_id: plan!.id,
+          base_revision: plan!.revision,
+          plan: { ...data, name: value },
+        });
+      }, name);
+    const name = page.getByLabel("Name").nth(1);
+
+    // Nothing of ours is changed yet: the new version simply appears.
+    await saveElsewhere("Theirs 1");
+    await expect(name).toHaveValue("Theirs 1");
+
+    await name.fill("Mine");
+    await saveElsewhere("Theirs 2");
+    await editor.button("Save").click();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    expect((await savedPlan(page)).name).toBe("Theirs 2");
+    await editor.button("Save").click();
+    await page.getByRole("button", { name: "Keep mine" }).click();
+    await expect(editor.button("Saved")).toBeVisible();
+    expect((await savedPlan(page)).name).toBe("Mine");
+
+    // Their version can still be opened.
+    await editor.button("More").click();
+    await page.getByRole("menuitem", { name: "Earlier versions" }).click();
+    await page.getByRole("button", { name: /^#3/ }).click();
+    await expect(name).toHaveValue("Theirs 2");
+    await page.keyboard.press("Escape");
+    await page.locator("h1").click();
+    await page.keyboard.press("Control+z");
+    await expect(name).toHaveValue("Mine");
+  });
+
+  test("closing asks first, and unsaved work comes back after a reload", async ({ page }) => {
+    const editor = new Editor(page);
+    await editor.start();
+    await page.getByLabel("Name").first().fill("Cellar");
+    await editor.button("Close the editor").click();
+    await expect(page.getByRole("dialog", { name: "Save your changes?" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    // The browser asks as well.
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.waitForTimeout(900);
+    await page.reload();
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByLabel("Name").first()).toHaveValue("Cellar");
+    expect((await editor.save()).floors[0]!.name).toBe("Cellar");
+  });
+
+  test("a plan goes out as a file and comes back as a new plan", async ({ page }) => {
+    const editor = new Editor(page);
+    await editor.start();
+    await editor.button("More").click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: "Export as a file" }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("planhaus-Demo-house.json");
+    await page.locator("#plan-file").setInputFiles(await file.path());
+    await expect(page.getByText("Imported as a new plan.")).toBeVisible();
+    expect(await savedPlan(page)).toMatchObject({ name: "Demo house" });
+
+    await page.locator("#plan-file").setInputFiles({
+      name: "wrong.json",
+      mimeType: "application/json",
+      buffer: Buffer.from('{"schema":1,"floors":[{"id":"a","rooms":[{"id":"r"}]}]}'),
+    });
+    await expect(page.getByText("floors[0].rooms[0].points")).toBeVisible();
+  });
+});
+
+test("visitors see the plan, but no way to edit it", async ({ page }) => {
+  await open(page, "page=panel&user=visitor");
+  await expect(page.locator("planhaus-view-2d [data-device]").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit" })).toHaveCount(0);
+});
+
+test("letters typed in the editor do not open the search of Home Assistant", async ({ page }) => {
+  const editor = new Editor(page);
+  await editor.start();
+  await page.evaluate(() => {
+    Object.assign(window, { leaked: [] });
+    window.addEventListener("keydown", (event) =>
+      (window as unknown as { leaked: string[] }).leaked.push(event.key),
+    );
+  });
+  await page.getByLabel("Name").first().focus();
+  await page.keyboard.type("ecma");
+  await page.locator("h1").click();
+  await page.keyboard.type("ecma");
+  expect(await page.evaluate(() => (window as unknown as { leaked: string[] }).leaked)).toEqual([]);
+});
+
+test("several things are selected, moved and deleted together", async ({ page }) => {
+  const editor = new Editor(page);
+  await editor.start("plan=none");
+  await editor.tool("Room");
+  await editor.drag(0, 0, 6, 4);
+  for (const [name, x, y] of [
+    ["Round table", 2, 2],
+    ["Chair", 4, 2],
+  ] as const) {
+    await editor.tool("Furniture");
+    await editor.button(name).click();
+    await editor.tap(x, y);
+  }
+  await editor.tool("Select");
+  await editor.tap(2, 2);
+  await page.keyboard.down("Shift");
+  await editor.tap(4, 2);
+  await page.keyboard.up("Shift");
+  await expect(page.getByText("2 things selected")).toBeVisible();
+  await editor.drag(4, 2, 4.5, 2.5);
+  let [floor] = (await editor.save()).floors;
+  expect(floor!.furniture.map((f) => [f.x, f.y])).toEqual([
+    [2.5, 2.5],
+    [4.5, 2.5],
+  ]);
+
+  // A rectangle around both, without the room.
+  await editor.tap(5.5, 0.5);
+  await page.keyboard.press("Escape");
+  await page.keyboard.down("Shift");
+  await editor.drag(1, 1, 5.5, 3.5);
+  await page.keyboard.up("Shift");
+  await expect(page.getByText("2 things selected")).toBeVisible();
+  await page.keyboard.press("Delete");
+  [floor] = (await editor.save()).floors;
+  expect(floor!.furniture).toEqual([]);
+  expect(floor!.rooms).toHaveLength(1);
+});
+
+test.describe("on a phone", () => {
+  const { defaultBrowserType: _type, ...phone } = devices["Pixel 7"];
+  test.use(phone);
+
+  /** Moves one or more fingers from place to place, in screen pixels. */
+  async function fingers(page: Page, path: [number, number][][]): Promise<void> {
+    const session = await page.context().newCDPSession(page);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", points: [number, number][]) =>
+      session.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+      });
+    for (const [i, points] of path.entries()) {
+      // Fingers come down one after the other.
+      if (i === 0)
+        for (let n = 1; n <= points.length; n++) await send("touchStart", points.slice(0, n));
+      else await send("touchMove", points);
+    }
+    await send("touchEnd", []);
+  }
+
+  test("one finger draws, two fingers move the plan", async ({ page }) => {
+    const editor = new Editor(page);
+    await editor.start("plan=none");
+    await editor.tool("Room");
+    await fingers(page, [[[80, 250]], [[150, 330]], [[250, 420]], [[300, 450]]]);
+    await expect(page.getByLabel("Width")).toBeVisible();
+    await page.locator("aside").getByRole("button", { name: "Hide" }).tap();
+    await editor.tool("Room");
+
+    const world = page.locator("#world");
+    const before = await world.getAttribute("transform");
+    await fingers(page, [
+      [
+        [100, 300],
+        [200, 300],
+      ],
+      [
+        [110, 330],
+        [210, 330],
+      ],
+      [
+        [130, 380],
+        [230, 380],
+      ],
+    ]);
+    expect(await world.getAttribute("transform")).not.toBe(before);
+    const plan = await editor.save();
+    expect(plan.floors[0]!.rooms).toHaveLength(1);
+  });
+
+  test("a sofa is placed in the middle and then dragged", async ({ page }) => {
+    const editor = new Editor(page);
+    await editor.start("plan=none");
+    await editor.tool("Furniture");
+    await editor.button("Sofa").tap();
+    let [sofa] = (await editor.save()).floors[0]!.furniture;
+    const from = await editor.at(sofa!.x, sofa!.y);
+    await fingers(page, [
+      [[from.x, from.y]],
+      [[from.x + 20, from.y + 20]],
+      [[from.x + 60, from.y + 40]],
+    ]);
+    const before = sofa!;
+    [sofa] = (await editor.save()).floors[0]!.furniture;
+    expect(sofa!.x).toBeGreaterThan(before.x + 0.5);
+    expect(sofa!.y).toBeGreaterThan(before.y + 0.3);
+  });
+});

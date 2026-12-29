@@ -4,7 +4,8 @@
 
 Draw your home once, inside Home Assistant. See the same plan live in **2D** or in **3D**, and switch with one button.
 
-> Planhaus is being built. There is no release yet. See [docs/PLAN.md](docs/PLAN.md) for what works today.
+> Planhaus is being built. There is no release yet. The live 2D plan and the editor work, 3D comes later.
+> See [docs/PLAN.md](docs/PLAN.md) for the state of things.
 
 ## Try it without touching your Home Assistant
 

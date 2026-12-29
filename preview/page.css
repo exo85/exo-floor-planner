@@ -23,11 +23,66 @@ body {
   color: var(--primary-text-color);
   font-family: Roboto, system-ui, sans-serif;
 }
-#stage {
-  box-sizing: border-box;
+/* The page is a column: the bar, then the stage. */
+body {
+  display: flex;
+  flex-direction: column;
   height: 100vh;
   height: 100dvh;
+}
+#stage {
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 0;
   padding: 8px;
+}
+#stage.panel planhaus-panel {
+  height: 100%;
+}
+#bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--divider-color);
+  background: var(--card-background-color);
+  scrollbar-width: none;
+}
+#bar[hidden] {
+  display: none;
+}
+#bar button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 22px;
+  background: none;
+  color: var(--secondary-text-color);
+  font:
+    500 14px Roboto,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+#bar button[aria-pressed="true"] {
+  background: var(--primary-color);
+  color: #fff;
+}
+#bar button:focus-visible {
+  outline: 2px solid var(--primary-color);
+}
+#bar span {
+  flex: 1;
+  min-width: 24px;
+  overflow: hidden;
+  color: var(--secondary-text-color);
+  font-size: 13px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 #stage.panel {
   padding: 0;
