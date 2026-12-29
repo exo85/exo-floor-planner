@@ -1,0 +1,52 @@
+/** Day and night from Home Assistant's sun. */
+import type { Point3 } from "./camera.ts";
+import type { Rgb, States } from "./device-state.ts";
+import { mixRgb } from "./colors.ts";
+
+export interface Daylight {
+  /** To the sun, in plan coordinates, length 1. */
+  readonly direction: Point3;
+  /** 0 at night, 1 by day. In between is dawn. */
+  readonly day: number;
+  /** Strength of direct sunlight: 0 when it is below the horizon. */
+  readonly sun: number;
+  readonly color: Rgb;
+}
+
+const RAD = Math.PI / 180;
+const NOON: Rgb = [255, 247, 235];
+const LOW: Rgb = [255, 176, 104];
+
+const smooth = (from: number, to: number, v: number): number => {
+  const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Without a sun in Home Assistant, it is a sunny afternoon. */
+const PLAIN = { elevation: 48, azimuth: 215 };
+
+/** @param north direction of north in degrees, clockwise from the top of the plan */
+export function daylight(states: States | null, north: number): Daylight {
+  const sun = states?.["sun.sun"];
+  const number = (v: unknown): number | null =>
+    typeof v === "number" && Number.isFinite(v) ? v : null;
+  const known = number(sun?.attributes["elevation"]);
+  const elevation =
+    known ??
+    (sun?.state === "below_horizon" ? -20 : sun?.state === "above_horizon" ? 35 : PLAIN.elevation);
+  const azimuth = number(sun?.attributes["azimuth"]) ?? PLAIN.azimuth;
+
+  const bearing = (north + azimuth) * RAD;
+  // Very flat light would only make long black stripes.
+  const height = Math.max(12, elevation) * RAD;
+  return {
+    direction: [
+      Math.sin(bearing) * Math.cos(height),
+      -Math.cos(bearing) * Math.cos(height),
+      Math.sin(height),
+    ],
+    day: smooth(-7, 8, elevation),
+    sun: smooth(-1, 9, elevation),
+    color: mixRgb(LOW, NOON, smooth(2, 25, elevation)),
+  };
+}

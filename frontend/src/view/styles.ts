@@ -1,0 +1,216 @@
+/** Looks of what both views have: the stage, and the buttons on top of the plan. */
+import { css } from "lit";
+
+export const stageStyles = css`
+  :host {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    contain: strict;
+  }
+  .stage {
+    position: absolute;
+    inset: 0;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    cursor: grab;
+    outline: none;
+  }
+  .stage:active {
+    cursor: grabbing;
+  }
+  .stage.scrolls {
+    touch-action: pan-x pan-y;
+  }
+  .stage:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--ph-accent);
+  }
+  .plan {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .empty {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    height: 1.5em;
+    text-align: center;
+    color: var(--ph-text-2);
+  }
+`;
+
+export const markerStyles = css`
+  button {
+    position: absolute;
+    top: 0;
+    left: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:focus {
+    outline: none;
+  }
+  button:focus-visible {
+    outline: 3px solid var(--ph-accent);
+    outline-offset: 2px;
+  }
+  .room-name {
+    width: max-content;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--ph-text);
+    opacity: 0.72;
+    text-shadow:
+      0 0 3px var(--ph-surface),
+      0 0 3px var(--ph-surface);
+  }
+  .room-name.selected {
+    opacity: 1;
+    color: var(--ph-accent);
+  }
+  button[hidden] {
+    display: none;
+  }
+  .opening-button {
+    border-radius: 8px;
+    pointer-events: none;
+  }
+
+  .device {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--marker);
+    height: var(--marker);
+    border-radius: calc(var(--marker) / 2);
+    background: var(--ph-surface);
+    color: var(--ph-text-2);
+    box-shadow:
+      0 1px 3px rgba(0, 0, 0, 0.28),
+      0 0 0 0.5px rgba(0, 0, 0, 0.12);
+    --mdc-icon-size: calc(var(--marker) * 0.58);
+  }
+  .device svg {
+    width: calc(var(--marker) * 0.58);
+    height: calc(var(--marker) * 0.58);
+    fill: currentColor;
+  }
+  .device ha-state-icon {
+    display: flex;
+    color: inherit;
+  }
+  .device.on {
+    background: var(--on);
+    color: var(--on-text, #fff);
+  }
+  .device.value {
+    width: max-content;
+    min-width: var(--marker);
+    padding: 0 calc(var(--marker) * 0.28);
+    box-sizing: border-box;
+    font-size: calc(var(--marker) * 0.2 + 6px);
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--ph-text);
+  }
+  .device.value.on {
+    background: var(--ph-surface);
+    color: var(--ph-text);
+    box-shadow:
+      0 1px 3px rgba(0, 0, 0, 0.28),
+      0 0 0 1.5px var(--on);
+  }
+  .device.problem {
+    background: var(--ph-surface);
+    color: var(--ph-text-2);
+    box-shadow: 0 0 0 1.5px var(--ph-error);
+  }
+  .device.missing {
+    color: var(--ph-error);
+  }
+  .device .badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--ph-surface);
+    color: var(--ph-error);
+  }
+  .device .badge svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+  }
+  .device.alert {
+    background: var(--ph-error);
+    color: #fff;
+    animation: alert 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes alert {
+    to {
+      box-shadow: 0 0 0 8px rgba(219, 68, 55, 0.35);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .device.alert {
+      animation: none;
+      box-shadow: 0 0 0 4px var(--ph-error);
+    }
+  }
+`;
+
+/** For the elements that contain a view: the card and the page. */
+export const switchStyles = css`
+  /* A column again: in some dashboards the card only has a least height, and then 100% of it
+     would be nothing. */
+  .plan-view {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+  planhaus-view-2d,
+  planhaus-view-3d {
+    flex: 1;
+    min-height: 0;
+  }
+  .icon-button.switch {
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .icon-button.switch[aria-busy="true"] {
+    opacity: 0.45;
+  }
+  .view-message {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    max-width: calc(100% - 32px);
+    margin: 0;
+    padding: 8px 16px;
+    box-sizing: border-box;
+    border-radius: 18px;
+    background: #323232;
+    color: #fff;
+    transform: translateX(-50%);
+  }
+`;

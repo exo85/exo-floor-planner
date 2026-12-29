@@ -8,8 +8,9 @@
 import type { Point } from "../core/types.ts";
 import { clampView, panBy, toPlan, zoomAt, type Size, type View } from "../core/view.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
+import { Taps, isFar, type TapHost } from "../view/taps.ts";
 
-export interface PanZoomHost {
+export interface PanZoomHost extends TapHost {
   readonly view: View;
   readonly size: Size;
   readonly bounds: Bounds | null;
@@ -23,14 +24,8 @@ export interface PanZoomHost {
   onDrag?(point: Point, event: PointerEvent): void;
   onDrop?(point: Point, event: PointerEvent): void;
   onDragCancel?(): void;
-  onTap(point: Point, event: PointerEvent): void;
-  onDoubleTap(point: Point, event: PointerEvent): void;
-  /** Return true when something happened, so that no tap follows. */
-  onHold(point: Point, event: PointerEvent): boolean;
 }
 
-const HOLD_MS = 500;
-const DOUBLE_TAP_MS = 320;
 const MAX_ZOOM = 500;
 
 export class PanZoom {
@@ -39,9 +34,7 @@ export class PanZoom {
   private drag: { id: number; point: Point } | null = null;
   private start: Point = [0, 0];
   private moved = false;
-  private held = false;
-  private holdTimer: ReturnType<typeof setTimeout> | undefined;
-  private lastTap = { time: 0, at: [0, 0] as Point };
+  private readonly taps: Taps;
   private lastWheelOutside = 0;
   private readonly element: HTMLElement;
   private readonly host: PanZoomHost;
@@ -49,6 +42,7 @@ export class PanZoom {
   constructor(element: HTMLElement, host: PanZoomHost) {
     this.element = element;
     this.host = host;
+    this.taps = new Taps(host);
   }
 
   connect(): void {
@@ -64,7 +58,7 @@ export class PanZoom {
 
   disconnect(): void {
     const { element } = this;
-    clearTimeout(this.holdTimer);
+    this.taps.stop();
     this.pointers.clear();
     element.removeEventListener("pointerdown", this.down);
     element.removeEventListener("pointermove", this.move);
@@ -100,13 +94,11 @@ export class PanZoom {
       }
       this.start = point;
       this.moved = event.button === 1;
-      this.held = false;
-      clearTimeout(this.holdTimer);
-      this.holdTimer = setTimeout(() => {
-        if (!this.moved && this.pointers.size === 1) this.held = this.host.onHold(point, event);
-      }, HOLD_MS);
+      this.taps.press(point, event);
+      if (this.moved) this.taps.stop();
     } else {
       this.moved = true;
+      this.taps.stop();
     }
     this.pointers.set(event.pointerId, point);
     this.capture(event);
@@ -120,25 +112,20 @@ export class PanZoom {
     }
   }
 
-  private isFar(point: Point, event: PointerEvent): boolean {
-    const far = Math.hypot(point[0] - this.start[0], point[1] - this.start[1]);
-    return far >= (event.pointerType === "mouse" ? 4 : 9);
-  }
-
   private readonly move = (event: PointerEvent): void => {
     if (this.drag?.id === event.pointerId) {
       const point = this.point(event);
       this.drag.point = point;
-      this.moved ||= this.isFar(point, event);
+      this.moved ||= isFar(this.start, point, event);
       if (this.moved) this.host.onDrag?.(point, event);
       return;
     }
     const before = this.pointers.get(event.pointerId);
     if (!before) return;
     const point = this.point(event);
-    if (!this.moved && !this.isFar(point, event)) return;
+    if (!this.moved && !isFar(this.start, point, event)) return;
     this.moved = true;
-    clearTimeout(this.holdTimer);
+    this.taps.stop();
     const { host } = this;
 
     if (this.pointers.size === 1) {
@@ -170,20 +157,12 @@ export class PanZoom {
       this.host.onDragCancel?.();
     } else {
       if (!this.pointers.delete(event.pointerId)) return;
-      clearTimeout(this.holdTimer);
-      if (this.pointers.size > 0 || this.moved || this.held) return;
+      if (this.pointers.size > 0 || this.moved) {
+        this.taps.stop();
+        return;
+      }
     }
-    const now = event.timeStamp;
-    const again =
-      now - this.lastTap.time < DOUBLE_TAP_MS &&
-      Math.hypot(at[0] - this.lastTap.at[0], at[1] - this.lastTap.at[1]) < 30;
-    if (again) {
-      this.lastTap = { time: 0, at };
-      this.host.onDoubleTap(at, event);
-    } else {
-      this.lastTap = { time: now, at };
-      this.host.onTap(at, event);
-    }
+    this.taps.release(at, event);
   };
 
   private readonly cancel = (event: PointerEvent): void => {
@@ -192,7 +171,7 @@ export class PanZoom {
       this.host.onDragCancel?.();
     }
     this.pointers.delete(event.pointerId);
-    clearTimeout(this.holdTimer);
+    this.taps.stop();
   };
 
   private readonly pageWheel = (event: WheelEvent): void => {

@@ -290,9 +290,24 @@ export function entitiesOf(floor: Floor): ReadonlySet<string> {
   return ids;
 }
 
+const SUN: ReadonlySet<string> = new Set(["sun.sun"]);
+
+/** What a view has to follow: the floor, and in 3D also the other floors and the sun. */
+export const watchedEntities = (
+  floor: Floor,
+  others: readonly Floor[] | null,
+): readonly ReadonlySet<string>[] =>
+  others ? [SUN, ...others.map(entitiesOf)] : [entitiesOf(floor)];
+
 /** `hass` changes many times per second. This tells whether anything here really changed. */
-export function statesChanged(before: States, now: States, ids: ReadonlySet<string>): boolean {
+export function statesChanged(
+  before: States,
+  now: States,
+  groups: readonly ReadonlySet<string>[],
+): boolean {
   if (before === now) return false;
-  for (const id of ids) if (before[id] !== now[id]) return true;
-  return false;
+  return groups.some((ids) => {
+    for (const id of ids) if (before[id] !== now[id]) return true;
+    return false;
+  });
 }

@@ -11,6 +11,7 @@ import {
   needsConfirmation,
   openingState,
   statesChanged,
+  watchedEntities,
   type States,
 } from "../../../src/core/device-state.ts";
 import type { EntityState } from "../../../src/core/entity-state.ts";
@@ -176,10 +177,21 @@ test("only entities on this floor cause an update", () => {
   const ids = entitiesOf(f);
   const before = states(state("light.a", "on"), state("sensor.other", "1"));
   expect(
-    statesChanged(before, { ...before, "sensor.other": state("sensor.other", "2") }, ids),
+    statesChanged(before, { ...before, "sensor.other": state("sensor.other", "2") }, [ids]),
   ).toBe(false);
-  expect(statesChanged(before, { ...before, "light.a": state("light.a", "off") }, ids)).toBe(true);
+  expect(statesChanged(before, { ...before, "light.a": state("light.a", "off") }, [ids])).toBe(
+    true,
+  );
   expect(ids).toBe(entitiesOf(f));
+  // In 3D, also the other floors and the sun.
+  expect(watchedEntities(f, null)).toEqual([ids]);
+  const all = watchedEntities(f, [f, floor({ devices: [device("light.up")] })]);
+  expect(all.flatMap((group) => [...group])).toEqual([
+    "sun.sun",
+    "light.a",
+    "binary_sensor.d",
+    "light.up",
+  ]);
 });
 
 test("lamps shine into the next room through an open door, but not outside", () => {
