@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.0
+
+The first release on GitHub. If you tried the test version 0.1.0: your plans stay as they are.
+
+**Fixed, important for phones:** a tap could also press a button that had just opened under the finger.
+A lock whose tap was set to "toggle" could open without waiting for the answer to "Are you sure?". Locks that only
+show their details, which is the standard, were never affected.
+
+- **Garden**: lawn, terrace, paths, driveway, pond and more around the house, in 2D and 3D. One button draws a lawn
+  around the whole house. An area outside can be an area of Home Assistant, and light falls out through open doors.
+  The card starts at the house, with the whole garden, or without it.
+- **217 pieces of furniture** instead of 29, in twelve groups with a search: sofas in every shape, kitchens, hobbies,
+  garden, vehicles, stairs and more.
+- **Doors of furniture have sensors**: wardrobes, drawers, fridge, freezer, oven, dishwasher, mailbox, waste bins,
+  garden gates and more. The plan shows them open in 2D and 3D, and a tap shows the sensor.
+- **Colours and textures** for floors, walls, single walls, the outside and furniture: 25 floors and 12 walls,
+  with any colour you like. Wood of furniture has its own colour.
+- **11 themes**: neon, blueprint, paper sketch, winter and more, and another one for the night. For the whole home, or
+  for one card.
+- **Backup**: one file with all plans and their pictures, to keep or to take to another Home Assistant. You see
+  what is in it before anything is restored, and what was there stays as an earlier version.
+- **Delete right on the plan**: a button next to what you selected, with an undo.
+- Handles stay in place when the panel of a phone makes the plan smaller.
+
 ## 0.1.0
 
 The first version. It needs Home Assistant 2026.3 or newer.

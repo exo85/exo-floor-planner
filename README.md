@@ -8,11 +8,17 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | ![The plan of an invented house in 2D, with lamps and values](docs/images/plan-2d.webp) | ![The same house in 3D, with walls and furniture](docs/images/plan-3d.webp) |
 
-- **Live**: lamps shine in their colour and stop at walls. Doors, windows and blinds move with their sensors. Day and night follow the sun.
+- **Live**: lamps shine in their colour and stop at walls. Doors, windows and blinds move with their sensors, and so do the doors of a fridge, a wardrobe or a mailbox. Day and night follow the sun.
 - **One plan**: change a wall once, and both views have it.
+- **Inside and outside**: 217 pieces of furniture, textures for floors and walls, and a garden with terrace, paths and driveway.
+- **Your look**: 11 themes, from a neon sign to a blueprint, and another one for the night.
 - **Import a PDF or DXF plan**: walls, doors, windows, rooms and names are found for you. You check them before anything is saved.
 - **Tap to control**: tap a lamp to switch it, or a room to see all of its devices. Locks, gates and garage doors always ask first.
 - **For phones, wall tablets and computers**, light and dark.
+
+![The house with its garden, terrace, pool and driveway in 3D](docs/images/garden.webp)
+
+![Six of the themes: neon, blueprint, paper sketch, winter, synthwave and an architect's model](docs/images/themes.webp)
 
 ![The house at night in 3D](docs/images/night.webp)
 
@@ -44,7 +50,7 @@ You need Home Assistant 2026.3 or newer.
 
 1. Go to **Settings > Devices & services > Add integration** and choose **Exo Floor Planner**. There is nothing to fill in.
 2. Open **Exo Floor Planner** in the sidebar. Choose **Start drawing**, or **Import a floor plan** if you have a PDF, a DXF file or a picture.
-3. Draw your rooms, then add doors, windows and furniture. For an imported plan: check the size, look at the marked places, and press **Use this plan**.
+3. Draw your rooms, then add doors, windows, furniture and the garden. For an imported plan: check the size, look at the marked places, and press **Use this plan**.
 4. Choose **Devices** and place your lamps, sensors and other devices. Then press **Save**.
 5. Edit a dashboard, add the card **Exo Floor Planner**, and press **3D**.
 
@@ -74,6 +80,9 @@ floor: floor1 # the floor that is shown first
 rooms: [r1, r2] # only these rooms of that floor
 view: auto # 2d (standard), 3d, or auto: 3D, but 2D on weak devices
 camera: { azimuth: -30, polar: 50 } # where to look from in 3D, in degrees
+theme: neon # another look for this card: home, neon, synthwave, blueprint, model, night, cozy, pastel, paper, winter or ink
+theme_night: night # and another one while the sun is down
+surroundings: house # start at the house (standard), with all of the garden (all), or without it (hidden)
 show_view_toggle: true # the button that switches between 2D and 3D
 show_room_names: true
 show_devices: true
@@ -83,9 +92,15 @@ kiosk: false # only the plan, without buttons
 
 <img src="docs/images/room.webp" alt="The devices of a room on a phone" width="300">
 
+## Keep a copy of your plans
+
+In the editor, open the menu with the three dots and choose **Backup of all plans**. You get one file with all plans and their pictures. The same window brings them back, also in another Home Assistant: there you can open the file on the start page. You see what is in it and choose what you want, before anything changes. A plan that is replaced stays under **Earlier versions**.
+
+The backups of Home Assistant itself have your plans as well.
+
 ## Privacy
 
-- Your plan is stored in your Home Assistant, and nowhere else. Backups of Home Assistant include it.
+- Your plan is stored in your Home Assistant, and nowhere else.
 - Exo Floor Planner sends nothing to anybody: no account, no cloud, no statistics, no files from other servers.
 - PDF and DXF files are read in your browser. Only the plan that you save goes to your Home Assistant, or the picture if you choose to draw on top of one.
 - Pictures of a plan can only be opened by people who are logged in, or with a link that Home Assistant signs and that ends after a while.

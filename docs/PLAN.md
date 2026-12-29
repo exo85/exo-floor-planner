@@ -64,17 +64,17 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 
 ## Milestones
 
-|        | Build                                                                                   | Done when                                                                                            | Status            |
-| ------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
-| **M0** | Repo, tooling, CI, demo page with fake `hass`, Docker test setup                        | CI is green and the integration loads in the test Home Assistant                                     | done              |
-| **M1** | Plan format, geometry core, storage, websocket API                                      | Demo plan saves and reloads; core and Python tests pass                                              | done              |
-| **M2** | 2D view with live states and control                                                    | A light toggled in the plan changes in Home Assistant, and the other way round                       | done              |
-| **M3** | 2D editor                                                                               | Trace a picture or a PDF page, draw 3 rooms with doors, place lights and save. **Stop for feedback** | done              |
-| **M4** | PDF and DXF import with review screen                                                   | All sample files import or fail with a clear message, and one real plan works. **Stop for feedback** | done              |
-| **M5** | 3D view and the 2D/3D switch                                                            | The same plan shows in both views, live, and idle rendering stops                                    | done              |
-| **M6** | Room panel, all device types, card editor, polish                                       | Everything for v0.1 is ticked, or listed honestly as missing. **Stop for feedback**                  | done              |
-| **M7** | README, release workflow, privacy scan, go public after an explicit yes, release v0.1.0 | Installable with Marketplace > Add from link                                                         | waiting for a yes |
-| **M8** | v0.2 features, one at a time                                                            | Each ships in its own small release                                                                  |                   |
+|        | Build                                                                   | Done when                                                                                            | Status            |
+| ------ | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
+| **M0** | Repo, tooling, CI, demo page with fake `hass`, Docker test setup        | CI is green and the integration loads in the test Home Assistant                                     | done              |
+| **M1** | Plan format, geometry core, storage, websocket API                      | Demo plan saves and reloads; core and Python tests pass                                              | done              |
+| **M2** | 2D view with live states and control                                    | A light toggled in the plan changes in Home Assistant, and the other way round                       | done              |
+| **M3** | 2D editor                                                               | Trace a picture or a PDF page, draw 3 rooms with doors, place lights and save. **Stop for feedback** | done              |
+| **M4** | PDF and DXF import with review screen                                   | All sample files import or fail with a clear message, and one real plan works. **Stop for feedback** | done              |
+| **M5** | 3D view and the 2D/3D switch                                            | The same plan shows in both views, live, and idle rendering stops                                    | done              |
+| **M6** | Room panel, all device types, card editor, polish                       | Everything for v0.1 is ticked, or listed honestly as missing. **Stop for feedback**                  | done              |
+| **M7** | README, release workflow, privacy scan, go public after an explicit yes | Installable with Marketplace > Add from link                                                         | waiting for a yes |
+| **M8** | More features, one at a time, from v0.2.0                               | Each ships in its own release                                                                        | running           |
 
 ## Decisions taken along the way
 

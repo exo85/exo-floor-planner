@@ -9,29 +9,33 @@ Unknown fields are left out. A complete example: [`tests/fixtures/plans/valid/de
 The smallest plan is:
 
 ```json
-{ "schema": 2, "floors": [{ "id": "ground" }] }
+{ "schema": 3, "floors": [{ "id": "ground" }] }
 ```
 
 ## Plan
 
-| Field    | Meaning                                                  | If missing   |
-| -------- | -------------------------------------------------------- | ------------ |
-| `schema` | Version of this format. Now `2`.                         | **required** |
-| `name`   | Name of the home                                         | `"Home"`     |
-| `north`  | Direction of north, clockwise from the top of the plan   | `0`          |
-| `floors` | List of floors, from the bottom to the top, at least one | **required** |
+| Field         | Meaning                                                                                                | If missing   |
+| ------------- | ------------------------------------------------------------------------------------------------------ | ------------ |
+| `schema`      | Version of this format. Now `3`.                                                                       | **required** |
+| `name`        | Name of the home                                                                                       | `"Home"`     |
+| `north`       | Direction of north, clockwise from the top of the plan                                                 | `0`          |
+| `floors`      | List of floors, from the bottom to the top, at least one                                               | **required** |
+| `theme`       | `home`, `neon`, `synthwave`, `blueprint`, `model`, `night`, `cozy`, `pastel`, `paper`, `winter`, `ink` | `"home"`     |
+| `theme_night` | Another theme while the sun is down                                                                    | `null`       |
+| `accent`      | Colour of the lines of some themes                                                                     | `null`       |
 
 ## Floor
 
-| Field                                                | Meaning                                                                                     | If missing   |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------ |
-| `id`                                                 | Short id: letters, digits, `_`, `-`. Unique in its list. The same for all other `id` fields | **required** |
-| `name`                                               | Shown in the floor switcher                                                                 | `""`         |
-| `ha_floor_id`                                        | Floor in Home Assistant                                                                     | `null`       |
-| `elevation`                                          | Height of this floor above the ground                                                       | `0`          |
-| `height`                                             | Height of the rooms                                                                         | `2.5`        |
-| `background`                                         | Picture to trace, see below                                                                 | none         |
-| `rooms`, `walls`, `openings`, `furniture`, `devices` | Lists, see below                                                                            | `[]`         |
+| Field                                                           | Meaning                                                                                     | If missing        |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------- |
+| `id`                                                            | Short id: letters, digits, `_`, `-`. Unique in its list. The same for all other `id` fields | **required**      |
+| `name`                                                          | Shown in the floor switcher                                                                 | `""`              |
+| `ha_floor_id`                                                   | Floor in Home Assistant                                                                     | `null`            |
+| `elevation`                                                     | Height of this floor above the ground                                                       | `0`               |
+| `height`                                                        | Height of the rooms                                                                         | `2.5`             |
+| `background`                                                    | Picture to trace, see below                                                                 | none              |
+| `outside_color`, `outside_material`                             | Finish of the walls outside, see "Finishes"                                                 | `null`, `"paint"` |
+| `rooms`, `walls`, `openings`, `grounds`, `furniture`, `devices` | Lists, see below                                                                            | `[]`              |
 
 `background`: `image_id`, `scale` (metres per picture pixel), `x` and `y` (top left corner of the
 picture), `rotation` (around that corner) and `opacity` (0 to 1).
@@ -41,25 +45,48 @@ picture), `rotation` (around that corner) and `opacity` (0 to 1).
 A room is a list of corners. The corners lie on the **centre lines of the walls**. Do not repeat the
 first corner at the end.
 
-| Room             | Meaning                                                                     | If missing   |
-| ---------------- | --------------------------------------------------------------------------- | ------------ |
-| `id`             |                                                                             | **required** |
-| `name`           |                                                                             | `""`         |
-| `area_id`        | Area in Home Assistant                                                      | `null`       |
-| `points`         | Corners `[x, y]`, at least 3                                                | **required** |
-| `floor_material` | `wood`, `dark_wood`, `tile`, `stone`, `carpet`, `concrete`, `grass`, `none` | `"wood"`     |
-| `wall_color`     | Colour like `#a1b2c3`                                                       | `null`       |
+| Room                            | Meaning                      | If missing        |
+| ------------------------------- | ---------------------------- | ----------------- |
+| `id`                            |                              | **required**      |
+| `name`                          |                              | `""`              |
+| `area_id`                       | Area in Home Assistant       | `null`            |
+| `points`                        | Corners `[x, y]`, at least 3 | **required**      |
+| `floor_material`, `floor_color` | Finish of the floor          | `"wood"`, `null`  |
+| `wall_material`, `wall_color`   | Finish of its walls          | `"paint"`, `null` |
 
-| Wall        | Meaning                           | If missing   |
-| ----------- | --------------------------------- | ------------ |
-| `id`        |                                   | **required** |
-| `a`, `b`    | Both ends `[x, y]`                | **required** |
-| `thickness` |                                   | `0.12`       |
-| `height`    | `null` means as high as the floor | `null`       |
+| Wall                | Meaning                                            | If missing   |
+| ------------------- | -------------------------------------------------- | ------------ |
+| `id`                |                                                    | **required** |
+| `a`, `b`            | Both ends `[x, y]`                                 | **required** |
+| `thickness`         |                                                    | `0.12`       |
+| `height`            | `null` means as high as the floor                  | `null`       |
+| `material`, `color` | Its own finish on both sides. `null`: as its rooms | `null`       |
 
 **Rooms that touch share their corners and walls.** If two rooms meet at `[5, 0]`, both have exactly this
 corner, and one wall runs between two shared corners. Where a wall touches another one in the middle, the
 other wall is split there. The editor takes care of all this.
+
+### Finishes
+
+Floors, also outside: `wood`, `dark_wood`, `wide_planks`, `herringbone`, `chevron`, `parquet`, `tile`, `large_tile`,
+`small_tile`, `hexagon`, `checker`, `marble`, `terrazzo`, `stone`, `slate`, `brick`, `concrete`, `carpet`, `grass`,
+`decking`, `paving`, `gravel`, `sand`, `water`, `none`.
+
+Walls: `paint`, `plaster`, `stripes`, `dots`, `panels`, `wainscot`, `wood`, `tile`, `metro`, `brick`, `stone`, `concrete`.
+
+A colour like `#a1b2c3` changes the main colour of a finish. `null` is its usual colour.
+
+## Grounds: areas outside
+
+Lawn, terrace, paths and so on. They have no walls and can lie under the house. Small ones are on top of large ones.
+
+| Field               | Meaning                                                | If missing        |
+| ------------------- | ------------------------------------------------------ | ----------------- |
+| `id`                | Also different from the ids of the rooms on this floor | **required**      |
+| `name`, `area_id`   | As for rooms                                           | `""`, `null`      |
+| `points`            | Corners `[x, y]`, at least 3                           | **required**      |
+| `material`, `color` | Finish, the same as for floors                         | `"grass"`, `null` |
+| `height`            | Height above the ground                                | `0`               |
 
 ## Openings: doors, windows and holes
 
@@ -80,12 +107,28 @@ other wall is split there. The editor takes care of all this.
 
 `id`, `type`, `x`, `y` (the middle), `w` (width), `d` (depth) and `h` (height) are **required**.
 `rotation` is clockwise. With `rotation: 0` the back of a sofa is at the top of the plan and its front looks
-down. `color` changes the main colour. `entity` links the piece to a device, for example a TV.
+down. `color` changes the main colour, and `wood_color` the parts of wood. `entity` links the piece to a device,
+for example a TV.
 
-Types: `sofa`, `corner_sofa`, `armchair`, `coffee_table`, `tv`, `bookshelf`, `sideboard`, `rug`, `dining_table`,
-`round_table`, `chair`, `desk`, `office_chair`, `double_bed`, `single_bed`, `wardrobe`, `nightstand`,
-`kitchen_counter`, `kitchen_sink`, `stove`, `fridge`, `washing_machine`, `toilet`, `washbasin`, `bathtub`,
-`shower`, `stairs`, `plant`, `car`. An unknown type is shown as a box.
+`door_entities` is a list with the sensors of its doors, drawers and lids, from the top down and from left to right:
+`["binary_sensor.left_door", null]`. `null` is a door without a sensor. Covers work too.
+
+| Group            | Types                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Living           | `sofa`, `two_seater`, `corner_sofa`, `corner_sofa_left`, `chaise_sofa`, `chaise_sofa_left`, `u_sofa`, `armchair`, `lounge_chair`, `rocking_chair`, `pouf`, `bean_bag`, `coffee_table`, `round_coffee_table`, `glass_table`, `side_table`, `side_table_lamp`, `floor_lamp`, `arc_lamp`, `tv`, `wall_tv`, `projector_screen`, `bookshelf`, `low_bookshelf`, `wall_shelf`, `display_cabinet`, `sideboard`, `fireplace`, `wood_stove`, `rug`, `round_rug`, `runner`, `plant`, `small_plant`, `palm`, `cactus`, `aquarium`, `cat_tree`, `pet_bed` |
+| Dining           | `dining_table`, `dining_set_4`, `dining_set_6`, `dining_set_8`, `round_table`, `round_set_4`, `chair`, `armchair_dining`, `high_chair`, `bar_stool`, `bar_table`, `bench`, `corner_bench`, `wine_rack`                                                                                                                                                                                                                                                                                                                                       |
+| Work             | `desk`, `desk_two_screens`, `corner_desk`, `standing_desk`, `office_chair`, `filing_cabinet`, `drawer_unit`, `computer`, `printer`, `whiteboard`, `server_rack`, `shelf_binders`                                                                                                                                                                                                                                                                                                                                                             |
+| Sleeping         | `double_bed`, `king_bed`, `single_bed`, `bunk_bed`, `day_bed`, `wardrobe`, `sliding_wardrobe`, `open_wardrobe`, `dresser`, `nightstand`, `vanity`, `mirror`, `clothes_rack`, `bed_bench`                                                                                                                                                                                                                                                                                                                                                     |
+| Children         | `baby_cot`, `changing_table`, `kids_table`, `play_tent`, `toy_box`, `toy_shelf`, `slide`, `playpen`                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Kitchen          | `kitchen_counter`, `kitchen_corner`, `kitchen_sink`, `stove`, `hob_counter`, `oven_tower`, `kitchen_island`, `island_with_stools`, `wall_cabinet`, `hood`, `tall_cabinet`, `fridge`, `fridge_double`, `freezer`, `dishwasher`, `coffee_counter`, `microwave`, `bin`                                                                                                                                                                                                                                                                          |
+| Bath             | `toilet`, `wall_toilet`, `bidet`, `washbasin`, `double_washbasin`, `small_washbasin`, `bathtub`, `freestanding_tub`, `corner_tub`, `shower`, `walk_in_shower`, `bathroom_cabinet`, `bath_mirror`, `towel_radiator`, `bath_mat`, `sauna`                                                                                                                                                                                                                                                                                                      |
+| Utility and hall | `washing_machine`, `washer_dryer`, `laundry_basket`, `drying_rack`, `ironing_board`, `storage_rack`, `workbench`, `tool_cabinet`, `boiler`, `water_heater`, `heat_pump_indoor`, `battery`, `inverter`, `fuse_box`, `radiator`, `air_conditioner`, `fan`, `air_purifier`, `vacuum_dock`, `coat_rack`, `coat_stand`, `shoe_cabinet`, `hall_bench`, `ladder`                                                                                                                                                                                    |
+| Hobby            | `piano`, `grand_piano`, `guitar`, `drum_kit`, `speaker`, `treadmill`, `exercise_bike`, `rowing_machine`, `weight_bench`, `yoga_mat`, `pool_table`, `table_tennis`, `foosball`, `arcade`, `easel`, `sewing_table`, `christmas_tree`                                                                                                                                                                                                                                                                                                           |
+| Garden           | `garden_set`, `garden_lounge`, `sun_lounger`, `parasol`, `garden_bench`, `swing_seat`, `bbq`, `fire_pit`, `pool`, `round_pool`, `hot_tub`, `tree`, `conifer`, `bush`, `hedge`, `flower_bed`, `raised_bed`, `planter`, `shed`, `greenhouse`, `swing_set`, `trampoline`, `sandpit`, `dog_house`, `waste_bins`, `mailbox`, `garden_lamp`, `heat_pump`, `fence`, `garden_gate`, `driveway_gate`, `sliding_gate`, `solar_panels`                                                                                                                  |
+| Vehicles         | `car`, `suv`, `van`, `motorcycle`, `bicycle`, `cargo_bike`, `e_scooter`, `lawn_mower`, `wallbox`                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Building         | `stairs`, `stairs_corner`, `stairs_u`, `spiral_stairs`, `railing`, `glass_railing`, `column`, `pillar`, `chimney`, `elevator`, `curtain`, `room_divider`, `picture`                                                                                                                                                                                                                                                                                                                                                                          |
+
+An unknown type is shown as a box.
 
 ## Devices
 
@@ -103,7 +146,15 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 
 ## Versions
 
-| Version | What is new                                                                          |
-| ------- | ------------------------------------------------------------------------------------ |
-| `1`     | The first one                                                                        |
-| `2`     | `thresholds` for devices. Plans of version 1 are read as before and become version 2 |
+| Version | What is new                                                                                                                                                                          |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `1`     | The first one                                                                                                                                                                        |
+| `2`     | `thresholds` for devices                                                                                                                                                             |
+| `3`     | `theme`, `theme_night`, `accent`, `grounds`, more finishes, `outside_*`, `floor_color`, `wall_material`, finishes of single walls, `wood_color`, `door_entities`, and more furniture |
+
+Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
+
+## Backup files
+
+A backup is a zip file with `backup.json` (what it is, when it was made, and the id, name and time of each plan),
+`plans/<id>.json` (a plan, as described here) and `pictures/<id>.<png, jpg or webp>`.

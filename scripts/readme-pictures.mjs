@@ -30,8 +30,7 @@ async function open(query, [width, height], theme = "light") {
 }
 
 /** The best quality, also on a computer without a graphics chip. */
-async function show3d(page) {
-  await page.getByRole("button", { name: /^Show (in 3D|it in 3D as well)$/ }).click();
+async function best3d(page) {
   const view = page.locator("exo-floor-planner-view-3d");
   await view.locator("canvas").waitFor();
   await view.evaluate((v) => {
@@ -39,7 +38,33 @@ async function show3d(page) {
     v.scene.applyQuality();
   });
   await page.waitForTimeout(2500);
+  return view;
 }
+
+async function show3d(page) {
+  await page.getByRole("button", { name: /^Show (in 3D|it in 3D as well)$/ }).click();
+  return best3d(page);
+}
+
+/** Only the picture: no buttons, no names, no devices. */
+const only3d = (page, config = {}) =>
+  page.evaluate(
+    (more) =>
+      document.querySelector("exo-floor-planner-card").setConfig({
+        type: "custom:exo-floor-planner-card",
+        view: "3d",
+        kiosk: true,
+        show_view_toggle: false,
+        show_room_names: false,
+        show_devices: false,
+        ...more,
+      }),
+    config,
+  );
+
+/** Goes closer than "Show everything" does. */
+const closer = (view, factor) =>
+  view.evaluate((v, by) => v.setCamera({ ...v.camera, distance: v.camera.distance * by }), factor);
 
 /** WebP is five times smaller than PNG. The browser converts it. */
 const save = async (page, name) => {
@@ -72,6 +97,34 @@ const PICTURES = {
     await show3d(page);
     await save(page, "plan-3d");
   },
+  async garden() {
+    const page = await open("", [1100, 560]);
+    await only3d(page, { surroundings: "all", camera: { azimuth: -38, polar: 58 } });
+    const view = await best3d(page);
+    await closer(view, 0.68);
+    await page.waitForTimeout(800);
+    await save(page, "garden");
+  },
+  async themes() {
+    const pictures = [];
+    for (const theme of ["neon", "blueprint", "paper", "winter", "synthwave", "model"]) {
+      const page = await open("", [520, 340]);
+      await only3d(page, { theme });
+      const view = await best3d(page);
+      pictures.push((await view.screenshot()).toString("base64"));
+      await page.close();
+    }
+    const page = await browser.newPage({
+      viewport: { width: 1100, height: 470 },
+      deviceScaleFactor: 2,
+    });
+    await page.setContent(`<style>
+      body { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; }
+      img { width: 100%; height: 230px; object-fit: cover; border-radius: 12px; }
+    </style>${pictures.map((p) => `<img src="data:image/png;base64,${p}">`).join("")}`);
+    await page.waitForTimeout(300);
+    await save(page, "themes");
+  },
   async night() {
     const page = await open("", [1100, 700], "dark");
     await page.evaluate(() =>
@@ -83,8 +136,21 @@ const PICTURES = {
   async editor() {
     const page = await open("page=panel", [1280, 760]);
     await page.getByRole("button", { name: "Edit" }).click();
-    await page.locator("exo-floor-planner-editor-canvas").waitFor();
-    await show3d(page);
+    const canvas = page.locator("exo-floor-planner-editor-canvas");
+    await canvas.waitFor();
+    const view = await show3d(page);
+    // The house and a part of its garden, with a sofa that somebody has just chosen.
+    await canvas.evaluate((c) => {
+      c.setView({ ...c.view, center: [4.6, 1.9], zoom: 43 });
+      c.editor.select([
+        {
+          kind: "furniture",
+          id: c.editor.floor.furniture.find((f) => f.type === "corner_sofa").id,
+        },
+      ]);
+    });
+    await closer(view, 0.52);
+    await page.waitForTimeout(1200);
     await save(page, "editor");
   },
   async import() {
