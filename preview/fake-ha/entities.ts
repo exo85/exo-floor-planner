@@ -1,0 +1,232 @@
+/** Invented entities for the demo house. The Docker test system has the same ones. */
+import type { EntityState } from "../../frontend/src/core/entity-state.ts";
+
+type Attributes = Record<string, unknown>;
+
+const now = new Date().toISOString();
+const entity = (
+  entity_id: string,
+  name: string,
+  state: string,
+  more: Attributes = {},
+): EntityState => ({
+  entity_id,
+  state,
+  attributes: { friendly_name: name, ...more },
+  last_changed: now,
+  last_updated: now,
+});
+
+const light = (id: string, name: string, on: boolean, more: Attributes = {}): EntityState =>
+  entity(`light.${id}`, name, on ? "on" : "off", {
+    supported_color_modes: ["color_temp", "hs"],
+    ...(on ? { brightness: 220, color_mode: "color_temp", color_temp_kelvin: 2700, ...more } : {}),
+  });
+const contact = (id: string, name: string, on: boolean, device_class: string): EntityState =>
+  entity(`binary_sensor.${id}`, name, on ? "on" : "off", { device_class });
+const sensor = (
+  id: string,
+  name: string,
+  value: string,
+  unit_of_measurement: string,
+  device_class: string,
+): EntityState =>
+  entity(`sensor.${id}`, name, value, {
+    unit_of_measurement,
+    device_class,
+    state_class: "measurement",
+  });
+const cover = (id: string, name: string, position: number, device_class: string): EntityState =>
+  entity(`cover.${id}`, name, position > 0 ? "open" : "closed", {
+    current_position: position,
+    device_class,
+  });
+
+/** Areas with their floor and the entities in them. */
+export const AREAS: Readonly<
+  Record<string, { name: string; floor: string; entities: EntityState[] }>
+> = {
+  living_room: {
+    name: "Living room",
+    floor: "ground_floor",
+    entities: [
+      light("living_room_ceiling", "Living room ceiling", true, { brightness: 190 }),
+      light("living_room_floor_lamp", "Living room floor lamp", true, {
+        color_mode: "hs",
+        rgb_color: [255, 140, 90],
+        brightness: 150,
+      }),
+      light("living_room_tv_strip", "Living room TV strip", true, {
+        color_mode: "hs",
+        rgb_color: [90, 130, 255],
+        brightness: 110,
+      }),
+      sensor("living_room_temperature", "Living room temperature", "21.4", "°C", "temperature"),
+      sensor("living_room_humidity", "Living room humidity", "46", "%", "humidity"),
+      sensor("living_room_co2", "Living room CO2", "812", "ppm", "carbon_dioxide"),
+      entity("climate.living_room_thermostat", "Living room thermostat", "heat", {
+        current_temperature: 21.4,
+        temperature: 21,
+        hvac_action: "idle",
+      }),
+      entity("media_player.living_room", "Living room TV", "playing", { media_title: "Demo film" }),
+      cover("living_room_blind_left", "Living room blind left", 100, "shutter"),
+      cover("living_room_blind_right", "Living room blind right", 40, "shutter"),
+      contact("terrace_door", "Terrace door", false, "door"),
+      entity("vacuum.robot_vacuum", "Robot vacuum", "docked", { battery_level: 100 }),
+      entity("scene.movie_night", "Movie night", "unknown"),
+    ],
+  },
+  kitchen: {
+    name: "Kitchen",
+    floor: "ground_floor",
+    entities: [
+      light("kitchen_ceiling", "Kitchen ceiling", false),
+      light("kitchen_counter", "Kitchen counter", true, {
+        color_temp_kelvin: 4500,
+        brightness: 160,
+      }),
+      entity("switch.coffee_machine", "Coffee machine", "on"),
+      contact("kitchen_window", "Kitchen window", true, "window"),
+    ],
+  },
+  hall: {
+    name: "Hall",
+    floor: "ground_floor",
+    entities: [
+      light("hall_ceiling", "Hall ceiling", false),
+      contact("front_door", "Front door", false, "door"),
+      entity("lock.front_door_lock", "Front door lock", "locked"),
+      contact("hall_motion", "Hall motion", true, "motion"),
+    ],
+  },
+  study: {
+    name: "Study",
+    floor: "ground_floor",
+    entities: [
+      light("study_desk_lamp", "Study desk lamp", true, {
+        color_temp_kelvin: 4000,
+        brightness: 230,
+      }),
+      sensor("study_temperature", "Study temperature", "20.7", "°C", "temperature"),
+      sensor("study_co2", "Study CO2", "1240", "ppm", "carbon_dioxide"),
+    ],
+  },
+  toilet: {
+    name: "Toilet",
+    floor: "ground_floor",
+    entities: [light("toilet_light", "Toilet light", false)],
+  },
+  utility_room: {
+    name: "Utility room",
+    floor: "ground_floor",
+    entities: [
+      entity("light.utility_room_light", "Utility room light", "unavailable"),
+      entity("switch.washing_machine", "Washing machine", "off"),
+      contact("utility_room_leak", "Utility room leak", false, "moisture"),
+    ],
+  },
+  garage: {
+    name: "Garage",
+    floor: "ground_floor",
+    entities: [
+      light("garage_light", "Garage light", false),
+      cover("garage_door", "Garage door", 0, "garage"),
+      sensor("garage_temperature", "Garage temperature", "11.2", "°C", "temperature"),
+      entity("camera.demo_camera", "Garage camera", "idle"),
+    ],
+  },
+  bedroom: {
+    name: "Bedroom",
+    floor: "first_floor",
+    entities: [
+      light("bedroom_ceiling", "Bedroom ceiling", false),
+      light("bedside_lamp", "Bedside lamp", true, { color_temp_kelvin: 2200, brightness: 110 }),
+      sensor("bedroom_temperature", "Bedroom temperature", "18.9", "°C", "temperature"),
+      sensor("bedroom_humidity", "Bedroom humidity", "52", "%", "humidity"),
+      contact("bedroom_window", "Bedroom window", true, "window"),
+      cover("bedroom_blind", "Bedroom blind", 60, "shutter"),
+    ],
+  },
+  bathroom: {
+    name: "Bathroom",
+    floor: "first_floor",
+    entities: [
+      light("bathroom_mirror", "Bathroom mirror", true, { color_temp_kelvin: 5000 }),
+      entity("fan.bathroom_fan", "Bathroom fan", "on", { percentage: 60 }),
+      entity("climate.bathroom_thermostat", "Bathroom thermostat", "heat", {
+        current_temperature: 22.8,
+        temperature: 23,
+      }),
+      sensor("bathroom_temperature", "Bathroom temperature", "22.8", "°C", "temperature"),
+      sensor("bathroom_humidity", "Bathroom humidity", "67", "%", "humidity"),
+      contact("bathroom_window", "Bathroom window", false, "window"),
+    ],
+  },
+  blue_room: {
+    name: "Blue room",
+    floor: "first_floor",
+    entities: [
+      light("blue_room_ceiling", "Blue room ceiling", true, {
+        color_mode: "hs",
+        rgb_color: [70, 140, 255],
+        brightness: 210,
+      }),
+    ],
+  },
+  green_room: {
+    name: "Green room",
+    floor: "first_floor",
+    entities: [
+      light("green_room_ceiling", "Green room ceiling", true, {
+        color_mode: "hs",
+        rgb_color: [110, 235, 120],
+        brightness: 160,
+      }),
+    ],
+  },
+  guest_room: {
+    name: "Guest room",
+    floor: "first_floor",
+    entities: [light("guest_room_lamp", "Guest room lamp", false)],
+  },
+  landing: {
+    name: "Landing",
+    floor: "first_floor",
+    entities: [
+      light("landing_light", "Landing light", true, { brightness: 120 }),
+      contact("landing_motion", "Landing motion", false, "motion"),
+    ],
+  },
+  studio: {
+    name: "Studio",
+    floor: "attic",
+    entities: [
+      light("studio_ceiling", "Studio ceiling", true, { color_temp_kelvin: 3500 }),
+      light("studio_desk_lamp", "Studio desk lamp", false),
+      sensor("studio_temperature", "Studio temperature", "19.6", "°C", "temperature"),
+      contact("attic_smoke", "Attic smoke", false, "smoke"),
+    ],
+  },
+  cinema: {
+    name: "Cinema",
+    floor: "attic",
+    entities: [
+      light("cinema_strip", "Cinema strip", true, {
+        color_mode: "hs",
+        rgb_color: [190, 60, 255],
+        brightness: 180,
+      }),
+    ],
+  },
+  storage: {
+    name: "Storage",
+    floor: "attic",
+    entities: [
+      light("storage_light", "Storage light", false),
+      entity("switch.server_rack", "Server rack", "on"),
+    ],
+  },
+};
+
+export const FLOORS = { ground_floor: "Ground floor", first_floor: "First floor", attic: "Attic" };

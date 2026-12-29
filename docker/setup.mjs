@@ -69,6 +69,7 @@ if (!entries.length) {
 
 const plans = await ha.ws({ type: "planhaus/plan/list" });
 if (!plans.length) {
+  await setFirstStates();
   const file = new URL("../tests/fixtures/plans/valid/demo-house.json", import.meta.url);
   await ha.ws({ type: "planhaus/plan/import", data: JSON.parse(await readFile(file, "utf8")) });
 }
@@ -104,3 +105,28 @@ const [entry] = await ha.ws({ type: "config_entries/get", domain: "planhaus" });
 ha.close();
 console.log(`Planhaus: ${entry.state}. Open ${url} and log in with demo / demo.`);
 if (entry.state !== "loaded") process.exit(1);
+
+/** The demo entities are "unknown" until something sets them. */
+async function setFirstStates() {
+  const call = (action, entity_id, service_data = {}) => {
+    const [domain, service] = action.split(".");
+    return ha.ws({ type: "call_service", domain, service, service_data, target: { entity_id } });
+  };
+  const ids = (domain) =>
+    entities
+      .filter((e) => e.platform === "template" && e.entity_id.startsWith(`${domain}.`))
+      .map((e) => e.entity_id);
+  await call("light.turn_on", ids("light"), { brightness: 200 });
+  await call("light.turn_off", ids("light"));
+  await call("light.turn_on", ["light.living_room_ceiling", "light.landing_light"]);
+  await call("light.turn_on", "light.living_room_tv_strip", { rgb_color: [90, 130, 255] });
+  await call("light.turn_on", "light.blue_room_ceiling", { rgb_color: [70, 140, 255] });
+  await call("switch.turn_off", ids("switch"));
+  await call("switch.turn_on", "switch.coffee_machine");
+  await call("fan.turn_off", ids("fan"));
+  await call("cover.open_cover", ids("cover"));
+  await call("cover.close_cover", "cover.garage_door");
+  await call("cover.set_cover_position", "cover.living_room_blind_right", { position: 40 });
+  await call("lock.lock", ids("lock"));
+  await call("vacuum.return_to_base", ids("vacuum"));
+}

@@ -1,0 +1,152 @@
+/** Does in the browser what the Planhaus integration does in Home Assistant. */
+import { parsePlan } from "../../frontend/src/core/schema.ts";
+import type { Plan } from "../../frontend/src/core/types.ts";
+import type { PlanSummary } from "../../frontend/src/data/plan-client.ts";
+
+interface Version {
+  revision: number;
+  updated_at: string;
+  updated_by: string | null;
+  plan: Plan;
+}
+interface Record_ {
+  id: string;
+  current: Version;
+  history: Version[];
+}
+type Message = { type: string; [key: string]: unknown };
+type Listener = (event: unknown) => void;
+
+const fail = (code: string, message: string): never => {
+  throw Object.assign(new Error(message), { code });
+};
+
+export class FakeBackend {
+  isAdmin = true;
+  readonly images = new Map<string, string>();
+  private readonly records = new Map<string, Record_>();
+  private readonly listeners = new Set<Listener>();
+  private nextId = 1;
+
+  add(plan: Plan, user: string | null = null): PlanSummary {
+    const id = `plan${this.nextId++}`;
+    const current = this.version(1, plan, user);
+    this.records.set(id, { id, current, history: [] });
+    return this.changed(id);
+  }
+
+  private version(revision: number, plan: Plan, updated_by: string | null): Version {
+    return { revision, updated_at: new Date().toISOString(), updated_by, plan };
+  }
+
+  private summary({ id, current }: Record_): PlanSummary {
+    const { revision, updated_at, updated_by, plan } = current;
+    return { id, name: plan.name, revision, updated_at, updated_by, problem: null };
+  }
+
+  private changed(id: string): PlanSummary {
+    const plan = this.summary(this.records.get(id)!);
+    for (const listener of this.listeners) listener({ type: "changed", plan });
+    return plan;
+  }
+
+  private list(): PlanSummary[] {
+    return [...this.records.values()].map((r) => this.summary(r));
+  }
+
+  subscribe(listener: Listener): () => void {
+    this.listeners.add(listener);
+    listener({ type: "list", plans: this.list() });
+    return () => this.listeners.delete(listener);
+  }
+
+  private check(data: unknown): Plan {
+    const result = parsePlan(data);
+    if (result.ok) return result.plan;
+    const text = result.problems.map((p) => `${p.path}: ${p.message}`).join("; ");
+    return fail("invalid_plan", text);
+  }
+
+  private record(message: Message): Record_ {
+    return (
+      this.records.get(String(message["plan_id"])) ?? fail("not_found", "There is no such plan")
+    );
+  }
+
+  /** Copies in and out, like a real connection. */
+  async handle(message: Message): Promise<unknown> {
+    const answer = this.run(JSON.parse(JSON.stringify(message)) as Message);
+    return answer === undefined ? undefined : (JSON.parse(JSON.stringify(answer)) as unknown);
+  }
+
+  private run(message: Message): unknown {
+    const write = /\/(save|import|delete|restore)$/.test(message.type);
+    if (write && !this.isAdmin) fail("unauthorized", "Unauthorized");
+    switch (message.type) {
+      case "planhaus/plan/list":
+        return this.list();
+      case "planhaus/plan/get": {
+        const { id, current, history } = this.record(message);
+        const revision = message["revision"] ?? current.revision;
+        const found = [current, ...history].find((v) => v.revision === revision);
+        return found ? { id, ...found } : fail("not_found", "This version is not stored any more");
+      }
+      case "planhaus/plan/versions": {
+        const { current, history } = this.record(message);
+        return [current, ...history].map(({ plan: _plan, ...rest }) => rest);
+      }
+      case "planhaus/plan/export":
+        return this.record(message).current.plan;
+      case "planhaus/plan/import":
+        return this.add(this.check(message["data"]), "Demo");
+      case "planhaus/plan/save": {
+        const plan = this.check(message["plan"]);
+        if (message["plan_id"] === undefined) return this.add(plan, "Demo");
+        const record = this.record(message);
+        if (record.current.revision !== message["base_revision"]) {
+          fail("revision_conflict", "The plan was changed in the meantime");
+        }
+        record.history = [record.current, ...record.history].slice(0, 10);
+        record.current = this.version(record.current.revision + 1, plan, "Demo");
+        return this.changed(record.id);
+      }
+      case "planhaus/plan/restore": {
+        const record = this.record(message);
+        const old =
+          record.history.find((v) => v.revision === message["revision"]) ??
+          fail("not_found", "This version is not stored any more");
+        return this.run({
+          type: "planhaus/plan/save",
+          plan_id: record.id,
+          base_revision: message["base_revision"],
+          plan: old.plan,
+        });
+      }
+      case "planhaus/plan/delete": {
+        const { id } = this.record(message);
+        this.records.delete(id);
+        for (const listener of this.listeners) listener({ type: "removed", plan_id: id });
+        return null;
+      }
+      case "auth/sign_path": {
+        const path = String(message["path"]);
+        return { path: this.images.get(path.split("/").pop()!) ?? path };
+      }
+      default:
+        return fail("unknown_command", "Unknown command.");
+    }
+  }
+
+  async upload(form: FormData): Promise<Response> {
+    const file = form.get("file");
+    if (!this.isAdmin) return new Response("401: Unauthorized", { status: 401 });
+    if (!(file instanceof File))
+      return Response.json({ message: "The form has no file" }, { status: 400 });
+    const bitmap = await createImageBitmap(file);
+    const image_id = Array.from({ length: 32 }, () => ((Math.random() * 16) | 0).toString(16)).join(
+      "",
+    );
+    this.images.set(image_id, URL.createObjectURL(file));
+    return Response.json({ image_id, width: bitmap.width, height: bitmap.height });
+  }
+}

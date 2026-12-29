@@ -23,3 +23,25 @@ body {
   color: var(--primary-text-color);
   font-family: Roboto, system-ui, sans-serif;
 }
+#stage {
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100dvh;
+  padding: 8px;
+}
+.more-info {
+  min-width: 260px;
+  border: none;
+  border-radius: 24px;
+  background: var(--card-background-color);
+  color: inherit;
+}
+.more-info div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.more-info button {
+  min-height: 44px;
+  padding: 0 16px;
+}

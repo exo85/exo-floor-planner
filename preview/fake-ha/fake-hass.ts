@@ -1,0 +1,151 @@
+/** A `hass` object without Home Assistant. Services change the invented entities. */
+import type { EntityState } from "../../frontend/src/core/entity-state.ts";
+import type {
+  AreaRegistryEntry,
+  EntityRegistryEntry,
+  HomeAssistant,
+} from "../../frontend/src/data/hass.ts";
+import { AREAS, FLOORS } from "./entities.ts";
+import { FakeBackend } from "./fake-backend.ts";
+
+export interface ServiceCall {
+  domain: string;
+  service: string;
+  data: Record<string, unknown>;
+  entity_id: string[];
+}
+
+export class FakeHome {
+  readonly backend = new FakeBackend();
+  /** Every action that was called, for the tests. */
+  readonly calls: ServiceCall[] = [];
+  hass: HomeAssistant;
+  onChange: (hass: HomeAssistant) => void = () => undefined;
+
+  constructor(options: { dark: boolean; admin: boolean }) {
+    const states: Record<string, EntityState> = {};
+    const entities: Record<string, EntityRegistryEntry> = {};
+    const areas: Record<string, AreaRegistryEntry> = {};
+    for (const [area_id, area] of Object.entries(AREAS)) {
+      areas[area_id] = { area_id, name: area.name, floor_id: area.floor };
+      for (const state of area.entities) {
+        states[state.entity_id] = state;
+        entities[state.entity_id] = { entity_id: state.entity_id, area_id, device_id: null };
+      }
+    }
+    this.backend.isAdmin = options.admin;
+    const { backend } = this;
+    const ws = <T>(message: { type: string }): Promise<T> => backend.handle(message) as Promise<T>;
+
+    this.hass = {
+      states,
+      entities,
+      areas,
+      devices: {},
+      floors: Object.fromEntries(
+        Object.entries(FLOORS).map(([floor_id, name], level) => [
+          floor_id,
+          { floor_id, name, level },
+        ]),
+      ),
+      user: { id: "demo", name: "Demo", is_admin: options.admin },
+      language: "en",
+      themes: { darkMode: options.dark },
+      connected: true,
+      connection: {
+        subscribeMessage: async (callback, message) => {
+          if (message.type !== "planhaus/subscribe") throw new Error(message.type);
+          return backend.subscribe(callback as (event: unknown) => void);
+        },
+        sendMessagePromise: ws,
+      },
+      callWS: ws,
+      callService: (domain, service, data = {}, target = {}) =>
+        this.service(domain, service, data, target.entity_id),
+      fetchWithAuth: (path, init) =>
+        path === "/api/planhaus/images" && init?.body instanceof FormData
+          ? backend.upload(init.body)
+          : fetch(path, init),
+      formatEntityState: (state, value = state.state) => {
+        const unit = state.attributes["unit_of_measurement"];
+        if (typeof unit === "string") return `${value} ${unit}`;
+        const words = value.replaceAll("_", " ");
+        return words.charAt(0).toUpperCase() + words.slice(1);
+      },
+      formatEntityAttributeValue: (state, attribute, value = state.attributes[attribute]) =>
+        attribute.includes("temperature") ? `${String(value)} °C` : String(value),
+    };
+  }
+
+  /** Changes a state the way Home Assistant does: a new `hass`, new objects only where needed. */
+  set(entityId: string, state: string, attributes: Record<string, unknown> = {}): void {
+    const old = this.hass.states[entityId];
+    const time = new Date().toISOString();
+    const next: EntityState = {
+      entity_id: entityId,
+      state,
+      attributes: { ...old?.attributes, ...attributes },
+      last_changed: time,
+      last_updated: time,
+    };
+    this.update({ states: { ...this.hass.states, [entityId]: next } });
+  }
+
+  remove(entityId: string): void {
+    const { [entityId]: _gone, ...states } = this.hass.states;
+    this.update({ states });
+  }
+
+  update(change: Partial<HomeAssistant>): void {
+    this.hass = { ...this.hass, ...change };
+    this.onChange(this.hass);
+  }
+
+  private async service(
+    domain: string,
+    service: string,
+    data: Record<string, unknown>,
+    target: string | string[] = [],
+  ): Promise<void> {
+    const ids = [target, (data["entity_id"] as string | string[] | undefined) ?? []].flat();
+    this.calls.push({ domain, service, data, entity_id: ids });
+    for (const id of ids) this.apply(id, service, data);
+  }
+
+  private apply(id: string, service: string, data: Record<string, unknown>): void {
+    const state = this.hass.states[id];
+    if (!state || state.state === "unavailable") return;
+    const domain = id.split(".")[0];
+    if (domain === "cover") {
+      const now = Number(state.attributes["current_position"] ?? 0);
+      const to =
+        service === "set_cover_position"
+          ? Number(data["position"])
+          : service === "close_cover" || (service === "toggle" && now > 0)
+            ? 0
+            : 100;
+      this.set(id, to > 0 ? "open" : "closed", { current_position: to });
+      return;
+    }
+    if (domain === "lock") {
+      this.set(id, service === "unlock" ? "unlocked" : "locked");
+      return;
+    }
+    const on = service === "turn_on" || (service === "toggle" && state.state !== "on");
+    const { brightness_pct, entity_id: _entity, ...rest } = data;
+    this.set(
+      id,
+      on ? "on" : "off",
+      domain === "light" && on
+        ? {
+            brightness: state.attributes["brightness"] ?? 220,
+            ...(typeof brightness_pct === "number" ? { brightness: brightness_pct * 2.55 } : {}),
+            ...(state.attributes["color_mode"]
+              ? {}
+              : { color_mode: "color_temp", color_temp_kelvin: 2700 }),
+            ...rest,
+          }
+        : {},
+    );
+  }
+}

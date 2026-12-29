@@ -1,9 +1,210 @@
-import { expect, test } from "@playwright/test";
+import { devices, expect, test } from "@playwright/test";
+import { calls, device, middleOf, open, setState } from "./helpers.ts";
 
-test("the card draws without errors", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
-  await expect(page.locator("planhaus-card ha-card")).toBeVisible();
+test("shows the plan and draws it without errors", async ({ page }) => {
+  const errors = await open(page);
+  await expect(page.getByRole("tab", { name: "Ground floor" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(device(page, "Kitchen ceiling, Off")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Living room", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("a tap toggles a lamp, and a change in Home Assistant shows on the plan", async ({ page }) => {
+  await open(page);
+  await device(page, "Kitchen ceiling, Off").click();
+  await expect(device(page, "Kitchen ceiling, On")).toHaveClass(/\bon\b/);
+  await expect(page.locator("#lamp-d8")).toHaveCount(1);
+  expect(await calls(page)).toMatchObject([
+    { domain: "homeassistant", service: "toggle", entity_id: ["light.kitchen_ceiling"] },
+  ]);
+
+  await setState(page, "light.kitchen_ceiling", "off");
+  await expect(device(page, "Kitchen ceiling, Off")).not.toHaveClass(/\bon\b/);
+  await expect(page.locator("#lamp-d8")).toHaveCount(0);
+});
+
+test("a tap close to a small icon still hits it", async ({ page }) => {
+  await open(page);
+  const { x, y } = await middleOf(device(page, "Kitchen ceiling, Off"));
+  const box = (await device(page, "Kitchen ceiling, Off").boundingBox())!;
+  await page.mouse.click(x, y + box.height / 2 + 8);
+  await expect(device(page, "Kitchen ceiling, On")).toBeVisible();
+});
+
+test("holding opens the details and does not toggle", async ({ page }) => {
+  await open(page);
+  const { x, y } = await middleOf(device(page, "Kitchen ceiling, Off"));
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await expect(page.locator("dialog.more-info h2")).toHaveText("Kitchen ceiling");
+  await page.mouse.up();
+  expect(await calls(page)).toEqual([]);
+});
+
+test("broken entities are marked and never look like off", async ({ page }) => {
+  await open(page);
+  await expect(device(page, "Utility room light, Unavailable")).toHaveClass(/problem/);
+  await page.evaluate(() => window.demo.home.remove("light.kitchen_ceiling"));
+  await expect(device(page, "light.kitchen_ceiling, Does not exist")).toHaveClass(/missing/);
+  await setState(page, "binary_sensor.kitchen_window", "unavailable");
+  await expect(page.locator(".opening.window.problem")).toHaveCount(1);
+});
+
+test("a lock opens its dialog, and asks first when a tap is set to toggle", async ({ page }) => {
+  await open(page);
+  await device(page, "Front door lock, Locked").click();
+  await expect(page.locator("dialog.more-info h2")).toHaveText("Front door lock");
+  await page.locator("dialog.more-info").getByRole("button", { name: "Close" }).click();
+  expect(await calls(page)).toEqual([]);
+
+  // Somebody chose "toggle" for the lock.
+  await page.evaluate(async () => {
+    const { backend } = window.demo.home;
+    const [summary] = (await backend.handle({ type: "planhaus/plan/list" })) as { id: string }[];
+    const text = JSON.stringify(
+      await backend.handle({ type: "planhaus/plan/export", plan_id: summary!.id }),
+    );
+    const plan = JSON.parse(text) as {
+      floors: { devices: { entity_id: string; tap_action: unknown }[] }[];
+    };
+    const lock = plan.floors[0]!.devices.find((d) => d.entity_id === "lock.front_door_lock")!;
+    lock.tap_action = { action: "toggle" };
+    await backend.handle({
+      type: "planhaus/plan/save",
+      plan_id: summary!.id,
+      base_revision: 1,
+      plan,
+    });
+  });
+  await page.waitForTimeout(400);
+  await device(page, "Front door lock, Locked").click();
+  await expect(page.getByRole("dialog", { name: "Are you sure?" })).toContainText(
+    "Front door lock",
+  );
+  await page.getByRole("button", { name: "Cancel" }).click();
+  expect(await calls(page)).toEqual([]);
+
+  await page.waitForTimeout(400);
+  await device(page, "Front door lock, Locked").click();
+  await page.getByRole("button", { name: "Yes, continue" }).click();
+  await expect(device(page, "Front door lock, Unlocked")).toBeVisible();
+});
+
+test("doors follow their sensors", async ({ page }) => {
+  await open(page);
+  await expect(page.locator(".opening.garage_door.open")).toHaveCount(0);
+  await setState(page, "cover.garage_door", "open", { current_position: 100 });
+  await expect(page.locator(".opening.garage_door.open")).toHaveCount(1);
+  await setState(page, "binary_sensor.front_door", "on");
+  await expect(page.locator(".opening.door.open")).toHaveCount(1);
+});
+
+test("works with the keyboard only", async ({ page }) => {
+  await open(page);
+  await page.getByRole("tab", { name: "First floor" }).focus();
+  await page.keyboard.press("Enter");
+  const lamp = device(page, "Guest room lamp, Off");
+  await lamp.focus();
+  await page.keyboard.press("Enter");
+  await expect(device(page, "Guest room lamp, On")).toBeVisible();
+  expect(await calls(page)).toHaveLength(1);
+});
+
+test("the wheel zooms where the mouse is, and a double click shows everything again", async ({
+  page,
+}) => {
+  await open(page);
+  const world = page.locator("#world");
+  await expect(world).toHaveAttribute("transform", /matrix/);
+  const before = await world.getAttribute("transform");
+  const lamp = device(page, "Kitchen ceiling, Off");
+  const { x, y } = await middleOf(lamp);
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, -600);
+  await expect(world).not.toHaveAttribute("transform", before!);
+  const after = await middleOf(lamp);
+  expect(Math.hypot(after.x - x, after.y - y)).toBeLessThan(2);
+
+  const { x: hallX, y: hallY } = await middleOf(page.locator("planhaus-view-2d"));
+  await page.mouse.dblclick(hallX, hallY + 5);
+  await expect(world).toHaveAttribute("transform", before!);
+});
+
+test("turning is remembered on this device, and names stay upright", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Turn the plan" }).click();
+  await expect(page.locator("#world")).toHaveAttribute("transform", /matrix\((-?0) [1-9]/);
+  await page.reload();
+  await expect(page.locator("#world")).toHaveAttribute("transform", /matrix\((-?0) [1-9]/);
+});
+
+test("a visitor without a plan gets a helpful message", async ({ page }) => {
+  await open(page, "plan=none&user=visitor");
+  await expect(page.getByText("There is no floor plan yet.")).toBeVisible();
+  await expect(page.getByText("Ask an administrator")).toBeVisible();
+});
+
+test("an idle plan does nothing", async ({ page }) => {
+  await open(page);
+  await expect(device(page, "Kitchen ceiling, Off")).toBeVisible();
+  await page.waitForTimeout(500);
+  const frames = await page.evaluate(async () => {
+    let count = 0;
+    const original = window.requestAnimationFrame;
+    window.requestAnimationFrame = (callback) => {
+      count++;
+      return original(callback);
+    };
+    let changes = 0;
+    const root = document.querySelector("planhaus-card")!.shadowRoot!;
+    const view = root.querySelector("planhaus-view-2d")!.shadowRoot!;
+    const observer = new MutationObserver((list) => (changes += list.length));
+    observer.observe(view, { subtree: true, childList: true, attributes: true });
+    // Something else in the house changes all the time.
+    for (let i = 0; i < 40; i++) {
+      window.demo.home.set("sensor.bedroom_humidity", String(40 + i));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    observer.disconnect();
+    return { count, changes };
+  });
+  expect(frames).toEqual({ count: 0, changes: 0 });
+});
+
+test.describe("on a phone", () => {
+  const { defaultBrowserType: _type, ...phone } = devices["Pixel 7"];
+  test.use(phone);
+
+  test("one finger scrolls the page until the plan is zoomed in", async ({ page }) => {
+    await open(page);
+    const stage = page.locator(".stage");
+    await expect(stage).toHaveCSS("touch-action", "pan-x pan-y");
+    const session = await page.context().newCDPSession(page);
+    const { x, y } = await middleOf(stage);
+    const touch = (type: string, gap: number): Promise<unknown> =>
+      session.send("Input.dispatchTouchEvent", {
+        type: type as "touchStart",
+        touchPoints:
+          type === "touchEnd"
+            ? []
+            : [
+                { x: x - gap, y, id: 1 },
+                { x: x + gap, y, id: 2 },
+              ],
+      });
+    await touch("touchStart", 30);
+    for (const gap of [45, 60, 80, 110]) await touch("touchMove", gap);
+    await touch("touchEnd", 0);
+    await expect(stage).toHaveCSS("touch-action", "none");
+  });
+
+  test("a tap toggles once", async ({ page }) => {
+    await open(page);
+    await device(page, "Kitchen ceiling, Off").tap();
+    await expect(device(page, "Kitchen ceiling, On")).toBeVisible();
+    expect(await calls(page)).toHaveLength(1);
+  });
 });
