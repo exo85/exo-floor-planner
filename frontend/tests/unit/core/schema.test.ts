@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { buildDemoPlan } from "../../../../preview/demo/build-plan.ts";
 import { migrate, parsePlan } from "../../../src/core/schema.ts";
+import type { Plan } from "../../../src/core/types.ts";
 import { normalizeFloor } from "../../../src/core/topology.ts";
 
 const dir = new URL("../../../../tests/fixtures/plans/", import.meta.url).pathname;
@@ -34,6 +35,14 @@ describe("parsePlan", () => {
         floors: [{ height: 2.5, rooms: [], background: { image_id: null } }],
       },
     });
+  });
+
+  test("a plan of version 1 becomes version 2, with nothing lost", () => {
+    const old = files("valid").find(([name]) => name === "version-1.json")![1] as Plan;
+    const result = parsePlan(old);
+    if (!result.ok) throw new Error("should be accepted");
+    expect(result.plan).toMatchObject({ ...old, schema: 2 });
+    expect(result.plan.floors[0]!.devices.map((d) => d.thresholds)).toEqual([null]);
   });
 
   test("a complete plan does not change", () => {

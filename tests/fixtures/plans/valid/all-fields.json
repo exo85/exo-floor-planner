@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "name": "Home",
   "north": 0,
   "floors": [
@@ -81,7 +81,29 @@
           },
           "hold_action": {
             "action": "none"
-          }
+          },
+          "thresholds": null
+        },
+        {
+          "id": "d2",
+          "entity_id": "sensor.example",
+          "x": 1,
+          "y": 1,
+          "z": 1.2,
+          "display": "auto",
+          "label": null,
+          "tap_action": null,
+          "hold_action": null,
+          "thresholds": [
+            {
+              "from": -5.5,
+              "color": "#0288d1"
+            },
+            {
+              "from": 20,
+              "color": "#43A047"
+            }
+          ]
         }
       ],
       "ha_floor_id": "ground",

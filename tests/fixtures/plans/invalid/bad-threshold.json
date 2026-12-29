@@ -1,0 +1,31 @@
+{
+  "problems": [
+    "floors[0].devices[0].thresholds[0].from",
+    "floors[0].devices[0].thresholds[1].color"
+  ],
+  "plan": {
+    "schema": 2,
+    "floors": [
+      {
+        "id": "a",
+        "devices": [
+          {
+            "id": "d",
+            "entity_id": "sensor.a",
+            "x": 0,
+            "y": 0,
+            "thresholds": [
+              {
+                "color": "#ffffff"
+              },
+              {
+                "from": 3,
+                "color": "red"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

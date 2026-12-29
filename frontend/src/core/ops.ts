@@ -389,6 +389,7 @@ export function addDevice(floor: Floor, entityId: string, at: Point): { floor: F
     label: null,
     tap_action: null,
     hold_action: null,
+    thresholds: null,
   };
   return { id, floor: { ...floor, devices: [...floor.devices, device] } };
 }

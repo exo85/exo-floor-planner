@@ -10,6 +10,7 @@ import {
   wallRun,
   type WallSide,
 } from "../core/arrange.ts";
+import { live } from "lit/directives/live.js";
 import { FLOOR_COLORS } from "../core/colors.ts";
 import { domainOf } from "../core/device-state.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
@@ -31,6 +32,7 @@ import {
   type ItemKind,
   type ItemTypes,
 } from "../core/ops.ts";
+import { THRESHOLD_COLORS, sortThresholds, usualThresholds } from "../core/thresholds.ts";
 import { normalizeFloor, wallLength } from "../core/topology.ts";
 import {
   ACTIONS,
@@ -43,6 +45,7 @@ import {
   type Furniture,
   type Opening,
   type Room,
+  type Threshold,
   type Wall,
 } from "../core/types.ts";
 import { areaName, placeableEntities } from "../data/entities.ts";
@@ -784,6 +787,80 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
 // ---------------------------------------------------------------------------------------
 // Devices
 
+/** Colours for the value of a sensor. */
+function renderThresholds(
+  d: Device,
+  hass: HomeAssistant,
+  change: (patch: Partial<Device>) => void,
+): TemplateResult | typeof nothing {
+  const state = hass.states[d.entity_id];
+  const isNumber = Number.isFinite(Number.parseFloat(state?.state ?? ""));
+  if (domainOf(d.entity_id) !== "climate" && !isNumber && !d.thresholds) return nothing;
+  const { thresholds } = d;
+  const unit = String(state?.attributes["unit_of_measurement"] ?? "");
+  const mode = thresholds === null ? "usual" : thresholds.length === 0 ? "none" : "own";
+  const start = (): Threshold[] => {
+    const usual = usualThresholds(state);
+    return usual.length ? [...usual] : [{ from: 0, color: THRESHOLD_COLORS[1] }];
+  };
+  const replace = (i: number, patch: Partial<Threshold>): void =>
+    change({
+      thresholds: sortThresholds(thresholds!.map((v, j) => (j === i ? { ...v, ...patch } : v))),
+    });
+  return html`${selectField({
+    label: t("device.colors"),
+    value: mode,
+    options: (["usual", "own", "none"] as const).map((value) => ({
+      value,
+      label: t(`colors.${value}`),
+    })),
+    change: (value) =>
+      change({ thresholds: value === "usual" ? null : value === "none" ? [] : start() }),
+  })}
+  ${
+    mode === "own"
+      ? html`<div class="thresholds">
+          ${thresholds!.map(
+            ({ from, color }, i) =>
+              html`<div>
+                <input
+                  type="color"
+                  aria-label=${t("colors.color")}
+                  .value=${live(color)}
+                  @change=${(event: Event) =>
+                    replace(i, { color: (event.target as HTMLInputElement).value })}
+                />
+                ${numberField({
+                  label: t("colors.from"),
+                  value: from,
+                  unit,
+                  digits: 2,
+                  change: (value) => replace(i, { from: value }),
+                })}
+                <button
+                  type="button"
+                  class="icon-button"
+                  aria-label=${t("colors.remove")}
+                  title=${t("colors.remove")}
+                  @click=${() => change({ thresholds: thresholds!.filter((_, j) => j !== i) })}
+                >
+                  ${icon("close")}
+                </button>
+              </div>`,
+          )}
+          ${button(
+            t("colors.add"),
+            () => {
+              const last = thresholds![thresholds!.length - 1]!;
+              change({ thresholds: [...thresholds!, { from: last.from + 5, color: last.color }] });
+            },
+            { icon: "plus", disabled: thresholds!.length >= 10 },
+          )}
+        </div>`
+      : nothing
+  }`;
+}
+
 function renderDevice(host: InspectorHost, d: Device): TemplateResult {
   const { hass } = host;
   const change = (patch: Partial<Device>): void => set(host, "device", d.id, patch);
@@ -838,8 +915,8 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
       max: 20,
       change: (z) => change({ z }),
     })}
-    ${actionField(t("device.tap"), "tap_action")} ${actionField(t("device.hold"), "hold_action")}
-    ${renderItemButtons(host, false)}
+    ${renderThresholds(d, hass, change)} ${actionField(t("device.tap"), "tap_action")}
+    ${actionField(t("device.hold"), "hold_action")} ${renderItemButtons(host, false)}
   `;
 }
 
@@ -871,6 +948,32 @@ function renderActionDetails(
 }
 
 export const inspectorStyles = css`
+  .thresholds {
+    margin-bottom: 16px;
+  }
+  .thresholds > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .thresholds .field {
+    flex: 1;
+    margin-bottom: 8px;
+  }
+  .thresholds .field > span:first-child {
+    position: absolute;
+    opacity: 0;
+  }
+  .thresholds input[type="color"] {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 8px;
+    padding: 6px;
+    border: 1px solid var(--ph-line);
+    border-radius: 12px;
+    background: none;
+  }
   h2 {
     margin: 4px 0 12px;
     font-size: 16px;

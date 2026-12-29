@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from custom_components.planhaus.schema import (
+    SCHEMA_VERSION,
     PlanInvalidError,
     image_ids,
     migrate,
@@ -74,6 +75,16 @@ def test_migrate() -> None:
         "name": "Home",
         "title": "Home!",
     }
+
+
+def test_version_1_becomes_version_2() -> None:
+    """Nothing of an old plan is lost, and devices get the usual colours."""
+    old = json.loads((PLANS / "valid" / "version-1.json").read_text())
+    plan = parse_plan(old)
+    assert plan["schema"] == SCHEMA_VERSION == 2
+    device = plan["floors"][0]["devices"][0]
+    assert device.pop("thresholds") is None
+    assert plan == {**old, "schema": 2}
 
 
 def test_image_ids_of_broken_plan() -> None:

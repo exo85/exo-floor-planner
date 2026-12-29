@@ -39,6 +39,7 @@ const device = (entity_id: string): Device => ({
   label: null,
   tap_action: null,
   hold_action: null,
+  thresholds: null,
 });
 
 describe("problems are never shown as off", () => {

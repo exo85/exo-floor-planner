@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 1
+SCHEMA_VERSION: Final = 2
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -20,6 +20,7 @@ MAX_ITEMS: Final = 5000
 MAX_POINTS: Final = 1000
 MAX_COORDINATE: Final = 10000
 MAX_TEXT: Final = 200
+MAX_THRESHOLDS: Final = 10
 
 FLOOR_MATERIALS: Final = (
     "wood",
@@ -281,6 +282,13 @@ _furniture = _object(
     }
 )
 
+_threshold = _object(
+    {
+        "from": _required(_number(-1e9, 1e9)),
+        "color": _required(_color),
+    }
+)
+
 _device = _object(
     {
         "id": _required(_id),
@@ -292,6 +300,7 @@ _device = _object(
         "label": _optional(_or_none(_text), None),
         "tap_action": _optional(_or_none(_action), None),
         "hold_action": _optional(_or_none(_action), None),
+        "thresholds": _optional(_or_none(_list(_threshold, MAX_THRESHOLDS)), None),
     }
 )
 
@@ -322,7 +331,12 @@ _plan = _object(
 
 # Steps from one version of the format to the next: MIGRATIONS[1] makes version 2.
 # Keep in step with MIGRATIONS in frontend/src/core/schema.ts.
-MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {}
+MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
+    # 2 has `thresholds` for devices. Nothing to change: a missing field means that a
+    # sensor has the usual ones. It is a new version so that an old page can not save
+    # the plan and lose them.
+    1: lambda plan: plan,
+}
 
 
 def migrate(

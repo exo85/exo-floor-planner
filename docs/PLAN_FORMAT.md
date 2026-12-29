@@ -9,14 +9,14 @@ Unknown fields are left out. A complete example: [`tests/fixtures/plans/valid/de
 The smallest plan is:
 
 ```json
-{ "schema": 1, "floors": [{ "id": "ground" }] }
+{ "schema": 2, "floors": [{ "id": "ground" }] }
 ```
 
 ## Plan
 
 | Field    | Meaning                                                  | If missing   |
 | -------- | -------------------------------------------------------- | ------------ |
-| `schema` | Version of this format. Now `1`.                         | **required** |
+| `schema` | Version of this format. Now `2`.                         | **required** |
 | `name`   | Name of the home                                         | `"Home"`     |
 | `north`  | Direction of north, clockwise from the top of the plan   | `0`          |
 | `floors` | List of floors, from the bottom to the top, at least one | **required** |
@@ -89,13 +89,21 @@ Types: `sofa`, `corner_sofa`, `armchair`, `coffee_table`, `tv`, `bookshelf`, `si
 
 ## Devices
 
-| Field                       | Meaning                                                                          | If missing   |
-| --------------------------- | -------------------------------------------------------------------------------- | ------------ |
-| `id`, `entity_id`, `x`, `y` |                                                                                  | **required** |
-| `z`                         | Height above the floor                                                           | `1`          |
-| `display`                   | `auto`, `icon`, `label` (show the value) or `hidden` (only the light, no marker) | `"auto"`     |
-| `label`                     | Own text instead of the name                                                     | `null`       |
-| `tap_action`, `hold_action` | `null` for the default, or for example `{ "action": "more-info" }`               | `null`       |
+| Field                       | Meaning                                                                                                                                                                                            | If missing   |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `id`, `entity_id`, `x`, `y` |                                                                                                                                                                                                    | **required** |
+| `z`                         | Height above the floor                                                                                                                                                                             | `1`          |
+| `display`                   | `auto`, `icon`, `label` (show the value) or `hidden` (only the light, no marker)                                                                                                                   | `"auto"`     |
+| `label`                     | Own text instead of the name                                                                                                                                                                       | `null`       |
+| `tap_action`, `hold_action` | `null` for the default, or for example `{ "action": "more-info" }`                                                                                                                                 | `null`       |
+| `thresholds`                | Colours for the value of a sensor: `[{ "from": 0, "color": "#1e88e5" }, { "from": 20, "color": "#43a047" }]`, from the lowest to the highest, at most 10. `null` for the usual ones, `[]` for none | `null`       |
 
 Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and `perform-action` (with
 `perform_action`, `target` and `data`).
+
+## Versions
+
+| Version | What is new                                                                          |
+| ------- | ------------------------------------------------------------------------------------ |
+| `1`     | The first one                                                                        |
+| `2`     | `thresholds` for devices. Plans of version 1 are read as before and become version 2 |

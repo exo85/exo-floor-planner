@@ -45,6 +45,7 @@ export const LIMITS = {
   points: 1000,
   coordinate: 10000,
   text: 200,
+  thresholds: 10,
 } as const;
 
 const isObject = (v: unknown): v is Json =>
@@ -208,6 +209,8 @@ const furniture = object({
   entity: optional(orNull(entityId), null),
 });
 
+const threshold = object({ from: required(number(-1e9, 1e9)), color: required(color) });
+
 const device = object({
   id: required(id),
   entity_id: required(entityId),
@@ -218,6 +221,7 @@ const device = object({
   label: optional(orNull(text), null),
   tap_action: optional(orNull(action), null),
   hold_action: optional(orNull(action), null),
+  thresholds: optional(orNull(list(threshold, LIMITS.thresholds)), null),
 });
 
 const floor = object({
@@ -245,7 +249,11 @@ const plan = object({
  * Steps from one version of the format to the next: `MIGRATIONS[1]` turns version 1 into 2.
  * Keep in step with `MIGRATIONS` in custom_components/planhaus/schema.py.
  */
-export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {};
+export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
+  // 2 has `thresholds` for devices. Nothing to change: a missing field means "the usual ones".
+  // It is a new version so that an old page can not save the plan and lose them.
+  1: (plan) => plan,
+};
 
 export function migrate(
   data: Json,

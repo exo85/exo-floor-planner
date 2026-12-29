@@ -4,6 +4,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { luminance } from "../core/colors.ts";
 import { deviceState, type States } from "../core/device-state.ts";
+import { valueColor } from "../core/thresholds.ts";
 import type { Device } from "../core/types.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { deviceName, problemName, stateText, valueText } from "../data/names.ts";
@@ -20,6 +21,7 @@ export function renderDeviceMarker(
   const name = deviceName(hass, device);
   const words = view.problem ? problemName(view.problem) : state ? stateText(hass, state) : "";
   const showValue = view.asLabel && !view.problem && state;
+  const level = showValue ? valueColor(device, state) : null;
   const color = view.light ? `rgb(${view.light.color.join(",")})` : null;
 
   return html`<button
@@ -45,6 +47,7 @@ export function renderDeviceMarker(
         : { "--on": `var(--state-${view.domain}-active-color, var(--ph-on))` },
     )}
   >
+    ${level ? html`<i class="level" style=${styleMap({ background: level })}></i>` : nothing}
     ${showValue ? html`<span>${valueText(hass, state)}</span>` : renderIcon(hass, device, states)}
     ${view.problem ? html`<i class="badge">${iconPath(ICONS.alert)}</i>` : nothing}
   </button>`;

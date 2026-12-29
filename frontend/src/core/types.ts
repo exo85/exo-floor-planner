@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export type Point = readonly [x: number, y: number];
 
@@ -101,6 +101,12 @@ export interface Furniture {
   readonly entity: string | null;
 }
 
+/** From this value on, a sensor has this colour. */
+export interface Threshold {
+  readonly from: number;
+  readonly color: string;
+}
+
 export interface Device {
   readonly id: string;
   readonly entity_id: string;
@@ -111,6 +117,8 @@ export interface Device {
   readonly label: string | null;
   readonly tap_action: DeviceAction | null;
   readonly hold_action: DeviceAction | null;
+  /** From the lowest to the highest. `null`: usual ones for this kind of sensor. */
+  readonly thresholds: readonly Threshold[] | null;
 }
 
 export interface Floor {
