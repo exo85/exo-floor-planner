@@ -8,7 +8,7 @@
 import type { Point } from "../core/types.ts";
 import { clampView, panBy, toPlan, zoomAt, type Size, type View } from "../core/view.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
-import { Taps, isFar, type TapHost } from "../view/taps.ts";
+import { Taps, isFar, swallowClick, type TapHost } from "../view/taps.ts";
 
 export interface PanZoomHost extends TapHost {
   readonly view: View;
@@ -53,6 +53,7 @@ export class PanZoom {
     element.addEventListener("pointercancel", this.cancel);
     element.addEventListener("wheel", this.wheel, { passive: false });
     element.addEventListener("contextmenu", this.contextMenu);
+    element.addEventListener("touchend", swallowClick, { passive: false });
     window.addEventListener("wheel", this.pageWheel, { passive: true, capture: true });
   }
 
@@ -66,6 +67,7 @@ export class PanZoom {
     element.removeEventListener("pointercancel", this.cancel);
     element.removeEventListener("wheel", this.wheel);
     element.removeEventListener("contextmenu", this.contextMenu);
+    element.removeEventListener("touchend", swallowClick);
     window.removeEventListener("wheel", this.pageWheel, { capture: true });
   }
 

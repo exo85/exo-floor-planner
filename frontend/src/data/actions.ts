@@ -44,6 +44,7 @@ function askFirst(names: string): Promise<boolean> {
     title: t("confirm.title"),
     text: t("confirm.text", { name: names }),
     confirm: t("confirm.yes"),
+    careful: true,
   });
 }
 

@@ -1,5 +1,29 @@
-import { devices, expect, test } from "@playwright/test";
+import { devices, expect, test, type Page } from "@playwright/test";
 import { calls, device, middleOf, onPlan, open, setState } from "./helpers.ts";
+
+/** Somebody chose "toggle" for a tap on the lock. */
+async function lockToggles(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const { backend } = window.demo.home;
+    const [summary] = (await backend.handle({ type: "exo_floor_planner/plan/list" })) as {
+      id: string;
+    }[];
+    const text = JSON.stringify(
+      await backend.handle({ type: "exo_floor_planner/plan/export", plan_id: summary!.id }),
+    );
+    const plan = JSON.parse(text) as {
+      floors: { devices: { entity_id: string; tap_action: unknown }[] }[];
+    };
+    const lock = plan.floors[0]!.devices.find((d) => d.entity_id === "lock.front_door_lock")!;
+    lock.tap_action = { action: "toggle" };
+    await backend.handle({
+      type: "exo_floor_planner/plan/save",
+      plan_id: summary!.id,
+      base_revision: 1,
+      plan,
+    });
+  });
+}
 
 test("shows the plan and draws it without errors", async ({ page }) => {
   const errors = await open(page);
@@ -60,27 +84,7 @@ test("a lock opens its dialog, and asks first when a tap is set to toggle", asyn
   await page.locator("dialog.more-info").getByRole("button", { name: "Close" }).click();
   expect(await calls(page)).toEqual([]);
 
-  // Somebody chose "toggle" for the lock.
-  await page.evaluate(async () => {
-    const { backend } = window.demo.home;
-    const [summary] = (await backend.handle({ type: "exo_floor_planner/plan/list" })) as {
-      id: string;
-    }[];
-    const text = JSON.stringify(
-      await backend.handle({ type: "exo_floor_planner/plan/export", plan_id: summary!.id }),
-    );
-    const plan = JSON.parse(text) as {
-      floors: { devices: { entity_id: string; tap_action: unknown }[] }[];
-    };
-    const lock = plan.floors[0]!.devices.find((d) => d.entity_id === "lock.front_door_lock")!;
-    lock.tap_action = { action: "toggle" };
-    await backend.handle({
-      type: "exo_floor_planner/plan/save",
-      plan_id: summary!.id,
-      base_revision: 1,
-      plan,
-    });
-  });
+  await lockToggles(page);
   await page.waitForTimeout(400);
   await device(page, "Front door lock, Locked").click();
   await expect(page.getByRole("dialog", { name: "Are you sure?" })).toContainText(
@@ -91,7 +95,13 @@ test("a lock opens its dialog, and asks first when a tap is set to toggle", asyn
 
   await page.waitForTimeout(400);
   await device(page, "Front door lock, Locked").click();
-  await page.getByRole("button", { name: "Yes, continue" }).click();
+  const yes = page.getByRole("button", { name: "Yes, continue" });
+  // Somebody who taps twice in a hurry does not open the door.
+  await yes.click();
+  await expect(yes).toBeVisible();
+  expect(await calls(page)).toEqual([]);
+  await page.waitForTimeout(550);
+  await yes.click();
   await expect(device(page, "Front door lock, Unlocked")).toBeVisible();
 });
 
@@ -233,6 +243,41 @@ test.describe("on a phone", () => {
     await touch("touchEnd", 0);
     await expect(stage).toHaveCSS("touch-action", "none");
   });
+
+  for (const mode of ["2D", "3D"]) {
+    test(`a tap on a lock does not also answer its question, in ${mode}`, async ({ page }) => {
+      await open(page);
+      await lockToggles(page);
+      if (mode === "3D") {
+        await page.getByRole("button", { name: "Show in 3D" }).tap();
+        await expect(page.locator("exo-floor-planner-view-3d canvas")).toBeVisible();
+        await page.waitForTimeout(1200);
+      }
+      const lock = device(page, "Front door lock, Locked");
+      const yes = page.getByRole("button", { name: "Yes, continue" });
+      await lock.focus();
+      await page.keyboard.press("Enter");
+      const target = await middleOf(yes);
+      await page.keyboard.press("Escape");
+      await expect(yes).toHaveCount(0);
+
+      // The browser sends a click after a tap. By then, "Yes" is right under the finger.
+      const { y } = await middleOf(lock);
+      await page.locator("#stage").evaluate((stage, by) => {
+        stage.style.transform = `translateY(${by}px)`;
+      }, target.y - y);
+      const at = await middleOf(lock);
+      expect(Math.abs(at.y - target.y)).toBeLessThan(2);
+      await page.locator("#stage").evaluate((stage, by) => {
+        stage.style.transform += ` translateX(${by}px)`;
+      }, target.x - at.x);
+      const { x } = await middleOf(lock);
+      await page.touchscreen.tap(x, target.y);
+      await page.waitForTimeout(400);
+      await expect(yes).toBeVisible();
+      expect(await calls(page)).toEqual([]);
+    });
+  }
 
   test("a tap toggles once", async ({ page }) => {
     await open(page);

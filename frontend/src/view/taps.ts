@@ -15,6 +15,20 @@ export const DOUBLE_TAP_MS = 320;
 export const isFar = (from: Point, to: Point, event: PointerEvent): boolean =>
   Math.hypot(to[0] - from[0], to[1] - from[1]) >= (event.pointerType === "mouse" ? 4 : 9);
 
+/** Buttons on top of the plan that work with normal clicks. */
+const OWN_CLICKS = ".controls, .delete";
+
+/**
+ * After a tap, browsers also send a click, to whatever is under the finger by then. The tap
+ * may just have opened a question right there, and the click would answer it with "Yes".
+ */
+export function swallowClick(event: TouchEvent): void {
+  if (!event.cancelable || (event.target as Element).closest(OWN_CLICKS)) return;
+  event.preventDefault();
+  // Without the click, a field that somebody was typing in would keep the keyboard.
+  (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+}
+
 export class Taps {
   private readonly host: TapHost;
   private timer: ReturnType<typeof setTimeout> | undefined;

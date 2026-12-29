@@ -126,6 +126,7 @@ test("locks and garage doors ask first, in the panel as well", async ({ page }) 
   await page.keyboard.press("Escape");
   expect(await calls(page)).toEqual([]);
   await row(page, "lock.front_door_lock").getByRole("button", { name: "Unlock" }).click();
+  await page.waitForTimeout(550); // A second tap right away does not count.
   await page.getByRole("button", { name: "Yes, continue" }).click();
   await expect.poll(() => calls(page)).toMatchObject([{ domain: "lock", service: "unlock" }]);
 

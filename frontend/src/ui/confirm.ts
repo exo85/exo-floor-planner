@@ -6,7 +6,12 @@ export interface ConfirmOptions {
   readonly text: string;
   readonly confirm: string;
   readonly danger?: boolean;
+  /** A second tap that comes right away must not answer: for locks, gates and alarms. */
+  readonly careful?: boolean;
 }
+
+/** People tap twice when they are in a hurry. */
+const CAREFUL_MS = 500;
 
 const STYLE = `
   dialog {
@@ -45,6 +50,7 @@ export function confirm(options: ConfirmOptions): Promise<boolean> {
     title: options.title,
     text: options.text,
     choices: [{ value: "yes", label: options.confirm, style: options.danger ? "danger" : "main" }],
+    careful: options.careful ?? false,
   }).then((answer) => answer === "yes");
 }
 
@@ -59,6 +65,7 @@ export function choose<T extends string>(options: {
   readonly title: string;
   readonly text: string;
   readonly choices: readonly Choice<T>[];
+  readonly careful?: boolean;
 }): Promise<T | null> {
   // An own element with a shadow root, so the page's styles and ours do not mix.
   const host = document.createElement("div");
@@ -78,12 +85,17 @@ export function choose<T extends string>(options: {
 
   return new Promise((resolve) => {
     let answer: T | null = null;
+    const opened = performance.now();
+    // The keyboard has no `detail`. Nobody presses Enter by accident on another button.
+    const tooEarly = (event: MouseEvent): boolean =>
+      options.careful === true && event.detail > 0 && performance.now() - opened < CAREFUL_MS;
     const add = (label: string, value: T | null, look: string): void => {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = label;
       button.className = look;
-      button.addEventListener("click", () => {
+      button.addEventListener("click", (event) => {
+        if (value !== null && tooEarly(event)) return;
         answer = value;
         dialog.close();
       });
@@ -96,7 +108,7 @@ export function choose<T extends string>(options: {
       resolve(answer);
     });
     dialog.addEventListener("click", (event) => {
-      if (event.target === dialog) dialog.close();
+      if (event.target === dialog && !tooEarly(event)) dialog.close();
     });
     document.body.append(host);
     dialog.showModal();

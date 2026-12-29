@@ -14,7 +14,7 @@ import {
 } from "../core/camera.ts";
 import type { Point } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
-import { Taps, isFar, type TapHost } from "../view/taps.ts";
+import { Taps, isFar, swallowClick, type TapHost } from "../view/taps.ts";
 
 export interface OrbitHost extends TapHost {
   readonly camera: Camera;
@@ -51,6 +51,7 @@ export class Orbit {
     element.addEventListener("pointercancel", this.cancel);
     element.addEventListener("wheel", this.wheel, { passive: false });
     element.addEventListener("contextmenu", this.contextMenu);
+    element.addEventListener("touchend", swallowClick, { passive: false });
     window.addEventListener("wheel", this.pageWheel, { passive: true, capture: true });
   }
 
@@ -64,6 +65,7 @@ export class Orbit {
     element.removeEventListener("pointercancel", this.cancel);
     element.removeEventListener("wheel", this.wheel);
     element.removeEventListener("contextmenu", this.contextMenu);
+    element.removeEventListener("touchend", swallowClick);
     window.removeEventListener("wheel", this.pageWheel, { capture: true });
   }
 
