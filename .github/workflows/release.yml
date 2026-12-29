@@ -1,7 +1,7 @@
 name: Release
 
-# Push a tag like v0.1.0 to publish that version. The Marketplace offers published releases,
-# not tags.
+# Push a tag like v0.1.0 to publish that version, or publish a release with that tag on the
+# page of GitHub. The Marketplace offers published releases, not tags.
 on:
   push:
     tags: ["v*"]
@@ -35,7 +35,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         # A version like 1.2.0-beta.1 becomes a pre-release.
+        # Somebody who used the page of GitHub has made the release already. Then only the
+        # file is missing.
         run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" exo_floor_planner.zip --clobber
+            exit
+          fi
           case "$GITHUB_REF_NAME" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
           gh release create "$GITHUB_REF_NAME" exo_floor_planner.zip --verify-tag "$kind" \
             --title "Exo Floor Planner ${GITHUB_REF_NAME#v}" --notes-file release-notes.md

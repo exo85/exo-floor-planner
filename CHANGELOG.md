@@ -21,7 +21,7 @@
 
 ## 0.2.0
 
-The first release on GitHub. If you tried the test version 0.1.0: your plans stay as they are.
+If you tried the test version 0.1.0: your plans stay as they are.
 
 **Fixed, important for phones:** a tap could also press a button that had just opened under the finger.
 A lock whose tap was set to "toggle" could open without waiting for the answer to "Are you sure?". Locks that only

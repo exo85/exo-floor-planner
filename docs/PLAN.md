@@ -204,9 +204,14 @@ wall, door and window with that flat: 1 cm for DXF, 2 cm for PDF.
 1. Put the same new version into `manifest.json`, `package.json` and `package-lock.json`, and write what is new
    under that version in `CHANGELOG.md`. People read these notes before they update.
 2. Commit, push, and wait until CI is green.
-3. `git tag v1.2.3 && git push origin v1.2.3`. The workflow "Release" runs all checks again, compares the
-   versions, builds, and publishes a release with `exo_floor_planner.zip`. A version like `1.3.0-beta.1` becomes a
-   pre-release.
+3. Publish it in one of two ways:
+   - On GitHub: **Releases > Draft a new release**, type the new tag `v1.2.3`, write what is new, and press
+     **Publish release**.
+   - In a terminal: `git tag v1.2.3 && git push origin v1.2.3`. The notes come from `CHANGELOG.md`, and a version
+     like `1.3.0-beta.1` becomes a pre-release.
+
+Both start the workflow "Release". It runs all checks again, compares the versions, builds, and adds the file
+`exo_floor_planner.zip`. That takes about ten minutes. Without this file, nobody can install the release.
 
 Everybody can install Exo Floor Planner with "Add from link" as soon as the repository is public and has a release.
 Being listed in the Marketplace for everyone is a separate step, which only the owner can take: a pull request
