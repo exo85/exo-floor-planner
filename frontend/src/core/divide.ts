@@ -324,9 +324,9 @@ export function divideRoom(
   const cut = room && cutRoom(floor, room, from, to);
   if (!room || !cut) return null;
   const { line, parts } = cut;
-  const [mine, other] = pointInPolygon(labelPoint(room.points), parts[0])
-    ? parts
-    : [parts[1], parts[0]];
+  const { name_at, points } = room;
+  const name = name_at && pointInPolygon(name_at, points) ? name_at : labelPoint(points);
+  const [mine, other] = pointInPolygon(name, parts[0]) ? parts : [parts[1], parts[0]];
   const id = idMaker("r", floor.rooms)();
   return {
     id,

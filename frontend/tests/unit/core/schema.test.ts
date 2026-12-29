@@ -12,6 +12,14 @@ const files = (kind: string): [string, unknown][] =>
     JSON.parse(readFileSync(`${dir}${kind}/${name}`, "utf8")),
   ]);
 
+/** Before version 6, nobody could move the name of a room. */
+const withoutNamePlaces = (old: Plan): Plan["floors"] =>
+  old.floors.map((f) => ({
+    ...f,
+    rooms: f.rooms.map((r) => ({ ...r, name_at: null })),
+    grounds: f.grounds.map((g) => ({ ...g, name_at: null })),
+  }));
+
 describe("parsePlan", () => {
   test.each(files("valid"))("accepts %s", (_name, plan) => {
     expect(parsePlan(plan)).toMatchObject({ ok: true });
@@ -50,7 +58,7 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-3.json")![1] as Plan;
     const result = parsePlan(old);
     if (!result.ok) throw new Error("should be accepted");
-    const floors = old.floors.map((f) => ({
+    const floors = withoutNamePlaces(old).map((f) => ({
       ...f,
       devices: f.devices.map((d) => ({ ...d, camera: null })),
     }));
@@ -61,7 +69,20 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-4.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, alarm_entity: null },
+      plan: {
+        ...old,
+        schema: SCHEMA_VERSION,
+        floors: withoutNamePlaces(old),
+        alarm_entity: null,
+      },
+    });
+  });
+
+  test("a plan of version 5 stays as it is: names are where they fit best", () => {
+    const old = files("valid").find(([name]) => name === "version-5.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, floors: withoutNamePlaces(old) },
     });
   });
 

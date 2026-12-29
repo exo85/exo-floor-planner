@@ -1,7 +1,7 @@
 /** Puts imported floors into a plan, and lines them up with what is there. */
 import type { Floor, Plan, Point, Wall } from "../types.ts";
 import { boundsOf, type Bounds } from "../geometry/polygon.ts";
-import { add, dot, roundPoint, sub, unit } from "../geometry/vec.ts";
+import { add, dot, mapPoint, roundPoint, sub, unit } from "../geometry/vec.ts";
 import { addFloor, updateFloor } from "../ops.ts";
 
 export const isEmptyFloor = (f: Floor): boolean =>
@@ -58,9 +58,17 @@ export function moveFloor(floor: Floor, by: Point): Floor {
   const [x, y] = move([floor.background.x, floor.background.y]);
   return {
     ...floor,
-    rooms: floor.rooms.map((r) => ({ ...r, points: r.points.map(move) })),
+    rooms: floor.rooms.map((r) => ({
+      ...r,
+      points: r.points.map(move),
+      name_at: mapPoint(r.name_at, move),
+    })),
     walls: floor.walls.map((w) => ({ ...w, a: move(w.a), b: move(w.b) })),
-    grounds: floor.grounds.map((g) => ({ ...g, points: g.points.map(move) })),
+    grounds: floor.grounds.map((g) => ({
+      ...g,
+      points: g.points.map(move),
+      name_at: mapPoint(g.name_at, move),
+    })),
     furniture: floor.furniture.map((f) => {
       const [fx, fy] = move([f.x, f.y]);
       return { ...f, x: fx, y: fy };

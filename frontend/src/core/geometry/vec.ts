@@ -40,6 +40,8 @@ export function rotate(p: Point, degrees: number, center: Point = [0, 0]): Point
 export const roundMm = (v: number): number => Math.round(v * 1000) / 1000 + 0;
 export const roundPoint = (p: Point): Point => [roundMm(p[0]), roundMm(p[1])];
 
+export const mapPoint = (p: Point | null, move: (p: Point) => Point): Point | null => p && move(p);
+
 /** Two points with the same key are the same corner. */
 export const pointKey = (p: Point): string =>
   `${Math.round(p[0] * 1000)},${Math.round(p[1] * 1000)}`;

@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 5
+SCHEMA_VERSION: Final = 6
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -278,6 +278,7 @@ _room = _object(
     {
         "id": _required(_id),
         "name": _optional(_text, ""),
+        "name_at": _optional(_or_none(_point), None),
         "area_id": _optional(_or_none(_text), None),
         "points": _required(_list(_point, MAX_POINTS, 3)),
         "floor_material": _optional(_one_of(FLOOR_MATERIALS), "wood"),
@@ -320,6 +321,7 @@ _ground = _object(
     {
         "id": _required(_id),
         "name": _optional(_text, ""),
+        "name_at": _optional(_or_none(_point), None),
         "area_id": _optional(_or_none(_text), None),
         "points": _required(_list(_point, MAX_POINTS, 3)),
         "material": _optional(_one_of(FLOOR_MATERIALS), "grass"),
@@ -423,6 +425,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     3: lambda plan: plan,
     # 5 has an alarm.
     4: lambda plan: plan,
+    # 6 knows where people have put the names of rooms.
+    5: lambda plan: plan,
 }
 
 

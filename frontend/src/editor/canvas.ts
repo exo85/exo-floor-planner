@@ -6,6 +6,7 @@ import { floorGeometry } from "../core/floor-geometry.ts";
 import { boundsOf, type Bounds } from "../core/geometry/polygon.ts";
 import { rotate } from "../core/geometry/vec.ts";
 import { outlineOf } from "../core/hit-test.ts";
+import type { ItemRef } from "../core/ops.ts";
 import type { Device, Point } from "../core/types.ts";
 import { svgTransform, toPlan, toScreen } from "../core/view.ts";
 import { pathOf } from "../view2d/layers.ts";
@@ -61,6 +62,14 @@ export class ExoEditorCanvas extends ExoView2d {
 
   protected override isSelected(device: Device): boolean {
     return this.editor.isSelected({ kind: "device", id: device.id });
+  }
+
+  protected override isNameMovable(id: string): boolean {
+    return this.editor.isSelected(this.placeRef(id));
+  }
+
+  private placeRef(id: string): ItemRef {
+    return { kind: this.editor.floor.rooms.some((r) => r.id === id) ? "room" : "ground", id };
   }
 
   protected override firstUpdated(): void {
@@ -130,8 +139,15 @@ export class ExoEditorCanvas extends ExoView2d {
     };
   }
 
+  /** Names have a size in pixels, so only the canvas knows what they cover. */
+  private pointerWithName(point: Point, event: PointerEvent): Pointer {
+    const pointer = this.pointer(point, event);
+    const name = this.nameAt(point, pointer.touch ? 12 : 3);
+    return name ? { ...pointer, name: { ref: this.placeRef(name.id), at: name.at } } : pointer;
+  }
+
   onDown(point: Point, event: PointerEvent): boolean {
-    return this.tool.down?.(this.pointer(point, event)) ?? false;
+    return this.tool.down?.(this.pointerWithName(point, event)) ?? false;
   }
 
   onDrag(point: Point, event: PointerEvent): void {
@@ -147,7 +163,7 @@ export class ExoEditorCanvas extends ExoView2d {
   }
 
   override onTap(point: Point, event?: PointerEvent): void {
-    if (event) this.tool.tap?.(this.pointer(point, event));
+    if (event) this.tool.tap?.(this.pointerWithName(point, event));
   }
 
   override onDoubleTap(point: Point, event?: PointerEvent): void {
@@ -322,6 +338,11 @@ export class ExoEditorCanvas extends ExoView2d {
       }
       .room-name {
         pointer-events: none;
+      }
+      .room-name.movable {
+        opacity: 1;
+        outline: 1.5px dashed var(--ph-accent);
+        outline-offset: 2px;
       }
 
       .delete {

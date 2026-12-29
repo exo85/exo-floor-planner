@@ -77,11 +77,18 @@ def test_migrate() -> None:
     }
 
 
+def _drop_name_places(plan: dict[str, Any]) -> None:
+    """Before version 6, nobody could move the name of a room."""
+    for floor in plan["floors"]:
+        for place in [*floor["rooms"], *floor["grounds"]]:
+            assert place.pop("name_at") is None
+
+
 def test_old_plan_becomes_the_current_version() -> None:
     """Nothing of an old plan is lost, and what is new looks as before."""
     old = json.loads((PLANS / "valid" / "version-1.json").read_text())
     plan = parse_plan(old)
-    assert plan["schema"] == SCHEMA_VERSION == 5
+    assert plan["schema"] == SCHEMA_VERSION == 6
     assert plan.pop("alarm_entity") is None
     floor = plan["floors"][0]
     assert floor["devices"][0].pop("thresholds") is None
@@ -95,6 +102,7 @@ def test_old_plan_becomes_the_current_version() -> None:
     assert floor.pop("outside_material") == "paint"
     assert floor.pop("grounds") == []
     for room in floor["rooms"]:
+        assert room.pop("name_at") is None
         assert room.pop("floor_color") is None
         assert room.pop("wall_material") == "paint"
     for wall in floor["walls"]:
@@ -114,6 +122,7 @@ def test_version_3_stays_as_it_is() -> None:
         for device in floor["devices"]:
             assert device.pop("camera") is None
     assert plan.pop("alarm_entity") is None
+    _drop_name_places(plan)
     assert plan == {**old, "schema": SCHEMA_VERSION}
 
 
@@ -122,6 +131,15 @@ def test_version_4_stays_as_it_is() -> None:
     old = json.loads((PLANS / "valid" / "version-4.json").read_text())
     plan = parse_plan(old)
     assert plan.pop("alarm_entity") is None
+    _drop_name_places(plan)
+    assert plan == {**old, "schema": SCHEMA_VERSION}
+
+
+def test_version_5_stays_as_it_is() -> None:
+    """Names of rooms stay where they fit best until somebody moves them."""
+    old = json.loads((PLANS / "valid" / "version-5.json").read_text())
+    plan = parse_plan(old)
+    _drop_name_places(plan)
     assert plan == {**old, "schema": SCHEMA_VERSION}
 
 

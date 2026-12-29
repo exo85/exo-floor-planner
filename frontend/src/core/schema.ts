@@ -170,6 +170,7 @@ const background = object({
 const room = object({
   id: required(id),
   name: optional(text, ""),
+  name_at: optional(orNull(point), null),
   area_id: optional(orNull(text), null),
   points: required(list(point, LIMITS.points, 3)),
   floor_material: optional(oneOf(FLOOR_MATERIALS), "wood"),
@@ -206,6 +207,7 @@ const opening = object({
 const ground = object({
   id: required(id),
   name: optional(text, ""),
+  name_at: optional(orNull(point), null),
   area_id: optional(orNull(text), null),
   points: required(list(point, LIMITS.points, 3)),
   material: optional(oneOf(FLOOR_MATERIALS), "grass"),
@@ -294,6 +296,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   3: (plan) => plan,
   // 5 has an alarm.
   4: (plan) => plan,
+  // 6 knows where people have put the names of rooms.
+  5: (plan) => plan,
 };
 
 export function migrate(

@@ -334,7 +334,8 @@ export abstract class ExoPlanView extends LitElement {
     ].filter((g) => g.room.name);
     const labels = spaces.flatMap((g): LabelRequest[] => {
       const corners = g.inner.map((p) => this.screenOf(p, 0));
-      const at = this.screenOf(g.label, 0);
+      const { name_at } = g.room;
+      const at = this.screenOf(name_at ?? g.label, 0);
       if (!at || corners.includes(null)) return [];
       const xs = corners.map((p) => p![0]);
       const ys = corners.map((p) => p![1]);
@@ -345,14 +346,48 @@ export abstract class ExoPlanView extends LitElement {
         {
           id: g.room.id,
           at,
+          fixed: name_at !== null,
           w: Math.max(g.room.name.length * LABEL_SIZE, note.length * NOTE_SIZE) * 0.56 + 8,
           h: LABEL_SIZE + 6 + (note ? NOTE_SIZE + 2 : 0),
           room: { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y },
         },
       ];
     });
-    const places = placeLabels(labels, devices);
-    return new Map([...places].map(([id, p]) => [id, p && this.floorPoint(p)] as const));
+    const places = placeLabels(labels, devices, this.editing);
+    return new Map(
+      spaces.map(({ room, label }) => {
+        const p = places.get(room.id);
+        if (p) return [room.id, room.name_at ?? this.floorPoint(p)];
+        // Without space for it, one could not drag it.
+        return [room.id, this.isNameMovable(room.id) ? (room.name_at ?? label) : null];
+      }),
+    );
+  }
+
+  /** The name of a room at a screen point, and where its middle is on the plan. */
+  protected nameAt([x, y]: Point, reach: number): { id: string; at: Point } | null {
+    const box = this.getBoundingClientRect();
+    for (const element of this.renderRoot.querySelectorAll<HTMLElement>("[data-room]")) {
+      const id = element.dataset["room"]!;
+      const at = this.labels?.places.get(id);
+      if (!at || element.hidden) continue;
+      const r = element.getBoundingClientRect();
+      const [left, top] = [r.left - box.left, r.top - box.top];
+      if (
+        x >= left - reach &&
+        x <= left + r.width + reach &&
+        y >= top - reach &&
+        y <= top + r.height + reach
+      ) {
+        return { id, at };
+      }
+    }
+    return null;
+  }
+
+  /** In the editor, one can drag the name of what is selected. */
+  protected isNameMovable(_id: string): boolean {
+    return false;
   }
 
   // -------------------------------------------------------------------------------------
@@ -520,6 +555,7 @@ export abstract class ExoPlanView extends LitElement {
                 class=${classMap({
                   "room-name": true,
                   selected: r.id === this.selectedRoom,
+                  movable: this.isNameMovable(r.id),
                   above: this.overlay !== null,
                 })}
                 data-room=${r.id}

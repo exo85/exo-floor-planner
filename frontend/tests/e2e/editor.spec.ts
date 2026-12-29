@@ -1,6 +1,7 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import { area } from "../../src/core/geometry/polygon.ts";
-import { Editor, middleOf, open, sample, savedPlan } from "./helpers.ts";
+import type { Floor, Plan, Room } from "../../src/core/types.ts";
+import { Editor, middleOf, onPlan, open, sample, savedPlan } from "./helpers.ts";
 
 /** Three rooms that share walls: two next to each other, and one below both. */
 async function drawThreeRooms(editor: Editor): Promise<void> {
@@ -645,6 +646,48 @@ test("the list of devices is filtered by area, by kind and by what is missing", 
   expect(errors).toEqual([]);
 });
 
+test("the name of a room is dragged to where one wants it, and can go back", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  const garage = (plan: Plan): Room => plan.floors[0]!.rooms.find((r) => r.name === "Garage")!;
+  const before = garage(await savedPlan(page));
+  expect(before.name_at).toBeNull();
+  const name = editor.canvas.locator("[data-room]", { hasText: "Garage" });
+  const from = await middleOf(name);
+  const zoom = await editor.canvas.evaluate(
+    (element) => (element as unknown as { view: { zoom: number } }).view.zoom,
+  );
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 10, from.y + 5, { steps: 3 });
+  await page.mouse.move(from.x + 0.5 * zoom, from.y - zoom, { steps: 3 });
+  await page.mouse.up();
+  // Its settings are open now. The room itself stays where it is.
+  await expect(page.getByLabel("Name").first()).toHaveValue("Garage");
+  const to = await middleOf(name);
+  expect(Math.hypot(to.x - from.x - 0.5 * zoom, to.y - from.y + zoom)).toBeLessThan(2);
+  const moved = garage(await editor.save());
+  expect(moved.points).toEqual(before.points);
+
+  // The same place in the live view, at another size.
+  await editor.button("Close the editor").click();
+  const [x, y] = await onPlan(page, ...(moved.name_at as [number, number]));
+  const live = await middleOf(
+    page.locator("exo-floor-planner-view-2d [data-room]", { hasText: "Garage" }),
+  );
+  expect(Math.hypot(live.x - x, live.y - y)).toBeLessThan(2);
+
+  // A tap on the name selects its room, and there is the way back.
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect(editor.button("Saved")).toBeVisible();
+  const again = await middleOf(name);
+  await page.mouse.click(again.x, again.y);
+  await editor.button("Back to the automatic place").click();
+  await expect(editor.button("Back to the automatic place")).toHaveCount(0);
+  expect(garage(await editor.save()).name_at).toBeNull();
+  expect(errors).toEqual([]);
+});
+
 test("floors can be copied, renamed and deleted", async ({ page }) => {
   const editor = new Editor(page);
   await editor.start("plan=none");
@@ -955,6 +998,43 @@ test.describe("on a phone", () => {
     }
     await send("touchEnd", []);
   }
+
+  test("a finger moves a name only when its room is selected", async ({ page }) => {
+    const editor = new Editor(page);
+    await editor.start();
+    await expect.poll(async () => (await editor.canvas.boundingBox())!.height).toBeGreaterThan(600);
+    const look = (): Promise<{ center: number[]; name: number[] | null }> =>
+      editor.canvas.evaluate((element) => {
+        const { view, floor } = element as unknown as { view: { center: number[] }; floor: Floor };
+        const room = floor.rooms.find((r) => r.name === "Kitchen")!;
+        return { center: [...view.center], name: room.name_at && [...room.name_at] };
+      });
+    await editor.canvas.evaluate((element) => {
+      const canvas = element as unknown as { view: object; setView(view: object): void };
+      canvas.setView({ ...canvas.view, center: [8, 2.6], zoom: 62 });
+    });
+    const name = editor.canvas.locator("[data-room]", { hasText: "Kitchen" });
+    const drag = async (): Promise<void> => {
+      const { x, y } = await middleOf(name);
+      await fingers(
+        page,
+        [0, 1, 2, 3, 4].map((i) => [[x + i * 6, y + i * 8]]),
+      );
+    };
+    const before = await look();
+    await drag();
+    const after = await look();
+    expect(after.name).toBeNull();
+    expect(after.center).not.toEqual(before.center);
+
+    const { x, y } = await middleOf(name);
+    await page.touchscreen.tap(x, y);
+    await expect(page.getByLabel("Name").first()).toHaveValue("Kitchen");
+    const { center } = await look();
+    await drag();
+    expect((await look()).name).not.toBeNull();
+    expect((await look()).center).toEqual(center);
+  });
 
   test("the delete button stays next to the lamp when the panel makes the plan smaller", async ({
     page,

@@ -367,6 +367,7 @@ function toFloor(
     return {
       id: `r${i + 1}`,
       name,
+      name_at: null,
       area_id: name ? matchArea(name, areas) : null,
       points,
       floor_material: "wood" as const,

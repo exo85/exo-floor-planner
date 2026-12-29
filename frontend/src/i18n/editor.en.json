@@ -81,6 +81,8 @@
   "plan.new_name": "Home",
   "room.title": "Room",
   "room.name": "Name",
+  "room.name_help": "Drag the name on the plan to where you want it.",
+  "room.name_reset": "Back to the automatic place",
   "room.area": "Area in Home Assistant",
   "room.no_area": "Not linked",
   "room.floor": "Floor covering",

@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export type Point = readonly [x: number, y: number];
 
@@ -101,6 +101,8 @@ export interface Background {
 export interface Room {
   readonly id: string;
   readonly name: string;
+  /** The middle of the name on the plan. `null`: where it fits best. */
+  readonly name_at: Point | null;
   readonly area_id: string | null;
   readonly points: readonly Point[];
   readonly floor_material: FloorMaterial;
@@ -117,6 +119,7 @@ export interface Room {
 export interface Ground {
   readonly id: string;
   readonly name: string;
+  readonly name_at: Point | null;
   readonly area_id: string | null;
   readonly points: readonly Point[];
   readonly material: FloorMaterial;
@@ -125,7 +128,7 @@ export interface Ground {
 }
 
 /** Something with a name and devices in it: a room, or an area outside. */
-export type Place = Pick<Room, "id" | "name" | "area_id" | "points">;
+export type Place = Pick<Room, "id" | "name" | "name_at" | "area_id" | "points">;
 
 /**
  * `height: null` means: as high as the floor. `color` and `material` are for both sides of

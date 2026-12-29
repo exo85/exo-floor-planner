@@ -56,6 +56,7 @@ import {
   type Room,
   type Threshold,
   type Wall,
+  type Place,
 } from "../core/types.ts";
 import { areaName, motionSensorOf, placeableEntities } from "../data/entities.ts";
 import type { HomeAssistant } from "../data/hass.ts";
@@ -455,6 +456,7 @@ function renderRoom(host: InspectorHost, room: Room): TemplateResult {
       value: room.name,
       change: (name) => set(host, "room", room.id, { name }),
     })}
+    ${renderNamePlace(room, () => set(host, "room", room.id, { name_at: null }))}
     ${
       size
         ? html`<div class="row">
@@ -528,6 +530,17 @@ function renderRoom(host: InspectorHost, room: Room): TemplateResult {
   `;
 }
 
+/** Where people type a name, they also find out that they can move it. */
+const renderNamePlace = (place: Place, reset: () => void): TemplateResult | typeof nothing =>
+  place.name
+    ? html`<p class="help">${t("room.name_help")}</p>
+        ${
+          place.name_at
+            ? html`<div class="buttons">${button(t("room.name_reset"), reset)}</div>`
+            : nothing
+        }`
+    : nothing;
+
 function renderRoomDevices(host: InspectorHost, room: Room): TemplateResult {
   const { state, hass } = host;
   if (!room.area_id) {
@@ -597,6 +610,7 @@ function renderGround(host: InspectorHost, ground: Ground): TemplateResult {
       value: ground.name,
       change: (name) => change({ name }),
     })}
+    ${renderNamePlace(ground, () => change({ name_at: null }))}
     ${
       areas.length > 0
         ? selectField({

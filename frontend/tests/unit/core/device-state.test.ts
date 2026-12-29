@@ -202,6 +202,7 @@ test("lamps shine into the next room through an open door, but not outside", () 
       {
         id: "a",
         name: "",
+        name_at: null,
         area_id: null,
         points: [
           [0, 0],
@@ -217,6 +218,7 @@ test("lamps shine into the next room through an open door, but not outside", () 
       {
         id: "b",
         name: "",
+        name_at: null,
         area_id: null,
         points: [
           [3, 0],

@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                | If missing   |
 | -------------- | ------------------------------------------------------------------------------------------------------ | ------------ |
-| `schema`       | Version of this format. Now `5`.                                                                       | **required** |
+| `schema`       | Version of this format. Now `6`.                                                                       | **required** |
 | `name`         | Name of the home                                                                                       | `"Home"`     |
 | `north`        | Direction of north, clockwise from the top of the plan                                                 | `0`          |
 | `floors`       | List of floors, from the bottom to the top, at least one                                               | **required** |
@@ -46,14 +46,15 @@ picture), `rotation` (around that corner) and `opacity` (0 to 1).
 A room is a list of corners. The corners lie on the **centre lines of the walls**. Do not repeat the
 first corner at the end.
 
-| Room                            | Meaning                      | If missing        |
-| ------------------------------- | ---------------------------- | ----------------- |
-| `id`                            |                              | **required**      |
-| `name`                          |                              | `""`              |
-| `area_id`                       | Area in Home Assistant       | `null`            |
-| `points`                        | Corners `[x, y]`, at least 3 | **required**      |
-| `floor_material`, `floor_color` | Finish of the floor          | `"wood"`, `null`  |
-| `wall_material`, `wall_color`   | Finish of its walls          | `"paint"`, `null` |
+| Room                            | Meaning                                                 | If missing        |
+| ------------------------------- | ------------------------------------------------------- | ----------------- |
+| `id`                            |                                                         | **required**      |
+| `name`                          |                                                         | `""`              |
+| `name_at`                       | Middle of the name `[x, y]`. `null`: where it fits best | `null`            |
+| `area_id`                       | Area in Home Assistant                                  | `null`            |
+| `points`                        | Corners `[x, y]`, at least 3                            | **required**      |
+| `floor_material`, `floor_color` | Finish of the floor                                     | `"wood"`, `null`  |
+| `wall_material`, `wall_color`   | Finish of its walls                                     | `"paint"`, `null` |
 
 | Wall                | Meaning                                            | If missing   |
 | ------------------- | -------------------------------------------------- | ------------ |
@@ -81,13 +82,13 @@ A colour like `#a1b2c3` changes the main colour of a finish. `null` is its usual
 
 Lawn, terrace, paths and so on. They have no walls and can lie under the house. Small ones are on top of large ones.
 
-| Field               | Meaning                                                | If missing        |
-| ------------------- | ------------------------------------------------------ | ----------------- |
-| `id`                | Also different from the ids of the rooms on this floor | **required**      |
-| `name`, `area_id`   | As for rooms                                           | `""`, `null`      |
-| `points`            | Corners `[x, y]`, at least 3                           | **required**      |
-| `material`, `color` | Finish, the same as for floors                         | `"grass"`, `null` |
-| `height`            | Height above the ground                                | `0`               |
+| Field                        | Meaning                                                | If missing           |
+| ---------------------------- | ------------------------------------------------------ | -------------------- |
+| `id`                         | Also different from the ids of the rooms on this floor | **required**         |
+| `name`, `name_at`, `area_id` | As for rooms                                           | `""`, `null`, `null` |
+| `points`                     | Corners `[x, y]`, at least 3                           | **required**         |
+| `material`, `color`          | Finish, the same as for floors                         | `"grass"`, `null`    |
+| `height`                     | Height above the ground                                | `0`                  |
 
 ## Openings: doors, windows and holes
 
@@ -158,6 +159,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `3`     | `theme`, `theme_night`, `accent`, `grounds`, more finishes, `outside_*`, `floor_color`, `wall_material`, finishes of single walls, `wood_color`, `door_entities`, and more furniture |
 | `4`     | `camera` for devices, and `picture` for `display`                                                                                                                                    |
 | `5`     | `alarm_entity`                                                                                                                                                                       |
+| `6`     | `name_at` for rooms and grounds                                                                                                                                                      |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

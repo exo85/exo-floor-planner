@@ -131,7 +131,11 @@ function calculate(floor: Floor): FloorGeometry {
     .sort((a, b) => b.area - a.area);
 
   const house = [...walls.flatMap((w) => w.outline), ...floor.rooms.flatMap((room) => room.points)];
-  const things = [...floor.furniture, ...floor.devices].map((i): Point => [i.x, i.y]);
+  const things = [
+    ...[...floor.furniture, ...floor.devices].map((i): Point => [i.x, i.y]),
+    // A small room can have its name next to the house.
+    ...[...floor.rooms, ...floor.grounds].flatMap((r) => (r.name && r.name_at ? [r.name_at] : [])),
+  ];
   const bounds = boundsOf([...house, ...floor.grounds.flatMap((g) => g.points), ...things]);
   const inner = floor.grounds.length > 0 ? boundsOf(house) : null;
 

@@ -3,6 +3,7 @@ import type { Floor, Point, Room, Wall } from "./types.ts";
 import { area, edges, labelPoint, pointInPolygon, signedArea } from "./geometry/polygon.ts";
 import { distanceToSegment, pointKey, samePoint } from "./geometry/vec.ts";
 import { idMaker } from "./ids.ts";
+import { nameAfter } from "./labels.ts";
 import { edgeKey, mergeStraightWalls, normalizeFloor } from "./topology.ts";
 
 /** Smaller spaces are shafts and cupboards. */
@@ -109,7 +110,8 @@ export function roomsFromWalls(floor: Floor): { floor: Floor; added: string[] } 
   if (shapes.size === 0 && added.length === 0) return { floor, added: [] };
   const rooms = floor.rooms.map((r) => {
     const points = shapes.get(r.id);
-    return points && !sameOutline(points, r.points) ? { ...r, points } : r;
+    if (!points || sameOutline(points, r.points)) return r;
+    return { ...r, points, name_at: nameAfter(r, points) };
   });
   return {
     floor: normalizeFloor({ ...floor, rooms: [...rooms, ...added] }),
@@ -120,6 +122,7 @@ export function roomsFromWalls(floor: Floor): { floor: Floor; added: string[] } 
 export const newRoom = (id: string, points: readonly Point[], name = ""): Room => ({
   id,
   name,
+  name_at: null,
   area_id: null,
   points,
   floor_material: "wood",

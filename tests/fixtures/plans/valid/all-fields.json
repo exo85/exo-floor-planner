@@ -1,5 +1,5 @@
 {
-  "schema": 5,
+  "schema": 6,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -11,6 +11,7 @@
         {
           "id": "r1",
           "name": "Living room",
+          "name_at": [1.25, 3.4],
           "area_id": null,
           "points": [
             [0, 0],
@@ -150,6 +151,7 @@
         {
           "id": "g1",
           "name": "",
+          "name_at": null,
           "area_id": null,
           "points": [
             [-10, -10],
@@ -164,6 +166,7 @@
         {
           "id": "g2",
           "name": "Terrace",
+          "name_at": [2.5, 7.5],
           "area_id": "garden",
           "points": [
             [0, 4],

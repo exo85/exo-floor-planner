@@ -1,4 +1,5 @@
 import type { SVGTemplateResult, nothing } from "lit";
+import type { ItemRef } from "../../core/ops.ts";
 import type { SnapOptions } from "../../core/snap.ts";
 import type { Point } from "../../core/types.ts";
 import type { EditorState } from "../editor-state.ts";
@@ -24,6 +25,8 @@ export interface Pointer {
   /** Shift, Ctrl or Command: add to the selection, place several. */
   readonly more: boolean;
   readonly touch: boolean;
+  /** The name of a room that is there, and its middle on the plan. For `down` and `tap`. */
+  readonly name?: { readonly ref: ItemRef; readonly at: Point };
 }
 
 /** For drawing handles and lines on the screen, in pixels. */

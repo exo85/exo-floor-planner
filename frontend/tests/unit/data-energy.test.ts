@@ -202,6 +202,7 @@ describe("where everything is", () => {
       {
         id: "r1",
         name: "Utility room",
+        name_at: null,
         area_id: "utility",
         points: [
           [0, 0],

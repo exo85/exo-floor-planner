@@ -61,8 +61,18 @@ type Grip =
 
 type Drag =
   | { readonly kind: "items"; readonly start: Point; readonly base: Floor }
+  | {
+      readonly kind: "name";
+      readonly start: Point;
+      readonly base: Floor;
+      readonly ref: ItemRef;
+      readonly from: Point;
+    }
   | { readonly kind: "grip"; readonly start: Point; readonly base: Floor; readonly grip: Grip }
   | { readonly kind: "box"; readonly start: Point; readonly end: Point };
+
+/** Radius of a handle with its border, in pixels. */
+const HANDLE = 10;
 
 /** How far the handle for turning stands away from a piece, in pixels. */
 const TURN_GAP = 26;
@@ -193,8 +203,10 @@ export class SelectTool implements Tool {
     return best;
   }
 
+  /** Names lie on everything but devices. */
   private hit(p: Pointer): ItemRef | null {
-    return hitTest(this.host.state.floor, p.at, p.tolerance, { deviceRadius: 18 / this.zoom });
+    const ref = hitTest(this.host.state.floor, p.at, p.tolerance, { deviceRadius: 18 / this.zoom });
+    return p.name && ref?.kind !== "device" ? p.name.ref : ref;
   }
 
   // ---------------------------------------------------------------------------------------
@@ -222,11 +234,13 @@ export class SelectTool implements Tool {
     const { state } = this.host;
     const base = state.committedFloor;
     const grip = this.gripAt(p);
-    if (grip) {
+    // On a name, only a handle that one really touches wins.
+    if (grip && !(p.name && distance(grip.at, p.at) * this.zoom > HANDLE)) {
       this.active = { kind: "grip", start: p.at, base, grip };
       return true;
     }
     const ref = this.hit(p);
+    if (p.name && ref === p.name.ref && !p.more && this.takeName(ref, p.name.at, p)) return true;
     if (p.more && (!ref || ref.kind === "room" || ref.kind === "ground")) {
       this.active = { kind: "box", start: p.at, end: p.at };
       return true;
@@ -242,6 +256,20 @@ export class SelectTool implements Tool {
     return true;
   }
 
+  /** Like every small thing: with a finger, its room has to be selected first. */
+  private takeName(ref: ItemRef, from: Point, p: Pointer): boolean {
+    const { state } = this.host;
+    if (state.isSelected(ref)) {
+      // With several things selected, all of them move.
+      if (!state.single) return false;
+    } else {
+      if (p.touch) return false;
+      state.select([ref]);
+    }
+    this.active = { kind: "name", start: p.at, base: state.committedFloor, ref, from };
+    return true;
+  }
+
   drag(p: Pointer): void {
     const { state } = this.host;
     const drag = this.active;
@@ -253,6 +281,11 @@ export class SelectTool implements Tool {
     }
     this.guides = [];
     const by = sub(p.at, drag.start);
+    if (drag.kind === "name") {
+      const name_at = roundPoint(add(drag.from, by));
+      state.preview(updateItem(drag.base, drag.ref, { name_at }));
+      return;
+    }
     state.preview(
       drag.kind === "grip"
         ? this.moveGrip(drag.base, drag.grip, p, by)

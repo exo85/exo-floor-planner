@@ -23,6 +23,7 @@ import {
   distance,
   distanceToSegment,
   lerp,
+  mapPoint,
   pointKey,
   project,
   roundMm,
@@ -34,6 +35,7 @@ import {
 } from "./geometry/vec.ts";
 import { furnitureType } from "./furniture.ts";
 import { idMaker } from "./ids.ts";
+import { nameAfter } from "./labels.ts";
 import { CAMERA_DEFAULTS, directionTo } from "./sights.ts";
 import { edgeKey, fitOpening, mergeStraightWalls, normalizeFloor, wallLength } from "./topology.ts";
 
@@ -194,6 +196,7 @@ export function addRoom(
   const room: Room = {
     id,
     name: options.name ?? "",
+    name_at: null,
     area_id: options.area_id ?? null,
     points: outline,
     floor_material: "wood",
@@ -275,11 +278,11 @@ export function moveCorners(floor: Floor, moves: CornerMoves): Floor {
   const after = new Map(walls.map((w) => [w.id, w]));
   return {
     ...floor,
-    rooms: floor.rooms.map((room) =>
-      room.points.some((p) => moves.has(pointKey(p)))
-        ? { ...room, points: room.points.map(to) }
-        : room,
-    ),
+    rooms: floor.rooms.map((room) => {
+      if (!room.points.some((p) => moves.has(pointKey(p)))) return room;
+      const points = room.points.map(to);
+      return { ...room, points, name_at: nameAfter(room, points) };
+    }),
     walls,
     openings: floor.openings.map((o) => {
       const old = before.get(o.wall_id);
@@ -313,7 +316,7 @@ export function cornersOf(floor: Floor, refs: readonly ItemRef[]): Point[] {
   return [...corners.values()];
 }
 
-/** Moves the selected things. Furniture and devices in a moved room come along. */
+/** Moves the selected things. Names, furniture and devices in a moved room come along. */
 export function moveItems(floor: Floor, refs: readonly ItemRef[], by: Point): Floor {
   const moves = new Map(
     cornersOf(floor, refs).map((p) => [pointKey(p), roundPoint(add(p, by))] as const),
@@ -328,10 +331,17 @@ export function moveItems(floor: Floor, refs: readonly ItemRef[], by: Point): Fl
     x: roundMm(item.x + by[0]),
     y: roundMm(item.y + by[1]),
   });
+  const move = (p: Point): Point => roundPoint(add(p, by));
+  const moved = moveCorners(floor, moves);
   return {
-    ...moveCorners(floor, moves),
+    ...moved,
+    rooms: moved.rooms.map((r, i) =>
+      selected("room", r.id) ? { ...r, name_at: mapPoint(floor.rooms[i]!.name_at, move) } : r,
+    ),
     grounds: floor.grounds.map((g) =>
-      selected("ground", g.id) ? { ...g, points: g.points.map((p) => roundPoint(add(p, by))) } : g,
+      selected("ground", g.id)
+        ? { ...g, points: g.points.map(move), name_at: mapPoint(g.name_at, move) }
+        : g,
     ),
     furniture: floor.furniture.map((f) =>
       selected("furniture", f.id) || comesAlong(f.x, f.y) ? shift(f) : f,
@@ -384,6 +394,7 @@ export function addGround(
   const id = idMaker("g", floor.grounds)();
   const ground: Ground = {
     name: "",
+    name_at: null,
     area_id: null,
     material: "grass",
     color: null,
@@ -408,7 +419,7 @@ export function moveGroundCorner(
   const points = [...ground.points];
   if (insert) points.splice(index + 1, 0, roundPoint(to));
   else points[index] = roundPoint(to);
-  return updateItem(floor, { kind: "ground", id }, { points });
+  return updateItem(floor, { kind: "ground", id }, { points, name_at: nameAfter(ground, points) });
 }
 
 /** After a drag: a corner on top of another one, or in a straight line, is one too many. */
@@ -698,7 +709,12 @@ export function pasteItems(
     ...floor,
     rooms: [
       ...floor.rooms,
-      ...clip.rooms.map((r) => ({ ...r, id: rooms.get(r.id)!, points: r.points.map(move) })),
+      ...clip.rooms.map((r) => ({
+        ...r,
+        id: rooms.get(r.id)!,
+        points: r.points.map(move),
+        name_at: mapPoint(r.name_at, move),
+      })),
     ],
     walls: [
       ...floor.walls,
@@ -714,7 +730,12 @@ export function pasteItems(
     ],
     grounds: [
       ...floor.grounds,
-      ...clip.grounds.map((g) => ({ ...g, id: grounds.get(g.id)!, points: g.points.map(move) })),
+      ...clip.grounds.map((g) => ({
+        ...g,
+        id: grounds.get(g.id)!,
+        points: g.points.map(move),
+        name_at: mapPoint(g.name_at, move),
+      })),
     ],
     furniture: [
       ...floor.furniture,

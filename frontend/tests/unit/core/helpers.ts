@@ -20,6 +20,7 @@ export const wall = (id: string, a: Point, b: Point, thickness = 0.1): Wall => (
 export const room = (id: string, points: Point[]): Room => ({
   id,
   name: id,
+  name_at: null,
   area_id: null,
   points,
   floor_material: "wood",
