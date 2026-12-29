@@ -15,7 +15,9 @@ import {
 } from "../../../src/core/device-state.ts";
 import type { EntityState } from "../../../src/core/entity-state.ts";
 import type { Device } from "../../../src/core/types.ts";
-import { door, floor } from "./helpers.ts";
+import { floorGeometry } from "../../../src/core/floor-geometry.ts";
+import { lampsOf } from "../../../src/core/lamps.ts";
+import { door, floor, wall } from "./helpers.ts";
 
 const state = (
   entity_id: string,
@@ -178,4 +180,65 @@ test("only entities on this floor cause an update", () => {
   ).toBe(false);
   expect(statesChanged(before, { ...before, "light.a": state("light.a", "off") }, ids)).toBe(true);
   expect(ids).toBe(entitiesOf(f));
+});
+
+test("lamps shine into the next room through an open door, but not outside", () => {
+  const f = floor({
+    rooms: [
+      {
+        id: "a",
+        name: "",
+        area_id: null,
+        points: [
+          [0, 0],
+          [3, 0],
+          [3, 3],
+          [0, 3],
+        ],
+        floor_material: "wood",
+        wall_color: null,
+      },
+      {
+        id: "b",
+        name: "",
+        area_id: null,
+        points: [
+          [3, 0],
+          [6, 0],
+          [6, 3],
+          [3, 3],
+        ],
+        floor_material: "wood",
+        wall_color: null,
+      },
+    ],
+    walls: [
+      wall("n", [0, 0], [3, 0]),
+      wall("n2", [3, 0], [6, 0]),
+      wall("e", [6, 0], [6, 3]),
+      wall("s", [6, 3], [3, 3]),
+      wall("s2", [3, 3], [0, 3]),
+      wall("w", [0, 3], [0, 0]),
+      wall("m", [3, 0], [3, 3]),
+    ],
+    openings: [
+      { ...door("inside", "m", 1.5), contact_entity: "binary_sensor.inside" },
+      { ...door("outside", "w", 1.5), contact_entity: "binary_sensor.outside" },
+    ],
+    devices: [{ ...device("light.a"), x: 1.5, y: 1.5 }],
+  });
+  const reach = (inside: string, outside: string): [number, number] => {
+    const [lamp] = lampsOf(
+      floorGeometry(f),
+      states(
+        state("light.a", "on"),
+        state("binary_sensor.inside", inside),
+        state("binary_sensor.outside", outside),
+      ),
+    );
+    const xs = lamp!.area.map((p) => p[0]);
+    return [Math.min(...xs), Math.max(...xs)];
+  };
+  expect(reach("off", "on")).toEqual([expect.closeTo(0, 2), expect.closeTo(3, 2)]);
+  expect(reach("on", "on")).toEqual([expect.closeTo(0, 2), expect.closeTo(6, 0)]);
 });

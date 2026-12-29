@@ -48,6 +48,8 @@ export interface OpeningGeometry {
   readonly latch: Point;
   /** Direction in which a door opens. */
   readonly swing: Point;
+  /** Has a room on both sides, so it does not lead outside. */
+  readonly inside: boolean;
 }
 
 export interface FloorGeometry {
@@ -102,7 +104,7 @@ function calculate(floor: Floor): FloorGeometry {
   const openings: OpeningGeometry[] = [];
   for (const opening of floor.openings) {
     const wall = byId.get(opening.wall_id);
-    if (wall) openings.push(openingGeometry(opening, wall));
+    if (wall) openings.push(openingGeometry(opening, wall, floor.rooms));
   }
 
   return {
@@ -123,15 +125,26 @@ function calculate(floor: Floor): FloorGeometry {
   };
 }
 
-export function openingGeometry(opening: Opening, wall: WallGeometry): OpeningGeometry {
+export function openingGeometry(
+  opening: Opening,
+  wall: WallGeometry,
+  rooms: readonly Room[] = [],
+): OpeningGeometry {
   const { from, to } = openingSpan(wall, opening);
   const atA = opening.hinge === "left";
+  const center = pointOnWall(wall, (from + to) / 2);
+  const beside = wall.wall.thickness / 2 + 0.05;
+  const hasRoom = (side: number): boolean => {
+    const p = add(center, scale(wall.normal, side * beside));
+    return rooms.some((r) => pointInPolygon(p, r.points));
+  };
   return {
+    inside: hasRoom(1) && hasRoom(-1),
     opening,
     wall,
     from,
     to,
-    center: pointOnWall(wall, (from + to) / 2),
+    center,
     outline: wallSlice(wall, from, to),
     hinge: pointOnWall(wall, atA ? from : to),
     latch: pointOnWall(wall, atA ? to : from),
