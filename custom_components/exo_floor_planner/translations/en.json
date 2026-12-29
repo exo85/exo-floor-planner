@@ -12,5 +12,11 @@
     "frontend_missing": {
       "message": "The frontend files of Exo Floor Planner are missing. Install it again from a release, or run \"npm ci && npm run build\" if you use the source code."
     }
+  },
+  "issues": {
+    "files_in_wrong_place": {
+      "title": "Files of Exo Floor Planner are in the wrong folder",
+      "description": "Version {found} of Exo Floor Planner is in the folder `{wrong}`. Home Assistant only uses `{right}`, so version {running} is still running.\n\n1. Move these files and folders from `{wrong}` into `{right}`, and replace what is there: {names}\n2. Restart Home Assistant.\n\nPlease move all of them together. Your floor plans are stored in another place, and stay as they are."
+    }
   }
 }

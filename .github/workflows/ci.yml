@@ -21,7 +21,7 @@ jobs:
   frontend:
     name: Frontend
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -35,7 +35,11 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run size
-      - run: npx playwright install --with-deps chromium-headless-shell
+      # The package server is sometimes so slow that the whole job would be stopped. Then the
+      # browser alone has to be enough: what it needs is usually there already.
+      - run: >-
+          timeout 240 npx playwright install --with-deps chromium-headless-shell
+          || npx playwright install chromium-headless-shell
       - run: npm run e2e
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -53,7 +57,7 @@ jobs:
   python:
     name: Python (Home Assistant ${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -79,7 +83,7 @@ jobs:
     name: Real Home Assistant (${{ matrix.version }})
     needs: frontend
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -96,7 +100,11 @@ jobs:
       - run: npm ci
       - name: Start the test system the way the README says
         run: docker compose up --detach && docker compose wait setup
-      - run: npx playwright install --with-deps chromium-headless-shell
+      # The package server is sometimes so slow that the whole job would be stopped. Then the
+      # browser alone has to be enough: what it needs is usually there already.
+      - run: >-
+          timeout 240 npx playwright install --with-deps chromium-headless-shell
+          || npx playwright install chromium-headless-shell
       - run: npm run e2e:ha
       - if: failure()
         run: docker compose logs

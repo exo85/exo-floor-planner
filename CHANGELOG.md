@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1
+
+- **Files in the wrong folder**: who installs by hand can easily unpack the files next to the folder
+  `exo_floor_planner` instead of into it. Home Assistant now says so under Repairs, with a list of what to move where.
+- **Important for alarm systems:** when some of these files were in the wrong folder and one of them was missing, Home
+  Assistant could not load any custom integration after a restart, for example Alarmo. The files of this version do
+  not do that any more, wherever they are.
+- How to install by hand is in the README.
+
 ## 0.5.0
 
 - **Your energy on the plan**: a button shows what your home uses right now. Tap it, and cables run along the walls in

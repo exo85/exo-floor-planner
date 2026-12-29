@@ -55,6 +55,15 @@ You need Home Assistant 2026.3 or newer.
 1. Press the button above. Or open **HACS**, choose **Custom repositories** in the menu, and add `https://github.com/exo85/exo-floor-planner` with the type **Integration**.
 2. Download Exo Floor Planner and restart Home Assistant.
 
+### By hand
+
+1. Download `exo_floor_planner.zip` from the [newest release](https://github.com/exo85/exo-floor-planner/releases/latest).
+2. In the folder `custom_components` of your Home Assistant, make a folder `exo_floor_planner`. It is next to `configuration.yaml`; if there is no `custom_components` yet, make it as well.
+3. Unpack the file **into the folder `exo_floor_planner`**. There is no folder inside of the file, so everything in it belongs there. This file must exist afterwards: `custom_components/exo_floor_planner/manifest.json`.
+4. Restart Home Assistant.
+
+For a new version, do the same, and replace what is there. Your plans are stored in another place. If the files are in the wrong folder, Home Assistant tells you so under **Settings > System > Repairs**.
+
 <!-- ha-marketplace:exclude-end -->
 
 ## Quick start

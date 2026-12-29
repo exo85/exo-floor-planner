@@ -1,68 +1,28 @@
 """Exo Floor Planner: a 2D and 3D floor plan for Home Assistant."""
 
-from dataclasses import dataclass
+if __name__ == "custom_components":
+    # Somebody copied the files next to the folder instead of into it. Python then
+    # takes this file for the start of all custom integrations, and an error here would
+    # stop every one of them, for example an alarm system. So nothing is loaded here.
+    import logging
 
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryError
-from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers.typing import ConfigType
-
-from . import assets, backup, images, websocket
-from .const import DOMAIN
-from .storage import PlanStore
-
-CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-
-
-@dataclass(slots=True)
-class ExoData:
-    """What a loaded config entry keeps in memory."""
-
-    entrypoints: assets.Entrypoints
-    plans: PlanStore
-    images: images.ImageStore
-
-
-type ExoConfigEntry = ConfigEntry[ExoData]
-
-
-async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up what can only be registered once per run."""
-    await assets.async_register_static_files(hass)
-    websocket.async_register(hass)
-    store = images.image_store(hass)
-    hass.http.register_view(images.ImageUploadView(hass, store))
-    hass.http.register_view(images.ImageView(hass, store))
-    hass.http.register_view(backup.BackupView(hass, store))
-    hass.http.register_view(backup.BackupRestoreView(hass, store))
-    return True
-
-
-async def async_setup_entry(hass: HomeAssistant, entry: ExoConfigEntry) -> bool:
-    """Set up Exo Floor Planner."""
-    entrypoints = await hass.async_add_executor_job(assets.load_entrypoints)
-    if entrypoints is None:
-        raise ConfigEntryError(
-            translation_domain=DOMAIN, translation_key="frontend_missing"
-        )
-    plans = PlanStore(hass)
-    await plans.async_load()
-    entry.runtime_data = ExoData(
-        entrypoints=entrypoints, plans=plans, images=images.image_store(hass)
+    logging.getLogger(f"{__name__}.exo_floor_planner").error(
+        "The files of Exo Floor Planner are in the folder custom_components. They have "
+        "to be in custom_components/exo_floor_planner. Please move them there"
     )
-    await assets.async_add_frontend(hass, entrypoints)
-    return True
+else:
+    from .integration import (
+        CONFIG_SCHEMA,
+        async_remove_entry,
+        async_setup,
+        async_setup_entry,
+        async_unload_entry,
+    )
 
-
-async def async_unload_entry(hass: HomeAssistant, entry: ExoConfigEntry) -> bool:
-    """Unload Exo Floor Planner."""
-    await assets.async_remove_frontend(hass, entry.runtime_data.entrypoints)
-    if entry.disabled_by is not None:
-        await assets.async_remove_dashboard_resource(hass)
-    return True
-
-
-async def async_remove_entry(hass: HomeAssistant, entry: ExoConfigEntry) -> None:
-    """Clean up. The plans and pictures stay, for when it is added again."""
-    await assets.async_remove_dashboard_resource(hass)
+    __all__ = [
+        "CONFIG_SCHEMA",
+        "async_remove_entry",
+        "async_setup",
+        "async_setup_entry",
+        "async_unload_entry",
+    ]

@@ -73,5 +73,7 @@ pytest                 # needs requirements_test.txt in a Python 3.14 environmen
 
 - Home Assistant docs source: `github.com/home-assistant/contributors.home-assistant.io`
   (`src/content/docs/marketplace/`, `src/content/docs/frontend/custom-ui/`).
+- `__init__.py` has to stay harmless when somebody copies it into `custom_components` itself: an error there stops all
+  custom integrations, also alarm systems. The real start is in `integration.py`.
 - `import voluptuous as vol` works on all supported versions (it is an alias since 2026.9).
 - Playwright is pinned to the version whose browser is preinstalled in the cloud container.
