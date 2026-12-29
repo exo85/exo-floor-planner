@@ -54,7 +54,10 @@ pytest                 # needs requirements_test.txt in a Python 3.14 environmen
 - The editor builds on the 2D view (`PlanhausEditorCanvas extends PlanhausView2d`), so both look the same.
 - `tsconfig` allows ES2021 only. This keeps functions out that old wall tablets do not have.
 - `npm run demo-plan` writes the demo house to `tests/fixtures`. Run it after changing it.
-- `node scripts/make-samples.mjs` writes the invented PDF files for the import tests.
+- `npm run samples` writes the invented DXF and PDF files for the import tests. The flat in them is
+  `scripts/samples/home.ts`; tests compare the import with it. How the import works: `docs/PLAN.md`.
+- A real plan for trying the import belongs in `local/`. Never copy its names, sizes or abbreviations
+  into code, comments, tests or commit messages.
 
 - Home Assistant docs source: `github.com/home-assistant/contributors.home-assistant.io`
   (`src/content/docs/marketplace/`, `src/content/docs/frontend/custom-ui/`).

@@ -8,7 +8,11 @@ export default defineConfig({
   forbidOnly: ci,
   retries: ci ? 1 : 0,
   reporter: ci ? [["list"], ["github"]] : [["list"]],
-  use: { ...devices["Desktop Chrome"], trace: ci ? "retain-on-failure" : "off" },
+  use: {
+    ...devices["Desktop Chrome"],
+    actionTimeout: 10_000,
+    trace: ci ? "retain-on-failure" : "off",
+  },
   projects: [
     {
       // The demo page with a fake `hass` object.

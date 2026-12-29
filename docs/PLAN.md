@@ -69,8 +69,8 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 | **M0** | Repo, tooling, CI, demo page with fake `hass`, Docker test setup                        | CI is green and the integration loads in the test Home Assistant                                     | done                 |
 | **M1** | Plan format, geometry core, storage, websocket API                                      | Demo plan saves and reloads; core and Python tests pass                                              | done                 |
 | **M2** | 2D view with live states and control                                                    | A light toggled in the plan changes in Home Assistant, and the other way round                       | done                 |
-| **M3** | 2D editor                                                                               | Trace a picture or a PDF page, draw 3 rooms with doors, place lights and save. **Stop for feedback** | waiting for feedback |
-| **M4** | PDF and DXF import with review screen                                                   | All sample files import or fail with a clear message, and one real plan works. **Stop for feedback** |                      |
+| **M3** | 2D editor                                                                               | Trace a picture or a PDF page, draw 3 rooms with doors, place lights and save. **Stop for feedback** | done                 |
+| **M4** | PDF and DXF import with review screen                                                   | All sample files import or fail with a clear message, and one real plan works. **Stop for feedback** | waiting for feedback |
 | **M5** | 3D view and the 2D/3D switch                                                            | The same plan shows in both views, live, and idle rendering stops                                    |                      |
 | **M6** | Room panel, all device types, card editor, polish                                       | Everything for v0.1 is ticked, or listed honestly as missing. **Stop for feedback**                  |                      |
 | **M7** | README, release workflow, privacy scan, go public after an explicit yes, release v0.1.0 | Installable with Marketplace > Add from link                                                         |                      |
@@ -88,15 +88,50 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
   is loaded overwrites the user's other resources. We always load the list first. There is a test for this.
 - **Moving a wall moves its whole straight line.** A long wall is stored in pieces, because others
   end on it. Moving only one piece would bend the rooms next to it.
-- **The scale comes from two taps on the picture.** In M4, a scale found in a PDF is suggested as well.
+- **The scale of a picture comes from two taps on it.** A drawing knows its size: from the unit in a DXF
+  file, or from a text like "1:50" in a PDF. Without both, the import tries the usual scales and takes
+  the one where doors are as wide as doors are. In every case the user has to say that the size is right.
+- **The check after an import is the normal editor.** The found floors are open in it like a draft,
+  together with the rest of the plan, so every tool, undo and the inspector work there. The plan itself
+  only changes when the user says yes, in one step.
+- **Our own small DXF reader**, because `dxf-parser` does not read hatches. Ours reads what a floor plan
+  needs and stops at 300,000 lines.
+- **DXF files are read and walls are found in a web worker**, so the page never freezes, and stopping works
+  at any time. It ends by itself after 60 seconds.
+- **PDF files have no layers.** Lines that look the same count as one layer, and the import tries which
+  of them make closed rooms with names.
+- **An open room with several names is not divided automatically.** Nobody can know where the kitchen ends.
+  The review lists it, and two taps divide it.
 - **Unsaved work is kept in the browser** until it is saved or thrown away, because Home Assistant
   lets a user leave a page without asking.
 - **Custom pages have no height in Home Assistant** (`height: 100%` is nothing). The page uses the
   window height. A test in the real Home Assistant checks it.
 
-## Known limits of M3
+## How the import finds walls
 
-- Walls are straight. Curved and sloping walls are not planned for v0.1.
+`frontend/src/core/import/`, all without a browser, so tests can run it directly:
+
+1. `drawing.ts`: DXF and PDF become the same list of shapes with layers. `y` is turned around here, once.
+2. `roles.ts`, `choose-layers.ts`: what a layer is, by its name in several languages or by trying.
+3. `parts.ts`: separate drawings on one sheet, for example two floors.
+4. `strips.ts`: two lines next to each other, or the inside of a closed outline, are a piece of wall.
+5. `chains.ts`, `openings.ts`: pieces in one line become one wall. What is drawn in the gap between them
+   tells if it is a door (with its hinge and direction), a window or a passage. Otherwise it is a question.
+6. `../rooms.ts`: areas with walls all around are rooms. `names.ts` finds their names.
+7. `place.ts`, `review.ts`: into the plan, on top of the floor below, and what a person should look at.
+
+`scripts/make-samples.ts` draws an invented flat into files of many different kinds. The tests compare every
+wall, door and window with that flat: 1 cm for DXF, 2 cm for PDF.
+
+## Known limits
+
+- Walls are straight. Curved and sloping walls are not planned for v0.1. Curved walls in a drawing
+  are left out.
 - Moving a whole room also moves the corners that it shares with its neighbours. To take a room away
   from its neighbours, cut it (Ctrl+X) and paste it (Ctrl+V).
-- The live 3D preview beside the editor comes with M5, automatic walls from PDF and DXF with M4.
+- Furniture and stairs of a drawing are not imported. Keep the drawing as a picture to place them on top.
+- Walls can not be found in scans and photos. They can be used as a picture to trace.
+- Binary DXF files and DWG files can not be read. Both get a message that says what to do.
+- Two walls in one line with a different thickness share their middle line, so one face can be off
+  by half of the difference.
+- The live 3D preview beside the editor comes with M5.
