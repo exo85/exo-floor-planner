@@ -15,8 +15,11 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **Import a PDF or DXF plan**: walls, doors, windows, rooms and names are found for you. You check them before anything is saved.
 - **Cameras**: see where they look and what they see, on the plan and in the list of a room. Red while something moves.
 - **Alarm system**: arm and disarm on the plan, and see what is open. When it goes off, you see where. With [Alarmo](https://github.com/nielsfaber/alarmo) or any other alarm of Home Assistant.
+- **Energy**: see the electricity run through your home, along the walls like real cables. Every dot has the colour of its source: sun, battery or grid. With what each device and room uses, now and in the last days.
 - **Tap to control**: tap a lamp to switch it, or a room to see all of its devices. Locks, gates, garage doors and the alarm always ask first.
 - **For phones, wall tablets and computers**, light and dark.
+
+![The energy of the house in 3D: the sun feeds the dishwasher and the heat pump, fills the battery, and the rest goes back to the grid](docs/images/energy.webp)
 
 ![The house with its garden, terrace, pool and driveway in 3D](docs/images/garden.webp)
 
@@ -96,10 +99,23 @@ show_room_names: true
 show_devices: true
 show_room_panel: true # tapping a room opens its devices
 show_alarm: true # the shield of the alarm, if your plan has one
+energy: button # the energy behind a button (standard), on the plan always, or hidden
 kiosk: false # only the plan, without buttons
 ```
 
 <img src="docs/images/room.webp" alt="The devices of a room on a phone" width="300">
+
+## Your energy on the plan
+
+If you have set up **Energy** in Home Assistant, every plan has a button with a lightning bolt. It tells what your home uses right now. Tap it to see where the energy comes from, where it goes, and what each device and each room uses: now, today, in 7 and in 30 days.
+
+You enter nothing twice. Sun, grid, battery and devices come from the energy settings of Home Assistant. Three things make the picture better:
+
+- **Devices** are shown where their switch or sensor is on the plan. You can also choose a sensor as **Linked device** of a piece of furniture, for example of the wallbox. Otherwise a device is in the room of its area.
+- **All cables meet at the fuse box.** You find it in the furniture under **Utility and hall**, together with the inverter and the battery. Solar panels are under **Garden**. The sun and the battery go there by themselves.
+- **For the power right now**, Home Assistant needs a sensor in watts. For the sun and for devices, it is often found by itself. For the grid and the battery, choose it in the energy settings of Home Assistant. Without a sensor, you see the average of the last minutes.
+
+For a dashboard that always shows the energy, set **Energy of the home** in the form of the card to **Always on the plan**. Gas and water are not shown yet.
 
 ## Your alarm on the plan
 

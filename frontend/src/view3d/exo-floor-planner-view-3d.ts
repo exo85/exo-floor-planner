@@ -304,6 +304,8 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
       (otherFloor || changed.has("selectedRoom") || own.has("floorMode") || own.has("wholeGarden"))
     ) {
       this.fit();
+    } else if (this.arrived && changed.has("alsoShow") && !this.touched) {
+      this.fit();
     } else if (this.arrived && this.preview && changed.has("floor") && !this.touched) {
       // The home grows while somebody draws.
       this.fit();
@@ -322,7 +324,8 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
 
   private fitted(angles: Angles): Camera | null {
     const box = this.fitsAll ? this.scene?.box : this.scene?.house;
-    return box && this.size.width > 0 ? fitCamera(box, this.size, angles, this.margin) : null;
+    if (!box || this.size.width === 0) return null;
+    return fitCamera(this.withAlso(box), this.size, angles, this.margin);
   }
 
   /** A wide house on a tall phone looks better from the corner. */

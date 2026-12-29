@@ -23,7 +23,25 @@ function onFloor(floor: Floor, entityId: string): Spot | null {
   const door = sensorDoors(floor).find((d) => d.sensor === entityId);
   if (door) return spot(door.center, door.z);
   const camera = floor.devices.find((d) => d.camera?.motion_entity === entityId);
-  return camera ? spot([camera.x, camera.y], camera.z) : null;
+  if (camera) return spot([camera.x, camera.y], camera.z);
+  const piece = floor.furniture.find((f) => f.entity === entityId);
+  return piece ? spot([piece.x, piece.y], piece.h) : null;
+}
+
+/** The middle of the room or the ground that is this area. */
+export function locateArea(
+  plan: Plan,
+  areaId: string,
+): (Spot & { readonly placeId: string }) | null {
+  for (const floor of plan.floors) {
+    const place =
+      floor.rooms.find((r) => r.area_id === areaId) ??
+      floor.grounds.find((g) => g.area_id === areaId);
+    if (place) {
+      return { floorId: floor.id, at: labelPoint(place.points), z: 1, placeId: place.id };
+    }
+  }
+  return null;
 }
 
 /** Everything on the plan that can notice something: devices, doors, furniture, cameras. */
@@ -46,12 +64,6 @@ export function locate(plan: Plan, entityId: string, areaId: string | null = nul
     const spot = onFloor(floor, entityId);
     if (spot) return spot;
   }
-  if (!areaId) return null;
-  for (const floor of plan.floors) {
-    const place =
-      floor.rooms.find((r) => r.area_id === areaId) ??
-      floor.grounds.find((g) => g.area_id === areaId);
-    if (place) return { floorId: floor.id, at: labelPoint(place.points), z: 1 };
-  }
-  return null;
+  const place = areaId ? locateArea(plan, areaId) : null;
+  return place && { floorId: place.floorId, at: place.at, z: place.z };
 }

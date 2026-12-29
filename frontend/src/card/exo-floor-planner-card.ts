@@ -67,6 +67,7 @@ export class ExoCard extends LitElement {
   /** Home Assistant sets this many times per second. Most changes are not for us. */
   set hass(hass: HomeAssistant | undefined) {
     this.latest = hass;
+    this.switch.follow(hass);
     const { shown, floor, plan, roomId } = this;
     if (
       !hass ||
@@ -142,7 +143,7 @@ export class ExoCard extends LitElement {
     this.restTimer = setTimeout(() => {
       this.floorId = null;
       this.roomId = null;
-      this.switch.closeAlarm();
+      this.switch.closeWindows();
       void this.updateComplete.then(() => this.view?.home());
     }, KIOSK_REST_MS);
   };
@@ -203,6 +204,7 @@ export class ExoCard extends LitElement {
       camera: config?.camera ?? null,
       viewOptions: !kiosk,
       alarm: config?.show_alarm === false ? null : plan.alarm_entity,
+      energy: config?.energy ?? "button",
     };
     const manyFloors = plan.floors.length > 1 && !(kiosk && config?.floor);
     return html`

@@ -78,6 +78,8 @@ if (!plans.length) {
   });
 }
 
+await setUpEnergy();
+
 const dashboards = await ha.ws({ type: "lovelace/dashboards/list" });
 if (!dashboards.some((d) => d.url_path === "plan-demo")) {
   await ha.ws({
@@ -135,4 +137,80 @@ async function setFirstStates() {
   await call("cover.set_cover_position", "cover.living_room_blind_right", { position: 40 });
   await call("lock.lock", ids("lock"));
   await call("vacuum.return_to_base", ids("vacuum"));
+}
+
+/** Like Settings > Energy. With three invented days, so that there is something to see. */
+async function setUpEnergy() {
+  const known = await ha.ws({ type: "energy/get_prefs" }).catch(() => null);
+  if (known?.energy_sources.length) return;
+  // Kilowatt hours per hour, by day (7 to 19 o'clock) and by night.
+  const counters = {
+    solar_energy: [1.6, 0],
+    grid_import: [0, 0.35],
+    grid_export: [0.6, 0],
+    battery_charged: [0.35, 0],
+    battery_discharged: [0, 0.3],
+    dishwasher_energy: [0.09, 0],
+    washing_machine_energy: [0.08, 0],
+    heat_pump_energy: [0.15, 0.25],
+    fridge_energy: [0.03, 0.03],
+  };
+  const states = await ha.ws({ type: "get_states" });
+  const hour = 3_600_000;
+  const now = Math.floor(Date.now() / hour) * hour;
+  for (const [id, [day, night]] of Object.entries(counters)) {
+    let sum = 0;
+    const stats = Array.from({ length: 72 }, (_, i) => {
+      const start = new Date(now - (72 - i) * hour);
+      sum += start.getHours() >= 7 && start.getHours() < 19 ? day : night;
+      return { start: start.toISOString(), sum };
+    });
+    // The counters have to end where the sensors are now. Otherwise the next count is a big jump.
+    const end = Number(states.find((s) => s.entity_id === `sensor.${id}`).state);
+    for (const stat of stats) stat.state = end - (sum - stat.sum);
+    await ha.ws({
+      type: "recorder/import_statistics",
+      metadata: {
+        has_mean: false,
+        mean_type: 0,
+        unit_class: "energy",
+        has_sum: true,
+        name: null,
+        source: "recorder",
+        statistic_id: `sensor.${id}`,
+        unit_of_measurement: "kWh",
+      },
+      stats,
+    });
+  }
+  const grid = {
+    type: "grid",
+    stat_energy_from: "sensor.grid_import",
+    stat_energy_to: "sensor.grid_export",
+    stat_rate: "sensor.grid_power",
+    cost_adjustment_day: 0,
+  };
+  const solar = {
+    type: "solar",
+    stat_energy_from: "sensor.solar_energy",
+    stat_rate: "sensor.solar_power",
+  };
+  const battery = {
+    type: "battery",
+    stat_energy_from: "sensor.battery_discharged",
+    stat_energy_to: "sensor.battery_charged",
+    stat_rate: "sensor.battery_power",
+  };
+  const devices = ["dishwasher", "washing_machine", "heat_pump", "fridge"].map((id) => ({
+    stat_consumption: `sensor.${id}_energy`,
+    stat_rate: `sensor.${id}_power`,
+  }));
+  const save = (batteries) =>
+    ha.ws({
+      type: "energy/save_prefs",
+      energy_sources: [grid, solar, ...batteries],
+      device_consumption: devices,
+    });
+  // Older versions do not know the level of a battery.
+  await save([{ ...battery, stat_soc: "sensor.battery_level" }]).catch(() => save([battery]));
 }

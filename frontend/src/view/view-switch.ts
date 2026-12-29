@@ -11,6 +11,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { CameraAngles } from "../core/camera.ts";
 import { alarmOf } from "../core/alarm.ts";
+import type { EnergyOption } from "../core/energy.ts";
 import { findPlace } from "../core/floor-geometry.ts";
 import { watchedEntities } from "../core/device-state.ts";
 import { chooseView, type ViewKind, type ViewOption } from "../core/view-choice.ts";
@@ -23,6 +24,7 @@ import type { HomeAssistant } from "../data/hass.ts";
 import { roomEntities } from "../data/room-entities.ts";
 import { t } from "../i18n/index.ts";
 import { AlarmView } from "./alarm-view.ts";
+import { EnergyView } from "./energy-view.ts";
 import { readHardware } from "./hardware.ts";
 import { stageVars } from "./plan-view.ts";
 
@@ -56,6 +58,7 @@ export interface ShownPlan {
   readonly viewOptions: boolean;
   /** The alarm of this home, or null to show none. */
   readonly alarm: string | null;
+  readonly energy: EnergyOption;
 }
 
 /** What happens to the card or page around the plan. */
@@ -78,6 +81,8 @@ export class ViewSwitch implements ReactiveController {
   /** What was drawn the last time. */
   showing: ViewKind = "2d";
   private readonly alarm: AlarmView;
+  private readonly energy: EnergyView;
+  private events: PlanEvents | null = null;
 
   /** There is another theme for the night. */
   private followsSun = false;
@@ -90,19 +95,37 @@ export class ViewSwitch implements ReactiveController {
 
   constructor(host: ReactiveControllerHost & LitElement) {
     this.host = host;
-    this.alarm = new AlarmView(host);
+    const onProblem = (): void => this.say(t("view.reload"));
+    this.alarm = new AlarmView(host, onProblem);
+    this.energy = new EnergyView(host, {
+      onFloor: (id) => this.events?.onFloor(id),
+      // There is space for one window.
+      onOpen: () => {
+        this.alarm.close();
+        this.events?.onRoom(null);
+      },
+      onProblem,
+    });
     host.addController(this);
   }
 
-  /** A small mark for the button of a floor where the alarm wants to show something. */
+  /** A small mark for the button of a floor: what the alarm found there, or what it uses. */
   renderMark(shown: Pick<ShownPlan, "plan" | "hass" | "alarm">, floorId: string): unknown {
     const mark = this.alarm.marks(shown.plan, shown.hass, shown.alarm).get(floorId);
-    return mark ? html`<i class="floor-mark">${mark}</i>` : nothing;
+    if (mark) return html`<i class="floor-mark">${mark}</i>`;
+    const watts = this.energy.mark(floorId);
+    return watts ? html`<i class="floor-mark quiet">${watts}</i>` : nothing;
   }
 
   /** Back to the start, for a tablet that nobody uses. */
-  closeAlarm(): void {
+  closeWindows(): void {
     this.alarm.close();
+    this.energy.close();
+  }
+
+  /** Every new state. Numbers that change every second do not draw the plan again. */
+  follow(hass: HomeAssistant | undefined): void {
+    this.energy.follow(hass);
   }
 
   hostUpdated(): void {
@@ -174,20 +197,29 @@ export class ViewSwitch implements ReactiveController {
     } catch (error) {
       console.warn("Exo Floor Planner: 3D could not be loaded.", error);
       this.module = "none";
-      this.fail();
+      this.failed = true;
+      this.say(t("view.reload"));
     }
   }
 
   private readonly fail = (): void => {
     this.failed = true;
-    this.message = t("view.no_3d");
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
-      this.message = null;
-      this.host.requestUpdate();
-    }, 6000);
-    this.host.requestUpdate();
+    this.say(t("view.no_3d"));
   };
+
+  /** A message over the plan that goes away by itself. */
+  private say(message: string): void {
+    this.message = message;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(
+      () => {
+        this.message = null;
+        this.host.requestUpdate();
+      },
+      6000 + message.length * 30,
+    );
+    this.host.requestUpdate();
+  }
 
   private choose(shown: ShownPlan, view: ViewKind): void {
     this.failed = false;
@@ -224,21 +256,37 @@ export class ViewSwitch implements ReactiveController {
   render(shown: ShownPlan, { onRoom, onFloor }: PlanEvents): TemplateResult {
     const { plan, floor, hass, roomId, rotation, scrollPage } = shown;
     const { theme, dark: isDark } = this.paint(shown);
-    const { alarm } = this;
+    const { alarm, energy } = this;
+    this.events = { onRoom, onFloor };
+    const vars = stageVars(this.paint(shown));
+    const colors = styleMap(vars);
+    energy.prepare(hass, {
+      plan,
+      floor,
+      dark: isDark,
+      option: shown.energy,
+      vars,
+    });
+    const showDevices = shown.showDevices && !energy.hidesDevices;
     const select = (event: CustomEvent<{ roomId: string | null }>): void => {
       event.stopPropagation();
-      if (event.detail.roomId) alarm.close();
+      if (event.detail.roomId) this.closeWindows();
       onRoom(event.detail.roomId);
     };
-    const around = { onFloor, closeRoom: () => onRoom(null) };
+    const around = {
+      onFloor,
+      closeOthers: (): void => {
+        energy.close();
+        onRoom(null);
+      },
+    };
     const openAlarm = (event: CustomEvent<{ entityId: string }>): void => {
       event.stopPropagation();
-      onRoom(null);
+      around.closeOthers();
       void alarm.open(event.detail.entityId);
     };
     const pins = alarm.pins(plan, hass, shown.alarm);
     const phase = hass && shown.alarm ? alarmOf(shown.alarm, hass.states).phase : null;
-    const colors = styleMap(stageVars(this.paint(shown)));
     const before = this.showing;
     this.showing = this.kind(shown);
     if (this.showing !== before) {
@@ -263,9 +311,12 @@ export class ViewSwitch implements ReactiveController {
               .rotation=${rotation}
               .flyIn=${this.pressed}
               .showRoomNames=${shown.showNames}
-              .showDevices=${shown.showDevices}
+              .showDevices=${showDevices}
               .wholeGarden=${shown.wholeGarden}
               .pins=${pins}
+              .overlay=${energy.overlay}
+              .roomNotes=${energy.roomNotes}
+              .alsoShow=${energy.alsoShow}
               .startAngles=${shown.camera}
               .withOptions=${shown.viewOptions}
               @room-selected=${select}
@@ -281,16 +332,23 @@ export class ViewSwitch implements ReactiveController {
               .selectedRoom=${roomId}
               .rotation=${rotation}
               .showRoomNames=${shown.showNames}
-              .showDevices=${shown.showDevices}
+              .showDevices=${showDevices}
               .wholeGarden=${shown.wholeGarden}
               .pins=${pins}
+              .overlay=${energy.overlay}
+              .roomNotes=${energy.roomNotes}
+              .alsoShow=${energy.alsoShow}
               @room-selected=${select}
             ></exo-floor-planner-view-2d>`
       }
-      ${hass && shown.alarm ? alarm.renderChip(plan, floor.id, hass, shown.alarm, around) : nothing}
+      <div class="chips" style=${colors}>
+        ${hass && shown.alarm ? alarm.renderChip(plan, floor.id, hass, shown.alarm, around) : nothing}
+        ${energy.renderChip()}
+      </div>
       ${hass ? alarm.renderPanel(plan, floor.id, hass, isDark, colors, around) : nothing}
+      ${energy.renderPanel()}
       ${
-        shown.roomPanel && !alarm.isOpen && findPlace(floor, roomId)
+        shown.roomPanel && !alarm.isOpen && !energy.isOpen && findPlace(floor, roomId)
           ? html`<exo-floor-planner-room-panel
               .hass=${hass}
               .floor=${floor}

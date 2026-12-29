@@ -22,8 +22,8 @@ Read `docs/PLAN.md` for milestones and decisions, `docs/PLAN_FORMAT.md` for the 
   A code is never stored or logged.
 - No CDN, no external fonts, no telemetry.
 - Every schema change needs a migration on both sides (`schema.py`, `core/schema.ts`) and a test.
-- All visible text is in `frontend/src/i18n/en.json` (card and views), `editor.en.json` and `alarm.en.json`
-  (editor and alarm window, only loaded when needed) or `translations/en.json` (Python).
+- All visible text is in `frontend/src/i18n/en.json` (card and views), `editor.en.json`, `alarm.en.json` and
+  `energy.en.json` (only loaded when needed) or `translations/en.json` (Python).
 - Before the repo becomes public: scan files and history for personal data, show the
   result, and wait for an explicit yes.
 
@@ -60,6 +60,7 @@ pytest                 # needs requirements_test.txt in a Python 3.14 environmen
   belong there, not in one of the views. How 3D works: `docs/PLAN.md`.
 - 3D must stay idle when nothing changes. Every change goes through `PlanScene.invalidate()`. Tests count frames.
 - After `npm run build`, restart the test Home Assistant: it remembers the names of the old files.
+- What changes every second (power, countdown) has its own small element or canvas. It must not draw the plan again.
 - Register elements only with `ui/define.ts`. Older versions of Home Assistant lose them otherwise.
 - `HA_VERSION=2026.3 npm run ha` starts the oldest supported version.
 - How to publish a version: `docs/PLAN.md`.

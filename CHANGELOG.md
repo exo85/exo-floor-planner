@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0
+
+- **Your energy on the plan**: a button shows what your home uses right now. Tap it, and cables run along the walls in
+  2D and 3D, from the sun, the battery and the grid to every device. More power makes a cable thicker, and each dot has
+  the colour of its source. So you see if the washing machine runs on sun or on the grid.
+- **What everything uses**: each device and each room, right now, today, in 7 and in 30 days. With the part that came
+  from your own roof.
+- It uses the energy settings of Home Assistant, so there is nothing to enter twice. Many sensors and places are
+  found by themselves.
+- New option of the card: `energy`. With `always`, the energy is always on the plan.
+- Fixed: a plan that was still moving when its space changed could end up in the wrong place.
+- A page that is still open from before an update now says that it has to be loaded again, when a window or 3D can not
+  open. Before, nothing happened, or it said that the device can not show 3D.
+
 ## 0.4.0
 
 - **Your alarm on the plan**: choose it in the settings of your home, and a shield is on every plan. Arm and disarm it,

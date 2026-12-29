@@ -44,6 +44,7 @@ export class ExoPanel extends LitElement {
 
   set hass(hass: HomeAssistant | undefined) {
     this.latest = hass;
+    this.switch.follow(hass);
     const { shown, floor, plan } = this;
     if (
       !hass ||
@@ -260,6 +261,7 @@ export class ExoPanel extends LitElement {
       camera: null,
       viewOptions: true,
       alarm: plan.alarm_entity,
+      energy: "button",
     };
   }
 

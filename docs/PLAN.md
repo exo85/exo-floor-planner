@@ -35,6 +35,7 @@ custom_components/exo_floor_planner           frontend/src
   __init__.py   panel, script, resource         editor/   panel only
                                                 import/   PDF and DXF, loaded on demand
                                                 alarm/    alarm window, loaded on demand
+                                                energy/   cables and energy window, loaded on demand
                                                 card/     dashboard card
                                                 panel/    sidebar page
 ```
@@ -182,6 +183,23 @@ Not tested, because there was no way to: a real old wall tablet, the app of Home
 - `core/locate.ts` finds the place of a sensor: device, door, window, furniture, motion sensor of a camera, or
   else the room of its area.
 - Tested with Alarmo 1.10.20 and with the manual alarm of Home Assistant.
+
+## How the energy works
+
+- `data/energy.ts` reads the energy settings of Home Assistant (`energy/get_prefs`, no admin needed) and completes
+  them: the sensor for the power often belongs to the same device as the counter. For the grid and a battery it is
+  never guessed, because nobody can know if a value above 0 means charging or the opposite.
+- `core/energy.ts` calculates: what the home uses, what is left over, and which part comes from which source. If one
+  source does not answer, the sum is unknown, and it says so.
+- `energy/questions.ts` finds the place of everything: its own entity on the plan, anything else of the same device,
+  typical furniture (inverter, battery), or the room of its area.
+- `core/cables.ts` finds the shortest way along the walls from the fuse box. Sources without a place stand outside.
+- `energy/stream.ts` moves small bits of energy, `flow-painter.ts` draws them on one canvas over the plan. Neither the
+  2D plan nor the 3D scene is drawn again for that. Tests check it.
+- A meter can tell something new many times per second. `ViewSwitch.follow` gives this only to the energy, at most once
+  per second, and the card is not drawn again.
+- The three colours are not the ones of Home Assistant. Those look the same to many people who do not see all colours.
+- The numbers for some days come from the statistics of Home Assistant.
 
 ## How the import finds walls
 

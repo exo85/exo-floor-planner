@@ -23,6 +23,7 @@ const LIMITS = [
   { name: "Editor", file: chunk("editor"), limit: 600, later: true },
   { name: "3D view", file: chunk("view3d"), limit: 1100, later: true },
   { name: "Alarm window", file: chunk("alarm"), limit: 300, later: true },
+  { name: "Energy window", file: chunk("energy"), limit: 320, later: true },
   { name: "PDF import", file: chunk("pdf"), limit: 1200, later: true },
   { name: "Import worker", file: worker, limit: 150, later: true },
 ];

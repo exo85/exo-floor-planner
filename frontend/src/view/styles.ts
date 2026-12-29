@@ -78,6 +78,21 @@ export const markerStyles = css`
       0 0 3px var(--ph-surface),
       0 0 3px var(--ph-surface);
   }
+  /* Cables do not go through names. */
+  .room-name.above {
+    z-index: 2;
+  }
+  .no-notes .room-name small {
+    display: none;
+  }
+  .room-name small {
+    display: block;
+    margin-top: -2px;
+    font-size: 11px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    line-height: 13px;
+  }
   .room-name.selected {
     opacity: 1;
     color: var(--ph-accent);
@@ -312,13 +327,29 @@ export const switchStyles = css`
     line-height: 18px;
     text-align: center;
   }
-  .alarm-chip {
+  .floor-mark.quiet {
+    background: var(--ph-line);
+    color: var(--ph-text);
+    font-weight: 500;
+  }
+  .chips {
     position: absolute;
     top: 10px;
     left: 10px;
     z-index: 3;
     display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
     max-width: calc(100% - 20px);
+    pointer-events: none;
+  }
+  .chips > * {
+    pointer-events: auto;
+  }
+  .alarm-chip {
+    display: flex;
+    max-width: 100%;
     overflow: hidden;
     border-radius: 22px;
     background: var(--ph-surface);
@@ -418,7 +449,8 @@ export const switchStyles = css`
   }
   /* On a phone, the devices of a room come from below. */
   exo-floor-planner-room-panel,
-  exo-floor-planner-alarm {
+  exo-floor-planner-alarm,
+  .side {
     flex: 0 1 auto;
     max-height: 320px;
     overflow: auto;
@@ -428,11 +460,13 @@ export const switchStyles = css`
   .plan-view.wide {
     flex-direction: row;
   }
-  exo-floor-planner-alarm {
+  exo-floor-planner-alarm,
+  .side {
     max-height: 60%;
   }
   .plan-view.wide exo-floor-planner-room-panel,
-  .plan-view.wide exo-floor-planner-alarm {
+  .plan-view.wide exo-floor-planner-alarm,
+  .plan-view.wide .side {
     flex: 0 0 300px;
     /* The plan decides how high the card is, not a long list. */
     height: 0;

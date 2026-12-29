@@ -445,3 +445,40 @@ test("the alarm: arm, a wrong code, disarm, and what the history knows about it"
   expect(errors).toEqual([]);
   ha.close();
 });
+
+test("energy: from the settings of Home Assistant to moving cables on the plan", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  const call = (domain: string, service: string, entity_id: string): Promise<unknown> =>
+    ha.ws({ type: "call_service", domain, service, target: { entity_id } });
+  await call("switch", "turn_off", "switch.washing_machine");
+  await login(page, "/plan-demo/0");
+  const card = page.locator("exo-floor-planner-card");
+  const chip = card.locator("exo-floor-planner-energy-chip button");
+  await expect(chip).toHaveAccessibleName("Energy: 2.36 kW");
+  await chip.click();
+  const panel = card.locator("exo-floor-planner-energy");
+  await expect(panel.locator(".sources").first().locator("li")).toHaveText([
+    /Sun\s*gives\s*4\.2 kW/,
+    /Battery\s*is charging[\s\S]*1\.2 kW/,
+    /Grid\s*goes back\s*640 W/,
+  ]);
+  const layer = card.locator("exo-floor-planner-energy-layer");
+  await expect(layer.getByRole("button", { name: "Dishwasher, 1.15 kW" })).toBeVisible();
+
+  // Its sensors have no place on the plan, but their area is a room.
+  await call("switch", "turn_on", "switch.washing_machine");
+  await expect(layer.getByRole("button", { name: "Washing machine, 1.93 kW" })).toBeVisible();
+  await expect(card.locator("[data-room]", { hasText: "Utility room" })).toContainText("1.95 kW");
+  await expect(layer.getByRole("button", { name: "Grid, 1.29 kW" })).toBeVisible();
+  await call("switch", "turn_off", "switch.washing_machine");
+
+  // From the statistics of Home Assistant.
+  await panel.getByRole("button", { name: "7 days" }).click();
+  await expect(panel.locator(".total")).toContainText(/\d+(\.\d)? kWh used/);
+  await expect(panel.locator(".rows li").first()).toContainText(/Heat pump\s*\d.*kWh/);
+  expect(errors).toEqual([]);
+  ha.close();
+});

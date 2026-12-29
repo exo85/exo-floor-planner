@@ -7,7 +7,6 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- Energy: what the sun, the grid and the battery give, and where it goes
 - Heat maps for each room: temperature, humidity and CO2, with a legend
 - Motion and presence: rooms pulse on motion, and people are shown in their room
 - Alerts for smoke, gas and water, with a jump to that room. Low batteries and devices that are offline

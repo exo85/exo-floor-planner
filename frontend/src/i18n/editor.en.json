@@ -960,5 +960,10 @@
   "camera.help": "The plan shows what the camera sees. It stops at walls, and gets red while the sensor sees motion. Drag the handles to turn it.",
   "plan.alarm": "Alarm system",
   "plan.alarm_help": "Puts a shield on the plan: arm, disarm, see what is open and what happened. With Alarmo it also shows which sensor it was, and the way through the home.",
-  "card_editor.show_alarm": "Shield of the alarm"
+  "card_editor.show_alarm": "Shield of the alarm",
+  "card_editor.energy": "Energy of the home",
+  "card_editor.energy_button": "Behind a button",
+  "card_editor.energy_always": "Always on the plan",
+  "card_editor.energy_hidden": "Hidden",
+  "card_editor.energy_help": "From the energy settings of Home Assistant: sun, grid, battery and devices. Without them, there is no button."
 }

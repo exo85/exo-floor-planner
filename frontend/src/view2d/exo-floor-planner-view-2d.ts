@@ -118,6 +118,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
       if (before?.id !== this.floor?.id) this.fit(false);
     }
     if (changed.has("wholeGarden") && changed.get("wholeGarden") !== undefined) this.fit(false);
+    if (changed.has("alsoShow") && !this.touched) this.fit();
     if (changed.has("rotation") && changed.get("rotation") !== undefined) {
       this.updateFit();
       this.fit(false);
@@ -135,7 +136,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
 
   private get fitted(): View {
     const box = this.fitsAll ? this.bounds : (this.geometry?.house ?? null);
-    return fitView(box, this.size, this.view.rotation, this.fitMargin);
+    return fitView(box && this.withAlso(box), this.size, this.view.rotation, this.fitMargin);
   }
 
   private updateFit(): void {
@@ -150,7 +151,11 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
     const target = this.fitted;
     this.fitZoom = target.zoom;
     if (animate) this.flyTo(target);
-    else this.applyView(target);
+    else {
+      // It could still be on its way to a place that was right for the old size.
+      cancelAnimationFrame(this.animation);
+      this.applyView(target);
+    }
   }
 
   protected override showArea(area: Bounds): void {

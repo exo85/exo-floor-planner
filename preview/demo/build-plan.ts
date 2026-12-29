@@ -186,14 +186,17 @@ function groundFloor(empty: Floor): Floor {
     .put("bookshelf", [0.8, 0.4], { w: 1.1 })
     .put("plant", [5.5, 0.55])
     .put("plant", [0.55, 4.7], { w: 0.4, d: 0.4, h: 0.9 })
-    .put("dishwasher", [6.45, 0.5])
+    .put("dishwasher", [6.45, 0.5], { entity: "sensor.dishwasher_power" })
     .put("kitchen_counter", [7.45, 0.5], { w: 1.3 })
     .put("wall_cabinet", [6.7, 0.3], { w: 1 })
     .put("hood", [9.4, 0.4], { w: 0.7 })
     .put("kitchen_sink", [8.6, 0.5])
     .put("stove", [9.4, 0.5])
     .put("kitchen_counter", [9.95, 0.5], { w: 0.5 })
-    .put("fridge", [10.5, 0.5], { door_entities: ["binary_sensor.fridge_door"] })
+    .put("fridge", [10.5, 0.5], {
+      door_entities: ["binary_sensor.fridge_door"],
+      entity: "sensor.fridge_power",
+    })
     .put("dining_table", [8.6, 2.5])
     .put("chair", [8.1, 1.85])
     .put("chair", [9.1, 1.85])
@@ -208,10 +211,14 @@ function groundFloor(empty: Floor): Floor {
     .put("washing_machine", [9.6, 6.4])
     .put("washing_machine", [10.3, 6.4])
     .put("laundry_basket", [10.7, 8])
+    .put("fuse_box", [8.8, 7.85])
     .put("coat_rack", [7.6, 4.4], { w: 0.9 })
     .put("car", [12.9, 5.6], { rotation: 0, color: "#7c93a6" })
     .put("storage_rack", [13.2, 2.75], { w: 2, color: "#7d93a8" })
     .put("bicycle", [11.65, 5.2], { free: true, color: "#c2553f" })
+    .put("battery", [14.65, 6.3])
+    .put("inverter", [11.2, 2.9])
+    .put("wallbox", [14.7, 4.3], { entity: "sensor.wallbox_power" })
     .ground(
       [
         [-9, -9],
@@ -268,6 +275,7 @@ function groundFloor(empty: Floor): Floor {
     .put("garden_lounge", [6.8, -2.9], { free: true, color: "#d9cdb8" })
     .put("parasol", [2.6, -2.2], { free: true, color: "#d98d6f" })
     .put("bbq", [0.95, -0.6], { free: true, rotation: 0 })
+    .put("heat_pump", [-0.6, 6.2], { free: true, rotation: 90, entity: "sensor.heat_pump_power" })
     .put("pool", [14.2, -4.6], { free: true, w: 7, d: 3.4 })
     .put("sun_lounger", [11.4, -1.5], { free: true, color: "#cfe3e8" })
     .put("sun_lounger", [12.5, -1.5], { free: true, color: "#cfe3e8" })
@@ -278,7 +286,7 @@ function groundFloor(empty: Floor): Floor {
     .put("hedge", [-3, -8.6], { free: true, w: 10 })
     .put("hedge", [17.6, -8.6], { free: true, w: 10 })
     .put("bush", [-1.4, 1.2], { free: true })
-    .put("bush", [-1.5, 6.6], { free: true })
+    .put("bush", [-1.6, 8.2], { free: true })
     .put("flower_bed", [1.8, 9.15], { free: true, w: 2.2, d: 0.7, color: "#c2557a" })
     .put("flower_bed", [4.2, 9.15], { free: true, w: 2.2, d: 0.7, color: "#d3a03a" })
     .put("trampoline", [18.8, 0.4], { free: true, color: "#35677a" })

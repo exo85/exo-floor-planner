@@ -37,6 +37,7 @@
   "view.show_3d": "Show in 3D",
   "view.show_2d": "Show in 2D",
   "view.no_3d": "This device can not show the plan in 3D.",
+  "view.reload": "This part could not be loaded. Exo Floor Planner may have a new version: please load this page again.",
   "view.loading_3d": "Loading 3D…",
   "room.no_name": "Room",
   "room.close": "Close this list",
@@ -80,5 +81,6 @@
   "alarm.night": "Night",
   "alarm.vacation": "Vacation",
   "alarm.custom": "Custom",
-  "alarm.show": "Show"
+  "alarm.show": "Show",
+  "energy.open": "Energy"
 }

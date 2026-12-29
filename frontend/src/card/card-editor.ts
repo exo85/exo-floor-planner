@@ -2,6 +2,7 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import type { CameraAngles } from "../core/camera.ts";
+import { ENERGY_OPTIONS } from "../core/energy.ts";
 import { THEMES, type Plan } from "../core/types.ts";
 import { VIEW_OPTIONS } from "../core/view-choice.ts";
 import { fireEvent } from "../data/actions.ts";
@@ -98,6 +99,16 @@ export class ExoCardEditor extends LitElement {
             })
           : nothing
       }
+      ${selectField({
+        label: t("card_editor.energy"),
+        value: config.energy ?? "button",
+        options: ENERGY_OPTIONS.map((value) => ({
+          value,
+          label: t(`card_editor.energy_${value}`),
+        })),
+        change: (value) => this.change({ energy: value === "button" ? undefined : value }),
+      })}
+      <p class="help">${t("card_editor.energy_help")}</p>
       <h3>${t("card_editor.shown")}</h3>
       ${(
         [

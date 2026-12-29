@@ -200,6 +200,17 @@ const PICTURES = {
     await page.waitForTimeout(1200);
     await save(page, "alarm");
   },
+  async energy() {
+    const page = await open("", [1180, 720]);
+    await show3d(page);
+    // Moving cables, not the arrows for people who do not want that.
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.locator("exo-floor-planner-energy-chip button").click();
+    await page.locator("exo-floor-planner-energy .rows").waitFor();
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(1800);
+    await save(page, "energy");
+  },
   async "alarm-history"() {
     const page = await open("", [900, 620]);
     // In the demo, its name also tells the code.

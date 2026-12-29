@@ -30,7 +30,8 @@ const ICON: Readonly<Record<AlarmPhase, string>> = {
 export interface AlarmHost {
   /** Goes to a floor, and closes the list of a room. */
   readonly onFloor: (floorId: string) => void;
-  readonly closeRoom: () => void;
+  /** There is space for one window. */
+  readonly closeOthers: () => void;
 }
 
 export class AlarmView implements ReactiveController {
@@ -40,9 +41,12 @@ export class AlarmView implements ReactiveController {
   private way: Way | null = null;
   private watches: readonly string[] = [];
   private readonly host: ReactiveControllerHost & LitElement;
+  private readonly onProblem: () => void;
 
-  constructor(host: ReactiveControllerHost & LitElement) {
+  /** `onProblem` is called when the window could not be loaded. */
+  constructor(host: ReactiveControllerHost & LitElement, onProblem: () => void) {
     this.host = host;
+    this.onProblem = onProblem;
     host.addController(this);
   }
 
@@ -72,9 +76,15 @@ export class AlarmView implements ReactiveController {
     this.way = null;
     this.host.requestUpdate();
     if (this.ready) return;
-    await import("../alarm/index.ts");
-    this.ready = true;
-    this.host.requestUpdate();
+    try {
+      await import("../alarm/index.ts");
+      this.ready = true;
+      this.host.requestUpdate();
+    } catch (error) {
+      console.warn("Exo Floor Planner: the alarm window could not be loaded.", error);
+      this.close();
+      this.onProblem();
+    }
   }
 
   // -------------------------------------------------------------------------------------
@@ -154,7 +164,7 @@ export class AlarmView implements ReactiveController {
         @click=${() => {
           if (this.opened) this.close();
           else {
-            host.closeRoom();
+            host.closeOthers();
             void this.open(entityId);
           }
         }}

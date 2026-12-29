@@ -5,6 +5,7 @@
  *   ?user=visitor not an admin
  *   ?plan=none    no plan yet
  *   ?page=panel   the sidebar page with the editor, instead of the card
+ *   ?energy=none  a Home Assistant without energy settings
  */
 import "./fake-ha/ha-elements.ts";
 import "../frontend/src/card/index.ts";
@@ -78,7 +79,9 @@ function startWithBar(): void {
     root.dataset["theme"] = dark ? "dark" : "light";
     // Two separate homes: the demo house, and an empty one to draw in.
     const store = page === "empty" ? "exo-floor-planner-demo-own" : "exo-floor-planner-demo-house";
+    if (home) home.energy.stop();
     home = new FakeHome({ dark, admin: true });
+    home.energy.start();
     if (!home.backend.remember(store) && page !== "empty") home.backend.add(buildDemoPlan());
     show(page === "card" ? "card" : "panel");
     renderBar(document.querySelector("#bar")!, {
@@ -103,7 +106,11 @@ if (withBar) {
 } else {
   const dark = params.get("theme") === "dark";
   root.dataset["theme"] = dark ? "dark" : "light";
-  home = new FakeHome({ dark, admin: params.get("user") !== "visitor" });
+  home = new FakeHome({
+    dark,
+    admin: params.get("user") !== "visitor",
+    energy: params.get("energy") !== "none",
+  });
   if (params.get("plan") !== "none") home.backend.add(buildDemoPlan());
   show(params.get("page") === "panel" ? "panel" : "card");
   // For the browser tests.

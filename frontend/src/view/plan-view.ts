@@ -1,6 +1,7 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
 import type { DirectiveResult } from "lit/directive.js";
+import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { contactState, openingState } from "../core/device-state.ts";
@@ -35,6 +36,10 @@ const TAP_REACH = 14;
 const LABEL_SIZE = 12;
 /** Metres around places that somebody should look at, to see where that is. */
 const PLACES_AROUND = 2.5;
+const ALSO_AROUND = 0.7;
+/** Small text below the name of a room. Only on a large plan, in pixels for each metre. */
+const NOTE_SIZE = 11;
+const NOTES_FROM = 31;
 
 /** The colours of a theme for things around the plan. Nothing for the standard theme. */
 export const stageVars = ({ stage, top, parts }: Paint): Record<string, string> =>
@@ -62,6 +67,24 @@ export interface Pin {
   readonly label: string;
 }
 
+/** Something that lies on top of the plan and moves with it, for example the energy. */
+export interface PlanOverlay extends HTMLElement {
+  /** Called for every move, so it has to be quick. */
+  place(
+    size: Size,
+    screenOf: (p: Point, z: number) => Point | null,
+    pixelsPerMetre: number,
+    /** Where the buttons of devices are. */
+    devices: () => readonly Box[],
+  ): void;
+  /** Returns whether the tap was for something in it. */
+  tap(point: Point): boolean;
+  /** What names of rooms should not cover, on the screen. */
+  boxes(): readonly Box[];
+  /** The view puts a function here that is called when these boxes are at other places. */
+  onLayout: () => void;
+}
+
 /**
  * What the 2D and the 3D view have in common: the buttons of devices, doors and rooms on
  * top of the picture, and what happens when they are tapped. The views only say where a
@@ -84,6 +107,11 @@ export abstract class ExoPlanView extends LitElement {
   @property({ type: Boolean }) showDevices = true;
   /** On all floors. Pins with numbers are connected in their order. */
   @property({ attribute: false }) pins: readonly Pin[] = [];
+  @property({ attribute: false }) overlay: PlanOverlay | null = null;
+  /** A small second line below the name of a room. */
+  @property({ attribute: false }) roomNotes: ReadonlyMap<string, string> | null = null;
+  /** Places outside of the house that one has to see as well. */
+  @property({ attribute: false }) alsoShow: readonly Point[] | null = null;
   /** Start with the whole garden, not only with the house. */
   @property({ type: Boolean }) wholeGarden = false;
 
@@ -129,6 +157,18 @@ export abstract class ExoPlanView extends LitElement {
     return this.wholeGarden || this.withGarden || this.editing;
   }
 
+  protected withAlso<T extends Bounds>(box: T): T {
+    const more = boundsOf(this.alsoShow ?? []);
+    if (!more) return box;
+    return {
+      ...box,
+      minX: Math.min(box.minX, more.minX - ALSO_AROUND),
+      minY: Math.min(box.minY, more.minY - ALSO_AROUND),
+      maxX: Math.max(box.maxX, more.maxX + ALSO_AROUND),
+      maxY: Math.max(box.maxY, more.maxY + ALSO_AROUND),
+    };
+  }
+
   /**
    * For the button and a double tap: the house first, then everything around it, and back.
    * After somebody moved the plan, it first goes back to where it was.
@@ -171,8 +211,14 @@ export abstract class ExoPlanView extends LitElement {
     return stage ? styleMap({ background: stage.back, ...stageVars(this.paint) }) : nothing;
   }
 
-  protected override willUpdate(_changed: PropertyValues<this>): void {
+  protected override willUpdate(changed: PropertyValues<this>): void {
     if (this.floor) this.geometry = floorGeometry(this.floor);
+    if (changed.has("overlay") && this.overlay) {
+      this.overlay.onLayout = () => {
+        this.labels = null;
+        if (this.geometry) this.placeNames(this.geometry);
+      };
+    }
   }
 
   protected override updated(_changed: PropertyValues<this>): void {
@@ -191,6 +237,7 @@ export abstract class ExoPlanView extends LitElement {
     const { geometry, renderRoot: root, stage } = this;
     if (!geometry || !stage || this.size.width === 0) return;
     stage.style.setProperty("--marker", `${this.markerSize}px`);
+    stage.classList.toggle("no-notes", this.pixelsPerMetre < NOTES_FROM);
     for (const element of root.querySelectorAll<HTMLElement>("[data-device]")) {
       const device = geometry.floor.devices.find((d) => d.id === element.dataset["device"]);
       if (device) put(element, this.screenOf([device.x, device.y], device.z));
@@ -213,6 +260,12 @@ export abstract class ExoPlanView extends LitElement {
       element.style.height = `${reach}px`;
     }
     this.placePins();
+    this.overlay?.place(
+      this.size,
+      (p, z) => this.screenOf(p, z),
+      this.pixelsPerMetre,
+      () => this.deviceBoxes(geometry),
+    );
     this.placeNames(geometry);
   }
 
@@ -253,20 +306,24 @@ export abstract class ExoPlanView extends LitElement {
     }
   }
 
+  /** Where the buttons of devices are on the screen. */
+  private deviceBoxes({ floor }: FloorGeometry): Box[] {
+    if (!this.showDevices) return [];
+    const marker = this.markerSize;
+    return floor.devices.flatMap((device) => {
+      const at = this.screenOf([device.x, device.y], device.z);
+      if (!at || device.display === "hidden") return [];
+      const isValue = /^(sensor|climate)\./.test(device.entity_id);
+      const isPicture = device.display === "picture";
+      const w = isPicture ? marker * 3.2 : isValue ? marker * 1.9 : marker;
+      const h = isPicture ? marker * 1.8 : marker;
+      return [{ x: at[0] - w / 2 - 2, y: at[1] - h / 2 - 2, w: w + 4, h: h + 4 }];
+    });
+  }
+
   /** Returns plan points. */
   private findNamePlaces(geometry: FloorGeometry): Map<string, Point | null> {
-    const marker = this.markerSize;
-    const devices: Box[] = this.showDevices
-      ? geometry.floor.devices.flatMap((device) => {
-          const at = this.screenOf([device.x, device.y], device.z);
-          if (!at) return [];
-          const isValue = /^(sensor|climate)\./.test(device.entity_id);
-          const isPicture = device.display === "picture";
-          const w = isPicture ? marker * 3.2 : isValue ? marker * 1.9 : marker;
-          const h = isPicture ? marker * 1.8 : marker;
-          return [{ x: at[0] - w / 2 - 2, y: at[1] - h / 2 - 2, w: w + 4, h: h + 4 }];
-        })
-      : [];
+    const devices = [...this.deviceBoxes(geometry), ...(this.overlay?.boxes() ?? [])];
     const spaces = [
       ...geometry.rooms.map(({ room, inner, label }) => ({ room, inner, label })),
       ...geometry.grounds.map(({ ground, label }) => ({
@@ -283,12 +340,13 @@ export abstract class ExoPlanView extends LitElement {
       const ys = corners.map((p) => p![1]);
       const x = Math.min(...xs);
       const y = Math.min(...ys);
+      const note = this.pixelsPerMetre < NOTES_FROM ? "" : (this.roomNotes?.get(g.room.id) ?? "");
       return [
         {
           id: g.room.id,
           at,
-          w: g.room.name.length * LABEL_SIZE * 0.56 + 8,
-          h: LABEL_SIZE + 6,
+          w: Math.max(g.room.name.length * LABEL_SIZE, note.length * NOTE_SIZE) * 0.56 + 8,
+          h: LABEL_SIZE + 6 + (note ? NOTE_SIZE + 2 : 0),
           room: { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y },
         },
       ];
@@ -367,6 +425,7 @@ export abstract class ExoPlanView extends LitElement {
 
   onTap(point: Point, _event?: PointerEvent): void {
     clearTimeout(this.roomTimer);
+    if (this.overlay?.tap(point)) return;
     const device = this.deviceAt(point);
     if (device) {
       this.act(device, "tap");
@@ -458,11 +517,19 @@ export abstract class ExoPlanView extends LitElement {
             (r) =>
               html`<button
                 type="button"
-                class="room-name ${r.id === this.selectedRoom ? "selected" : ""}"
+                class=${classMap({
+                  "room-name": true,
+                  selected: r.id === this.selectedRoom,
+                  above: this.overlay !== null,
+                })}
                 data-room=${r.id}
                 aria-pressed=${r.id === this.selectedRoom}
               >
-                ${r.name}
+                ${r.name}${
+                  this.roomNotes?.has(r.id)
+                    ? html`<small>${this.roomNotes.get(r.id)}</small>`
+                    : nothing
+                }
               </button>`,
           )
         : nothing
@@ -477,7 +544,7 @@ export abstract class ExoPlanView extends LitElement {
       (d) => d.id,
       (d) => this.renderPieceDoorButton(d),
     )}
-    ${this.floorPins.length > 0 ? this.renderPins() : nothing}
+    ${this.overlay ?? nothing} ${this.floorPins.length > 0 ? this.renderPins() : nothing}
     ${
       this.showDevices
         ? repeat(

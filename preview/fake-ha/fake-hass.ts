@@ -2,6 +2,7 @@
 import type { EntityState } from "../../frontend/src/core/entity-state.ts";
 import type {
   AreaRegistryEntry,
+  DeviceRegistryEntry,
   EntityRegistryEntry,
   HomeAssistant,
 } from "../../frontend/src/data/hass.ts";
@@ -11,6 +12,7 @@ import { cameraPicture } from "./camera-pictures.ts";
 import { AREAS, FLOORS } from "./entities.ts";
 import { FakeAlarm, alarmEntities } from "./fake-alarm.ts";
 import { FakeBackend } from "./fake-backend.ts";
+import { FakeEnergy } from "./fake-energy.ts";
 
 export interface ServiceCall {
   domain: string;
@@ -22,15 +24,17 @@ export interface ServiceCall {
 export class FakeHome {
   readonly backend = new FakeBackend();
   private readonly alarm = new FakeAlarm(this);
+  readonly energy = new FakeEnergy(this);
   /** Every action that was called, for the tests. */
   readonly calls: ServiceCall[] = [];
   hass: HomeAssistant;
   onChange: (hass: HomeAssistant) => void = () => undefined;
 
-  constructor(options: { dark: boolean; admin: boolean }) {
+  constructor(options: { dark: boolean; admin: boolean; energy?: boolean }) {
     const states: Record<string, EntityState> = {};
     const entities: Record<string, EntityRegistryEntry> = {};
     const areas: Record<string, AreaRegistryEntry> = {};
+    const devices: Record<string, DeviceRegistryEntry> = {};
     for (const [area_id, area] of Object.entries(AREAS)) {
       areas[area_id] = { area_id, name: area.name, floor_id: area.floor };
       for (const entity of area.entities) {
@@ -53,6 +57,7 @@ export class FakeHome {
       states[alarm.entity_id] = { ...alarm, last_changed: now, last_updated: now };
       entities[alarm.entity_id] = { entity_id: alarm.entity_id, platform: "alarmo" };
     }
+    FakeEnergy.install(states, entities, devices);
     this.backend.isAdmin = options.admin;
     const { backend } = this;
     const ws = async <T>(message: { type: string }): Promise<T> => {
@@ -61,6 +66,11 @@ export class FakeHome {
       }
       if (message.type.startsWith("alarmo/")) return this.alarm.answer(message.type) as T;
       if (message.type === "logbook/get_events") return [] as T;
+      if (message.type === "energy/get_prefs" && options.energy === false) {
+        throw new Error("No prefs");
+      }
+      const energy = this.energy.answer(message);
+      if (energy !== null) return energy as T;
       return backend.handle(message) as Promise<T>;
     };
 
@@ -68,7 +78,7 @@ export class FakeHome {
       states,
       entities,
       areas,
-      devices: {},
+      devices,
       floors: Object.fromEntries(
         Object.entries(FLOORS).map(([floor_id, name], level) => [
           floor_id,
@@ -120,6 +130,7 @@ export class FakeHome {
     };
     this.update({ states: { ...this.hass.states, [entityId]: next } });
     this.alarm.record(entityId, state, next.attributes);
+    this.energy.switched(entityId, state === "on");
   }
 
   remove(entityId: string): void {
