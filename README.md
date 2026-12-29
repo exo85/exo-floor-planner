@@ -41,6 +41,9 @@ The house in all pictures is invented.
 
 You need Home Assistant 2026.3 or newer.
 
+> [!NOTE]
+> This repository is still private. The Marketplace and HACS can only read public repositories, and answer with "Not Found". Until then, please install it [by hand](#by-hand).
+
 ### Home Assistant 2026.11 and newer: Marketplace
 
 [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=exo85&repository=exo-floor-planner&category=integration)

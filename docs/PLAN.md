@@ -236,6 +236,19 @@ Being listed in the Marketplace for everyone is a separate step, which only the 
 to [hacs/default](https://github.com/hacs/default). The
 [guide](https://contributors.home-assistant.io/marketplace/guides/catalog/) lists what is needed.
 
+## Before the repository becomes public
+
+It stays private until the owner says yes. Then, in this order:
+
+1. Scan the files and the whole history for personal data, show the result, and ask.
+2. The newest release has its file `exo_floor_planner.zip`. Without it, the Marketplace can not install anything.
+3. Take the note about the private repository out of the README.
+4. The owner sets a description and topics on GitHub, and changes the visibility.
+5. The check "Marketplace rules" now runs on `main`. It was never run before, because it needs a public repository.
+
+Adding and installing it with the Marketplace button was tried with Home Assistant 2026.12 and an imitation of the
+GitHub API, also over a version that was copied by hand.
+
 ## Known limits
 
 - Walls are straight. Curved and sloping walls are not planned for v0.1. Curved walls in a drawing
