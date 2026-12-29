@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.0
+
+**Before you update:** make a backup in the editor (menu with the three dots, **Backup of all plans**). Your plans are
+changed to a new format, and older versions can not open them any more.
+
+- **The search word stays** in the list of devices and in the list of furniture, until you delete it or close the
+  editor. A cross empties the field, and the list stays where it was.
+- **Filters for devices**: area, kind of device, and "not on the plan yet".
+- When a window to choose a sensor opens, the cursor is already in the search field.
+- **Names of rooms and areas can be moved**: drag a name to where you want it. A button brings it back.
+- **Windows show their hinges** and how they open, like doors. Sliding doors show where they slide.
+- **Height above the floor** for furniture: cabinets, televisions, shelves and everything else can hang as high as you
+  like, also in 3D.
+- **Copy floor and walls** of one room to other rooms, or select several rooms and change them together.
+- Fixed: a room could not always be divided. The two taps no longer have to be exact: the line goes on to the next
+  wall. Windows and doors stay where they are.
+- Fixed: new walls and rooms connect with the walls that they visibly touch.
+
 ## 0.5.1
 
 - **Files in the wrong folder**: who installs by hand can easily unpack the files next to the folder
