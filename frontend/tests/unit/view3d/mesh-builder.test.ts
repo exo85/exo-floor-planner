@@ -1,5 +1,6 @@
 import type { BufferGeometry } from "three";
 import { describe, expect, test } from "vitest";
+import { ball, box, round } from "../../../src/core/furniture/parts.ts";
 import { MeshBuilder } from "../../../src/view3d/mesh-builder.ts";
 import type { Point } from "../../../src/core/types.ts";
 
@@ -61,7 +62,7 @@ describe("mesh builder", () => {
 
   test("height becomes `y`, and down the plan becomes `z`", () => {
     const mesh = new MeshBuilder();
-    mesh.box([10, 20], 90, [0, -1], [0.4, 0.2], 1, 1.5, "#ffffff");
+    mesh.part([10, 20], 90, box(0, -1, 1, 0.4, 0.2, 0.495, "main", 0), "#ffffff");
     const geometry = mesh.build();
     geometry.computeBoundingBox();
     const { min, max } = geometry.boundingBox!;
@@ -89,7 +90,12 @@ describe("mesh builder", () => {
     expect(mesh.isEmpty).toBe(true);
     mesh.strip([1, 1], [1, 1], 0.1, 0, 2, "#ffffff");
     expect(mesh.isEmpty).toBe(true);
-    mesh.cylinder([0, 0], 30, [0, 0], [1, 0.6], 0, 1, "#ffffff");
-    for (const t of triangles(mesh.build())) expect(sameDirection(front(t), t.normal)).toBe(true);
+    mesh.part([0, 0], 30, round(0, 0, 0, 1, 0.6, 1, "main", 0.5), "#ffffff");
+    mesh.part([3, 0], 30, ball(0, 0, 0, 1, 0.6, 0.8), "#ffffff");
+    mesh.part([6, 0], 10, { ...box(0, 0, 0, 1, 0.6, 1, "main", 0.2), turn: 25 }, "#ffffff");
+    // The normals are those of a smooth surface, so they are only about the same.
+    for (const t of triangles(mesh.build())) {
+      expect(front(t).reduce((sum, v, i) => sum + v * t.normal[i]!, 0)).toBeGreaterThan(0.75);
+    }
   });
 });

@@ -22,6 +22,29 @@ const smooth = (from: number, to: number, v: number): number => {
   return t * t * (3 - 2 * t);
 };
 
+/** For themes where it is always day or always night. */
+export const fixedLight = (kind: "day" | "night" | "even", north: number): Daylight =>
+  kind === "even"
+    ? { direction: [0, 0, 1], day: 0.9, sun: 0, color: NOON }
+    : daylight(
+        kind === "day"
+          ? null
+          : {
+              "sun.sun": {
+                entity_id: "sun.sun",
+                state: "below_horizon",
+                attributes: { elevation: -20, azimuth: 300 },
+              },
+            },
+        north,
+      );
+
+/** Whether the sun is down, or null when Home Assistant has no sun. */
+export const sunIsDown = (states: States | null | undefined): boolean | null => {
+  const sun = states?.["sun.sun"]?.state;
+  return sun === "below_horizon" ? true : sun === "above_horizon" ? false : null;
+};
+
 /** Without a sun in Home Assistant, it is a sunny afternoon. */
 const PLAIN = { elevation: 48, azimuth: 215 };
 

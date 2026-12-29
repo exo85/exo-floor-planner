@@ -2,7 +2,7 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import type { CameraAngles } from "../core/camera.ts";
-import type { Plan } from "../core/types.ts";
+import { THEMES, type Plan } from "../core/types.ts";
 import { VIEW_OPTIONS } from "../core/view-choice.ts";
 import { fireEvent } from "../data/actions.ts";
 import type { HomeAssistant } from "../data/hass.ts";
@@ -82,7 +82,7 @@ export class ExoCardEditor extends LitElement {
         options: VIEW_OPTIONS.map((value) => ({ value, label: t(`card_editor.view_${value}`) })),
         change: (view) => this.change({ view: view === "2d" ? undefined : view }),
       })}
-      ${this.renderCamera()}
+      ${this.renderCamera()} ${this.renderTheme()}
       <h3>${t("card_editor.shown")}</h3>
       ${(["show_room_names", "show_devices", "show_room_panel", "show_view_toggle"] as const).map(
         (name) => this.renderSwitch(name),
@@ -90,6 +90,28 @@ export class ExoCardEditor extends LitElement {
       ${this.renderSwitch("kiosk")}
       <p class="help">${t("card_editor.kiosk_help")}</p>
     `;
+  }
+
+  private renderTheme(): TemplateResult {
+    const { theme, theme_night } = this.config!;
+    const themes = THEMES.map((value) => ({ value, label: t(`theme.${value}`) }));
+    return html`${selectField({
+      label: t("plan.theme"),
+      value: theme ?? "",
+      options: [{ value: "", label: t("card_editor.theme_plan") }, ...themes],
+      change: (value) =>
+        this.change(value ? { theme: value } : { theme: undefined, theme_night: undefined }),
+    })}
+    ${
+      theme
+        ? selectField({
+            label: t("plan.theme_night"),
+            value: theme_night ?? "",
+            options: [{ value: "", label: t("plan.theme_same") }, ...themes],
+            change: (value) => this.change({ theme_night: value || undefined }),
+          })
+        : nothing
+    }`;
   }
 
   private renderSwitch(name: SwitchName): TemplateResult {

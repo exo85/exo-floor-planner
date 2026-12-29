@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 2
+SCHEMA_VERSION: Final = 3
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -25,12 +25,56 @@ MAX_THRESHOLDS: Final = 10
 FLOOR_MATERIALS: Final = (
     "wood",
     "dark_wood",
+    "wide_planks",
+    "herringbone",
+    "chevron",
+    "parquet",
     "tile",
+    "large_tile",
+    "small_tile",
+    "hexagon",
+    "checker",
+    "marble",
+    "terrazzo",
     "stone",
-    "carpet",
+    "slate",
+    "brick",
     "concrete",
+    "carpet",
     "grass",
+    "decking",
+    "paving",
+    "gravel",
+    "sand",
+    "water",
     "none",
+)
+WALL_MATERIALS: Final = (
+    "paint",
+    "plaster",
+    "stripes",
+    "dots",
+    "panels",
+    "wainscot",
+    "wood",
+    "tile",
+    "metro",
+    "brick",
+    "stone",
+    "concrete",
+)
+THEMES: Final = (
+    "home",
+    "neon",
+    "synthwave",
+    "blueprint",
+    "model",
+    "night",
+    "cozy",
+    "pastel",
+    "paper",
+    "winter",
+    "ink",
 )
 OPENING_TYPES: Final = ("door", "window", "sliding_door", "garage_door", "opening")
 DEVICE_DISPLAYS: Final = ("auto", "icon", "label", "hidden")
@@ -236,6 +280,8 @@ _room = _object(
         "area_id": _optional(_or_none(_text), None),
         "points": _required(_list(_point, MAX_POINTS, 3)),
         "floor_material": _optional(_one_of(FLOOR_MATERIALS), "wood"),
+        "floor_color": _optional(_or_none(_color), None),
+        "wall_material": _optional(_one_of(WALL_MATERIALS), "paint"),
         "wall_color": _optional(_or_none(_color), None),
     }
 )
@@ -247,6 +293,8 @@ _wall = _object(
         "b": _required(_point),
         "thickness": _optional(_number(0.01, 5), 0.12),
         "height": _optional(_or_none(_number(0.01, 100)), None),
+        "color": _optional(_or_none(_color), None),
+        "material": _optional(_or_none(_one_of(WALL_MATERIALS)), None),
     }
 )
 
@@ -278,6 +326,7 @@ _furniture = _object(
         "h": _required(_number(0.001, 100)),
         "rotation": _optional(_number(-360, 360), 0),
         "color": _optional(_or_none(_color), None),
+        "wood_color": _optional(_or_none(_color), None),
         "entity": _optional(_or_none(_entity_id), None),
     }
 )
@@ -312,6 +361,8 @@ _floor = _object(
         "elevation": _optional(_number(-1000, 1000), 0),
         "height": _optional(_number(0.5, 100), 2.5),
         "background": _optional(_background, EMPTY_BACKGROUND),
+        "outside_color": _optional(_or_none(_color), None),
+        "outside_material": _optional(_one_of(WALL_MATERIALS), "paint"),
         "rooms": _optional(_list(_room, MAX_ROOMS), []),
         "walls": _optional(_list(_wall, MAX_WALLS), []),
         "openings": _optional(_list(_opening, MAX_ITEMS), []),
@@ -325,6 +376,9 @@ _plan = _object(
         "schema": _required(_number(1, SCHEMA_VERSION)),
         "name": _optional(_text, "Home"),
         "north": _optional(_number(-360, 360), 0),
+        "theme": _optional(_one_of(THEMES), "home"),
+        "theme_night": _optional(_or_none(_one_of(THEMES)), None),
+        "accent": _optional(_or_none(_color), None),
         "floors": _required(_list(_floor, MAX_FLOORS, 1)),
     }
 )
@@ -336,6 +390,9 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     # sensor has the usual ones. It is a new version so that an old page can not save
     # the plan and lose them.
     1: lambda plan: plan,
+    # 3 has more floors, finishes for walls, a second colour for furniture, and themes.
+    # A plan without them looks as before.
+    2: lambda plan: plan,
 }
 
 

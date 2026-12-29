@@ -1,50 +1,6 @@
-/** Colours of floors and furniture, for both views and both themes. */
+/** Colours of furniture, and what one can do with colours. */
 import type { Rgb } from "./device-state.ts";
 import type { Tone } from "./furniture.ts";
-import type { FloorMaterial } from "./types.ts";
-
-export interface MaterialColors {
-  readonly base: string;
-  /** Joints between planks or tiles. */
-  readonly line: string;
-}
-
-export const FLOOR_COLORS: Readonly<
-  Record<FloorMaterial, { readonly light: MaterialColors; readonly dark: MaterialColors }>
-> = {
-  wood: {
-    light: { base: "#ead9c0", line: "#dac4a4" },
-    dark: { base: "#4a3f34", line: "#3d332a" },
-  },
-  dark_wood: {
-    light: { base: "#cfb196", line: "#bb9a7c" },
-    dark: { base: "#3c3029", line: "#2f2520" },
-  },
-  tile: {
-    light: { base: "#e9edf0", line: "#d5dce1" },
-    dark: { base: "#3a4147", line: "#2f353a" },
-  },
-  stone: {
-    light: { base: "#e2ded7", line: "#d0cbc2" },
-    dark: { base: "#423f3b", line: "#35332f" },
-  },
-  carpet: {
-    light: { base: "#e4e1ea", line: "#d8d4e1" },
-    dark: { base: "#3e3b46", line: "#36333d" },
-  },
-  concrete: {
-    light: { base: "#dddfe1", line: "#d0d3d6" },
-    dark: { base: "#3b3d40", line: "#343639" },
-  },
-  grass: {
-    light: { base: "#d3e6c4", line: "#c0d8ae" },
-    dark: { base: "#35462f", line: "#2c3b27" },
-  },
-  none: {
-    light: { base: "#eff1f3", line: "#eff1f3" },
-    dark: { base: "#2f3236", line: "#2f3236" },
-  },
-};
 
 const TONE_COLORS: Readonly<Record<Tone, string>> = {
   main: "#c3cad3",
@@ -57,6 +13,10 @@ const TONE_COLORS: Readonly<Record<Tone, string>> = {
   water: "#bfe1ee",
   green: "#7fae74",
   screen: "#2c3138",
+  shade: "#fff0d2",
+  fire: "#ff9b42",
+  brick: "#b9745a",
+  sand: "#e4d2a8",
 };
 
 export function parseHex(color: string): Rgb {
@@ -88,11 +48,46 @@ export const lighten = (color: string, t: number): string =>
 export const darken = (color: string, t: number): string =>
   toHex(mixRgb(parseHex(color), BLACK, t));
 
-/** The colour of a furniture part. The colour of the piece replaces `main` and `soft`. */
-export function toneColor(tone: Tone, color: string | null): string {
+/**
+ * The colour of a furniture part. The colour of the piece replaces `main` and `soft`, its
+ * second colour what is made of wood.
+ */
+export function toneColor(tone: Tone, color: string | null, wood: string | null): string {
+  if (wood && tone === "wood") return wood;
   if (color && tone === "main") return color;
   if (color && tone === "soft") return lighten(color, 0.18);
   return TONE_COLORS[tone];
+}
+
+/** Hue 0 to 360, saturation and lightness 0 to 100. */
+export interface Hsl {
+  readonly h: number;
+  readonly s: number;
+  readonly l: number;
+}
+
+export function toHsl(color: string): Hsl {
+  const [r, g, b] = parseHex(color).map((v) => v / 255) as [number, number, number];
+  const max = Math.max(r, g, b);
+  const range = max - Math.min(r, g, b);
+  const l = max - range / 2;
+  const s = range === 0 ? 0 : range / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (range > 0) {
+    if (max === r) h = ((g - b) / range + 6) % 6;
+    else if (max === g) h = (b - r) / range + 2;
+    else h = (r - g) / range + 4;
+  }
+  return { h: h * 60, s: s * 100, l: l * 100 };
+}
+
+export function fromHsl({ h, s, l }: Hsl): string {
+  const [sat, light] = [s / 100, l / 100];
+  const channel = (n: number): number => {
+    const k = (n + h / 30) % 12;
+    return light - sat * Math.min(light, 1 - light) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return toHex([channel(0) * 255, channel(8) * 255, channel(4) * 255]);
 }
 
 /** Brightness as the eye sees it, 0 to 1. */

@@ -5,6 +5,7 @@ import { normalizeDegrees, roundPoint } from "../../core/geometry/vec.ts";
 import { addDevice, addFurniture } from "../../core/ops.ts";
 import { snapFurnitureToWall, snapPoint } from "../../core/snap.ts";
 import type { Furniture, Point } from "../../core/types.ts";
+import { paintOf } from "../../core/themes.ts";
 import { renderPiece } from "../../view2d/layers.ts";
 import { t } from "../../i18n/editor.ts";
 import { guides, handle, line, measure, outline } from "./draw.ts";
@@ -92,9 +93,10 @@ export class FurnitureTool implements Tool {
       h,
       rotation: ghost.rotation,
       color: null,
+      wood_color: null,
       entity: null,
     };
-    return svg`<g class="ghost">${renderPiece(piece, dark)}</g>`;
+    return svg`<g class="ghost">${renderPiece(piece, paintOf("home", null, dark))}</g>`;
   }
 
   draw(screen: Screen): Drawing {

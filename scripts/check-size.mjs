@@ -2,15 +2,18 @@
  * Fails when the browser has to load more than we allow.
  * Counts an entry together with everything it imports right away, uncompressed.
  */
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 
 const root = new URL("../custom_components/exo_floor_planner/frontend/", import.meta.url).pathname;
 const entries = JSON.parse(readFileSync(join(root, "entrypoints.json"), "utf8"));
 
-/** Chunks that load later, by the start of their name. */
-const chunk = (name) =>
-  `chunks/${readdirSync(join(root, "chunks")).find((file) => file.startsWith(`${name}-`))}`;
+/** Chunks that load later, by the start of their name. The texts of the editor have the same. */
+const chunk = (name) => {
+  const size = (file) => statSync(join(root, "chunks", file)).size;
+  const files = readdirSync(join(root, "chunks")).filter((file) => file.startsWith(`${name}-`));
+  return `chunks/${files.toSorted((a, b) => size(b) - size(a))[0]}`;
+};
 
 const worker = `assets/${readdirSync(join(root, "assets")).find((f) => f.startsWith("worker-"))}`;
 

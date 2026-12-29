@@ -9,13 +9,21 @@ export const planStyles = css`
     vector-effect: non-scaling-stroke;
   }
   /* Inside a pattern, the browser would use this width in metres. */
-  .joint {
+  .cell,
+  .finish {
     vector-effect: none;
-    fill: none;
-    stroke-width: 0.012;
   }
   .far .joint {
-    stroke-opacity: 0.4;
+    stroke-opacity: 0.45;
+  }
+  .finish {
+    fill: none;
+    stroke-width: 0.13;
+    stroke-linejoin: round;
+  }
+  .wall-glow {
+    fill: none;
+    stroke-linejoin: round;
   }
   .furniture {
     stroke-width: 0.75;

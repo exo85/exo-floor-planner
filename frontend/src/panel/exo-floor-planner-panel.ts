@@ -238,6 +238,8 @@ export class ExoPanel extends LitElement {
       floor,
       hass: shown,
       dark: shown?.themes?.darkMode ?? false,
+      theme: null,
+      themeNight: null,
       roomId: this.roomId,
       rotation: 0,
       scrollPage: false,

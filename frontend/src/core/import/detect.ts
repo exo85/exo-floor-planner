@@ -332,6 +332,8 @@ function toFloor(
       b: roundPoint(fromFrame(c.frame, c.to, c.v)),
       thickness: roundThickness(c.thickness),
       height: null,
+      color: null,
+      material: null,
     });
     for (const o of c.openings) {
       const { type, hinge, swing, sure } = o.finding;
@@ -368,6 +370,8 @@ function toFloor(
       area_id: name ? matchArea(name, areas) : null,
       points,
       floor_material: "wood" as const,
+      floor_color: null,
+      wall_material: "paint" as const,
       wall_color: null,
     };
   });

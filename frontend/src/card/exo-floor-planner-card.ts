@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { state } from "lit/decorators.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { statesChanged } from "../core/device-state.ts";
 import { onlyRooms } from "../core/part.ts";
 import type { Floor, Plan } from "../core/types.ts";
@@ -11,7 +12,7 @@ import { PlanController } from "../data/plan-controller.ts";
 import { t } from "../i18n/index.ts";
 import { icon } from "../ui/icons.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
-import type { ExoPlanView } from "../view/plan-view.ts";
+import { stageVars, type ExoPlanView } from "../view/plan-view.ts";
 import { switchStyles } from "../view/styles.ts";
 import { ViewSwitch, type ShownPlan } from "../view/view-switch.ts";
 import { checkConfig, type ExoCardConfig } from "./config.ts";
@@ -184,6 +185,8 @@ export class ExoCard extends LitElement {
       floor,
       hass: this.shown,
       dark: this.shown?.themes?.darkMode ?? false,
+      theme: config?.theme ?? null,
+      themeNight: config?.theme_night ?? null,
       roomId: this.roomId,
       rotation: this.rotation,
       scrollPage: true,
@@ -200,7 +203,7 @@ export class ExoCard extends LitElement {
       ${
         kiosk && !manyFloors
           ? nothing
-          : html`<div class="toolbar">
+          : html`<div class="toolbar" style=${styleMap(stageVars(this.switch.paint(shown)))}>
               ${manyFloors ? this.renderFloors(plan, floor) : html`<div class="floors"></div>`}
               ${kiosk ? nothing : this.renderButtons(shown)}
             </div>`
@@ -301,6 +304,8 @@ export class ExoCard extends LitElement {
         display: flex;
         align-items: center;
         padding: 4px 4px 0 8px;
+        background: var(--ph-surface);
+        color: var(--ph-text);
       }
       .floors {
         display: flex;

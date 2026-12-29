@@ -1,5 +1,5 @@
 /** The properties of what is selected, or of the floor when nothing is. */
-import { css, html, nothing, svg, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import {
   commonThickness,
   freeSpot,
@@ -11,9 +11,10 @@ import {
   type WallSide,
 } from "../core/arrange.ts";
 import { live } from "lit/directives/live.js";
-import { FLOOR_COLORS } from "../core/colors.ts";
+import { toneColor } from "../core/colors.ts";
 import { domainOf } from "../core/device-state.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
+import { furnitureParts } from "../core/furniture.ts";
 import { middle, normalizeDegrees } from "../core/geometry/vec.ts";
 import { isEmptyFloor, lineUp, moveFloor } from "../core/import/place.ts";
 import {
@@ -32,13 +33,15 @@ import {
   type ItemKind,
   type ItemTypes,
 } from "../core/ops.ts";
+import { floorFinish, wallFinish } from "../core/surfaces.ts";
+import { paintOf } from "../core/themes.ts";
 import { THRESHOLD_COLORS, sortThresholds, usualThresholds } from "../core/thresholds.ts";
 import { normalizeFloor, wallLength } from "../core/topology.ts";
 import {
   ACTIONS,
   DEVICE_DISPLAYS,
-  FLOOR_MATERIALS,
   OPENING_TYPES,
+  THEMES,
   type ActionType,
   type Device,
   type DeviceAction,
@@ -55,6 +58,14 @@ import { t, type EditorTextKey } from "../i18n/editor.ts";
 import { confirm } from "../ui/confirm.ts";
 import { entityIconPath, iconPath } from "../ui/icons.ts";
 import type { EditorState } from "./editor-state.ts";
+import {
+  colorField,
+  floorField,
+  oneWallField,
+  themeField,
+  usedColors,
+  wallField,
+} from "./finish-fields.ts";
 import { button, checkField, linkField, numberField, selectField, textField } from "./fields.ts";
 import { icon } from "./icons.ts";
 
@@ -267,12 +278,55 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
           </div>`
         : nothing
     }
+    ${
+      floor.walls.length > 0
+        ? html`<h3>${t("floor.outside")}</h3>
+            ${wallField(
+              t("floor.outside_material"),
+              floor.outside_material,
+              floor.outside_color,
+              (outside_material) => change({ outside_material, outside_color: null }, "outside"),
+            )}
+            ${colorField({
+              label: t("floor.outside_color"),
+              value: floor.outside_color,
+              standard: wallFinish(floor.outside_material, null).base,
+              used: usedColors(plan),
+              change: (outside_color) => change({ outside_color }, "outside_color"),
+            })}`
+        : nothing
+    }
     <h2>${t("plan.title")}</h2>
     ${textField({
       label: t("plan.name"),
       value: plan.name,
       change: (name) => state.commit({ ...plan, name }, { merge: "plan.name" }),
     })}
+    ${themeField(plan.theme, (theme) => state.commit({ ...plan, theme }, { merge: "plan.theme" }))}
+    ${selectField({
+      label: t("plan.theme_night"),
+      value: plan.theme_night ?? "",
+      options: [
+        { value: "", label: t("plan.theme_same") },
+        ...THEMES.map((value) => ({ value, label: t(`theme.${value}`) })),
+      ],
+      change: (theme) =>
+        state.commit({ ...plan, theme_night: theme || null }, { merge: "plan.theme_night" }),
+    })}
+    ${
+      paintOf(plan.theme, null, false).glow ||
+      (plan.theme_night && paintOf(plan.theme_night, null, false).glow) ||
+      plan.theme === "blueprint"
+        ? colorField({
+            label: t("plan.accent"),
+            value: plan.accent,
+            standard: paintOf(plan.theme, null, false).top,
+            used: usedColors(plan),
+            change: (accent) => state.commit({ ...plan, accent }, { merge: "plan.accent" }),
+          })
+        : nothing
+    }
+    <p class="help">${t("plan.theme_help")}</p>
     ${numberField({
       label: t("plan.north"),
       value: plan.north,
@@ -359,30 +413,52 @@ function renderRoom(host: InspectorHost, room: Room): TemplateResult {
         : nothing
     }
     <p class="help">${t("room.surface")}: ${space.toFixed(1)} m²</p>
-    <div class="field">
-      <span>${t("room.floor")}</span>
-      <div class="swatches" role="radiogroup" aria-label=${t("room.floor")}>
-        ${FLOOR_MATERIALS.map(
-          (material) =>
-            html`<button
-              type="button"
-              role="radio"
-              aria-checked=${material === room.floor_material}
-              aria-label=${t(`material.${material}`)}
-              title=${t(`material.${material}`)}
-              style=${`background:${FLOOR_COLORS[material].light.base}`}
-              @click=${() => set(host, "room", room.id, { floor_material: material })}
-            ></button>`,
-        )}
-      </div>
-    </div>
+    <h3>${t("room.look")}</h3>
+    ${floorField(room.floor_material, room.floor_color, (floor_material) =>
+      // Another floor starts with its usual colour.
+      set(host, "room", room.id, { floor_material, floor_color: null }),
+    )}
+    ${colorField({
+      label: t("room.floor_color"),
+      value: room.floor_color,
+      standard: floorFinish(room.floor_material, null).base,
+      used: usedColors(state.plan),
+      change: (floor_color) => set(host, "room", room.id, { floor_color }),
+    })}
+    ${wallField(t("room.walls"), room.wall_material, room.wall_color, (wall_material) =>
+      set(host, "room", room.id, { wall_material, wall_color: null }),
+    )}
     ${colorField({
       label: t("room.wall_color"),
       value: room.wall_color,
-      standard: "#f1efeb",
-      colors: WALL_COLORS,
+      standard: wallFinish(room.wall_material, null).base,
+      used: usedColors(state.plan),
       change: (wall_color) => set(host, "room", room.id, { wall_color }),
     })}
+    ${
+      floor.rooms.length > 1
+        ? html`<div class="buttons">
+            ${button(t("room.floor_everywhere"), () => {
+              const { floor_material, floor_color } = room;
+              state.commitFloor({
+                ...state.committedFloor,
+                rooms: state.committedFloor.rooms.map((r) => ({
+                  ...r,
+                  floor_material,
+                  floor_color,
+                })),
+              });
+            })}
+            ${button(t("room.walls_everywhere"), () => {
+              const { wall_material, wall_color } = room;
+              state.commitFloor({
+                ...state.committedFloor,
+                rooms: state.committedFloor.rooms.map((r) => ({ ...r, wall_material, wall_color })),
+              });
+            })}
+          </div>`
+        : nothing
+    }
     ${renderRoomDevices(host, room)}
     <div class="buttons">${button(t("room.divide"), () => host.divideRoom(room.id))}</div>
     ${renderItemButtons(host, true)}
@@ -501,6 +577,19 @@ function renderWall(host: InspectorHost, wall: Wall): TemplateResult {
             change: (height) => set(host, "wall", wall.id, { height }),
           })
     }
+    <h3>${t("wall.look")}</h3>
+    ${oneWallField(wall.material, wall.color, (material) => {
+      set(host, "wall", wall.id, { material, color: null });
+    })}
+    ${colorField({
+      label: t("wall.color"),
+      value: wall.color,
+      standard: wallFinish(wall.material ?? "paint", null).base,
+      standardLabel: t(wall.material ? "furniture.default_color" : "wall.as_room"),
+      used: usedColors(state.plan),
+      change: (color) => set(host, "wall", wall.id, { color }),
+    })}
+    <p class="help">${t("wall.look_help")}</p>
     <div class="buttons">
       ${
         wallRun(state.floor, wall.id).length > 1
@@ -650,19 +739,6 @@ function flip(state: EditorState, change: (o: Opening) => Partial<Opening>): voi
 // Furniture
 
 /** Calm ones, because walls are large. */
-const WALL_COLORS = ["#f3e6cf", "#e9d3c3", "#d9e4d5", "#cfdfe8", "#d9d4e6", "#c9cdd2", "#8fa3ad"];
-const PIECE_COLORS = [
-  "#6d7f8b",
-  "#5b8dc9",
-  "#6fae7c",
-  "#c2855a",
-  "#a3563f",
-  "#d0a04f",
-  "#7b4b54",
-  "#8a7bb0",
-  "#e4dfd6",
-  "#3f444b",
-];
 
 export function turnSelection(state: EditorState, by: number): void {
   let floor = state.committedFloor;
@@ -675,52 +751,17 @@ export function turnSelection(state: EditorState, by: number): void {
 }
 
 export const pieceName = (type: string): string => t(`piece.${type}` as EditorTextKey);
-
-/** A row of colours, with the standard one first and any other one last. */
-const colorField = (options: {
-  label: string;
-  value: string | null;
-  standard: string;
-  colors: readonly string[];
-  change: (color: string | null) => void;
-}): TemplateResult => {
-  const { label, value, standard, colors, change } = options;
-  return html`<div class="field">
-    <span>${label}</span>
-    <div class="swatches" role="group" aria-label=${label}>
-      <button
-        type="button"
-        class="standard"
-        aria-pressed=${value === null}
-        aria-label=${t("furniture.default_color")}
-        title=${t("furniture.default_color")}
-        @click=${() => change(null)}
-      >
-        ${svg`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L20 4" stroke="currentColor" stroke-width="2" /></svg>`}
-      </button>
-      ${colors.map(
-        (color) =>
-          html`<button
-            type="button"
-            aria-pressed=${value === color}
-            aria-label=${color}
-            style=${`background:${color}`}
-            @click=${() => change(color)}
-          ></button>`,
-      )}
-      <input
-        type="color"
-        aria-label=${label}
-        .value=${value ?? standard}
-        @change=${(event: Event) => change((event.target as HTMLInputElement).value)}
-      />
-    </div>
-  </div>`;
+/** Other words that people may look for. */
+export const pieceWords = (type: string): string => {
+  const key = `words.${type}` as EditorTextKey;
+  const words = t(key);
+  return words === key ? "" : words;
 };
 
 function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
   const { state, hass } = host;
   const change = (patch: Partial<Furniture>): void => set(host, "furniture", f.id, patch);
+  const tones = new Set(furnitureParts(f).map((p) => p.tone));
   return html`
     <h2>${pieceName(f.type)}</h2>
     <div class="row three">
@@ -758,13 +799,28 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
     <div class="buttons">
       ${button(t("furniture.turn"), () => turnSelection(state, 90), { icon: "turn" })}
     </div>
-    ${colorField({
-      label: t("furniture.color"),
-      value: f.color,
-      standard: "#c3cad3",
-      colors: PIECE_COLORS,
-      change: (color) => change({ color }),
-    })}
+    ${
+      tones.has("main") || tones.has("soft")
+        ? colorField({
+            label: t("furniture.color"),
+            value: f.color,
+            standard: toneColor("main", null, null),
+            used: usedColors(state.plan),
+            change: (color) => change({ color }),
+          })
+        : nothing
+    }
+    ${
+      tones.has("wood")
+        ? colorField({
+            label: t("furniture.wood_color"),
+            value: f.wood_color,
+            standard: toneColor("wood", null, null),
+            used: usedColors(state.plan),
+            change: (wood_color) => change({ wood_color }),
+          })
+        : nothing
+    }
     ${linkField({
       label: t("furniture.entity"),
       value: f.entity ? entityName(hass, f.entity) : null,

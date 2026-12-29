@@ -265,3 +265,37 @@ test("a plan that the demo saved in an older format and under the old name still
   await expect(page.getByRole("heading", { name: "From before" })).toBeVisible();
   await expect(page.locator("[data-room]", { hasText: "Old room" })).toBeVisible();
 });
+
+test("a theme changes the plan, and another one comes when the sun goes down", async ({ page }) => {
+  await page.goto("/?nobar");
+  const card = page.locator("exo-floor-planner-card");
+  const stage = card.locator(".stage");
+  await expect(stage).toBeVisible();
+  await expect(stage).not.toHaveAttribute("style", /gradient/);
+  await card.evaluate((element) =>
+    (element as unknown as { setConfig(config: object): void }).setConfig({
+      type: "custom:exo-floor-planner-card",
+      theme: "blueprint",
+      theme_night: "neon",
+    }),
+  );
+  const sun = (state: string): Promise<void> =>
+    page.evaluate(
+      (s) =>
+        (
+          window as unknown as { demo: { home: { set(id: string, state: string): void } } }
+        ).demo.home.set("sun.sun", s),
+      state,
+    );
+  await sun("above_horizon");
+  await expect(stage).toHaveAttribute("style", /linear-gradient/);
+  await expect(card.locator(".wall-glow")).toHaveCount(0);
+  await sun("below_horizon");
+  await expect(stage).toHaveAttribute("style", /radial-gradient/);
+  await expect(card.locator(".wall-glow").first()).toBeAttached();
+  // What things mean does not change.
+  await expect(card.locator(".opening.open .leaf").first()).toHaveCSS(
+    "stroke",
+    /rgb\(255, 160, 74\)/,
+  );
+});

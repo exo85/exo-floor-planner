@@ -1,6 +1,8 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
+import type { DirectiveResult } from "lit/directive.js";
 import { repeat } from "lit/directives/repeat.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { openingState } from "../core/device-state.ts";
 import {
   floorGeometry,
@@ -10,7 +12,8 @@ import {
 } from "../core/floor-geometry.ts";
 import { distance } from "../core/geometry/vec.ts";
 import { placeLabels, type Box, type LabelRequest } from "../core/labels.ts";
-import type { Device, Floor, Point } from "../core/types.ts";
+import { paintOf, type Paint } from "../core/themes.ts";
+import type { Device, Floor, Point, ThemeId } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
 import { fireEvent, runDeviceAction, showMoreInfo } from "../data/actions.ts";
 import type { HomeAssistant } from "../data/hass.ts";
@@ -23,6 +26,20 @@ import { DOUBLE_TAP_MS } from "./taps.ts";
 const TAP_REACH = 14;
 const LABEL_SIZE = 12;
 
+/** The colours of a theme for things around the plan. Nothing for the standard theme. */
+export const stageVars = ({ stage, top, parts }: Paint): Record<string, string> =>
+  stage
+    ? {
+        "--ph-surface": stage.surface,
+        "--ph-text": stage.text,
+        "--ph-text-2": stage.quiet,
+        "--ph-line": stage.border,
+        "--ph-wall": top,
+        "--ph-frame": parts.frame,
+        "--ph-glass": parts.glass,
+      }
+    : {};
+
 /**
  * What the 2D and the 3D view have in common: the buttons of devices, doors and rooms on
  * top of the picture, and what happens when they are tapped. The views only say where a
@@ -34,7 +51,11 @@ export abstract class ExoPlanView extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
   @property({ attribute: false }) floor?: Floor;
   @property({ attribute: false }) selectedRoom: string | null = null;
+  /** Home Assistant is dark. A theme can be dark or light anyway: see `paint`. */
   @property({ type: Boolean, reflect: true }) dark = false;
+  @property({ attribute: false }) theme: ThemeId = "home";
+  /** Another colour for the glowing lines of some themes. */
+  @property({ attribute: false }) accent: string | null = null;
   /** On a dashboard, one finger can also scroll the page. */
   @property({ type: Boolean }) scrollPage = false;
   @property({ type: Boolean }) showRoomNames = true;
@@ -75,6 +96,17 @@ export abstract class ExoPlanView extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     clearTimeout(this.roomTimer);
+  }
+
+  /** All colours of the plan. The same object as long as nothing changes. */
+  protected get paint(): Paint {
+    return paintOf(this.theme, this.accent, this.dark);
+  }
+
+  /** A theme brings its own colours for everything on top of the plan. */
+  protected get stageStyle(): DirectiveResult | typeof nothing {
+    const { stage } = this.paint;
+    return stage ? styleMap({ background: stage.back, ...stageVars(this.paint) }) : nothing;
   }
 
   protected override willUpdate(_changed: PropertyValues<this>): void {

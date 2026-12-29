@@ -7,23 +7,31 @@ import {
   type ReactiveControllerHost,
   type TemplateResult,
 } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
 import type { CameraAngles } from "../core/camera.ts";
 import { watchedEntities } from "../core/device-state.ts";
 import { chooseView, type ViewKind, type ViewOption } from "../core/view-choice.ts";
-import type { Floor, Plan } from "../core/types.ts";
+import { sunIsDown } from "../core/sun.ts";
+import { paintOf, themeNow, type Paint } from "../core/themes.ts";
+import type { Floor, Plan, ThemeId } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { roomEntities } from "../data/room-entities.ts";
 import { t } from "../i18n/index.ts";
 import { readHardware } from "./hardware.ts";
+import { stageVars } from "./plan-view.ts";
 
 export interface ShownPlan {
   readonly planId: string;
   readonly plan: Plan;
   readonly floor: Floor;
   readonly hass: HomeAssistant | undefined;
+  /** Home Assistant is dark. */
   readonly dark: boolean;
+  /** Instead of the themes of the plan, for this card only. */
+  readonly theme: ThemeId | null;
+  readonly themeNight: ThemeId | null;
   readonly roomId: string | null;
   readonly rotation: QuarterTurn;
   /** On a dashboard, one finger also scrolls the page. */
@@ -56,6 +64,9 @@ export class ViewSwitch implements ReactiveController {
   /** What was drawn the last time. */
   showing: ViewKind = "2d";
 
+  /** There is another theme for the night. */
+  private followsSun = false;
+
   private box: HTMLElement | null = null;
   private readonly sizes = new ResizeObserver(([entry]) => {
     // The panel of a room is beside the plan, or below it on a phone.
@@ -85,7 +96,11 @@ export class ViewSwitch implements ReactiveController {
     roomId: string | null,
     hass: HomeAssistant | undefined,
   ): readonly ReadonlySet<string>[] {
-    const groups = watchedEntities(floor, this.showing === "3d" ? (plan?.floors ?? []) : null);
+    const groups = watchedEntities(
+      floor,
+      this.showing === "3d" ? (plan?.floors ?? []) : null,
+      this.followsSun,
+    );
     const room = roomId && floor.rooms.find((r) => r.id === roomId);
     return room && hass ? [...groups, new Set(roomEntities(hass, floor, room))] : groups;
   }
@@ -152,6 +167,13 @@ export class ViewSwitch implements ReactiveController {
     this.host.requestUpdate();
   }
 
+  /** The theme that is shown now. */
+  paint({ plan, hass, dark, theme, themeNight }: ShownPlan): Paint {
+    const [day, night] = theme ? [theme, themeNight] : [plan.theme, plan.theme_night];
+    this.followsSun = night !== null;
+    return paintOf(themeNow(day, night, sunIsDown(hass?.states)), plan.accent, dark);
+  }
+
   renderButton(shown: ShownPlan): TemplateResult | typeof nothing {
     if (!shown.canSwitch) return nothing;
     const loading = this.module === "loading" && this.wanted(shown) === "3d";
@@ -170,7 +192,8 @@ export class ViewSwitch implements ReactiveController {
   }
 
   render(shown: ShownPlan, onRoom: (roomId: string | null) => void): TemplateResult {
-    const { plan, floor, hass, dark, roomId, rotation, scrollPage } = shown;
+    const { plan, floor, hass, roomId, rotation, scrollPage } = shown;
+    const { theme, dark: isDark } = this.paint(shown);
     const select = (event: CustomEvent<{ roomId: string | null }>): void => {
       event.stopPropagation();
       onRoom(event.detail.roomId);
@@ -189,7 +212,9 @@ export class ViewSwitch implements ReactiveController {
               .hass=${hass}
               .plan=${plan}
               .floor=${floor}
-              .dark=${dark}
+              .dark=${isDark}
+              .theme=${theme}
+              .accent=${plan.accent}
               .selectedRoom=${roomId}
               .rotation=${rotation}
               .flyIn=${this.pressed}
@@ -204,7 +229,9 @@ export class ViewSwitch implements ReactiveController {
               .scrollPage=${scrollPage}
               .hass=${hass}
               .floor=${floor}
-              .dark=${dark}
+              .dark=${isDark}
+              .theme=${theme}
+              .accent=${plan.accent}
               .selectedRoom=${roomId}
               .rotation=${rotation}
               .showRoomNames=${shown.showNames}
@@ -218,7 +245,8 @@ export class ViewSwitch implements ReactiveController {
               .hass=${hass}
               .floor=${floor}
               .roomId=${roomId}
-              .dark=${dark}
+              .dark=${isDark}
+              style=${styleMap(stageVars(this.paint(shown)))}
               @room-closed=${() => onRoom(null)}
             ></exo-floor-planner-room-panel>`
           : nothing

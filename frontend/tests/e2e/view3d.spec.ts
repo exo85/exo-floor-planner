@@ -403,3 +403,38 @@ test.describe("on a phone", () => {
     expect((await camera(page)).azimuth).toBeCloseTo(turned.azimuth, 0);
   });
 });
+
+test("every theme works in 3D, and gives back what the one before used", async ({ page }) => {
+  test.slow();
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await open(page);
+  await button(page, "Show in 3D").click();
+  await rests(page);
+  const memory = (): Promise<{ geometries: number; textures: number; calls: number }> =>
+    view(page).evaluate(
+      (v) =>
+        (
+          v as unknown as {
+            scene: { memory: { geometries: number; textures: number; calls: number } };
+          }
+        ).scene.memory,
+    );
+  const start = await memory();
+  for (const theme of ["neon", "blueprint", "model", "pastel", "ink", "night", "home"]) {
+    await page.locator("exo-floor-planner-card").evaluate(
+      (card, name) =>
+        (card as unknown as { setConfig(config: object): void }).setConfig({
+          type: "custom:exo-floor-planner-card",
+          theme: name,
+        }),
+      theme,
+    );
+    await rests(page);
+    expect((await memory()).calls).toBeLessThan(40);
+  }
+  const end = await memory();
+  expect(end.geometries).toBeLessThanOrEqual(start.geometries + 1);
+  expect(errors).toEqual([]);
+});

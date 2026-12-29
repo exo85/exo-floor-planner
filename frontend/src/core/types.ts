@@ -4,21 +4,70 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type Point = readonly [x: number, y: number];
 
 export const FLOOR_MATERIALS = [
   "wood",
   "dark_wood",
+  "wide_planks",
+  "herringbone",
+  "chevron",
+  "parquet",
   "tile",
+  "large_tile",
+  "small_tile",
+  "hexagon",
+  "checker",
+  "marble",
+  "terrazzo",
   "stone",
-  "carpet",
+  "slate",
+  "brick",
   "concrete",
+  "carpet",
   "grass",
+  "decking",
+  "paving",
+  "gravel",
+  "sand",
+  "water",
   "none",
 ] as const;
 export type FloorMaterial = (typeof FLOOR_MATERIALS)[number];
+
+export const WALL_MATERIALS = [
+  "paint",
+  "plaster",
+  "stripes",
+  "dots",
+  "panels",
+  "wainscot",
+  "wood",
+  "tile",
+  "metro",
+  "brick",
+  "stone",
+  "concrete",
+] as const;
+export type WallMaterial = (typeof WALL_MATERIALS)[number];
+
+/** Looks of the whole plan. See themes.ts. */
+export const THEMES = [
+  "home",
+  "neon",
+  "synthwave",
+  "blueprint",
+  "model",
+  "night",
+  "cozy",
+  "pastel",
+  "paper",
+  "winter",
+  "ink",
+] as const;
+export type ThemeId = (typeof THEMES)[number];
 
 export const OPENING_TYPES = ["door", "window", "sliding_door", "garage_door", "opening"] as const;
 export type OpeningType = (typeof OPENING_TYPES)[number];
@@ -55,16 +104,24 @@ export interface Room {
   readonly area_id: string | null;
   readonly points: readonly Point[];
   readonly floor_material: FloorMaterial;
+  /** `null`: the usual colour of the material. */
+  readonly floor_color: string | null;
+  readonly wall_material: WallMaterial;
   readonly wall_color: string | null;
 }
 
-/** `height: null` means: as high as the floor. */
+/**
+ * `height: null` means: as high as the floor. `color` and `material` are for both sides of
+ * this wall. `null` means: as in its rooms, and outside as the outside of the floor.
+ */
 export interface Wall {
   readonly id: string;
   readonly a: Point;
   readonly b: Point;
   readonly thickness: number;
   readonly height: number | null;
+  readonly color: string | null;
+  readonly material: WallMaterial | null;
 }
 
 /**
@@ -98,6 +155,8 @@ export interface Furniture {
   readonly h: number;
   readonly rotation: number;
   readonly color: string | null;
+  /** For what is made of wood, such as the top of a table. */
+  readonly wood_color: string | null;
   readonly entity: string | null;
 }
 
@@ -128,6 +187,9 @@ export interface Floor {
   readonly elevation: number;
   readonly height: number;
   readonly background: Background;
+  /** Outer walls, seen from outside. */
+  readonly outside_color: string | null;
+  readonly outside_material: WallMaterial;
   readonly rooms: readonly Room[];
   readonly walls: readonly Wall[];
   readonly openings: readonly Opening[];
@@ -140,6 +202,11 @@ export interface Plan {
   readonly schema: number;
   readonly name: string;
   readonly north: number;
+  readonly theme: ThemeId;
+  /** Another look while the sun is down. */
+  readonly theme_night: ThemeId | null;
+  /** For themes with glowing lines. `null`: the colour of the theme. */
+  readonly accent: string | null;
   readonly floors: readonly Floor[];
 }
 

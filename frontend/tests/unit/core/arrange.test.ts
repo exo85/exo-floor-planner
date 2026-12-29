@@ -102,7 +102,19 @@ describe("sizes", () => {
   });
 
   test("a wall gets the length that was typed", () => {
-    const f = floor({ walls: [{ id: "w1", a: [0, 0], b: [3, 0], thickness: 0.1, height: null }] });
+    const f = floor({
+      walls: [
+        {
+          id: "w1",
+          a: [0, 0],
+          b: [3, 0],
+          thickness: 0.1,
+          height: null,
+          color: null,
+          material: null,
+        },
+      ],
+    });
     expect(resizeWall(f, f.walls[0]!, 4.2).walls[0]!.b).toEqual([4.2, 0]);
   });
 });

@@ -22,10 +22,12 @@ import type { States } from "../core/device-state.ts";
 import type { FloorGeometry } from "../core/floor-geometry.ts";
 import { boundsOf } from "../core/geometry/polygon.ts";
 import type { Daylight } from "../core/sun.ts";
-import type { FloorMaterial, Point } from "../core/types.ts";
+import type { Finish } from "../core/surfaces.ts";
+import { paintOf, type Paint } from "../core/themes.ts";
+import type { Point } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
 import { FloorModel } from "./floor-model.ts";
-import { groundTexture } from "./ground.ts";
+import { finishTexture } from "./ground.ts";
 
 export interface ShownFloor {
   readonly geometry: FloorGeometry;
@@ -77,7 +79,9 @@ export class PlanScene {
   private readonly lens = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.5, 200);
   private readonly sky = new HemisphereLight(DAY_SKY, DAY_GROUND, 2);
   private readonly sun = new DirectionalLight("#ffffff", 2);
-  private readonly grounds = new Map<FloorMaterial, Texture>();
+  /** Floors and walls with the same finish share their picture. */
+  private readonly textures = new Map<string, Texture>();
+  private paint = paintOf("home", null, false);
   private models: { floor: ShownFloor; model: FloorModel }[] = [];
   private size: Size = { width: 0, height: 0 };
   private camera: Camera | null = null;
@@ -118,37 +122,52 @@ export class PlanScene {
   // -------------------------------------------------------------------------------------
   // What is shown
 
-  setFloors(shown: readonly ShownFloor[], states: States | null): void {
+  setFloors(shown: readonly ShownFloor[], states: States | null, paint: Paint): void {
     const before = this.models;
-    const reusable = new Map(before.map((m) => [m.floor.geometry, m.model]));
+    this.paint = paint;
+    const reusable = new Map(
+      before.filter((m) => m.model.paint === paint).map((m) => [m.floor.geometry, m.model]),
+    );
+    const outdated = before.filter((m) => m.model.paint !== paint);
     this.models = shown.map((floor) => {
       const known = reusable.get(floor.geometry);
       reusable.delete(floor.geometry);
-      const model = known ?? new FloorModel(floor.geometry, this.groundOf);
+      const model = known ?? new FloorModel(floor.geometry, paint, this.textureOf);
       model.group.position.set(0, floor.z, 0);
       if (!known) {
-        model.setLampPower(this.lampPower);
+        model.setLampPower(this.lampPower * paint.lamps);
         model.setStates(states);
         this.floors.add(model.group);
       }
       return { floor, model };
     });
-    for (const model of reusable.values()) model.dispose();
+    for (const model of [...reusable.values(), ...outdated.map((m) => m.model)]) model.dispose();
+    this.dropTextures();
     this.updateWalls(before.length === 0);
     this.fitSun();
     this.redrawShadows();
   }
 
-  /** Floors of the same material share their picture. */
-  private readonly groundOf = (material: FloorMaterial): Texture => {
-    let texture = this.grounds.get(material);
+  private readonly textureOf = (finish: Finish): Texture => {
+    let texture = this.textures.get(finish.key);
     if (!texture) {
       const sharp = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
-      texture = groundTexture(material, sharp);
-      this.grounds.set(material, texture);
+      texture = finishTexture(finish, sharp);
+      this.textures.set(finish.key, texture);
     }
     return texture;
   };
+
+  /** Somebody tries many colours in the editor. Pictures that nobody uses are given back. */
+  private dropTextures(): void {
+    if (this.textures.size < 40) return;
+    const used = new Set(this.models.flatMap(({ model }) => [...model.finishes]));
+    for (const [key, texture] of this.textures) {
+      if (used.has(key)) continue;
+      texture.dispose();
+      this.textures.delete(key);
+    }
+  }
 
   setStates(states: States | null): void {
     for (const { model } of this.models) {
@@ -172,7 +191,7 @@ export class PlanScene {
     this.sky.groundColor.lerpColors(NIGHT_GROUND, DAY_GROUND, day);
     this.sun.intensity = 1.9 * sun;
     this.lampPower = 1.5 - 0.55 * day;
-    for (const { model } of this.models) model.setLampPower(this.lampPower);
+    for (const { model } of this.models) model.setLampPower(this.lampPower * this.paint.lamps);
     this.sun.color.set(toHex(color));
     this.sun.visible = sun > 0.01;
     this.sunFrom = direction;
@@ -380,7 +399,7 @@ export class PlanScene {
     this.canvas.removeEventListener("webglcontextrestored", this.onContextRestored);
     for (const { model } of this.models) model.dispose();
     this.models = [];
-    for (const texture of this.grounds.values()) texture.dispose();
+    for (const texture of this.textures.values()) texture.dispose();
     this.sun.shadow.map?.dispose();
     this.sun.dispose();
     this.sky.dispose();

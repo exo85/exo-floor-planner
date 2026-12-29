@@ -1,5 +1,6 @@
 /** Collects many simple shapes in one mesh, so that a whole floor is only a few draw calls. */
 import { BufferAttribute, BufferGeometry, Color, ShapeUtils, Vector2 } from "three";
+import type { Part } from "../core/furniture.ts";
 import { rotate } from "../core/geometry/vec.ts";
 import { signedArea } from "../core/geometry/polygon.ts";
 import type { Point } from "../core/types.ts";
@@ -10,6 +11,8 @@ export interface Surface {
   readonly wall?: number;
   /** How much lamps shine on it, 0 to 1. */
   readonly lit?: number;
+  /** How much it shines by itself, 0 to 1. */
+  readonly shine?: number;
 }
 
 type Vertex = readonly [x: number, y: number, z: number];
@@ -36,35 +39,46 @@ export class MeshBuilder {
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
   private readonly colors: number[] = [];
-  /** Wall, bottom of the shape, and how much lamps shine on it. */
+  /** Wall, bottom of the shape, how much lamps shine on it, and how much it shines. */
   private readonly surfaces: number[] = [];
+  /** Only for sides of walls that have a picture. */
+  private readonly uvs: number[] = [];
 
   get isEmpty(): boolean {
     return this.positions.length === 0;
   }
 
+  /** `normal` is the same for the whole triangle, or one for each corner. */
   private triangle(
     a: Vertex,
     b: Vertex,
     c: Vertex,
-    normal: Vertex,
+    normal: Vertex | readonly [Vertex, Vertex, Vertex],
     color: string,
     bottom: number,
-    { wall = NO_WALL, lit = 1 }: Surface,
+    { wall = NO_WALL, lit = 1, shine = 0 }: Surface,
   ): void {
+    const [na, nb, nc] =
+      typeof normal[0] === "number"
+        ? [normal as Vertex, normal as Vertex, normal as Vertex]
+        : (normal as readonly [Vertex, Vertex, Vertex]);
     // The front side is where the normal points.
     const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const facing =
-      (uz * vy - uy * vz) * normal[0] +
-      (ux * vz - uz * vx) * normal[1] +
-      (uy * vx - ux * vy) * normal[2];
+      (uz * vy - uy * vz) * na[0] + (ux * vz - uz * vx) * na[1] + (uy * vx - ux * vy) * na[2];
     const rgb = linear(color);
-    for (const p of facing >= 0 ? [a, b, c] : [a, c, b]) {
+    const corners = [
+      [a, na],
+      [b, nb],
+      [c, nc],
+    ] as const;
+    for (const i of facing >= 0 ? [0, 1, 2] : [0, 2, 1]) {
+      const [p, n] = corners[i]!;
       this.positions.push(p[0], p[2], p[1]);
-      this.normals.push(normal[0], normal[2], normal[1]);
+      this.normals.push(n[0], n[2], n[1]);
       this.colors.push(...rgb);
-      this.surfaces.push(wall, bottom, lit);
+      this.surfaces.push(wall, bottom, lit, shine);
     }
   }
 
@@ -122,81 +136,100 @@ export class MeshBuilder {
     }
   }
 
-  /** A box that stands at `at` and is turned around it, with its middle moved by `offset`. */
-  box(
-    at: Point,
-    rotation: number,
-    offset: Point,
-    size: readonly [w: number, d: number],
-    z0: number,
-    z1: number,
-    color: string,
-    surface: Surface = {},
-  ): void {
-    const [w, d] = [size[0] / 2, size[1] / 2];
-    const outline = (
-      [
-        [-w, -d],
-        [w, -d],
-        [w, d],
-        [-w, d],
-      ] as const
-    ).map((p): Point => {
-      const [x, y] = rotate([p[0] + offset[0], p[1] + offset[1]], rotation);
-      return [at[0] + x, at[1] + y];
-    });
-    this.prism(outline, z0, z1, { top: color, side: () => color }, surface);
+  /** One part of a piece of furniture that stands at `at` and is turned around it. */
+  part(at: Point, rotation: number, part: Part, color: string, surface: Surface = {}): void {
+    const z0 = part.z;
+    // Parts that end at the same height would flicker.
+    const z1 = Math.max(part.z + 0.004, part.z + part.h) + 0.005;
+    /** From the middle of the part into the plan. */
+    const move = (p: Point): Point => {
+      const [x, y] = rotate(p, part.turn);
+      const [px, py] = rotate([x + part.x, y + part.y], rotation);
+      return [at[0] + px, at[1] + py];
+    };
+    const turn = (p: Point): Point => rotate(p, part.turn + rotation);
+    if (part.shape === "box") {
+      const outline = roundedBox(part.w, part.d, part.r).map(move);
+      this.prism(outline, z0, z1, { top: color, side: () => color }, surface);
+    } else if (part.shape === "cylinder") {
+      this.cylinder(part, move, turn, z0, z1, color, surface);
+    } else {
+      this.ball(part, move, turn, z0, z1, color, surface);
+    }
   }
 
-  /** Like a box, but round. Narrow ones need fewer sides. */
-  cylinder(
-    at: Point,
-    rotation: number,
-    offset: Point,
-    size: readonly [w: number, d: number],
+  private cylinder(
+    { w, d, taper }: Part,
+    move: (p: Point) => Point,
+    turn: (p: Point) => Point,
     z0: number,
     z1: number,
     color: string,
-    surface: Surface = {},
+    surface: Surface,
   ): void {
-    const sides = Math.max(size[0], size[1]) < 0.12 ? 6 : 20;
-    const ring = Array.from({ length: sides }, (_, i): { p: Point; n: Point } => {
+    const sides = Math.max(w, d) < 0.12 ? 6 : 20;
+    // Cones look a little up or down.
+    const slope = ((1 - taper) * Math.max(w, d)) / 2 / (z1 - z0);
+    const ring = Array.from({ length: sides }, (_, i) => {
       const angle = (i / sides) * Math.PI * 2;
       const [c, s] = [Math.cos(angle), Math.sin(angle)];
-      const [x, y] = rotate(
-        [offset[0] + (c * size[0]) / 2, offset[1] + (s * size[1]) / 2],
-        rotation,
-      );
-      return { p: [at[0] + x, at[1] + y], n: rotate([c / size[0], s / size[1]], rotation) };
+      const [nx, ny] = turn([c / w, s / d]);
+      const length = Math.hypot(nx, ny) * Math.hypot(1, slope);
+      return {
+        low: move([(c * w) / 2, (s * d) / 2]),
+        high: move([(c * w * taper) / 2, (s * d * taper) / 2]),
+        normal: [nx / length, ny / length, slope / Math.hypot(1, slope)] as Vertex,
+      };
     });
-    const rgb = color;
     ring.forEach((a, i) => {
       const b = ring[(i + 1) % sides]!;
-      const n: Vertex = [(a.n[0] + b.n[0]) / 2, (a.n[1] + b.n[1]) / 2, 0];
-      const length = Math.hypot(n[0], n[1]) || 1;
-      this.quad(
-        [...a.p, z0],
-        [...b.p, z0],
-        [...b.p, z1],
-        [...a.p, z1],
-        [n[0] / length, n[1] / length, 0],
-        rgb,
-        surface,
-        z0,
-      );
+      const corners = [a.normal, b.normal, b.normal] as const;
+      this.triangle([...a.low, z0], [...b.low, z0], [...b.high, z1], corners, color, z0, surface);
+      if (taper > 0.02) {
+        const upper = [a.normal, b.normal, a.normal] as const;
+        this.triangle([...a.low, z0], [...b.high, z1], [...a.high, z1], upper, color, z0, surface);
+      }
     });
-    const top = ring.map((r) => r.p);
+    if (taper <= 0.02) return;
+    const corner = (i: number): Vertex => [...ring[i]!.high, z1];
     for (let i = 1; i + 1 < sides; i++) {
-      const corner = (p: Point): Vertex => [p[0], p[1], z1];
-      this.triangle(
-        corner(top[0]!),
-        corner(top[i]!),
-        corner(top[i + 1]!),
-        [0, 0, 1],
-        rgb,
-        z0,
-        surface,
-      );
+      this.triangle(corner(0), corner(i), corner(i + 1), [0, 0, 1], color, z0, surface);
+    }
+  }
+
+  private ball(
+    { w, d }: Part,
+    move: (p: Point) => Point,
+    turn: (p: Point) => Point,
+    z0: number,
+    z1: number,
+    color: string,
+    surface: Surface,
+  ): void {
+    const small = Math.max(w, d, z1 - z0) < 0.15;
+    const [around, up] = small ? [6, 4] : [14, 8];
+    const at = (i: number, j: number): { p: Vertex; n: Vertex } => {
+      const angle = (i / around) * Math.PI * 2;
+      const tilt = (j / up - 0.5) * Math.PI;
+      const [c, s, v] = [
+        Math.cos(angle) * Math.cos(tilt),
+        Math.sin(angle) * Math.cos(tilt),
+        Math.sin(tilt),
+      ];
+      const [nx, ny] = turn([c / w, s / d]);
+      const nz = v / (z1 - z0);
+      const length = Math.hypot(nx, ny, nz) || 1;
+      return {
+        p: [...move([(c * w) / 2, (s * d) / 2]), (z0 + z1) / 2 + (v * (z1 - z0)) / 2],
+        n: [nx / length, ny / length, nz / length],
+      };
+    };
+    for (let i = 0; i < around; i++) {
+      for (let j = 0; j < up; j++) {
+        const [a, b, c, e] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+        if (j > 0) this.triangle(a.p, b.p, c.p, [a.n, b.n, c.n], color, z0, surface);
+        if (j < up - 1) this.triangle(a.p, c.p, e.p, [a.n, c.n, e.n], color, z0, surface);
+      }
     }
   }
 
@@ -235,7 +268,104 @@ export class MeshBuilder {
     geometry.setAttribute("position", new BufferAttribute(new Float32Array(this.positions), 3));
     geometry.setAttribute("normal", new BufferAttribute(new Float32Array(this.normals), 3));
     geometry.setAttribute("color", new BufferAttribute(new Float32Array(this.colors), 3));
-    geometry.setAttribute("surface", new BufferAttribute(new Float32Array(this.surfaces), 3));
+    geometry.setAttribute("surface", new BufferAttribute(new Float32Array(this.surfaces), 4));
+    if (this.uvs.length > 0) {
+      geometry.setAttribute("uv", new BufferAttribute(new Float32Array(this.uvs), 2));
+    }
+    return geometry;
+  }
+
+  /**
+   * One side of a wall with a picture on it. `u` tells where a point is along the picture;
+   * the height is added on the graphics chip.
+   */
+  side(
+    a: Point,
+    b: Point,
+    [z0, z1]: readonly [number, number],
+    normal: Point,
+    u: (p: Point) => number,
+    surface: Surface,
+  ): void {
+    const before = this.positions.length;
+    this.quad([...a, z0], [...b, z0], [...b, z1], [...a, z1], [...normal, 0], "#ffffff", surface);
+    for (let i = before; i < this.positions.length; i += 3) {
+      this.uvs.push(u([this.positions[i]!, this.positions[i + 2]!]), 0);
+    }
+  }
+}
+
+/** Collects lines in one mesh. */
+export class LineBuilder {
+  private readonly positions: number[] = [];
+  private readonly colors: number[] = [];
+  private readonly surfaces: number[] = [];
+
+  get isEmpty(): boolean {
+    return this.positions.length === 0;
+  }
+
+  line(a: Vertex, b: Vertex, color: string, wall = NO_WALL, bottom = Math.min(a[2], b[2])): void {
+    for (const p of [a, b]) {
+      this.positions.push(p[0], p[2], p[1]);
+      this.colors.push(...linear(color));
+      this.surfaces.push(wall, bottom, 0, 1);
+    }
+  }
+
+  loop(points: readonly Point[], z: number, color: string): void {
+    points.forEach((a, i) => {
+      const b = points[(i + 1) % points.length]!;
+      this.line([...a, z], [...b, z], color);
+    });
+  }
+
+  /** The edges of a part of a piece of furniture. */
+  part(at: Point, rotation: number, part: Part, color: string): void {
+    const move = (p: Point): Point => {
+      const [x, y] = rotate(p, part.turn);
+      const [px, py] = rotate([x + part.x, y + part.y], rotation);
+      return [at[0] + px, at[1] + py];
+    };
+    const { w, d, z, h, taper, shape } = part;
+    const top = z + Math.max(h, 0.004) + 0.008;
+    if (shape === "box") {
+      const outline = roundedBox(w, d, part.r).map(move);
+      this.loop(outline, top, color);
+      if (h < 0.05) return;
+      this.loop(outline, z, color);
+      const step = outline.length / 4;
+      for (let i = 0; i < 4; i++) {
+        const p = outline[Math.floor((i + 0.5) * step)]!;
+        this.line([...p, z], [...p, top], color);
+      }
+      return;
+    }
+    if (Math.max(w, d) < 0.1) return;
+    const ring = (size: number): Point[] =>
+      Array.from({ length: 20 }, (_, i) => {
+        const angle = (i / 20) * Math.PI * 2;
+        return move([(Math.cos(angle) * w * size) / 2, (Math.sin(angle) * d * size) / 2]);
+      });
+    if (shape === "ball") {
+      this.loop(ring(1), z + h / 2, color);
+      this.loop(ring(0.72), z + h * 0.85, color);
+      return;
+    }
+    if (taper > 0.02) this.loop(ring(taper), top, color);
+    if (h >= 0.05) this.loop(ring(1), z, color);
+  }
+
+  build(): BufferGeometry {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new BufferAttribute(new Float32Array(this.positions), 3));
+    geometry.setAttribute("color", new BufferAttribute(new Float32Array(this.colors), 3));
+    geometry.setAttribute("surface", new BufferAttribute(new Float32Array(this.surfaces), 4));
+    // The shader wants to know where things face. Lines face nowhere.
+    geometry.setAttribute(
+      "normal",
+      new BufferAttribute(new Float32Array(this.positions.length), 3),
+    );
     return geometry;
   }
 }
@@ -246,5 +376,24 @@ export function triangulate(outline: readonly Point[]): [Point, Point, Point][] 
   const contour = outline.map(([x, y]) => new Vector2(x, y));
   return ShapeUtils.triangulateShape(contour, []).map(
     (t) => t.map((i) => outline[i!]!) as unknown as [Point, Point, Point],
+  );
+}
+
+/** A rectangle around zero. Large radii get more corners, tiny ones none. */
+function roundedBox(w: number, d: number, radius: number): Point[] {
+  const r = Math.min(radius, w / 2, d / 2);
+  const steps = r < 0.03 ? 0 : r < 0.12 ? 2 : 5;
+  return [
+    [1, 1, 0],
+    [-1, 1, 90],
+    [-1, -1, 180],
+    [1, -1, 270],
+  ].flatMap(([i, j, start]) =>
+    steps === 0
+      ? [[(i! * w) / 2, (j! * d) / 2] as Point]
+      : Array.from({ length: steps + 1 }, (_, k): Point => {
+          const angle = ((start! + (k * 90) / steps) * Math.PI) / 180;
+          return [i! * (w / 2 - r) + Math.cos(angle) * r, j! * (d / 2 - r) + Math.sin(angle) * r];
+        }),
   );
 }

@@ -128,7 +128,8 @@ test("furniture snaps to the wall, turns, and is copied and deleted with keys", 
   await editor.button("Sofa").click();
   await editor.tap(0.6, 2);
   await editor.tool("Furniture");
-  await editor.button("Table").click();
+  await editor.button("Dining").click();
+  await editor.button("Dining table").click();
   const p = await editor.at(3, 2);
   await page.mouse.move(p.x, p.y);
   await page.keyboard.press("t");
@@ -190,15 +191,71 @@ test("a sensor gets its own colours, and a room a wall colour", async ({ page })
   const garage = floor.rooms.find((r) => r.name === "Garage")!;
   const [x, y] = garage.points[0]!;
   await editor.tap(x + 0.4, y + 0.4);
-  await page
-    .getByRole("group", { name: "Wall colour (in 3D)" })
-    .getByRole("button", { name: "#cfdfe8" })
-    .click();
+  const wall = page.getByRole("group", { name: "Wall colour" });
+  await wall.getByRole("button", { name: "Standard colour" }).click();
+  await wall.getByRole("button", { name: "#cfe3e8" }).click();
   const saved = (await editor.save()).floors[0]!;
   const { thresholds } = saved.devices.find((d) => d.id === sensor.id)!;
   // From the lowest to the highest, also after typing.
   expect(thresholds!.map((v) => v.from)).toEqual([-50, 12.5, 18]);
-  expect(saved.rooms.find((r) => r.id === garage.id)!.wall_color).toBe("#cfdfe8");
+  expect(saved.rooms.find((r) => r.id === garage.id)!.wall_color).toBe("#cfe3e8");
+  expect(errors).toEqual([]);
+});
+
+test("a room gets a floor, a wall finish and any colour, and all rooms can follow", async ({
+  page,
+}) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("");
+  const floor = (await savedPlan(page)).floors[0]!;
+  const garage = floor.rooms.find((r) => r.name === "Garage")!;
+  const [x, y] = garage.points[0]!;
+  await editor.tap(x + 0.4, y + 0.4);
+
+  await page.locator("summary", { hasText: "Floor" }).click();
+  await page.getByRole("radio", { name: "Herringbone" }).click();
+  const color = page.getByRole("group", { name: "Floor colour" });
+  await color.getByRole("button", { name: "Standard colour" }).click();
+  await color.getByLabel("Number").fill("A05");
+  await color.getByLabel("Number").press("Enter");
+  await expect(color.getByRole("button", { name: "#aa0055" }).first()).toBeVisible();
+  // One step to undo, however far somebody drags.
+  await color.getByLabel("Brightness").focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  await page.locator("summary", { hasText: "Walls" }).click();
+  await page.getByRole("radio", { name: "Metro tiles" }).click();
+  await editor.button("These walls in all rooms").click();
+
+  const saved = (await editor.save()).floors[0]!;
+  const room = saved.rooms.find((r) => r.id === garage.id)!;
+  expect(room).toMatchObject({ floor_material: "herringbone", wall_material: "metro" });
+  expect(room.floor_color).toMatch(/^#[0-9a-f]{6}$/);
+  expect(room.floor_color).not.toBe("#aa0055");
+  expect(saved.rooms.every((r) => r.wall_material === "metro")).toBe(true);
+  expect(new Set(saved.rooms.map((r) => r.floor_material)).size).toBeGreaterThan(2);
+  expect(errors).toEqual([]);
+});
+
+test("furniture is found by other words, and gets two colours", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("plan=none");
+  await editor.tool("Room");
+  await editor.drag(0, 0, 5, 4);
+  await editor.tool("Furniture");
+  await page.getByPlaceholder("Search furniture").fill("couch u");
+  await expect(editor.button("U-shaped sofa")).toBeVisible();
+  await page.getByPlaceholder("Search furniture").fill("xyz");
+  await expect(page.getByText("No furniture found for “xyz”.")).toBeVisible();
+  await page.getByPlaceholder("Search furniture").fill("desk computer");
+  await editor.button("Desk").click();
+  await editor.tap(2.5, 2);
+  for (const name of ["Colour", "Second colour (wood)"]) {
+    const field = page.getByRole("group", { name, exact: true });
+    await field.getByRole("button", { name: "Standard colour" }).click();
+    await field.getByRole("button", { name: "#35677a" }).click();
+  }
+  const [desk] = (await editor.save()).floors[0]!.furniture;
+  expect(desk).toMatchObject({ type: "desk", color: "#35677a", wood_color: "#35677a" });
   expect(errors).toEqual([]);
 });
 
@@ -436,6 +493,8 @@ test("several things are selected, moved and deleted together", async ({ page })
     ["Chair", 4, 2],
   ] as const) {
     await editor.tool("Furniture");
+    // The group stays open for the next piece.
+    if (name === "Round table") await editor.button("Dining").click();
     await editor.button(name).click();
     await editor.tap(x, y);
   }

@@ -23,6 +23,7 @@ import type {
   OpeningType,
   Plan,
   Point,
+  Room,
 } from "../../frontend/src/core/types.ts";
 
 const OUTER = 0.3;
@@ -37,6 +38,13 @@ class FloorBuilder {
   room(name: string, area_id: string, floor_material: FloorMaterial, points: Point[]): this {
     const { floor, id } = addRoom(this.floor, points, { name, area_id });
     this.floor = updateItem(floor, { kind: "room", id }, { floor_material });
+    return this;
+  }
+
+  /** Another floor, or another finish or colour for the walls. */
+  look(name: string, patch: Partial<Room>): this {
+    const { id } = this.floor.rooms.find((r) => r.name === name)!;
+    this.floor = updateItem(this.floor, { kind: "room", id }, patch);
     return this;
   }
 
@@ -155,6 +163,11 @@ function groundFloor(empty: Floor): Floor {
     .opening("window", [11, 1.2], { contact_entity: "binary_sensor.kitchen_window" })
     .opening("window", [8.7, 0], { width: 1.8 })
     .opening("garage_door", [12.9, 8.4], { width: 2.6, cover_entity: "cover.garage_door" })
+    .look("Living room", { floor_material: "herringbone", wall_color: "#efe7d8" })
+    .look("Kitchen", { floor_material: "large_tile", wall_material: "metro" })
+    .look("Study", { wall_color: "#c9d8d3" })
+    .look("Toilet", { floor_material: "hexagon", wall_material: "wainscot", wall_color: "#a9c3c9" })
+    .look("Utility room", { floor_material: "small_tile" })
     .put("rug", [2.3, 3.55], { w: 2.8, d: 1.9, color: "#8fa3a8" })
     .put("corner_sofa", [2.3, 2.2], { free: true, color: "#6d7f8b" })
     .put("coffee_table", [2.1, 3.6])
@@ -163,7 +176,10 @@ function groundFloor(empty: Floor): Floor {
     .put("bookshelf", [0.8, 0.4], { w: 1.1 })
     .put("plant", [5.5, 0.55])
     .put("plant", [0.55, 4.7], { w: 0.4, d: 0.4, h: 0.9 })
-    .put("kitchen_counter", [7.2, 0.5], { w: 1.8 })
+    .put("dishwasher", [6.45, 0.5])
+    .put("kitchen_counter", [7.45, 0.5], { w: 1.3 })
+    .put("wall_cabinet", [6.7, 0.3], { w: 1 })
+    .put("hood", [9.4, 0.4], { w: 0.7 })
     .put("kitchen_sink", [8.6, 0.5])
     .put("stove", [9.4, 0.5])
     .put("kitchen_counter", [9.95, 0.5], { w: 0.5 })
@@ -181,8 +197,11 @@ function groundFloor(empty: Floor): Floor {
     .put("washbasin", [9.9, 4.5], { w: 0.5, d: 0.4 })
     .put("washing_machine", [9.6, 6.4])
     .put("washing_machine", [10.3, 6.4])
+    .put("laundry_basket", [10.7, 8])
+    .put("coat_rack", [7.6, 4.4], { w: 0.9 })
     .put("car", [12.9, 5.6], { rotation: 0, color: "#7c93a6" })
-    .put("bookshelf", [13.2, 2.75], { w: 2 })
+    .put("storage_rack", [13.2, 2.75], { w: 2, color: "#7d93a8" })
+    .put("bicycle", [11.65, 5.2], { free: true, color: "#c2553f" })
     .device("light.living_room_ceiling", [2.6, 2.9])
     .device("light.living_room_floor_lamp", [5.45, 4.65], { z: 1.5 })
     .device("light.living_room_tv_strip", [0.9, 4.95], { z: 0.6 })
@@ -268,19 +287,28 @@ function firstFloor(empty: Floor): Floor {
     .opening("door", [8, 3.8], { width: 0.85, hinge: "right", swing: "out" })
     .opening("door", [8, 5.6], { width: 0.85, swing: "out" })
     .opening("door", [3.6, 5.4], { width: 0.85 })
+    .look("Bedroom", { wall_color: "#d5dee0" })
+    .look("Bathroom", { floor_material: "marble", wall_material: "tile" })
+    .look("Blue room", {
+      floor_material: "wide_planks",
+      wall_material: "stripes",
+      wall_color: "#dfe8f2",
+    })
+    .look("Green room", { floor_material: "wide_planks", wall_color: "#d3e3cf" })
     .put("rug", [1.9, 2.2], { w: 2.6, d: 2.6, color: "#b9a58c" })
     .put("double_bed", [1.2, 2.2], { color: "#6f87a0" })
     .put("nightstand", [0.4, 1])
     .put("nightstand", [0.4, 3.4])
     .put("wardrobe", [4.6, 1.6], { w: 2.2, color: "#d9d2c5" })
     .put("bathtub", [5.45, 1.1])
-    .put("washbasin", [6.6, 0.4], { w: 0.9, color: "#a98a68" })
+    .put("double_washbasin", [6.6, 0.4], { w: 1.2, color: "#a98a68" })
     .put("shower", [7.45, 0.65], { rotation: 0 })
     .put("toilet", [7.55, 2.4])
     .put("single_bed", [10.3, 1.2], { color: "#5b8dc9" })
     .put("desk", [8.45, 1.4])
     .put("office_chair", [9.05, 1.4], { rotation: 90, color: "#5b8dc9" })
     .put("wardrobe", [10.1, 4], { w: 1.3, color: "#dfe5ea" })
+    .put("play_tent", [8.7, 3.2], { free: true, w: 1, d: 1, color: "#e3a13c" })
     .put("single_bed", [10.3, 7.2], { color: "#6fae7c" })
     .put("desk", [9.6, 4.8])
     .put("office_chair", [9.6, 5.4], { rotation: 180, color: "#6fae7c" })
@@ -330,6 +358,8 @@ function attic(empty: Floor): Floor {
     .opening("window", [11, 6.6], { width: 0.8, height: 0.8, sill: 1.3 })
     .opening("door", [6.4, 4.1], { swing: "out" })
     .opening("door", [6.4, 6.4], { swing: "out" })
+    .look("Studio", { floor_material: "chevron" })
+    .look("Cinema", { wall_color: "#54505f" })
     .put("rug", [2.2, 5.6], { w: 2.8, d: 2, color: "#a3563f" })
     .put("desk", [0.5, 2.2], { w: 1.8, d: 0.8 })
     .put("office_chair", [1.25, 2.2], { rotation: 90 })
@@ -338,7 +368,8 @@ function attic(empty: Floor): Floor {
     .put("sofa", [2.2, 6.4], { rotation: 180, free: true, color: "#54707a" })
     .put("coffee_table", [2.2, 5.2])
     .put("armchair", [4, 5], { rotation: 45, color: "#d0a04f" })
-    .put("plant", [0.6, 7.9])
+    .put("palm", [0.7, 7.8], { w: 0.9, d: 0.9 })
+    .put("piano", [0.4, 4.2], { color: "#3a4048" })
     .put("stairs", [4.95, 7.7], { rotation: 90, d: 2.4 })
     .put("sofa", [10.3, 2.4], { w: 2.8, color: "#7b4b54" })
     .put("rug", [8.8, 2.4], { w: 1.8, d: 2.8, color: "#5e5566" })

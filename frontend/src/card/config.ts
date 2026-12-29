@@ -1,5 +1,6 @@
 /** The settings of the card, as they are in the dashboard. */
 import { MAX_POLAR, type CameraAngles } from "../core/camera.ts";
+import { THEMES, type ThemeId } from "../core/types.ts";
 import { VIEW_OPTIONS, type ViewOption } from "../core/view-choice.ts";
 
 export interface ExoCardConfig {
@@ -12,6 +13,10 @@ export interface ExoCardConfig {
   readonly rooms?: readonly string[];
   /** `auto` shows 3D, but not on weak devices. */
   readonly view?: ViewOption;
+  /** Another look than the plan has. */
+  readonly theme?: ThemeId;
+  /** And another one while the sun is down. Only together with `theme`. */
+  readonly theme_night?: ThemeId;
   /** The button that switches between 2D and 3D. On by default. */
   readonly show_view_toggle?: boolean;
   readonly show_room_names?: boolean;
@@ -52,6 +57,12 @@ export function checkConfig(config: ExoCardConfig): void {
   }
   if (view !== undefined && !VIEW_OPTIONS.includes(view)) {
     throw new Error(`"view" must be one of: ${VIEW_OPTIONS.join(", ")}`);
+  }
+  for (const key of ["theme", "theme_night"] as const) {
+    const theme = config[key];
+    if (theme !== undefined && !THEMES.includes(theme)) {
+      throw new Error(`"${key}" must be one of: ${THEMES.join(", ")}`);
+    }
   }
   for (const key of SWITCHES) {
     if (config[key] !== undefined && typeof config[key] !== "boolean") {

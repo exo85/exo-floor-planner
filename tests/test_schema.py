@@ -77,14 +77,29 @@ def test_migrate() -> None:
     }
 
 
-def test_version_1_becomes_version_2() -> None:
-    """Nothing of an old plan is lost, and devices get the usual colours."""
+def test_old_plan_becomes_the_current_version() -> None:
+    """Nothing of an old plan is lost, and what is new looks as before."""
     old = json.loads((PLANS / "valid" / "version-1.json").read_text())
     plan = parse_plan(old)
-    assert plan["schema"] == SCHEMA_VERSION == 2
-    device = plan["floors"][0]["devices"][0]
-    assert device.pop("thresholds") is None
-    assert plan == {**old, "schema": 2}
+    assert plan["schema"] == SCHEMA_VERSION == 3
+    floor = plan["floors"][0]
+    assert floor["devices"][0].pop("thresholds") is None
+    assert (plan.pop("theme"), plan.pop("theme_night"), plan.pop("accent")) == (
+        "home",
+        None,
+        None,
+    )
+    assert floor.pop("outside_color") is None
+    assert floor.pop("outside_material") == "paint"
+    for room in floor["rooms"]:
+        assert room.pop("floor_color") is None
+        assert room.pop("wall_material") == "paint"
+    for wall in floor["walls"]:
+        assert wall.pop("color") is None
+        assert wall.pop("material") is None
+    for piece in floor["furniture"]:
+        assert piece.pop("wood_color") is None
+    assert plan == {**old, "schema": 3}
 
 
 def test_image_ids_of_broken_plan() -> None:

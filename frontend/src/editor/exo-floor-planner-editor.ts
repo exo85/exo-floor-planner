@@ -38,7 +38,6 @@ import { renderDrawing } from "../import/render-drawing.ts";
 import { choose, confirm } from "../ui/confirm.ts";
 import { readHardware } from "../view/hardware.ts";
 import type { ExoEditorCanvas } from "./canvas.ts";
-import { renderCatalog } from "./catalog.ts";
 import { readDraft, removeDraft, writeDraft } from "./drafts.ts";
 import { EditorState } from "./editor-state.ts";
 import { button, checkField, numberField, parseNumber } from "./fields.ts";
@@ -1128,6 +1127,8 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
                   .plan=${state.plan}
                   .floor=${state.committedFloor}
                   .dark=${this.dark}
+                  .theme=${state.plan.theme}
+                  .accent=${state.plan.accent}
                   @view-failed=${this.stopPreview}
                 ></exo-floor-planner-view-3d>`
               : nothing
@@ -1389,11 +1390,12 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
       case "furniture":
         return (
           selected ??
-          renderCatalog({
-            chosen: this.tool instanceof FurnitureTool ? this.tool.type : null,
-            dark: this.dark,
-            choose: (type) => this.chooseFurniture(type),
-          })
+          html`<exo-floor-planner-catalog
+            .chosen=${this.tool instanceof FurnitureTool ? this.tool.type : null}
+            .dark=${this.dark}
+            @piece-picked=${(event: CustomEvent<{ type: string }>) =>
+              this.chooseFurniture(event.detail.type)}
+          ></exo-floor-planner-catalog>`
         );
       case "device":
         return (

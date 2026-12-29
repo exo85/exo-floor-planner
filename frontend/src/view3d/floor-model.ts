@@ -4,12 +4,13 @@ import {
   BufferGeometry,
   Color,
   Group,
+  LineSegments,
   Mesh,
   MeshBasicMaterial,
   type Material,
   type Texture,
 } from "three";
-import { toHex, toneColor } from "../core/colors.ts";
+import { toHex } from "../core/colors.ts";
 import { domainOf, openingState, type OpeningState, type States } from "../core/device-state.ts";
 import {
   doorLeafEnd,
@@ -17,42 +18,33 @@ import {
   type OpeningGeometry,
   type RoomGeometry,
 } from "../core/floor-geometry.ts";
+import { ball } from "../core/furniture/parts.ts";
 import { furnitureParts } from "../core/furniture.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
 import { area, boundsOf, pointInPolygon } from "../core/geometry/polygon.ts";
-import { add, along, middle, pointKey, scale, sub } from "../core/geometry/vec.ts";
+import { add, along, middle, pointKey, rotate, scale, sub } from "../core/geometry/vec.ts";
 import type { WallGeometry } from "../core/geometry/walls.ts";
 import { lampsOf } from "../core/lamps.ts";
 import { SLAB } from "../core/ops.ts";
 import { findFaces } from "../core/rooms.ts";
-import type { FloorMaterial, Point } from "../core/types.ts";
-import { TILE_SIZE, shadeTexture } from "./ground.ts";
+import type { Finish } from "../core/surfaces.ts";
+import type { Paint, PartColors } from "../core/themes.ts";
+import type { Floor, Point } from "../core/types.ts";
+import { shadeTexture } from "./ground.ts";
 import { LampMap } from "./lamp-map.ts";
 import {
   MAX_WALLS,
   floorUniforms,
   glassMaterial,
   groundMaterial,
+  lineMaterial,
   solidMaterial,
+  wallMaterial,
   type FloorUniforms,
 } from "./materials.ts";
-import { MeshBuilder, triangulate, type Surface } from "./mesh-builder.ts";
+import { LineBuilder, MeshBuilder, triangulate, type Surface } from "./mesh-builder.ts";
 
-const COLORS = {
-  wall: "#f1efeb",
-  wallTop: "#59626e",
-  slab: "#b9bfc7",
-  threshold: "#cdbb9f",
-  frame: "#fbfbfa",
-  innerDoor: "#dcc39d",
-  outerDoor: "#8a6f58",
-  garage: "#dfe3e7",
-  glass: "#a9d3e8",
-  blind: "#bdb6cd",
-  open: "#f2a154",
-  problem: "#db4437",
-  lampOff: "#8d949c",
-} as const;
+const BULB = ball(0, 0, 0, 0.17, 0.17, 0.14);
 
 /** Space around the walls that the soft shadows need. */
 const MARGIN = 1.4;
@@ -88,7 +80,7 @@ export class FloorModel {
   readonly geometry: FloorGeometry;
   readonly bounds: Bounds;
   private readonly uniforms: FloorUniforms = floorUniforms();
-  private readonly solid = solidMaterial(this.uniforms);
+  private readonly solid: Material;
   private readonly glass = glassMaterial(this.uniforms);
   private readonly bright = new MeshBasicMaterial({ vertexColors: true });
   private readonly selection = new MeshBasicMaterial({
@@ -97,6 +89,9 @@ export class FloorModel {
     depthWrite: false,
   });
   private readonly others: (Material | Texture)[] = [];
+  private readonly textureOf: (finish: Finish) => Texture;
+  /** Keys of the pictures that it uses. */
+  readonly finishes = new Set<string>();
   private readonly lampMap: LampMap;
   private readonly doors: Mesh;
   private readonly panes: Mesh;
@@ -110,8 +105,18 @@ export class FloorModel {
   private heightsTo: readonly number[] = [];
   private statesKnown = false;
 
-  constructor(geometry: FloorGeometry, groundOf: (material: FloorMaterial) => Texture) {
+  constructor(
+    geometry: FloorGeometry,
+    readonly paint: Paint,
+    textureOf: (finish: Finish) => Texture,
+  ) {
+    this.textureOf = (finish) => {
+      this.finishes.add(finish.key);
+      return textureOf(finish);
+    };
     this.geometry = geometry;
+    const outlined = paint.lines !== null;
+    this.solid = solidMaterial(this.uniforms, outlined);
     const box = boundsOf(geometry.walls.flatMap((w) => w.outline)) ??
       geometry.bounds ?? { minX: 0, minY: 0, maxX: 10, maxY: 8 };
     this.bounds = {
@@ -151,9 +156,10 @@ export class FloorModel {
     this.addWalls(solids);
     this.addSlab(solids);
     this.addFurniture(solids, glass);
-    for (const { g, wall } of this.moving) addFrame(solids, g, wall);
+    for (const { g, wall } of this.moving) addFrame(solids, g, wall, paint.parts);
     this.add(solids.build(), this.solid, true);
-    this.addGround(groundOf);
+    this.addGround();
+    if (paint.lines) this.addLines(paint.lines);
     if (!glass.isEmpty) this.add(glass.build(), this.glass);
 
     this.doors = this.add(new BufferGeometry(), this.solid, true);
@@ -180,39 +186,99 @@ export class FloorModel {
   // What never moves
 
   private addWalls(solids: MeshBuilder): void {
-    const { walls, rooms } = this.geometry;
+    const { walls, rooms, floor } = this.geometry;
+    const { top, shine, parts } = this.paint;
+    const pictures = new Map<string, { finish: Finish; mesh: MeshBuilder }>();
+    const topSurface = { lit: 0.1, shine };
     walls.forEach((wall, i) => {
-      const colorOf = sideColors(wall, rooms);
+      const finishOn = sideFinishes(wall, rooms, floor, this.paint);
       const surface: Surface = { wall: i < MAX_WALLS ? i : -1 };
+      const along = (p: Point): number =>
+        (p[0] - wall.wall.a[0]) * wall.direction[0] + (p[1] - wall.wall.a[1]) * wall.direction[1];
       for (const piece of wall.pieces) {
         solids.prism(
           piece.outline,
           piece.z0,
           piece.z1,
-          { top: COLORS.wallTop, side: colorOf },
+          {
+            top,
+            side: (a, b) => {
+              const found = finishOn(a, b);
+              if (!found) return parts.wall;
+              const { finish, normal } = found;
+              if (!finish.pattern) return finish.base;
+              // Sides with a picture go into a mesh of their own.
+              const picture = pictures.get(finish.key) ?? { finish, mesh: new MeshBuilder() };
+              pictures.set(finish.key, picture);
+              const { w } = finish.pattern;
+              picture.mesh.side(a, b, [piece.z0, piece.z1], normal, (p) => along(p) / w, surface);
+              return null;
+            },
+          },
           surface,
-          { ...surface, lit: 0.1 },
+          { ...surface, ...topSurface },
         );
       }
     });
+    for (const { finish, mesh } of pictures.values()) {
+      const material = wallMaterial(
+        this.uniforms,
+        this.textureOf(finish),
+        finish.pattern!.h,
+        this.paint.lines !== null,
+      );
+      this.others.push(material);
+      this.add(mesh.build(), material, true);
+    }
     this.corners.forEach(({ shapes, walls: meeting }, i) => {
       const wall = walls.length + i;
       if (wall >= MAX_WALLS) return;
       const height = Math.max(...meeting.map((w) => walls[w]!.height));
       for (const shape of shapes) {
-        const colors = { top: COLORS.wallTop, side: () => COLORS.wall };
-        solids.prism(shape, 0, height, colors, { wall, lit: 1 }, { wall, lit: 0.1 });
+        const colors = { top, side: () => parts.wall };
+        solids.prism(shape, 0, height, colors, { wall, lit: 1 }, { wall, ...topSurface });
       }
     });
   }
 
+  /** Outlines, for themes that look drawn. */
+  private addLines(colors: NonNullable<Paint["lines"]>): void {
+    const lines = new LineBuilder();
+    this.geometry.walls.forEach(({ pieces, wall, normal }, i) => {
+      const number = i < MAX_WALLS ? i : -1;
+      for (const { outline, z0, z1 } of pieces) {
+        outline.forEach((a, k) => {
+          const b = outline[(k + 1) % outline.length]!;
+          const d = sub(middle(a, b), wall.a);
+          // Only along the wall. Pieces of a wall touch each other at their ends.
+          if (Math.abs(d[0] * normal[0] + d[1] * normal[1]) < wall.thickness * 0.4) return;
+          lines.line([...a, z1 + 0.004], [...b, z1 + 0.004], colors.walls, number, z0);
+          lines.line([...a, z0 + 0.012], [...b, z0 + 0.012], colors.walls, number, z0);
+        });
+      }
+    });
+    for (const f of this.geometry.floor.furniture) {
+      for (const part of furnitureParts(f)) {
+        lines.part([f.x, f.y], f.rotation, part, colors.pieces);
+      }
+    }
+    if (lines.isEmpty) return;
+    const material = lineMaterial(this.uniforms);
+    this.others.push(material);
+    const mesh = new LineSegments(lines.build(), material);
+    mesh.frustumCulled = false;
+    mesh.matrixAutoUpdate = false;
+    this.group.add(mesh);
+  }
+
   private addSlab(solids: MeshBuilder): void {
     const { rooms, walls, openings } = this.geometry;
-    const colors = { top: COLORS.slab, side: () => COLORS.slab };
+    const { slab, threshold } = this.paint.parts;
+    const colors = { top: slab, side: () => slab };
     for (const { room } of rooms) solids.prism(room.points, -SLAB, -0.012, colors, { lit: 0 });
     for (const w of walls) solids.prism(w.outline, -SLAB, 0, colors, { lit: 0 });
     for (const g of openings) {
-      if (g.opening.sill < 0.02) solids.area(g.outline, 0.004, COLORS.threshold, { lit: 0.8 });
+      if (g.opening.sill < 0.02) solids.area(g.outline, 0.004, threshold, { lit: 0.8 });
     }
   }
 
@@ -220,42 +286,43 @@ export class FloorModel {
     for (const f of this.geometry.floor.furniture) {
       for (const part of furnitureParts(f)) {
         const target = part.tone === "glass" ? glass : solids;
-        const color = part.tone === "glass" ? COLORS.glass : toneColor(part.tone, f.color);
-        target[part.shape](
-          [f.x, f.y],
-          f.rotation,
-          [part.x, part.y],
-          [part.w, part.d],
-          part.z,
-          // Parts that end at the same height would flicker.
-          Math.max(part.z + 0.004, part.z + part.h) + 0.005,
-          color,
-        );
+        const color =
+          part.tone === "glass"
+            ? this.paint.parts.glass
+            : this.paint.piece(part.tone, f.color, f.wood_color);
+        target.part([f.x, f.y], f.rotation, part, color);
       }
     }
   }
 
   /** The floors of the rooms, with their pattern and soft shadows. */
-  private addGround(groundOf: (material: FloorMaterial) => Texture): void {
-    const byMaterial = new Map<FloorMaterial, RoomGeometry[]>();
-    for (const room of this.geometry.rooms) {
-      const material = room.room.floor_material;
-      byMaterial.set(material, [...(byMaterial.get(material) ?? []), room]);
-    }
-    for (const [name, rooms] of byMaterial) {
-      const material = groundMaterial(this.uniforms, groundOf(name));
-      this.others.push(material);
-      const size = TILE_SIZE[name];
-      const mesh = this.add(
-        flat(rooms, 0, ([x, y]) => [x / size, y / size]),
-        material,
-        true,
+  private addGround(): void {
+    const byFinish = new Map<string, { finish: Finish; rooms: RoomGeometry[] }>();
+    this.geometry.rooms.forEach((room, i) => {
+      const { floor_material, floor_color } = room.room;
+      const finish = this.paint.floor(floor_material, floor_color, i);
+      const group = byFinish.get(finish.key) ?? { finish, rooms: [] };
+      group.rooms.push(room);
+      byFinish.set(finish.key, group);
+    });
+    for (const { finish, rooms } of byFinish.values()) {
+      const material = groundMaterial(
+        this.uniforms,
+        this.textureOf(finish),
+        this.paint.lines !== null,
       );
+      this.others.push(material);
+      const { w, h, turn } = finish.pattern ?? { w: 1, h: 1, turn: 0 };
+      const place = (p: Point): Point => {
+        const [x, y] = turn ? rotate(p, -turn) : p;
+        return [x / w, y / h];
+      };
+      const mesh = this.add(flat(rooms, 0, place), material, true);
       mesh.castShadow = false;
     }
 
     const { minX, minY, maxX, maxY } = this.bounds;
-    const shade = shadeTexture(this.geometry, this.bounds);
+    const shade = shadeTexture(this.geometry, this.bounds, this.paint.glow);
     const material = new MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false });
     this.others.push(shade, material);
     const uv = ([x, y]: Point): Point => [(x - minX) / (maxX - minX), (y - minY) / (maxY - minY)];
@@ -307,8 +374,8 @@ export class FloorModel {
     const bulbs = new MeshBuilder();
     for (const d of this.geometry.floor.devices) {
       if (domainOf(d.entity_id) !== "light") continue;
-      const color = colors.get(d.id) ?? COLORS.lampOff;
-      bulbs.cylinder([d.x, d.y], 0, [0, 0], [0.16, 0.16], d.z - 0.04, d.z + 0.04, color);
+      const color = colors.get(d.id) ?? this.paint.parts.lampOff;
+      bulbs.part([d.x, d.y], 0, { ...BULB, z: d.z - 0.07 }, color);
     }
     replace(this.bulbs, bulbs);
   }
@@ -316,7 +383,7 @@ export class FloorModel {
   private buildDoors(): void {
     const solid = new MeshBuilder();
     const glass = new MeshBuilder();
-    for (const m of this.moving) addMoving(solid, glass, m);
+    for (const m of this.moving) addMoving(solid, glass, m, this.paint.parts);
     replace(this.doors, solid);
     replace(this.panes, glass);
   }
@@ -387,7 +454,9 @@ export class FloorModel {
 
   dispose(): void {
     this.group.traverse((child) => {
-      if (child instanceof Mesh) (child.geometry as BufferGeometry).dispose();
+      if (child instanceof Mesh || child instanceof LineSegments) {
+        (child.geometry as BufferGeometry).dispose();
+      }
     });
     for (const thing of [this.solid, this.glass, this.bright, this.selection, ...this.others]) {
       thing.dispose();
@@ -447,25 +516,36 @@ function flat(rooms: readonly RoomGeometry[], z: number, uv: (p: Point) => Point
   return geometry;
 }
 
-/** Each side of a wall has the colour of its room. */
-function sideColors(
+/**
+ * Each side of a wall has the finish of its room, or the one of the outside. A wall with a
+ * finish of its own has it on both sides. Null for its ends.
+ */
+function sideFinishes(
   { wall, normal }: WallGeometry,
   rooms: readonly RoomGeometry[],
-): (a: Point, b: Point) => string {
+  floor: Floor,
+  paint: Paint,
+): (a: Point, b: Point) => { finish: Finish; normal: Point } | null {
   const center = middle(wall.a, wall.b);
-  const colorOn = (side: number): string => {
+  const on = (side: number): { finish: Finish; normal: Point } => {
     const at = add(center, scale(normal, side * (wall.thickness / 2 + 0.06)));
-    const room = rooms.find((r) => pointInPolygon(at, r.room.points));
-    return room?.room.wall_color ?? COLORS.wall;
+    const room = rooms.find((r) => pointInPolygon(at, r.room.points))?.room;
+    const [material, color] = room
+      ? [room.wall_material, room.wall_color]
+      : [floor.outside_material, floor.outside_color];
+    return {
+      finish: paint.wall(wall.material ?? material, wall.color ?? (wall.material ? null : color)),
+      normal: scale(normal, side),
+    };
   };
-  const right = colorOn(1);
-  const left = colorOn(-1);
+  const right = on(1);
+  const left = on(-1);
   return (a, b) => {
     const d = sub(middle(a, b), wall.a);
     const side = d[0] * normal[0] + d[1] * normal[1];
     if (side > wall.thickness * 0.4) return right;
     if (side < -wall.thickness * 0.4) return left;
-    return COLORS.wall;
+    return null;
   };
 }
 
@@ -484,7 +564,7 @@ function wallStrip(
   target.strip(at(from), at(to), thick, z0, z1, color, surface);
 }
 
-function addFrame(solids: MeshBuilder, g: OpeningGeometry, wall: number): void {
+function addFrame(solids: MeshBuilder, g: OpeningGeometry, wall: number, colors: PartColors): void {
   const { type, sill, height } = g.opening;
   if (type === "opening") return;
   const surface: Surface = { wall, lit: 0.9 };
@@ -493,7 +573,7 @@ function addFrame(solids: MeshBuilder, g: OpeningGeometry, wall: number): void {
   const top = sill + height;
   const across = [0, depth] as const;
   const put = (span: readonly [number, number], z: readonly [number, number]): void =>
-    wallStrip(solids, g, span, across, z, COLORS.frame, surface);
+    wallStrip(solids, g, span, across, z, colors.frame, surface);
   put([g.from, g.from + bar], [sill, top]);
   put([g.to - bar, g.to], [sill, top]);
   put([g.from + bar, g.to - bar], [top - bar, top]);
@@ -501,7 +581,7 @@ function addFrame(solids: MeshBuilder, g: OpeningGeometry, wall: number): void {
 }
 
 /** Doors, sashes and blinds at the place where they are right now. */
-function addMoving(solid: MeshBuilder, glass: MeshBuilder, m: Moving): void {
+function addMoving(solid: MeshBuilder, glass: MeshBuilder, m: Moving, colors: PartColors): void {
   const { g, wall, state, open, shade } = m;
   const { type, sill, height } = g.opening;
   const surface: Surface = { wall, lit: 0.9 };
@@ -509,13 +589,13 @@ function addMoving(solid: MeshBuilder, glass: MeshBuilder, m: Moving): void {
   const { thickness } = g.wall.wall;
   const isOpen = state.open !== null && state.open > 0.02;
   const paint = (color: string): string =>
-    state.problem ? COLORS.problem : isOpen ? COLORS.open : color;
+    state.problem ? colors.problem : isOpen ? colors.open : color;
   const width = g.to - g.from;
 
   switch (type) {
     case "door": {
       const end = doorLeafEnd(g, state.open === null ? open : open * 0.85);
-      const color = paint(m.inside ? COLORS.innerDoor : COLORS.outerDoor);
+      const color = paint(m.inside ? colors.innerDoor : colors.outerDoor);
       solid.strip(g.hinge, end, 0.045, 0.012, top, color, surface);
       break;
     }
@@ -524,18 +604,18 @@ function addMoving(solid: MeshBuilder, glass: MeshBuilder, m: Moving): void {
       if (open > 0.01) {
         // The sash turns into the room, with a frame that shows its colour.
         const end = doorLeafEnd(g, open * 0.4);
-        glass.strip(g.hinge, end, 0.02, bottom, top, COLORS.glass, surface);
+        glass.strip(g.hinge, end, 0.02, bottom, top, colors.glass, surface);
         for (const [z0, z1] of [
           [bottom, bottom + 0.05],
           [top - 0.05, top],
         ] as const) {
-          solid.strip(g.hinge, end, 0.05, z0, z1, paint(COLORS.frame), surface);
+          solid.strip(g.hinge, end, 0.05, z0, z1, paint(colors.frame), surface);
         }
         const direction = sub(end, g.hinge);
         const edge = add(g.hinge, scale(direction, 1 - 0.05 / width));
-        solid.strip(edge, end, 0.05, bottom, top, paint(COLORS.frame), surface);
+        solid.strip(edge, end, 0.05, bottom, top, paint(colors.frame), surface);
       } else {
-        const color = state.problem ? COLORS.problem : COLORS.glass;
+        const color = state.problem ? colors.problem : colors.glass;
         wallStrip(glass, g, [g.from, g.to], [0, 0.02], [bottom, top], color, surface);
       }
       break;
@@ -547,10 +627,10 @@ function addMoving(solid: MeshBuilder, glass: MeshBuilder, m: Moving): void {
       const fixed = slides < 0 ? g.from : g.to - half;
       const start = (slides < 0 ? (g.from + g.to) / 2 - 0.04 : g.from) + shift * slides;
       for (const [from, side, color] of [
-        [fixed, -0.035, COLORS.frame],
-        [start, 0.035, paint(COLORS.frame)],
+        [fixed, -0.035, colors.frame],
+        [start, 0.035, paint(colors.frame)],
       ] as const) {
-        wallStrip(glass, g, [from, from + half], [side, 0.02], [0.05, top], COLORS.glass, surface);
+        wallStrip(glass, g, [from, from + half], [side, 0.02], [0.05, top], colors.glass, surface);
         for (const [span, z] of [
           [
             [from, from + 0.05],
@@ -576,7 +656,7 @@ function addMoving(solid: MeshBuilder, glass: MeshBuilder, m: Moving): void {
     }
     case "garage_door": {
       const from = sill + height * open * 0.94;
-      const color = paint(COLORS.garage);
+      const color = paint(colors.garage);
       wallStrip(solid, g, [g.from, g.to], [0, 0.06], [from + 0.01, top], color, surface);
       break;
     }
@@ -594,11 +674,11 @@ function addMoving(solid: MeshBuilder, glass: MeshBuilder, m: Moving): void {
       [g.from, g.to],
       [side, 0.1],
       [top - 0.1, top + 0.03],
-      COLORS.frame,
+      colors.frame,
       surface,
     );
     if (1 - shade > 0.01) {
-      wallStrip(solid, g, [g.from, g.to], [side, 0.03], [bottom, top], COLORS.blind, surface);
+      wallStrip(solid, g, [g.from, g.to], [side, 0.03], [bottom, top], colors.blind, surface);
     }
   }
 }

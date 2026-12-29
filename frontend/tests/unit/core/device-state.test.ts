@@ -209,6 +209,8 @@ test("lamps shine into the next room through an open door, but not outside", () 
           [0, 3],
         ],
         floor_material: "wood",
+        floor_color: null,
+        wall_material: "paint",
         wall_color: null,
       },
       {
@@ -222,6 +224,8 @@ test("lamps shine into the next room through an open door, but not outside", () 
           [3, 3],
         ],
         floor_material: "wood",
+        floor_color: null,
+        wall_material: "paint",
         wall_color: null,
       },
     ],

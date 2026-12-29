@@ -67,6 +67,8 @@ export function emptyFloor(id: string, name: string): Floor {
     elevation: 0,
     height: 2.5,
     background: EMPTY_BACKGROUND,
+    outside_color: null,
+    outside_material: "paint",
     rooms: [],
     walls: [],
     openings: [],
@@ -79,6 +81,9 @@ export const emptyPlan = (name: string, floorName: string): Plan => ({
   schema: SCHEMA_VERSION,
   name,
   north: 0,
+  theme: "home",
+  theme_night: null,
+  accent: null,
   floors: [emptyFloor("floor1", floorName)],
 });
 
@@ -121,6 +126,8 @@ export function addFloor(
         name,
         ha_floor_id: null,
         background: EMPTY_BACKGROUND,
+        outside_color: null,
+        outside_material: "paint",
         // The shape is the same, but the things in it are not the same things.
         rooms: source.rooms.map((r) => ({ ...r, area_id: null })),
         openings: source.openings.map((o) => ({
@@ -178,6 +185,8 @@ export function addRoom(
     area_id: options.area_id ?? null,
     points: outline,
     floor_material: "wood",
+    floor_color: null,
+    wall_material: "paint",
     wall_color: null,
   };
   const walls = [...edges(outline)].map(([a, b]): Wall => ({
@@ -186,6 +195,8 @@ export function addRoom(
     b,
     thickness: options.thickness ?? DEFAULT_WALL_THICKNESS,
     height: null,
+    color: null,
+    material: null,
   }));
   // Existing walls come first, so they win where a new wall lies on top of them.
   return {
@@ -205,6 +216,8 @@ export function addWall(floor: Floor, a: Point, b: Point, thickness?: number): F
     b: roundPoint(b),
     thickness: thickness ?? DEFAULT_WALL_THICKNESS,
     height: null,
+    color: null,
+    material: null,
   };
   return normalizeFloor({ ...floor, walls: [...floor.walls, wall] });
 }
@@ -360,6 +373,7 @@ export function addFurniture(
     h: size.h,
     rotation,
     color: null,
+    wood_color: null,
     entity: null,
   };
   return { id, floor: { ...floor, furniture: [...floor.furniture, piece] } };

@@ -1,5 +1,5 @@
 {
-  "schema": 2,
+  "schema": 3,
   "name": "Home",
   "north": 0,
   "floors": [
@@ -18,7 +18,9 @@
             [0, 4]
           ],
           "floor_material": "wood",
-          "wall_color": null
+          "wall_color": null,
+          "floor_color": "#aabbcc",
+          "wall_material": "stripes"
         }
       ],
       "walls": [
@@ -27,7 +29,9 @@
           "a": [0, 0],
           "b": [5, 0],
           "thickness": 0.12,
-          "height": null
+          "height": null,
+          "color": "#112233",
+          "material": "metro"
         }
       ],
       "openings": [
@@ -57,7 +61,8 @@
           "h": 0.8,
           "rotation": 90,
           "color": "#336699",
-          "entity": "switch.sofa"
+          "entity": "switch.sofa",
+          "wood_color": "#8a5a33"
         }
       ],
       "devices": [
@@ -116,7 +121,12 @@
         "y": -0.5,
         "rotation": 0,
         "opacity": 0.5
-      }
+      },
+      "outside_color": "#a1b2c3",
+      "outside_material": "brick"
     }
-  ]
+  ],
+  "theme": "neon",
+  "theme_night": "night",
+  "accent": "#ff0088"
 }

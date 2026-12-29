@@ -131,6 +131,8 @@ const newRoom = (id: string, points: readonly Point[], name = ""): Room => ({
   area_id: null,
   points,
   floor_material: "wood",
+  floor_color: null,
+  wall_material: "paint",
   wall_color: null,
 });
 

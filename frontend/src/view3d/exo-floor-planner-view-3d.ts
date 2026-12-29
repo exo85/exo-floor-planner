@@ -23,7 +23,7 @@ import {
 } from "../core/camera.ts";
 import { WALL_MODES, type WallMode } from "../core/cutaway.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
-import { daylight } from "../core/sun.ts";
+import { daylight, fixedLight } from "../core/sun.ts";
 import type { Plan, Point } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
 import { fireEvent } from "../data/actions.ts";
@@ -254,7 +254,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     const { scene } = this;
     if (!scene) return;
     scene.setDaylight(this.light);
-    scene.setFloors(this.shownFloors(), this.hass?.states ?? null);
+    scene.setFloors(this.shownFloors(), this.hass?.states ?? null, this.paint);
     this.applySelection();
     if (this.size.width > 0) {
       scene.setSize(this.size);
@@ -263,7 +263,9 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   }
 
   private get light(): ReturnType<typeof daylight> {
-    return daylight(this.hass?.states ?? null, this.plan?.north ?? 0);
+    const { light } = this.paint;
+    const north = this.plan?.north ?? 0;
+    return light === "real" ? daylight(this.hass?.states ?? null, north) : fixedLight(light, north);
   }
 
   private applySelection(): void {
@@ -279,8 +281,10 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     if (!scene) return;
     const own = changed as PropertyValues;
     const sameFloor = (changed.get("floor") as { id: string } | undefined)?.id === this.floor?.id;
-    if (["floor", "plan", "walls", "floorMode"].some((key) => own.has(key))) {
-      scene.setFloors(this.shownFloors(), this.hass?.states ?? null);
+    const repaint = ["dark", "theme", "accent"].some((key) => own.has(key));
+    if (repaint) scene.setDaylight(this.light);
+    if (repaint || ["floor", "plan", "walls", "floorMode"].some((key) => own.has(key))) {
+      scene.setFloors(this.shownFloors(), this.hass?.states ?? null, this.paint);
       this.applySelection();
     }
     if (changed.has("hass")) {
@@ -421,6 +425,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     if (!floor || !hass) return nothing;
     return html`<div
       class=${this.scrollPage ? "stage scrolls" : "stage"}
+      style=${this.stageStyle}
       tabindex="0"
       role="group"
       aria-label=${t("view.plan", { floor: floor.name })}

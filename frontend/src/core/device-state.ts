@@ -292,12 +292,20 @@ export function entitiesOf(floor: Floor): ReadonlySet<string> {
 
 const SUN: ReadonlySet<string> = new Set(["sun.sun"]);
 
-/** What a view has to follow: the floor, and in 3D also the other floors and the sun. */
+/**
+ * What a view has to follow: the floor, and in 3D also the other floors and the sun. In 2D
+ * only a theme for the night needs the sun.
+ */
 export const watchedEntities = (
   floor: Floor,
   others: readonly Floor[] | null,
+  withSun = false,
 ): readonly ReadonlySet<string>[] =>
-  others ? [SUN, ...others.map(entitiesOf)] : [entitiesOf(floor)];
+  others
+    ? [SUN, ...others.map(entitiesOf)]
+    : withSun
+      ? [SUN, entitiesOf(floor)]
+      : [entitiesOf(floor)];
 
 /** `hass` changes many times per second. This tells whether anything here really changed. */
 export function statesChanged(

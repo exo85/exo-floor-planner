@@ -10,6 +10,8 @@ import {
   FLOOR_MATERIALS,
   OPENING_TYPES,
   SCHEMA_VERSION,
+  THEMES,
+  WALL_MATERIALS,
   type Plan,
 } from "./types.ts";
 import { distance } from "./geometry/vec.ts";
@@ -170,6 +172,8 @@ const room = object({
   area_id: optional(orNull(text), null),
   points: required(list(point, LIMITS.points, 3)),
   floor_material: optional(oneOf(FLOOR_MATERIALS), "wood"),
+  floor_color: optional(orNull(color), null),
+  wall_material: optional(oneOf(WALL_MATERIALS), "paint"),
   wall_color: optional(orNull(color), null),
 });
 
@@ -179,6 +183,8 @@ const wall = object({
   b: required(point),
   thickness: optional(number(0.01, 5), 0.12),
   height: optional(orNull(number(0.01, 100)), null),
+  color: optional(orNull(color), null),
+  material: optional(orNull(oneOf(WALL_MATERIALS)), null),
 });
 
 const opening = object({
@@ -206,6 +212,7 @@ const furniture = object({
   h: required(number(0.001, 100)),
   rotation: optional(number(-360, 360), 0),
   color: optional(orNull(color), null),
+  wood_color: optional(orNull(color), null),
   entity: optional(orNull(entityId), null),
 });
 
@@ -231,6 +238,8 @@ const floor = object({
   elevation: optional(number(-1000, 1000), 0),
   height: optional(number(0.5, 100), 2.5),
   background: optional(background, EMPTY_BACKGROUND),
+  outside_color: optional(orNull(color), null),
+  outside_material: optional(oneOf(WALL_MATERIALS), "paint"),
   rooms: optional(list(room, LIMITS.rooms), []),
   walls: optional(list(wall, LIMITS.walls), []),
   openings: optional(list(opening, LIMITS.openings), []),
@@ -242,6 +251,9 @@ const plan = object({
   schema: required(number(1, SCHEMA_VERSION)),
   name: optional(text, "Home"),
   north: optional(number(-360, 360), 0),
+  theme: optional(oneOf(THEMES), "home"),
+  theme_night: optional(orNull(oneOf(THEMES)), null),
+  accent: optional(orNull(color), null),
   floors: required(list(floor, LIMITS.floors, 1)),
 });
 
@@ -253,6 +265,9 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   // 2 has `thresholds` for devices. Nothing to change: a missing field means "the usual ones".
   // It is a new version so that an old page can not save the plan and lose them.
   1: (plan) => plan,
+  // 3 has more floors, finishes for walls, a second colour for furniture, and themes. A plan
+  // without them looks as before.
+  2: (plan) => plan,
 };
 
 export function migrate(

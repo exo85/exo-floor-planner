@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { furnitureParts, FURNITURE } from "../../../src/core/furniture.ts";
+import { pictureOf } from "../../../src/core/furniture/picture.ts";
+import texts from "../../../src/i18n/editor.en.json" with { type: "json" };
 import { area } from "../../../src/core/geometry/polygon.ts";
 import { pointKey } from "../../../src/core/geometry/vec.ts";
 import {
@@ -210,8 +212,8 @@ describe("floors", () => {
 });
 
 describe("furniture", () => {
-  test("there are at least 25 pieces with unique names", () => {
-    expect(FURNITURE.length).toBeGreaterThanOrEqual(25);
+  test("there are at least 200 pieces with unique names", () => {
+    expect(FURNITURE.length).toBeGreaterThanOrEqual(200);
     expect(new Set(FURNITURE.map((f) => f.type)).size).toBe(FURNITURE.length);
   });
 
@@ -225,8 +227,34 @@ describe("furniture", () => {
       for (const p of parts) {
         expect(Math.min(p.w, p.d, p.h)).toBeGreaterThan(0);
         expect(p.z).toBeGreaterThanOrEqual(0);
-        expect(Math.abs(p.x) + p.w / 2).toBeLessThanOrEqual(w / 2 + 0.03);
-        expect(Math.abs(p.y) + p.d / 2).toBeLessThanOrEqual(d / 2 + 0.03);
+        const wide = Math.max(1, p.taper);
+        const [c, s] = [p.turn, p.turn + 90].map((a) => Math.abs(Math.cos((a * Math.PI) / 180)));
+        const isRound = p.shape !== "box" && Math.abs(p.w - p.d) < 0.01;
+        const [pw, pd] = isRound ? [p.w, p.d] : [p.w * c! + p.d * s!, p.w * s! + p.d * c!];
+        // Handles and hinges may stand out a little.
+        expect(Math.abs(p.x) + (pw * wide) / 2).toBeLessThanOrEqual(w / 2 + 0.06);
+        expect(Math.abs(p.y) + (pd * wide) / 2).toBeLessThanOrEqual(d / 2 + 0.06);
+        expect(p.z + p.h).toBeLessThanOrEqual(h + 0.5);
+      }
+    }
+  });
+
+  test("everything from the first version is still there", () => {
+    const first =
+      "sofa corner_sofa armchair coffee_table tv bookshelf sideboard rug dining_table round_table " +
+      "chair desk office_chair double_bed single_bed wardrobe nightstand kitchen_counter " +
+      "kitchen_sink stove fridge washing_machine toilet washbasin bathtub shower stairs plant car";
+    const now = new Set(FURNITURE.map((f) => f.type));
+    expect(first.split(" ").filter((type) => !now.has(type))).toEqual([]);
+  });
+
+  test("every piece has a name, and a picture for the list", () => {
+    for (const f of FURNITURE) {
+      expect(texts).toHaveProperty([`piece.${f.type}`]);
+      const { faces, box } = pictureOf(f.parts(f.w, f.d, f.h));
+      expect(faces.length).toBeGreaterThan(0);
+      for (const v of [...box, ...faces.flatMap((s) => s.points.flat())]) {
+        expect(Number.isFinite(v)).toBe(true);
       }
     }
   });

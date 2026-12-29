@@ -1,13 +1,15 @@
 /** Draws a floor as SVG. One unit is one metre; the group around it does the scaling. */
 import { nothing, svg, type SVGTemplateResult, type TemplateResult } from "lit";
 import { mdiLock, mdiLockOpenVariant } from "@mdi/js";
-import { FLOOR_COLORS, darken, toHex, toneColor } from "../core/colors.ts";
+import { darken, lighten, toHex } from "../core/colors.ts";
 import { openingState, type OpeningState, type States } from "../core/device-state.ts";
 import { doorLeafEnd, type FloorGeometry, type OpeningGeometry } from "../core/floor-geometry.ts";
 import { furnitureParts, type Part } from "../core/furniture.ts";
 import { add, along, cross, distance, scale, sub, unit } from "../core/geometry/vec.ts";
 import type { Lamp } from "../core/lamps.ts";
-import { FLOOR_MATERIALS, type FloorMaterial, type Furniture, type Point } from "../core/types.ts";
+import { cellColor, wrapped, type Finish } from "../core/surfaces.ts";
+import type { Paint } from "../core/themes.ts";
+import type { Furniture, Point, WallMaterial } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
 
 const n = (v: number): string => String(Math.round(v * 1000) / 1000);
@@ -19,48 +21,89 @@ const line = (a: Point, b: Point): string => `M${xy(a)}L${xy(b)}`;
 // ---------------------------------------------------------------------------------------
 // Floors
 
-/** Size of the repeated tile, and the joints in it. */
-const PATTERNS: Partial<Record<FloorMaterial, { w: number; h: number; d: string }>> = {
-  wood: { w: 1.8, h: 0.54, d: "M0 0H1.8M0 .18H1.8M0 .36H1.8M.5 0V.18M1.4 .18V.36M.95 .36V.54" },
-  dark_wood: {
-    w: 1.8,
-    h: 0.54,
-    d: "M0 0H1.8M0 .18H1.8M0 .36H1.8M.5 0V.18M1.4 .18V.36M.95 .36V.54",
-  },
-  tile: { w: 0.4, h: 0.4, d: "M0 0H.4M0 0V.4" },
-  stone: { w: 1.2, h: 0.8, d: "M0 0H1.2M0 .4H1.2M.4 0V.4M1 .4V.8" },
-  carpet: { w: 0.16, h: 0.16, d: "M.02 .04h.03M.1 .12h.03" },
-  concrete: { w: 2.4, h: 2.4, d: "M0 0H2.4M0 0V2.4" },
-  grass: { w: 0.5, h: 0.5, d: "M.1 .15l.03 -.08M.14 .15l.05 -.05M.35 .4l.03 -.08M.39 .4l.05 -.05" },
-};
+/** The finish of a room as it is on the screen. */
+const finishOf = (geometry: FloorGeometry, paint: Paint): Finish[] =>
+  geometry.rooms.map(({ room }, i) => paint.floor(room.floor_material, room.floor_color, i));
 
-export function renderPatterns(dark: boolean): SVGTemplateResult {
-  return svg`${FLOOR_MATERIALS.map((material) => {
-    const pattern = PATTERNS[material];
-    if (!pattern) return nothing;
-    const { base, line: joint } = FLOOR_COLORS[material][dark ? "dark" : "light"];
-    return svg`<pattern id="floor-${material}" patternUnits="userSpaceOnUse"
-      width=${pattern.w} height=${pattern.h}>
-      <rect width=${pattern.w} height=${pattern.h} fill=${base} />
-      <path class="joint" d=${pattern.d} stroke=${joint} />
-    </pattern>`;
-  })}`;
+/** All cells of one colour in one path, so that a pattern is only a few elements. */
+export function renderPattern(finish: Finish, paint: Paint): SVGTemplateResult {
+  const { pattern, line: joint, base } = finish;
+  if (!pattern) return svg``;
+  const { w, h, turn, spread } = pattern;
+  const shades = new Map<string, string>();
+  for (const cell of wrapped(pattern)) {
+    // Paper is calmer than a real floor.
+    const color = paint.paperFloor(
+      cellColor(finish, { ...cell, tone: Math.round(cell.tone * 2) / 3 }),
+    );
+    shades.set(color, (shades.get(color) ?? "") + pathOf(cell.points));
+  }
+  const marks = pattern.specks.filter((_, i) => i % 5 === 0);
+  const dots = [-1, 1].map((sign) =>
+    marks
+      .filter((m) => Math.sign(m.tone) === sign)
+      .map(({ at: [x, y], size }) => `M${n(x)} ${n(y)}h${n(size)}v${n(size)}h${n(-size)}Z`)
+      .join(""),
+  );
+  return svg`<pattern id="floor-${finish.key}" patternUnits="userSpaceOnUse"
+    width=${n(w)} height=${n(h)} patternTransform=${turn ? `rotate(${turn})` : nothing}>
+    <rect class="cell" width=${n(w)} height=${n(h)} fill=${paint.paperFloor(base)} />
+    ${[...shades].map(([color, d]) =>
+      pattern.joint
+        ? svg`<path class="cell joint" d=${d} fill=${color} stroke=${paint.paperFloor(joint)}
+            stroke-width=${n(Math.max(0.01, pattern.joint * 1.3))} />`
+        : svg`<path class="cell" d=${d} fill=${color} />`,
+    )}
+    ${dots.map((d, i) =>
+      d
+        ? svg`<path class="cell" d=${d}
+            fill=${paint.paperFloor((i ? lighten : darken)(base, spread * 0.8))} />`
+        : nothing,
+    )}
+  </pattern>`;
 }
 
-export const floorFill = (material: FloorMaterial, dark: boolean): string =>
-  PATTERNS[material]
-    ? `url(#floor-${material})`
-    : FLOOR_COLORS[material][dark ? "dark" : "light"].base;
+export function renderPatterns(geometry: FloorGeometry, paint: Paint): SVGTemplateResult {
+  const finishes = new Map(finishOf(geometry, paint).map((f) => [f.key, f]));
+  return svg`${[...finishes.values()].map((f) => (f.pattern ? renderPattern(f, paint) : nothing))}`;
+}
+
+const fillOf = (finish: Finish, paint: Paint): string =>
+  finish.pattern ? `url(#floor-${finish.key})` : paint.paperFloor(finish.base);
 
 export function renderRooms(
   geometry: FloorGeometry,
-  dark: boolean,
+  paint: Paint,
   selected: string | null,
 ): SVGTemplateResult {
+  const finishes = finishOf(geometry, paint);
+  const { floor } = geometry;
+  const outside = hasFinish(floor.outside_material, floor.outside_color);
+  // The colour of a wall is a band at its foot. The inner half is under the wall.
+  const band = (d: string, material: WallMaterial, color: string | null): SVGTemplateResult =>
+    svg`<path class="finish" d=${d} stroke=${paint.paperPiece(paint.wall(material, color).base)} />`;
   return svg`<g class="rooms">
+    ${
+      outside
+        ? band(
+            geometry.walls.map((w) => pathOf(w.outline)).join(""),
+            floor.outside_material,
+            floor.outside_color,
+          )
+        : nothing
+    }
     ${geometry.rooms.map(
-      ({ room }) => svg`<path d=${pathOf(room.points)}
-        fill=${floorFill(room.floor_material, dark)} />`,
+      ({ room }, i) => svg`<path d=${pathOf(room.points)} fill=${fillOf(finishes[i]!, paint)} />`,
+    )}
+    ${geometry.rooms.map(({ room, inner }) =>
+      hasFinish(room.wall_material, room.wall_color)
+        ? band(pathOf(inner), room.wall_material, room.wall_color)
+        : nothing,
+    )}
+    ${geometry.walls.map(({ wall, outline }) =>
+      wall.color || wall.material
+        ? band(pathOf(outline), wall.material ?? "paint", wall.color)
+        : nothing,
     )}
     ${geometry.rooms.map(({ room, inner }) =>
       room.id === selected ? svg`<path class="selected-room" d=${pathOf(inner)} />` : nothing,
@@ -68,37 +111,58 @@ export function renderRooms(
   </g>`;
 }
 
+const hasFinish = (material: WallMaterial, color: string | null): boolean =>
+  color !== null || material !== "paint";
+
 // ---------------------------------------------------------------------------------------
 // Walls
 
-export function renderWalls(geometry: FloorGeometry): SVGTemplateResult {
+export function renderWalls(geometry: FloorGeometry, paint: Paint): SVGTemplateResult {
   // One path for all walls: no hairlines between pieces, and little work for the browser.
   const pieces = geometry.walls.flatMap((w) =>
     w.pieces.flatMap((p) => (p.z0 === 0 && p.z1 >= w.height - 1e-6 ? [pathOf(p.outline)] : [])),
   );
-  return svg`<path class="walls" d=${[...pieces, ...geometry.joints.map(pathOf)].join("")} />`;
+  const d = [...pieces, ...geometry.joints.map(pathOf)].join("");
+  return svg`${
+    paint.glow
+      ? [
+          [18, 0.1],
+          [9, 0.2],
+          [4, 0.4],
+        ].map(
+          ([width, opacity]) => svg`<path class="wall-glow" d=${d} stroke=${paint.glow}
+            stroke-width=${width} stroke-opacity=${opacity} />`,
+        )
+      : nothing
+  }<path class="walls" d=${d} />`;
 }
 
 // ---------------------------------------------------------------------------------------
 // Furniture
 
-function renderPart(part: Part, color: string | null, dark: boolean): SVGTemplateResult {
-  const tone = toneColor(part.tone, color);
-  const fill = dark ? darken(tone, 0.38) : tone;
+function renderPart(part: Part, f: Furniture, paint: Paint): SVGTemplateResult {
+  const fill = paint.paperPiece(paint.piece(part.tone, f.color, f.wood_color));
   const opacity = part.tone === "glass" ? 0.45 : 1;
-  const edge = darken(fill, dark ? 0.35 : 0.22);
-  return part.shape === "cylinder"
-    ? svg`<ellipse cx=${n(part.x)} cy=${n(part.y)} rx=${n(part.w / 2)} ry=${n(part.d / 2)}
+  const edge = paint.lines?.pieces ?? darken(fill, paint.dark ? 0.35 : 0.22);
+  const turn = part.turn ? `rotate(${n(part.turn)} ${n(part.x)} ${n(part.y)})` : nothing;
+  // Bowls are wider at the top, and cones at the bottom. From above one sees the wider end.
+  const size = part.shape === "cylinder" ? Math.max(1, part.taper) : 1;
+  return part.shape === "box"
+    ? svg`<rect x=${n(part.x - part.w / 2)} y=${n(part.y - part.d / 2)}
+        width=${n(part.w)} height=${n(part.d)} rx=${n(part.r)} transform=${turn}
         fill=${fill} fill-opacity=${opacity} stroke=${edge} />`
-    : svg`<rect x=${n(part.x - part.w / 2)} y=${n(part.y - part.d / 2)}
-        width=${n(part.w)} height=${n(part.d)} rx=${n(part.r)}
+    : svg`<ellipse cx=${n(part.x)} cy=${n(part.y)} transform=${turn}
+        rx=${n((part.w / 2) * size)} ry=${n((part.d / 2) * size)}
         fill=${fill} fill-opacity=${opacity} stroke=${edge} />`;
 }
 
-export function renderPiece(f: Furniture, dark: boolean): SVGTemplateResult {
+export function renderPiece(f: Furniture, paint: Paint): SVGTemplateResult {
   const parts = furnitureParts(f).sort((a, b) => a.z + a.h - (b.z + b.h));
-  return svg`<g transform="translate(${n(f.x)} ${n(f.y)}) rotate(${n(f.rotation)})">
-    ${parts.map((p) => renderPart(p, f.color, dark))}
+  // One looks through what hangs on the wall, to see the counter below it.
+  const hangs = parts.every((p) => p.z > 1);
+  return svg`<g opacity=${hangs ? 0.4 : nothing}
+    transform="translate(${n(f.x)} ${n(f.y)}) rotate(${n(f.rotation)})">
+    ${parts.map((p) => renderPart(p, f, paint))}
     ${f.type === "stairs" ? renderStairArrow(f) : nothing}
   </g>`;
 }
@@ -114,12 +178,12 @@ function renderStairArrow({ w, d }: Furniture): SVGTemplateResult {
 /** Rugs lie under everything else, then low pieces, then high ones. */
 export function renderFurniture(
   geometry: FloorGeometry,
-  dark: boolean,
+  paint: Paint,
   hide?: (f: Furniture) => boolean,
 ): SVGTemplateResult {
   const pieces = [...geometry.floor.furniture].sort((a, b) => Math.sign(a.h - b.h));
   return svg`<g class="furniture">
-    ${pieces.map((f) => (hide?.(f) ? nothing : renderPiece(f, dark)))}
+    ${pieces.map((f) => (hide?.(f) ? nothing : renderPiece(f, paint)))}
   </g>`;
 }
 
@@ -136,10 +200,13 @@ const FALLOFF: readonly (readonly [offset: number, strength: number])[] = [
   [1, 0],
 ];
 
-export function renderGlows(lamps: readonly Lamp[], dark: boolean): SVGTemplateResult {
+export function renderGlows(
+  lamps: readonly Lamp[],
+  { dark, lamps: power }: Paint,
+): SVGTemplateResult {
   return svg`<g class=${dark ? "glows dark" : "glows"}>
     ${lamps.map(({ device, glow, brightness, radius, area }) => {
-      const strength = (dark ? 0.2 : 0.3) + (dark ? 0.5 : 0.55) * brightness;
+      const strength = Math.min(1, ((dark ? 0.2 : 0.3) + (dark ? 0.5 : 0.55) * brightness) * power);
       const shown = toHex(glow);
       return svg`
         <radialGradient id="lamp-${device.id}" gradientUnits="userSpaceOnUse"
