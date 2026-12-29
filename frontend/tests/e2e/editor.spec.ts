@@ -537,6 +537,58 @@ test("a search word stays in the lists until it is deleted, or the editor is clo
   expect(errors).toEqual([]);
 });
 
+test("the list of devices is filtered by area, by kind and by what is missing", async ({
+  page,
+}) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  const rows = page.locator("exo-floor-planner-entity-list .option");
+  const area = page.getByLabel("Area", { exact: true });
+  const kind = page.getByLabel("Kind of device");
+  const missing = page.getByRole("checkbox", { name: "Not on the plan yet" });
+  await editor.tool("Devices");
+  const all = await rows.count();
+  await expect(page.getByRole("button", { name: "Show all" })).toHaveCount(0);
+
+  await area.selectOption({ label: "Kitchen (9)" });
+  await expect(rows).toHaveCount(9);
+  await kind.selectOption({ label: "Lights (2)" });
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Kitchen ceiling");
+  // Both are on the plan already.
+  await expect(missing).toHaveAccessibleName("Not on the plan yet (0)");
+  await missing.check();
+  await expect(page.getByText("Nothing found.")).toBeVisible();
+  await kind.selectOption({ label: "Power and consumption (2)" });
+  await expect(rows).toHaveCount(2);
+
+  // One less to do, and everything else is as it was.
+  await rows.filter({ hasText: "Fridge energy" }).click();
+  await expect(page.getByRole("heading", { name: "Fridge energy" })).toBeVisible();
+  await editor.tool("Devices");
+  await expect(rows).toHaveCount(1);
+  await expect(area.locator("option:checked")).toHaveText("Kitchen (1)");
+  await expect(missing).toBeChecked();
+
+  // Together with a word.
+  await page.getByPlaceholder("Search devices").fill("fridge");
+  await expect(page.getByText("Nothing found.")).toBeVisible();
+  await page.getByRole("button", { name: "Show all" }).click();
+  await expect(rows).toHaveCount(all);
+  await expect(page.getByPlaceholder("Search devices")).toHaveValue("");
+  await expect(area).toHaveValue("");
+
+  await area.selectOption({ label: "First floor: all areas (20)" });
+  await expect(rows).toHaveCount(20);
+  // The windows to choose a sensor have their own search, without filters.
+  await editor.tool("Select");
+  await editor.tap(10.5, 0.5);
+  await page.locator(".field", { hasText: "Lower door" }).getByRole("button").first().click();
+  await expect(area).toHaveCount(0);
+  await expect(rows.first()).toContainText("Fridge door");
+  expect(errors).toEqual([]);
+});
+
 test("floors can be copied, renamed and deleted", async ({ page }) => {
   const editor = new Editor(page);
   await editor.start("plan=none");

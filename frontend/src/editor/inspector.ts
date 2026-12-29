@@ -19,6 +19,7 @@ import { doorsOf, type PieceDoor } from "../core/piece-doors.ts";
 import { area, pointInPolygon } from "../core/geometry/polygon.ts";
 import { middle, normalizeDegrees } from "../core/geometry/vec.ts";
 import { isEmptyFloor, lineUp, moveFloor } from "../core/import/place.ts";
+import { entitiesOnPlan } from "../core/locate.ts";
 import {
   addDevice,
   copyItems,
@@ -533,13 +534,7 @@ function renderRoomDevices(host: InspectorHost, room: Room): TemplateResult {
     return html`<h3>${t("room.devices")}</h3>
       <p class="help">${t("room.link_first")}</p>`;
   }
-  const placed = new Set(
-    state.plan.floors.flatMap((f) => [
-      ...f.devices.map((d) => d.entity_id),
-      ...f.openings.flatMap((o) => [o.contact_entity, o.cover_entity, o.lock_entity]),
-      ...f.furniture.flatMap((piece) => [piece.entity, ...piece.door_entities]),
-    ]),
-  );
+  const placed = entitiesOnPlan(state.plan);
   const options = placeableEntities(hass).filter((o) => o.areaId === room.area_id);
   const open = options.filter((o) => !placed.has(o.id));
   // The room stays selected, so the next one can be placed right away.

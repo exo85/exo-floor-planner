@@ -55,6 +55,19 @@ export const placedEntities = (plan: Plan): string[] => [
   ),
 ];
 
+/** Everything the plan shows in some way: also blinds, locks, and what furniture is linked to. */
+export const entitiesOnPlan = (plan: Plan): ReadonlySet<string> =>
+  new Set(
+    [
+      ...placedEntities(plan),
+      ...plan.floors.flatMap((floor) => [
+        ...floor.openings.flatMap((o) => [o.cover_entity, o.lock_entity]),
+        ...floor.furniture.flatMap((f) => [f.entity, ...f.door_entities]),
+      ]),
+      plan.alarm_entity,
+    ].filter((id) => id !== null),
+  );
+
 /**
  * The device, door, window or piece of furniture with this entity. A sensor that is not on
  * the plan is at least somewhere in its area. Null when nobody knows.

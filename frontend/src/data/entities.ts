@@ -1,4 +1,5 @@
 /** Which entities can be on a plan, and where they belong. */
+import { deviceKind, type DeviceKind } from "../core/device-kinds.ts";
 import { domainOf } from "../core/device-state.ts";
 import type { HomeAssistant } from "./hass.ts";
 import { entityName } from "./names.ts";
@@ -57,6 +58,7 @@ export interface EntityOption {
   readonly id: string;
   readonly name: string;
   readonly areaId: string | null;
+  readonly kind: DeviceKind;
 }
 
 /** All entities that make sense on a plan. Without hidden ones and settings of devices. */
@@ -66,7 +68,12 @@ export function placeableEntities(hass: HomeAssistant): EntityOption[] {
       const entry = hass.entities?.[id];
       return order.has(domainOf(id)) && !entry?.hidden && !entry?.entity_category;
     })
-    .map((id) => ({ id, name: entityName(hass, id), areaId: areaOf(hass, id) }))
+    .map((id) => ({
+      id,
+      name: entityName(hass, id),
+      areaId: areaOf(hass, id),
+      kind: deviceKind(id, hass.states[id]),
+    }))
     .sort(
       (a, b) =>
         order.get(domainOf(a.id))! - order.get(domainOf(b.id))! || a.name.localeCompare(b.name),

@@ -1,5 +1,14 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
+import {
+  SEARCH_ALL,
+  hasFilter,
+  searchDevices,
+  type Choice,
+  type DeviceSearch,
+  type FoundDevices,
+} from "../data/device-search.ts";
 import { areaName, placeableEntities, type EntityOption } from "../data/entities.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { stateText } from "../data/names.ts";
@@ -14,7 +23,7 @@ const MAX_SHOWN = 120;
 /**
  * Devices by area, with a search field.
  * @fires entity-picked with `{ entityId: string }`
- * @fires query-changed with `{ query: string }`
+ * @fires search-changed with `{ search: DeviceSearch }`
  */
 export class ExoEntityList extends LitElement {
   @property({ attribute: false }) hass!: HomeAssistant;
@@ -25,7 +34,11 @@ export class ExoEntityList extends LitElement {
   /** Already on the plan. */
   @property({ attribute: false }) placed: ReadonlySet<string> = new Set();
   /** What is searched for. */
-  @property({ attribute: false }) query = "";
+  @property({ attribute: false }) search: DeviceSearch = SEARCH_ALL;
+  /** Also lets people choose an area and a kind of device. */
+  @property({ type: Boolean }) filters = false;
+  /** On a phone, only the search field stays in sight. */
+  @property({ type: Boolean, reflect: true }) compact = false;
 
   private options: EntityOption[] | null = null;
 
@@ -42,20 +55,17 @@ export class ExoEntityList extends LitElement {
     this.renderRoot.querySelector("input")?.focus();
   }
 
-  private get found(): EntityOption[] {
-    const words = this.query.toLowerCase().split(/\s+/).filter(Boolean);
-    return this.options!.filter((o) => {
-      if (this.filter && !this.filter(o.id)) return false;
-      if (words.length === 0) return true;
-      const text = `${o.name} ${o.id} ${areaName(this.hass, o.areaId) ?? ""}`.toLowerCase();
-      return words.every((w) => text.includes(w));
-    });
+  private change(change: Partial<DeviceSearch>): void {
+    this.search = { ...this.search, ...change };
+    this.dispatchEvent(new CustomEvent("search-changed", { detail: { search: this.search } }));
   }
 
   override render(): TemplateResult {
-    const { found } = this;
+    const { filter, hass, placed, search } = this;
+    const possible = filter ? this.options!.filter((o) => filter(o.id)) : this.options!;
+    const found = searchDevices(hass, possible, search, placed);
     const groups = new Map<string | null, EntityOption[]>();
-    for (const option of found) {
+    for (const option of found.options) {
       const list = groups.get(option.areaId);
       if (list) list.push(option);
       else groups.set(option.areaId, [option]);
@@ -70,13 +80,11 @@ export class ExoEntityList extends LitElement {
     return html`
       ${searchField({
         label: t("device.search"),
-        value: this.query,
-        change: (query) => {
-          this.query = query;
-          this.dispatchEvent(new CustomEvent("query-changed", { detail: { query } }));
-        },
+        value: search.words,
+        change: (words) => this.change({ words }),
       })}
-      ${found.length === 0 ? html`<p>${t("device.none_found")}</p>` : nothing}
+      ${this.filters ? this.renderFilters(found) : nothing}
+      ${found.options.length === 0 ? html`<p role="status">${t("device.none_found")}</p>` : nothing}
       ${sorted.map(([areaId, options]) => {
         const shown = options.slice(0, Math.max(0, left));
         left -= shown.length;
@@ -86,11 +94,66 @@ export class ExoEntityList extends LitElement {
               ${shown.map((o) => this.renderOption(o))}`;
       })}
       ${
-        found.length > MAX_SHOWN
-          ? html`<p>${t("device.more", { count: found.length - MAX_SHOWN })}</p>`
+        found.options.length > MAX_SHOWN
+          ? html`<p>${t("device.more", { count: found.options.length - MAX_SHOWN })}</p>`
           : nothing
       }
     `;
+  }
+
+  private renderFilters(found: FoundDevices): TemplateResult {
+    const { search } = this;
+    const option = ({ value, count }: Omit<Choice<string>, "name">, name: string): TemplateResult =>
+      html`<option value=${value} ?selected=${value === search.place || value === search.kind}>
+        ${t("filter.choice", { name, count })}
+      </option>`;
+    const place = (c: Choice<string>): TemplateResult => option(c, c.name);
+    const { floors, areas, withoutArea, kinds, missing } = found;
+    return html`<div class="filters">
+      <select
+        class=${search.place ? "active" : ""}
+        aria-label=${t("filter.area")}
+        .value=${live(search.place)}
+        @change=${(event: Event) => this.change({ place: (event.target as HTMLSelectElement).value })}
+      >
+        <option value="">${t("filter.all_areas")}</option>
+        ${floors.map(
+          (floor) =>
+            html`<optgroup label=${floor.name}>
+              ${option(floor, t("filter.floor", { name: floor.name }))} ${floor.areas.map(place)}
+            </optgroup>`,
+        )}
+        ${areas.map(place)} ${withoutArea ? option(withoutArea, t("device.no_area")) : nothing}
+      </select>
+      <select
+        class=${search.kind ? "active" : ""}
+        aria-label=${t("filter.kind")}
+        .value=${live(search.kind)}
+        @change=${(event: Event) =>
+          this.change({ kind: (event.target as HTMLSelectElement).value as DeviceSearch["kind"] })}
+      >
+        <option value="">${t("filter.all_kinds")}</option>
+        ${kinds.map((kind) => option(kind, t(`kind.${kind.value}`)))}
+      </select>
+      <div class="more">
+        <label>
+          <input
+            type="checkbox"
+            .checked=${live(search.missing)}
+            @change=${(event: Event) =>
+              this.change({ missing: (event.target as HTMLInputElement).checked })}
+          />
+          <span>${t("filter.choice", { name: t("filter.missing"), count: missing })}</span>
+        </label>
+        ${
+          hasFilter(search)
+            ? html`<button type="button" class="reset" @click=${() => this.change(SEARCH_ALL)}>
+                ${t("filter.reset")}
+              </button>`
+            : nothing
+        }
+      </div>
+    </div>`;
   }
 
   private renderOption(option: EntityOption): TemplateResult {
@@ -119,6 +182,91 @@ export class ExoEntityList extends LitElement {
     css`
       :host {
         display: block;
+      }
+      .filters {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 4px 8px;
+        padding-top: 8px;
+      }
+      :host(:not([compact])) .filters {
+        position: sticky;
+        top: 56px;
+        z-index: 1;
+        background: var(--ph-surface);
+      }
+      select {
+        box-sizing: border-box;
+        min-width: 0;
+        height: 40px;
+        padding: 0 4px 0 10px;
+        border: 1px solid var(--ph-line);
+        border-radius: 12px;
+        background: var(--ph-surface);
+        color: inherit;
+        font: inherit;
+        font-size: 14px;
+        text-overflow: ellipsis;
+      }
+      select:focus-visible {
+        outline: 2px solid var(--ph-accent);
+        outline-offset: -1px;
+      }
+      select.active {
+        border-color: var(--ph-accent);
+        box-shadow: inset 0 0 0 1px var(--ph-accent);
+      }
+      .more {
+        display: flex;
+        grid-column: 1 / -1;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 36px;
+        font-size: 13px;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 36px;
+        cursor: pointer;
+      }
+      input[type="checkbox"] {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        margin: 0;
+        accent-color: var(--ph-accent);
+      }
+      .reset {
+        flex: none;
+        min-height: 36px;
+        padding: 0 10px;
+        border: none;
+        border-radius: 18px;
+        background: none;
+        color: var(--ph-accent);
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      @media (hover: hover) {
+        .reset:hover {
+          background: var(--ph-line);
+        }
+      }
+      @media (pointer: coarse) {
+        select {
+          height: 44px;
+          /* Some phones zoom in on smaller text. */
+          font-size: 16px;
+        }
+        .more,
+        label,
+        .reset {
+          min-height: 44px;
+        }
       }
       h3 {
         margin: 16px 0 4px;

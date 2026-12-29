@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { locate, placedEntities } from "../../../src/core/locate.ts";
+import { entitiesOnPlan, locate, placedEntities } from "../../../src/core/locate.ts";
 import { buildDemoPlan } from "../../../../preview/demo/build-plan.ts";
 
 const plan = buildDemoPlan();
@@ -35,4 +35,17 @@ test("everything on the plan that can notice something, once", () => {
     ]),
   );
   for (const id of ids) expect(locate(plan, id)).not.toBeNull();
+});
+
+test("everything that the plan shows, also blinds and what furniture is linked to", () => {
+  const ids = entitiesOnPlan(plan);
+  for (const id of placedEntities(plan)) expect(ids).toContain(id);
+  const openings = plan.floors.flatMap((f) => f.openings);
+  const linked = [
+    ...openings.flatMap((o) => [o.contact_entity, o.cover_entity, o.lock_entity]),
+    ...plan.floors.flatMap((f) => f.furniture.map((piece) => piece.entity)),
+    plan.alarm_entity,
+  ].filter((id) => id !== null);
+  expect(linked.length).toBeGreaterThan(5);
+  for (const id of linked) expect(ids).toContain(id);
 });

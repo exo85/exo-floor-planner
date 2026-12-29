@@ -3,6 +3,7 @@ import { property, state } from "lit/decorators.js";
 import { backgroundCenter, freeSpot, rotateBackground, scaleBackground } from "../core/arrange.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
 import { boundsOf } from "../core/geometry/polygon.ts";
+import { entitiesOnPlan } from "../core/locate.ts";
 import {
   GROUND_KINDS,
   addDevice,
@@ -25,6 +26,7 @@ import {
   type Point,
 } from "../core/types.ts";
 import { isBackup } from "../data/backup.ts";
+import { SEARCH_ALL, type DeviceSearch } from "../data/device-search.ts";
 import { areaOf, motionSensorOf } from "../data/entities.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import {
@@ -157,12 +159,11 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   private pointerAt: Point | null = null;
   /**
    * A list makes room for the settings of what was just placed. It comes back as it was: with
-   * the search word, and at the same place.
+   * the search word and the filters, and at the same place.
    */
-  private readonly lists: Record<ListId, { query: string; top: number }> = {
-    furniture: { query: "", top: 0 },
-    device: { query: "", top: 0 },
-  };
+  private furnitureQuery = "";
+  private deviceSearch = SEARCH_ALL;
+  private readonly listTop: Record<ListId, number> = { furniture: 0, device: 0 };
   private shownList: ListId | null = null;
 
   // -------------------------------------------------------------------------------------
@@ -194,7 +195,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     const { shownList } = this;
     // Last moment to ask: the next content of the panel can be shorter.
     if (shownList && shownList !== this.list) {
-      this.lists[shownList].top = this.aside?.scrollTop ?? 0;
+      this.listTop[shownList] = this.aside?.scrollTop ?? 0;
     }
   }
 
@@ -202,7 +203,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     const { list, shownList } = this;
     if (list === shownList) return;
     this.shownList = list;
-    void this.scrollPanel(list ? this.lists[list].top : 0);
+    void this.scrollPanel(list ? this.listTop[list] : 0);
   }
 
   private takeLoaded(): void {
@@ -326,12 +327,6 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     // A list that is new has no height yet.
     await this.aside?.querySelector<LitElement>(".list")?.updateComplete;
     this.aside?.scrollTo({ top });
-  }
-
-  private search(list: ListId, query: string): void {
-    this.lists[list].query = query;
-    // The best matches are at the top.
-    this.aside?.scrollTo({ top: 0 });
   }
 
   // -------------------------------------------------------------------------------------
@@ -1541,9 +1536,11 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
             class="list"
             .chosen=${this.tool instanceof FurnitureTool ? this.tool.type : null}
             .dark=${this.dark}
-            .query=${this.lists.furniture.query}
-            @query-changed=${(event: CustomEvent<{ query: string }>) =>
-              this.search("furniture", event.detail.query)}
+            .query=${this.furnitureQuery}
+            @query-changed=${(event: CustomEvent<{ query: string }>) => {
+              this.furnitureQuery = event.detail.query;
+              void this.scrollPanel(0);
+            }}
             @piece-picked=${(event: CustomEvent<{ type: string }>) =>
               this.chooseFurniture(event.detail.type)}
           ></exo-floor-planner-catalog>`
@@ -1555,9 +1552,13 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
             class="list"
             .hass=${this.hass}
             .placed=${this.placedEntities}
-            .query=${this.lists.device.query}
-            @query-changed=${(event: CustomEvent<{ query: string }>) =>
-              this.search("device", event.detail.query)}
+            filters
+            ?compact=${compact}
+            .search=${this.deviceSearch}
+            @search-changed=${(event: CustomEvent<{ search: DeviceSearch }>) => {
+              this.deviceSearch = event.detail.search;
+              void this.scrollPanel(0);
+            }}
             @entity-picked=${(event: CustomEvent<{ entityId: string }>) =>
               this.chooseDevice(event.detail.entityId)}
           ></exo-floor-planner-entity-list>`
@@ -1575,7 +1576,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   }
 
   private get placedEntities(): ReadonlySet<string> {
-    return new Set(this.state.plan.floors.flatMap((f) => f.devices.map((d) => d.entity_id)));
+    return entitiesOnPlan(this.state.plan);
   }
 
   private renderOpeningTypes(): TemplateResult {
