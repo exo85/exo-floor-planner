@@ -12,7 +12,7 @@ import {
 } from "../core/arrange.ts";
 import { live } from "lit/directives/live.js";
 import { toneColor } from "../core/colors.ts";
-import { domainOf } from "../core/device-state.ts";
+import { domainOf, hasTwoStates } from "../core/device-state.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
 import { furnitureParts } from "../core/furniture.ts";
 import { doorsOf, type PieceDoor } from "../core/piece-doors.ts";
@@ -37,6 +37,7 @@ import {
   type ItemKind,
   type ItemTypes,
 } from "../core/ops.ts";
+import { deviceKind, type DeviceKind } from "../core/device-kinds.ts";
 import { floorFinish, wallFinish } from "../core/surfaces.ts";
 import { paintOf } from "../core/themes.ts";
 import { THRESHOLD_COLORS, sortThresholds, usualThresholds } from "../core/thresholds.ts";
@@ -60,12 +61,13 @@ import {
 } from "../core/types.ts";
 import { areaName, motionSensorOf, placeableEntities } from "../data/entities.ts";
 import type { HomeAssistant } from "../data/hass.ts";
-import { deviceName, entityName } from "../data/names.ts";
+import { deviceName, entityName, twoStates } from "../data/names.ts";
 import { t, type EditorTextKey } from "../i18n/editor.ts";
 import { confirm } from "../ui/confirm.ts";
 import { entityIconPath, iconPath } from "../ui/icons.ts";
 import type { EditorState } from "./editor-state.ts";
 import {
+  SIGNALS,
   colorField,
   floorField,
   oneWallField,
@@ -1163,6 +1165,70 @@ function renderThresholds(
   }`;
 }
 
+/** One colour while it is on, and one while it is off. */
+function renderStateColors(
+  { hass, state }: InspectorHost,
+  d: Device,
+  change: (patch: Partial<Device>) => void,
+): TemplateResult | typeof nothing {
+  const chosen = d.color_on !== null || d.color_off !== null;
+  if (!hasTwoStates(d.entity_id)) return nothing;
+  const [on, off] = twoStates(hass, d.entity_id);
+  const kindOf = (id: string): DeviceKind => deviceKind(id, hass.states[id]);
+  const kind = kindOf(d.entity_id);
+  const { plan } = state;
+  const others = plan.floors
+    .flatMap((f) => f.devices)
+    .filter(
+      (o) =>
+        kindOf(o.entity_id) === kind &&
+        hasTwoStates(o.entity_id) &&
+        (o.color_on !== d.color_on || o.color_off !== d.color_off),
+    );
+  const all = (): void => {
+    const ids = new Set(others);
+    const { color_on, color_off } = d;
+    state.commit({
+      ...plan,
+      floors: plan.floors.map((f) => ({
+        ...f,
+        devices: f.devices.map((o) => (ids.has(o) ? { ...o, color_on, color_off } : o)),
+      })),
+    });
+  };
+  const used = usedColors(plan);
+  return html`<h3>${t("device.state_colors")}</h3>
+    ${colorField({
+      label: t("device.color_when", { state: on }),
+      value: d.color_on,
+      standard: "#ffc107",
+      standardPaint: `var(--state-${domainOf(d.entity_id)}-active-color, var(--ph-on))`,
+      palette: SIGNALS,
+      used,
+      change: (color_on) => change({ color_on }),
+    })}
+    ${colorField({
+      label: t("device.color_when", { state: off }),
+      value: d.color_off,
+      standard: "#ffffff",
+      standardPaint: "var(--ph-surface)",
+      palette: SIGNALS,
+      used,
+      change: (color_off) => change({ color_off }),
+    })}
+    ${
+      others.length > 0 && chosen
+        ? html`<div class="buttons">
+            ${button(
+              t("device.colors_all", { kind: t(`kind.${kind}`), count: others.length }),
+              all,
+              { icon: "copy" },
+            )}
+          </div>`
+        : nothing
+    }`;
+}
+
 /** Where a camera looks, and its motion sensor. */
 function renderCamera(
   host: InspectorHost,
@@ -1296,8 +1362,9 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
       change: (z) => change({ z }),
     })}
     ${domainOf(d.entity_id) === "camera" ? renderCamera(host, d, change) : nothing}
-    ${renderThresholds(d, hass, change)} ${actionField(t("device.tap"), "tap_action")}
-    ${actionField(t("device.hold"), "hold_action")} ${renderItemButtons(host, false)}
+    ${renderThresholds(d, hass, change)} ${renderStateColors(host, d, change)}
+    ${actionField(t("device.tap"), "tap_action")} ${actionField(t("device.hold"), "hold_action")}
+    ${renderItemButtons(host, false)}
   `;
 }
 

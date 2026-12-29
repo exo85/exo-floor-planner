@@ -1,7 +1,7 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import { area } from "../../src/core/geometry/polygon.ts";
 import type { Floor, Plan, Room } from "../../src/core/types.ts";
-import { Editor, middleOf, onPlan, open, sample, savedPlan } from "./helpers.ts";
+import { Editor, device, middleOf, onPlan, open, sample, savedPlan, setState } from "./helpers.ts";
 
 /** Three rooms that share walls: two next to each other, and one below both. */
 async function drawThreeRooms(editor: Editor): Promise<void> {
@@ -310,6 +310,49 @@ test("a sensor gets its own colours, and a room a wall colour", async ({ page })
   // From the lowest to the highest, also after typing.
   expect(thresholds!.map((v) => v.from)).toEqual([-50, 12.5, 18]);
   expect(saved.rooms.find((r) => r.id === garage.id)!.wall_color).toBe("#cfe3e8");
+  expect(errors).toEqual([]);
+});
+
+test("a switch has one colour for on and one for off, in 2D and in 3D", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("");
+  const id = "switch.coffee_machine";
+  const { x, y } = (await savedPlan(page)).floors[0]!.devices.find((d) => d.entity_id === id)!;
+  await editor.tap(x, y);
+  const pick = async (state: string, color: string): Promise<void> => {
+    const field = page.getByRole("group", { name: `When it is: ${state}` });
+    await field.getByRole("button", { name: "Standard colour" }).click();
+    await field.getByRole("button", { name: color }).click();
+    await field.locator(".now").click();
+  };
+  await pick("On", "#2e9e4f");
+  await pick("Off", "#e53935");
+  // All others of this kind can follow with one tap.
+  await editor.button(/^Use for all: Switches and sockets/).click();
+  await expect(editor.button(/^Use for all: Switches and sockets/)).toHaveCount(0);
+  const plan = await editor.save();
+  const switches = plan.floors
+    .flatMap((f) => f.devices)
+    .filter((d) => /^(switch|input_boolean)\./.test(d.entity_id));
+  expect(switches.length).toBeGreaterThan(1);
+  for (const d of switches) expect([d.color_on, d.color_off]).toEqual(["#2e9e4f", "#e53935"]);
+  await editor.button("Close the editor").click();
+
+  const marker = device(page, /^Coffee machine/);
+  const background = (): Promise<string> =>
+    marker.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const [GREEN, RED, WHITE] = ["rgb(46, 158, 79)", "rgb(229, 57, 53)", "rgb(255, 255, 255)"];
+  for (const view of ["2D", "3D"]) {
+    if (view === "3D") await page.getByRole("button", { name: "Show in 3D" }).click();
+    await setState(page, id, "on");
+    await expect.poll(background, view).toBe(GREEN);
+    await setState(page, id, "off");
+    await expect.poll(background, view).toBe(RED);
+    // Not reachable is something else than off.
+    await setState(page, id, "unavailable");
+    await expect.poll(background, view).toBe(WHITE);
+    await expect(marker).toHaveClass(/problem/);
+  }
   expect(errors).toEqual([]);
 });
 

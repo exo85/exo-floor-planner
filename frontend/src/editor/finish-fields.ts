@@ -48,6 +48,25 @@ const PALETTE = [
   "#3a4048",
 ] as const;
 
+/** Clear ones, for something that is on or off. */
+export const SIGNALS = [
+  "#e53935",
+  "#fb8c00",
+  "#fbc02d",
+  "#7cb342",
+  "#2e9e4f",
+  "#00897b",
+  "#00acc1",
+  "#1e88e5",
+  "#3949ab",
+  "#8e24aa",
+  "#d81b60",
+  "#ffffff",
+  "#90a4ae",
+  "#546e7a",
+  "#1f2328",
+] as const;
+
 /** Two halves, for things that have different colours. */
 const MIXED = "linear-gradient(135deg, #f2f2f0 50%, #8b9098 50%)";
 
@@ -68,6 +87,9 @@ export class ExoColorPicker extends LitElement {
   @property({ attribute: false }) value: string | null = null;
   /** Shown while nothing was chosen. */
   @property({ attribute: false }) standard = "#ffffff";
+  /** The same as CSS, when it depends on the theme of Home Assistant. */
+  @property({ attribute: false }) standardPaint: string | null = null;
+  @property({ attribute: false }) palette: readonly string[] = PALETTE;
   @property({ attribute: false }) standardLabel = "";
   /** For several things that do not have the same colour. */
   @property({ type: Boolean }) mixed = false;
@@ -107,7 +129,7 @@ export class ExoColorPicker extends LitElement {
 
   override render(): TemplateResult {
     const { value, label, mixed, open, used } = this;
-    const others = used.filter((c) => !(PALETTE as readonly string[]).includes(c)).slice(0, 8);
+    const others = used.filter((c) => !this.palette.includes(c)).slice(0, 8);
     return html`<div class="field" role="group" aria-label=${label}>
       <span>${label}</span>
       <div class="line">
@@ -119,7 +141,9 @@ export class ExoColorPicker extends LitElement {
             this.open = !open;
           }}
         >
-          <i style=${`background:${mixed ? MIXED : (value ?? this.standard)}`}></i>
+          <i
+            style=${`background:${mixed ? MIXED : (value ?? this.standardPaint ?? this.standard)}`}
+          ></i>
           ${mixed ? t("rooms.different") : (value ?? this.standardLabel)}
         </button>
         ${
@@ -156,7 +180,7 @@ export class ExoColorPicker extends LitElement {
       </label>`;
     const rainbow = [0, 60, 120, 180, 240, 300, 360].map((v) => fromHsl({ h: v, s: 75, l: 58 }));
     return html`<div class="choice">
-      <div class="swatches">${PALETTE.map(this.swatch)}</div>
+      <div class="swatches">${this.palette.map(this.swatch)}</div>
       ${
         others.length > 0
           ? html`<small>${t("color.used")}</small>
@@ -327,6 +351,7 @@ export function usedColors(plan: Plan): string[] {
     for (const w of floor.walls) add(w.color);
     for (const g of floor.grounds) add(g.color);
     for (const f of floor.furniture) [f.color, f.wood_color].forEach(add);
+    for (const d of floor.devices) [d.color_on, d.color_off].forEach(add);
   }
   return [...found];
 }
@@ -335,7 +360,9 @@ export const colorField = (options: {
   label: string;
   value: string | null;
   standard: string;
+  standardPaint?: string;
   standardLabel?: string;
+  palette?: readonly string[];
   used: readonly string[];
   mixed?: boolean;
   change: (color: string | null) => void;
@@ -344,6 +371,8 @@ export const colorField = (options: {
     .label=${options.label}
     .value=${options.value}
     .standard=${options.standard}
+    .standardPaint=${options.standardPaint ?? null}
+    .palette=${options.palette ?? PALETTE}
     .standardLabel=${options.standardLabel ?? t("furniture.default_color")}
     .used=${options.used}
     .mixed=${options.mixed ?? false}

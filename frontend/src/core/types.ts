@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 export type Point = readonly [x: number, y: number];
 
@@ -216,6 +216,9 @@ export interface Device {
   readonly hold_action: DeviceAction | null;
   /** From the lowest to the highest. `null`: usual ones for this kind of sensor. */
   readonly thresholds: readonly Threshold[] | null;
+  /** Of its button while it is on or open, and while it is off or closed. `null`: the usual one. */
+  readonly color_on: string | null;
+  readonly color_off: string | null;
   /** Null for everything that is not a camera, and for a camera without a direction. */
   readonly camera: DeviceCamera | null;
 }

@@ -54,6 +54,12 @@ const NEVER_ACTIVE = new Set([
   "event",
 ]);
 
+/** Whether something is on or off, open or closed. Then each of both can have its own colour. */
+export const hasTwoStates = (entityId: string): boolean => {
+  const domain = domainOf(entityId);
+  return !NEVER_ACTIVE.has(domain) && domain !== "climate";
+};
+
 export function isActive(state: EntityState | undefined): boolean {
   if (!state || problemOf(state)) return false;
   const domain = domainOf(state.entity_id);
@@ -220,6 +226,8 @@ export interface DeviceState {
   readonly alert: boolean;
   /** Shows its value as text instead of an icon. */
   readonly asLabel: boolean;
+  /** The colour that somebody chose for this state. Never for a problem or an alert. */
+  readonly tint: string | null;
 }
 
 const ALERT_CLASSES = new Set(["smoke", "gas", "carbon_monoxide", "moisture", "safety", "problem"]);
@@ -233,15 +241,18 @@ export function deviceState(device: Device, states: States): DeviceState {
   const motion = Boolean(sensor && isActive(states[sensor]));
   const active = isActive(state) || motion;
   const deviceClass = String(state?.attributes["device_class"] ?? "");
+  const alert =
+    (domain === "binary_sensor" && active && ALERT_CLASSES.has(deviceClass)) ||
+    (domain === "alarm_control_panel" && state?.state === "triggered");
+  const chosen = hasTwoStates(device.entity_id) ? device[active ? "color_on" : "color_off"] : null;
   return {
     domain,
     active,
     motion,
     problem,
     light: domain === "light" && active ? lightState(state) : null,
-    alert:
-      (domain === "binary_sensor" && active && ALERT_CLASSES.has(deviceClass)) ||
-      (domain === "alarm_control_panel" && state?.state === "triggered"),
+    alert,
+    tint: problem || alert || motion ? null : chosen,
     asLabel:
       device.display === "label" ||
       (device.display === "auto" && (domain === "sensor" || domain === "climate")),

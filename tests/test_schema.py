@@ -77,8 +77,17 @@ def test_migrate() -> None:
     }
 
 
+def _drop_version_7(plan: dict[str, Any]) -> None:
+    """Before version 7, devices that are on and off had the usual colours."""
+    for floor in plan["floors"]:
+        for device in floor["devices"]:
+            assert device.pop("color_on") is None
+            assert device.pop("color_off") is None
+
+
 def _drop_version_6(plan: dict[str, Any]) -> None:
     """Before version 6, nobody could move the name of a room, or lift furniture."""
+    _drop_version_7(plan)
     for floor in plan["floors"]:
         for place in [*floor["rooms"], *floor["grounds"]]:
             assert place.pop("name_at") is None
@@ -90,11 +99,12 @@ def test_old_plan_becomes_the_current_version() -> None:
     """Nothing of an old plan is lost, and what is new looks as before."""
     old = json.loads((PLANS / "valid" / "version-1.json").read_text())
     plan = parse_plan(old)
-    assert plan["schema"] == SCHEMA_VERSION == 6
+    assert plan["schema"] == SCHEMA_VERSION == 7
     assert plan.pop("alarm_entity") is None
     floor = plan["floors"][0]
     assert floor["devices"][0].pop("thresholds") is None
     assert floor["devices"][0].pop("camera") is None
+    _drop_version_7(plan)
     assert (plan.pop("theme"), plan.pop("theme_night"), plan.pop("accent")) == (
         "home",
         None,
@@ -155,6 +165,14 @@ def test_version_5_looks_as_before() -> None:
             piece["z"], piece["h"] = 0, round(piece["h"] + piece["z"], 3)
             assert piece["h"] == before["h"]
     _drop_version_6(plan)
+    assert plan == {**old, "schema": SCHEMA_VERSION}
+
+
+def test_version_6_stays_as_it_is() -> None:
+    """Nobody has chosen colours for on and off yet."""
+    old = json.loads((PLANS / "valid" / "version-6.json").read_text())
+    plan = parse_plan(old)
+    _drop_version_7(plan)
     assert plan == {**old, "schema": SCHEMA_VERSION}
 
 

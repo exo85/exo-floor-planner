@@ -3,6 +3,7 @@ import {
   coverPosition,
   defaultTap,
   deviceState,
+  hasTwoStates,
   entitiesOf,
   isRisky,
   kelvinToRgb,
@@ -40,6 +41,8 @@ const device = (entity_id: string): Device => ({
   tap_action: null,
   hold_action: null,
   thresholds: null,
+  color_on: null,
+  color_off: null,
   camera: null,
 });
 
@@ -66,6 +69,38 @@ describe("problems are never shown as off", () => {
       open: null,
       problem: "unavailable",
     });
+  });
+});
+
+describe("own colours for on and off", () => {
+  const RED = "#e53935";
+  const GREEN = "#2e9e4f";
+  const colored = (id: string): Device => ({ ...device(id), color_on: GREEN, color_off: RED });
+  const tint = (id: string, value: string, attributes = {}): string | null =>
+    deviceState(colored(id), states(state(id, value, attributes))).tint;
+
+  test("each state has its colour", () => {
+    expect(tint("switch.a", "on")).toBe(GREEN);
+    expect(tint("switch.a", "off")).toBe(RED);
+    expect(tint("lock.a", "unlocked")).toBe(GREEN);
+    expect(tint("lock.a", "locked")).toBe(RED);
+    expect(tint("binary_sensor.a", "on", { device_class: "door" })).toBe(GREEN);
+    expect(deviceState(device("switch.a"), states(state("switch.a", "on"))).tint).toBeNull();
+  });
+
+  test("a switch that does not answer never looks like off", () => {
+    expect(tint("switch.a", "unavailable")).toBeNull();
+    expect(tint("switch.a", "unknown")).toBeNull();
+    expect(deviceState(colored("switch.a"), states()).tint).toBeNull();
+  });
+
+  test("an alert stays red, and a value has its own colours", () => {
+    expect(tint("binary_sensor.a", "on", { device_class: "smoke" })).toBeNull();
+    expect(tint("binary_sensor.a", "off", { device_class: "smoke" })).toBe(RED);
+    expect(tint("alarm_control_panel.a", "triggered")).toBeNull();
+    expect(tint("sensor.a", "21")).toBeNull();
+    expect(hasTwoStates("sensor.a")).toBe(false);
+    expect(hasTwoStates("switch.a")).toBe(true);
   });
 });
 

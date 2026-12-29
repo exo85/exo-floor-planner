@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 6
+SCHEMA_VERSION: Final = 7
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -376,6 +376,8 @@ _device = _object(
         "tap_action": _optional(_or_none(_action), None),
         "hold_action": _optional(_or_none(_action), None),
         "thresholds": _optional(_or_none(_list(_threshold, MAX_THRESHOLDS)), None),
+        "color_on": _optional(_or_none(_color), None),
+        "color_off": _optional(_or_none(_color), None),
         "camera": _optional(_or_none(_camera), None),
     }
 )
@@ -477,6 +479,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     4: lambda plan: plan,
     # 6 knows where people have put the names of rooms, and how high furniture hangs.
     5: lambda plan: _change_furniture(plan, _hang),
+    # 7 has colours for devices that are on and off.
+    6: lambda plan: plan,
 }
 
 

@@ -12,9 +12,16 @@ const files = (kind: string): [string, unknown][] =>
     JSON.parse(readFileSync(`${dir}${kind}/${name}`, "utf8")),
   ]);
 
+/** Before version 7, devices that are on and off had the usual colours. */
+const floorsOfVersion6 = (old: Plan): Plan["floors"] =>
+  old.floors.map((f) => ({
+    ...f,
+    devices: f.devices.map((d) => ({ ...d, color_on: null, color_off: null })),
+  }));
+
 /** Before version 6, nobody could move the name of a room, or lift furniture. */
 const floorsOfVersion5 = (old: Plan): Plan["floors"] =>
-  old.floors.map((f) => ({
+  floorsOfVersion6(old).map((f) => ({
     ...f,
     rooms: f.rooms.map((r) => ({ ...r, name_at: null })),
     grounds: f.grounds.map((g) => ({ ...g, name_at: null })),
@@ -92,6 +99,14 @@ describe("parsePlan", () => {
     expect(parsePlan(old)).toEqual({
       ok: true,
       plan: { ...old, schema: SCHEMA_VERSION, floors: [{ ...floor!, furniture }, ...others] },
+    });
+  });
+
+  test("a plan of version 6 stays as it is: the usual colours", () => {
+    const old = files("valid").find(([name]) => name === "version-6.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, floors: floorsOfVersion6(old) },
     });
   });
 

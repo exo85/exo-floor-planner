@@ -42,6 +42,30 @@ export function stateText(hass: HomeAssistant, state: EntityState): string {
   return typeof unit === "string" ? `${state.state} ${unit}` : state.state;
 }
 
+const ON_AND_OFF: Readonly<Record<string, readonly [on: string, off: string]>> = {
+  cover: ["open", "closed"],
+  valve: ["open", "closed"],
+  lock: ["unlocked", "locked"],
+  media_player: ["playing", "off"],
+  vacuum: ["cleaning", "docked"],
+  lawn_mower: ["mowing", "docked"],
+  alarm_control_panel: ["armed_away", "disarmed"],
+  person: ["home", "not_home"],
+  device_tracker: ["home", "not_home"],
+};
+
+/** The words for its two states: "On" and "Off", or "Open" and "Closed" for a window. */
+export function twoStates(hass: HomeAssistant, entityId: string): readonly [string, string] {
+  const [on, off] = ON_AND_OFF[domainOf(entityId)] ?? ["on", "off"];
+  const state = hass.states[entityId];
+  const say = (value: string): string => {
+    if (state && hass.formatEntityState) return hass.formatEntityState(state, value);
+    const words = value.replaceAll("_", " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  };
+  return [say(on), say(off)];
+}
+
 /** The value for a small label: the measured temperature of a thermostat, not "heat". */
 export function valueText(hass: HomeAssistant, state: EntityState): string {
   if (domainOf(state.entity_id) === "climate") {

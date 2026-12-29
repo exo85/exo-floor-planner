@@ -2,7 +2,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { luminance } from "../core/colors.ts";
+import { luminance, parseHex, toHex } from "../core/colors.ts";
 import { deviceState, type States } from "../core/device-state.ts";
 import { valueColor } from "../core/thresholds.ts";
 import type { Device } from "../core/types.ts";
@@ -29,7 +29,7 @@ export function renderDeviceMarker(
     ownPicture(hass, state?.attributes["entity_picture"]) !== null;
   const showValue = view.asLabel && !view.problem && state;
   const level = showValue ? valueColor(device, state) : null;
-  const color = view.light ? `rgb(${view.light.color.join(",")})` : null;
+  const color = view.tint ? parseHex(view.tint) : (view.light?.color ?? null);
 
   return html`<button
     type="button"
@@ -39,6 +39,7 @@ export function renderDeviceMarker(
       picture: showPicture,
       motion: view.motion,
       on: view.active,
+      tinted: view.tint !== null,
       problem: view.problem !== null,
       missing: view.problem === "missing",
       alert: view.alert,
@@ -50,8 +51,8 @@ export function renderDeviceMarker(
     style=${styleMap(
       color
         ? {
-            "--on": color,
-            "--on-text": luminance(view.light!.color) > 0.55 ? "#1d1d1d" : "#ffffff",
+            "--on": toHex(color),
+            "--on-text": luminance(color) > 0.55 ? "#1d1d1d" : "#ffffff",
           }
         : {
             "--on": view.motion

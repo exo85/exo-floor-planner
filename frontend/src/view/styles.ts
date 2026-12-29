@@ -135,7 +135,8 @@ export const markerStyles = css`
     display: flex;
     color: inherit;
   }
-  .device.on {
+  .device.on,
+  .device.tinted {
     background: var(--on);
     color: var(--on-text, #fff);
   }
@@ -149,7 +150,8 @@ export const markerStyles = css`
     white-space: nowrap;
     color: var(--ph-text);
   }
-  .device.value.on {
+  .device.value.on,
+  .device.value.tinted {
     background: var(--ph-surface);
     color: var(--ph-text);
     box-shadow:

@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                | If missing   |
 | -------------- | ------------------------------------------------------------------------------------------------------ | ------------ |
-| `schema`       | Version of this format. Now `6`.                                                                       | **required** |
+| `schema`       | Version of this format. Now `7`.                                                                       | **required** |
 | `name`         | Name of the home                                                                                       | `"Home"`     |
 | `north`        | Direction of north, clockwise from the top of the plan                                                 | `0`          |
 | `floors`       | List of floors, from the bottom to the top, at least one                                               | **required** |
@@ -143,6 +143,7 @@ An unknown type is shown as a box.
 | `label`                     | Own text instead of the name                                                                                                                                                                       | `null`       |
 | `tap_action`, `hold_action` | `null` for the default, or for example `{ "action": "more-info" }`                                                                                                                                 | `null`       |
 | `thresholds`                | Colours for the value of a sensor: `[{ "from": 0, "color": "#1e88e5" }, { "from": 20, "color": "#43a047" }]`, from the lowest to the highest, at most 10. `null` for the usual ones, `[]` for none | `null`       |
+| `color_on`, `color_off`     | Colour of its button while it is on (open, unlocked, at home) and while it is off. `null` for the usual one. Problems and alerts keep their own look                                               | `null`       |
 
 `camera` is where a camera looks, or `null`: `{ "direction": 45, "angle": 90, "range": 6, "motion_entity": null }`.
 `direction` 0 looks down the plan, clockwise. `angle` is how wide it sees, `range` how many metres the plan shows,
@@ -161,6 +162,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `4`     | `camera` for devices, and `picture` for `display`                                                                                                                                    |
 | `5`     | `alarm_entity`                                                                                                                                                                       |
 | `6`     | `name_at` for rooms and grounds, `z` for furniture                                                                                                                                   |
+| `7`     | `color_on` and `color_off` for devices                                                                                                                                               |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

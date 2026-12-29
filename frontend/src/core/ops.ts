@@ -544,6 +544,8 @@ export function addDevice(
     tap_action: null,
     hold_action: null,
     thresholds: null,
+    color_on: null,
+    color_off: null,
     camera: entityId.startsWith("camera.")
       ? { ...newCamera(floor, [x, y]), motion_entity: motion }
       : null,

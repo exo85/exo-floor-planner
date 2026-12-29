@@ -1,5 +1,5 @@
 {
-  "schema": 6,
+  "schema": 7,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -92,6 +92,8 @@
             "action": "none"
           },
           "thresholds": null,
+          "color_on": "#43a047",
+          "color_off": "#E53935",
           "camera": null
         },
         {
@@ -114,6 +116,8 @@
               "color": "#43A047"
             }
           ],
+          "color_on": null,
+          "color_off": null,
           "camera": null
         },
         {
@@ -127,6 +131,8 @@
           "tap_action": null,
           "hold_action": null,
           "thresholds": null,
+          "color_on": null,
+          "color_off": null,
           "camera": {
             "direction": 45,
             "angle": 110,

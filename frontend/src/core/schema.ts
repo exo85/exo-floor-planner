@@ -252,6 +252,8 @@ const device = object({
   tap_action: optional(orNull(action), null),
   hold_action: optional(orNull(action), null),
   thresholds: optional(orNull(list(threshold, LIMITS.thresholds)), null),
+  color_on: optional(orNull(color), null),
+  color_off: optional(orNull(color), null),
   camera: optional(orNull(camera), null),
 });
 
@@ -343,6 +345,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   4: (plan) => plan,
   // 6 knows where people have put the names of rooms, and how high furniture hangs.
   5: (plan) => changeFurniture(plan, hang),
+  // 7 has colours for devices that are on and off.
+  6: (plan) => plan,
 };
 
 export function migrate(

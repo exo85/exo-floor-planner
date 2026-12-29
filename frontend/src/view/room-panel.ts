@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
+import { luminance, parseHex } from "../core/colors.ts";
 import { deviceState, domainOf, isActive, problemOf } from "../core/device-state.ts";
 import type { EntityState } from "../core/entity-state.ts";
 import { valueColor } from "../core/thresholds.ts";
@@ -132,11 +133,19 @@ export class ExoRoomPanel extends LitElement {
           : stateText(hass, entity)
         : "";
     const level = entity ? valueColor(placed, entity) : null;
-    const color = look.light
-      ? `rgb(${look.light.color.join(",")})`
-      : `var(--state-${look.domain}-active-color, var(--ph-on))`;
-    const classes = ["row", look.active ? "on" : "", look.problem || look.alert ? "problem" : ""];
-    return html`<li class=${classes.join(" ")} data-entity=${id} style=${`--on:${color}`}>
+    const color =
+      look.tint ??
+      (look.light
+        ? `rgb(${look.light.color.join(",")})`
+        : `var(--state-${look.domain}-active-color, var(--ph-on))`);
+    const text = look.tint && luminance(parseHex(look.tint)) < 0.45 ? ";--on-text:#ffffff" : "";
+    const classes = [
+      "row",
+      look.active ? "on" : "",
+      look.tint ? "tinted" : "",
+      look.problem || look.alert ? "problem" : "",
+    ];
+    return html`<li class=${classes.join(" ")} data-entity=${id} style=${`--on:${color}${text}`}>
       <button
         type="button"
         class="name"
@@ -425,9 +434,10 @@ export class ExoRoomPanel extends LitElement {
         background: var(--ph-line);
         color: var(--ph-text-2);
       }
-      .on .name i {
+      .on .name i,
+      .tinted .name i {
         background: var(--on);
-        color: #1d1d1d;
+        color: var(--on-text, #1d1d1d);
       }
       .problem .name i {
         box-shadow: 0 0 0 1.5px var(--ph-error);
@@ -635,5 +645,7 @@ const PLAIN_DEVICE = {
   tap_action: null,
   hold_action: null,
   thresholds: null,
+  color_on: null,
+  color_off: null,
   camera: null,
 } as const;
