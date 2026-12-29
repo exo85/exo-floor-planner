@@ -37,6 +37,22 @@ export function areaOf(hass: HomeAssistant, entityId: string): string | null {
   );
 }
 
+const SEES_MOTION = new Set(["motion", "occupancy", "presence", "moving"]);
+
+/** The motion sensor that belongs to a camera: both are parts of the same device. */
+export function motionSensorOf(hass: HomeAssistant, cameraId: string): string | null {
+  const device = hass.entities?.[cameraId]?.device_id;
+  if (!device) return null;
+  const found = Object.keys(hass.entities ?? {}).filter(
+    (id) =>
+      domainOf(id) === "binary_sensor" &&
+      hass.entities![id]!.device_id === device &&
+      SEES_MOTION.has(String(hass.states[id]?.attributes["device_class"])),
+  );
+  // Some cameras have one for everything that moves, and others for people, cars and animals.
+  return found.find((id) => id.endsWith("_motion")) ?? found[0] ?? null;
+}
+
 export interface EntityOption {
   readonly id: string;
   readonly name: string;

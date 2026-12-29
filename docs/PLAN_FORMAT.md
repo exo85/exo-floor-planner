@@ -9,14 +9,14 @@ Unknown fields are left out. A complete example: [`tests/fixtures/plans/valid/de
 The smallest plan is:
 
 ```json
-{ "schema": 3, "floors": [{ "id": "ground" }] }
+{ "schema": 4, "floors": [{ "id": "ground" }] }
 ```
 
 ## Plan
 
 | Field         | Meaning                                                                                                | If missing   |
 | ------------- | ------------------------------------------------------------------------------------------------------ | ------------ |
-| `schema`      | Version of this format. Now `3`.                                                                       | **required** |
+| `schema`      | Version of this format. Now `4`.                                                                       | **required** |
 | `name`        | Name of the home                                                                                       | `"Home"`     |
 | `north`       | Direction of north, clockwise from the top of the plan                                                 | `0`          |
 | `floors`      | List of floors, from the bottom to the top, at least one                                               | **required** |
@@ -136,10 +136,14 @@ An unknown type is shown as a box.
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
 | `id`, `entity_id`, `x`, `y` |                                                                                                                                                                                                    | **required** |
 | `z`                         | Height above the floor                                                                                                                                                                             | `1`          |
-| `display`                   | `auto`, `icon`, `label` (show the value) or `hidden` (only the light, no marker)                                                                                                                   | `"auto"`     |
+| `display`                   | `auto`, `icon`, `label` (show the value), `picture` (of a camera) or `hidden` (only the light, no marker)                                                                                          | `"auto"`     |
 | `label`                     | Own text instead of the name                                                                                                                                                                       | `null`       |
 | `tap_action`, `hold_action` | `null` for the default, or for example `{ "action": "more-info" }`                                                                                                                                 | `null`       |
 | `thresholds`                | Colours for the value of a sensor: `[{ "from": 0, "color": "#1e88e5" }, { "from": 20, "color": "#43a047" }]`, from the lowest to the highest, at most 10. `null` for the usual ones, `[]` for none | `null`       |
+
+`camera` is where a camera looks, or `null`: `{ "direction": 45, "angle": 90, "range": 6, "motion_entity": null }`.
+`direction` 0 looks down the plan, clockwise. `angle` is how wide it sees, `range` how many metres the plan shows,
+and `motion_entity` a sensor that knows when something moves.
 
 Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and `perform-action` (with
 `perform_action`, `target` and `data`).
@@ -151,6 +155,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `1`     | The first one                                                                                                                                                                        |
 | `2`     | `thresholds` for devices                                                                                                                                                             |
 | `3`     | `theme`, `theme_night`, `accent`, `grounds`, more finishes, `outside_*`, `floor_color`, `wall_material`, finishes of single walls, `wood_color`, `door_entities`, and more furniture |
+| `4`     | `camera` for devices, and `picture` for `display`                                                                                                                                    |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

@@ -81,9 +81,10 @@ def test_old_plan_becomes_the_current_version() -> None:
     """Nothing of an old plan is lost, and what is new looks as before."""
     old = json.loads((PLANS / "valid" / "version-1.json").read_text())
     plan = parse_plan(old)
-    assert plan["schema"] == SCHEMA_VERSION == 3
+    assert plan["schema"] == SCHEMA_VERSION == 4
     floor = plan["floors"][0]
     assert floor["devices"][0].pop("thresholds") is None
+    assert floor["devices"][0].pop("camera") is None
     assert (plan.pop("theme"), plan.pop("theme_night"), plan.pop("accent")) == (
         "home",
         None,
@@ -101,7 +102,17 @@ def test_old_plan_becomes_the_current_version() -> None:
     for piece in floor["furniture"]:
         assert piece.pop("wood_color") is None
         assert piece.pop("door_entities") == []
-    assert plan == {**old, "schema": 3}
+    assert plan == {**old, "schema": 4}
+
+
+def test_version_3_stays_as_it_is() -> None:
+    """Cameras get a direction only when somebody chooses one."""
+    old = json.loads((PLANS / "valid" / "version-3.json").read_text())
+    plan = parse_plan(old)
+    for floor in plan["floors"]:
+        for device in floor["devices"]:
+            assert device.pop("camera") is None
+    assert plan == {**old, "schema": 4}
 
 
 def test_image_ids_of_broken_plan() -> None:

@@ -47,6 +47,7 @@ const lamp = (id: string, x: number, y: number): Device => ({
   tap_action: null,
   hold_action: null,
   thresholds: null,
+  camera: null,
 });
 
 /** A house of 5 by 4 metres with a terrace below it, on a large lawn. */

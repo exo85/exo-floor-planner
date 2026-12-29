@@ -1,12 +1,14 @@
 /** Entry for dashboards. Keep it small: Home Assistant loads it on every page. */
 import { t } from "../i18n/index.ts";
 import { define } from "../ui/define.ts";
+import { ExoCameraPicture } from "../view/camera-picture.ts";
 import { ExoRoomPanel } from "../view/room-panel.ts";
 import { ExoView2d } from "../view2d/exo-floor-planner-view-2d.ts";
 import { ExoCard } from "./exo-floor-planner-card.ts";
 
 define("exo-floor-planner-view-2d", ExoView2d);
 define("exo-floor-planner-room-panel", ExoRoomPanel);
+define("exo-floor-planner-camera", ExoCameraPicture);
 // The file can be loaded twice: as a dashboard resource and as an extra script.
 if (define("exo-floor-planner-card", ExoCard)) {
   window.customCards = window.customCards ?? [];

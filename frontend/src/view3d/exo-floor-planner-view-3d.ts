@@ -254,6 +254,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     const { scene } = this;
     if (!scene) return;
     scene.setDaylight(this.light);
+    scene.showSights(this.showDevices);
     scene.setFloors(this.shownFloors(), this.hass?.states ?? null, this.paint);
     this.applySelection();
     if (this.size.width > 0) {
@@ -293,6 +294,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
       if (before?.states["sun.sun"] !== this.hass?.states["sun.sun"]) scene.setDaylight(this.light);
     }
     if (changed.has("plan")) scene.setDaylight(this.light);
+    if (changed.has("showDevices")) scene.showSights(this.showDevices);
     if (changed.has("selectedRoom") || changed.has("dark")) this.applySelection();
 
     const otherFloor = changed.has("floor") && !sameFloor;

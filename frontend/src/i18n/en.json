@@ -66,5 +66,8 @@
   "view3d.floors": "Floors",
   "view3d.floors_one": "This one",
   "view3d.floors_stacked": "Stacked",
-  "view3d.floors_apart": "Apart"
+  "view3d.floors_apart": "Apart",
+  "state.motion": "motion",
+  "camera.no_picture": "No picture",
+  "camera.open": "Watch {name} live"
 }

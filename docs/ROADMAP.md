@@ -7,7 +7,6 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- Cameras: where they look, a live picture, and motion
 - Alarm system: arm and disarm on the plan, and with Alarmo a history of what happened and which sensor it was
 - Energy: what the sun, the grid and the battery give, and where it goes
 - Heat maps for each room: temperature, humidity and CO2, with a legend

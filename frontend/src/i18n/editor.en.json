@@ -949,5 +949,13 @@
   "words.sliding_gate": "driveway fence entrance car",
   "editor.delete_name": "Delete: {name}",
   "editor.deleted": "Deleted: {name}",
-  "item.count": "{count} things"
+  "item.count": "{count} things",
+  "display.picture": "Picture",
+  "camera.title": "Camera",
+  "camera.shows": "Show where it looks",
+  "camera.direction": "Direction",
+  "camera.angle": "Angle of view",
+  "camera.range": "How far it sees",
+  "camera.motion": "Motion sensor",
+  "camera.help": "The plan shows what the camera sees. It stops at walls, and gets red while the sensor sees motion. Drag the handles to turn it."
 }

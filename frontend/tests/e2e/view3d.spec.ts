@@ -72,6 +72,24 @@ test("the door of the fridge opens in 3D, then everything is still again", async
   expect(errors).toEqual([]);
 });
 
+test("motion at a camera shows in 3D, and then nothing is drawn any more", async ({ page }) => {
+  const errors = await show3d(page);
+  const color = (): Promise<number[]> =>
+    view(page).evaluate((v) => {
+      type Fans = { sights: { geometry: { attributes: { color: { array: number[] } } } } };
+      const { scene } = v as unknown as { scene: { models: { model: Fans }[] } };
+      return [...scene.models[0]!.model.sights.geometry.attributes.color.array];
+    });
+  const reds = (all: number[]): number => all.filter((v, i) => i % 4 === 0 && v > 0.6).length;
+  expect(reds(await color())).toBe(0);
+  await setState(page, "binary_sensor.porch_motion", "on");
+  await expect.poll(async () => reds(await color())).toBeGreaterThan(10);
+  const after = await rests(page);
+  await page.waitForTimeout(1200);
+  expect(await frames(page)).toBe(after);
+  expect(errors).toEqual([]);
+});
+
 test("switching keeps the floor and the room, and is remembered", async ({ page }) => {
   const errors = await open(page);
   await page.getByRole("tab", { name: "First floor" }).click();

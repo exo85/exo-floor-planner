@@ -230,6 +230,13 @@ const furniture = object({
 
 const threshold = object({ from: required(number(-1e9, 1e9)), color: required(color) });
 
+const camera = object({
+  direction: optional(number(-360, 360), 0),
+  angle: optional(number(1, 360), 90),
+  range: optional(number(0.1, 100), 6),
+  motion_entity: optional(orNull(entityId), null),
+});
+
 const device = object({
   id: required(id),
   entity_id: required(entityId),
@@ -241,6 +248,7 @@ const device = object({
   tap_action: optional(orNull(action), null),
   hold_action: optional(orNull(action), null),
   thresholds: optional(orNull(list(threshold, LIMITS.thresholds)), null),
+  camera: optional(orNull(camera), null),
 });
 
 const floor = object({
@@ -281,6 +289,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   // 3 has more floors, finishes for walls, a second colour for furniture, areas around the
   // house, and themes. A plan without them looks as before.
   2: (plan) => plan,
+  // 4 knows where cameras look.
+  3: (plan) => plan,
 };
 
 export function migrate(

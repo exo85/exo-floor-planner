@@ -20,11 +20,12 @@ import { area, pointInPolygon } from "../core/geometry/polygon.ts";
 import { middle, normalizeDegrees } from "../core/geometry/vec.ts";
 import { isEmptyFloor, lineUp, moveFloor } from "../core/import/place.ts";
 import {
-  OPENING_DEFAULTS,
   addDevice,
   copyItems,
   deleteItems,
   findItem,
+  newCamera,
+  OPENING_DEFAULTS,
   pasteItems,
   removeFloor,
   reorderFloor,
@@ -46,6 +47,7 @@ import {
   THEMES,
   type ActionType,
   type Device,
+  type DeviceCamera,
   type DeviceAction,
   type Furniture,
   type Ground,
@@ -54,7 +56,7 @@ import {
   type Threshold,
   type Wall,
 } from "../core/types.ts";
-import { areaName, placeableEntities } from "../data/entities.ts";
+import { areaName, motionSensorOf, placeableEntities } from "../data/entities.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { deviceName, entityName } from "../data/names.ts";
 import { t, type EditorTextKey } from "../i18n/editor.ts";
@@ -523,7 +525,7 @@ function renderRoomDevices(host: InspectorHost, room: Room): TemplateResult {
     let floor = state.committedFloor;
     for (const id of ids) {
       const spot = freeSpot(floor, room.id);
-      if (spot) ({ floor } = addDevice(floor, id, spot));
+      if (spot) ({ floor } = addDevice(floor, id, spot, motionSensorOf(hass, id)));
     }
     state.commitFloor(floor);
   };
@@ -1067,6 +1069,80 @@ function renderThresholds(
   }`;
 }
 
+/** Where a camera looks, and its motion sensor. */
+function renderCamera(
+  host: InspectorHost,
+  d: Device,
+  change: (patch: Partial<Device>) => void,
+): TemplateResult {
+  const { hass, state } = host;
+  const { camera } = d;
+  const set = (patch: Partial<DeviceCamera>): void => change({ camera: { ...camera!, ...patch } });
+  const start = (): DeviceCamera => ({
+    ...newCamera(state.committedFloor, [d.x, d.y]),
+    motion_entity: motionSensorOf(hass, d.entity_id),
+  });
+  const sensor = camera?.motion_entity ?? null;
+  return html`<h3>${t("camera.title")}</h3>
+    ${checkField({
+      label: t("camera.shows"),
+      value: camera !== null,
+      change: (on) => change({ camera: on ? start() : null }),
+    })}
+    ${
+      camera
+        ? html`<p class="help">${t("camera.help")}</p>
+            <div class="row three">
+              ${numberField({
+                label: t("camera.direction"),
+                value: camera.direction,
+                unit: "°",
+                digits: 0,
+                min: -360,
+                max: 360,
+                change: (direction) => set({ direction: normalizeDegrees(direction) }),
+              })}
+              ${numberField({
+                label: t("camera.angle"),
+                value: camera.angle,
+                unit: "°",
+                digits: 0,
+                min: 5,
+                max: 360,
+                change: (angle) => set({ angle }),
+              })}
+              ${numberField({
+                label: t("camera.range"),
+                value: camera.range,
+                digits: 1,
+                min: 0.5,
+                max: 100,
+                change: (range) => set({ range }),
+              })}
+            </div>
+            ${linkField({
+              label: t("camera.motion"),
+              value: sensor ? entityName(hass, sensor) : null,
+              placeholder: t("field.choose"),
+              clearLabel: t("field.clear", { name: sensor ? entityName(hass, sensor) : "" }),
+              clear: () => set({ motion_entity: null }),
+              choose: () => {
+                void host
+                  .pickEntity({
+                    title: t("camera.motion"),
+                    area: null,
+                    filter: (id) => domainOf(id) === "binary_sensor",
+                  })
+                  .then((entity) => {
+                    if (entity) set({ motion_entity: entity });
+                    return entity;
+                  });
+              },
+            })}`
+        : nothing
+    }`;
+}
+
 function renderDevice(host: InspectorHost, d: Device): TemplateResult {
   const { hass } = host;
   const change = (patch: Partial<Device>): void => set(host, "device", d.id, patch);
@@ -1110,7 +1186,11 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
       label: t("device.display"),
       value: d.display,
       options: DEVICE_DISPLAYS.filter(
-        (v) => v !== "hidden" || domainOf(d.entity_id) === "light" || d.display === v,
+        (v) =>
+          d.display === v ||
+          (v === "hidden"
+            ? domainOf(d.entity_id) === "light"
+            : v !== "picture" || domainOf(d.entity_id) === "camera"),
       ).map((value) => ({ value, label: t(`display.${value}`) })),
       change: (display) => change({ display }),
     })}
@@ -1121,6 +1201,7 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
       max: 20,
       change: (z) => change({ z }),
     })}
+    ${domainOf(d.entity_id) === "camera" ? renderCamera(host, d, change) : nothing}
     ${renderThresholds(d, hass, change)} ${actionField(t("device.tap"), "tap_action")}
     ${actionField(t("device.hold"), "hold_action")} ${renderItemButtons(host, false)}
   `;

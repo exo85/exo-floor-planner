@@ -310,7 +310,19 @@ function groundFloor(empty: Floor): Floor {
     .device("binary_sensor.utility_room_leak", [9.1, 8])
     .device("light.garage_light", [12.9, 3.7])
     .device("sensor.garage_temperature", [14.1, 7.5])
-    .device("camera.demo_camera", [14.3, 2.9])
+    .device("camera.demo_camera", [14.3, 2.9], {
+      camera: { direction: 38, angle: 95, range: 6, motion_entity: null },
+    })
+    .device("camera.demo_camera_without_stream", [8.5, 8.75], {
+      z: 2.4,
+      display: "picture",
+      camera: {
+        direction: 12,
+        angle: 100,
+        range: 6.5,
+        motion_entity: "binary_sensor.porch_motion",
+      },
+    })
     .device("light.terrace_light", [4.6, -0.7], { z: 2.2 })
     .device("light.path_light", [6.2, 10.6], { z: 0.8 }).floor;
 }

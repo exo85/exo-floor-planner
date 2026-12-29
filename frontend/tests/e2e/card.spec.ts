@@ -145,6 +145,39 @@ test("doors of furniture follow their sensors too, and a tap shows the sensor", 
   expect(errors).toEqual([]);
 });
 
+test("a camera shows where it looks, its picture, and motion", async ({ page }) => {
+  const errors = await open(page);
+  const sights = page.locator(".sights path");
+  await expect(sights).toHaveCount(2);
+  await expect(page.locator(".sights .motion")).toHaveCount(0);
+  const camera = device(page, /^Front door camera/);
+  await expect(camera.locator("exo-floor-planner-camera img")).toBeVisible();
+  await setState(page, "binary_sensor.porch_motion", "on");
+  await expect(page.locator(".sights .motion")).toHaveCount(1);
+  await expect(camera).toHaveAccessibleName("Front door camera, Idle, motion");
+  await setState(page, "camera.demo_camera_without_stream", "unavailable");
+  await expect(camera).toHaveAccessibleName("Front door camera, Unavailable, motion");
+  // Without a connection there is no old picture that looks like now.
+  await expect(camera.locator("exo-floor-planner-camera")).toHaveCount(0);
+
+  await page.locator("[data-room]", { hasText: "Garage" }).focus();
+  await page.keyboard.press("Enter");
+  const picture = page.getByRole("button", { name: "Watch Garage camera live" });
+  await expect(picture.locator("img")).toBeVisible();
+  await picture.click();
+  await expect(page.locator("dialog.more-info h2")).toHaveText("Garage camera");
+  await page.locator("dialog.more-info").getByRole("button", { name: "Close" }).click();
+
+  await page.locator("exo-floor-planner-card").evaluate((element) =>
+    (element as unknown as { setConfig(config: object): void }).setConfig({
+      type: "custom:exo-floor-planner-card",
+      show_devices: false,
+    }),
+  );
+  await expect(sights).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("works with the keyboard only", async ({ page }) => {
   await open(page);
   await page.getByRole("tab", { name: "First floor" }).focus();

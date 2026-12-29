@@ -141,7 +141,9 @@ export const AREAS: Readonly<
       light("garage_light", "Garage light", false),
       cover("garage_door", "Garage door", 0, "garage"),
       sensor("garage_temperature", "Garage temperature", "11.2", "°C", "temperature"),
-      entity("camera.demo_camera", "Garage camera", "idle"),
+      entity("camera.demo_camera", "Garage camera", "idle", {
+        entity_picture: "camera:garage",
+      }),
     ],
   },
   garden: {
@@ -151,6 +153,11 @@ export const AREAS: Readonly<
       light("terrace_light", "Terrace light", true, { color_temp_kelvin: 2700, brightness: 200 }),
       light("path_light", "Path light", false),
       contact("mailbox", "Mailbox", true, "opening"),
+      // The name of a camera that the demo of Home Assistant has as well.
+      entity("camera.demo_camera_without_stream", "Front door camera", "idle", {
+        entity_picture: "camera:front_door",
+      }),
+      contact("porch_motion", "Porch motion", false, "motion"),
     ],
   },
   bedroom: {

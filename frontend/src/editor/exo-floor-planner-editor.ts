@@ -25,7 +25,7 @@ import {
   type Point,
 } from "../core/types.ts";
 import { isBackup } from "../data/backup.ts";
-import { areaOf } from "../data/entities.ts";
+import { areaOf, motionSensorOf } from "../data/entities.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import {
   toApiError,
@@ -385,13 +385,18 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     const room = area && state.committedFloor.rooms.find((r) => r.area_id === area);
     const spot = room && freeSpot(state.committedFloor, room.id);
     if (spot) {
-      const { floor, id } = addDevice(state.committedFloor, entityId, spot);
+      const { floor, id } = addDevice(
+        state.committedFloor,
+        entityId,
+        spot,
+        motionSensorOf(this.hass, entityId),
+      );
       this.useTool(new SelectTool(this), "device");
       state.commitFloor(floor, { select: [{ kind: "device", id }] });
       return;
     }
     state.select([]);
-    const tool = new DeviceTool(this, entityId);
+    const tool = new DeviceTool(this, entityId, motionSensorOf(this.hass, entityId));
     this.useTool(tool, "device");
     // Without a mouse there is nothing to follow.
     if (touchOnly()) this.putInTheMiddle(tool);

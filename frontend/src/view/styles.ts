@@ -148,6 +148,27 @@ export const markerStyles = css`
     margin-inline-end: calc(var(--marker) * 0.08 + 2px);
     border-radius: 50%;
   }
+  .device.picture {
+    width: calc(var(--marker) * 3.2);
+    height: calc(var(--marker) * 1.8);
+    padding: 0;
+    overflow: hidden;
+    border-radius: 8px;
+    background: #23272e;
+    box-shadow:
+      0 0 0 2px var(--ph-surface),
+      0 2px 8px rgba(0, 0, 0, 0.4);
+  }
+  .device.picture.motion {
+    box-shadow:
+      0 0 0 3px var(--ph-error),
+      0 2px 8px rgba(0, 0, 0, 0.4);
+  }
+  .device.picture exo-floor-planner-camera {
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
   .device.problem {
     background: var(--ph-surface);
     color: var(--ph-text-2);

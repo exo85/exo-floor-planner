@@ -13,8 +13,10 @@ import {
   rotate,
   roundMm,
   roundPoint,
+  scale,
   sub,
 } from "../../core/geometry/vec.ts";
+import { directionTo, lookingTo } from "../../core/sights.ts";
 import {
   cornersOf,
   findItem,
@@ -51,6 +53,8 @@ type Grip =
       readonly at: Point;
       readonly index: number;
     }
+  /** Where a camera looks, and one side of what it sees. */
+  | { readonly kind: "aim" | "aim-side"; readonly at: Point }
   | { readonly kind: "turn"; readonly at: Point }
   | { readonly kind: "size"; readonly at: Point }
   | { readonly kind: "opening-end"; readonly at: Point; readonly end: "from" | "to" };
@@ -62,6 +66,9 @@ type Drag =
 
 /** How far the handle for turning stands away from a piece, in pixels. */
 const TURN_GAP = 26;
+
+/** And the ones of a camera, from its middle. */
+const AIM_GAP = 74;
 
 /** Selects, moves, resizes and turns things. */
 export class SelectTool implements Tool {
@@ -153,8 +160,17 @@ export class SelectTool implements Tool {
           { kind: "size", at: local(f.w / 2, f.d / 2) },
         ];
       }
-      case "device":
-        return [];
+      case "device": {
+        const d = findItem(floor, { kind: "device", id: single.id });
+        if (!d?.camera) return [];
+        const { direction, angle } = d.camera;
+        const at = (turn: number, far: number): Point =>
+          add([d.x, d.y], scale(lookingTo(direction + turn), far / this.zoom));
+        return [
+          { kind: "aim", at: at(0, AIM_GAP) },
+          ...(angle < 340 ? [{ kind: "aim-side" as const, at: at(angle / 2, AIM_GAP) }] : []),
+        ];
+      }
     }
   }
 
@@ -370,6 +386,26 @@ export class SelectTool implements Tool {
       }
       case "side":
         return this.pushWall(base, grip.wallId, p, by);
+      case "aim":
+      case "aim-side": {
+        const d = single && findItem(base, { kind: "device", id: single.id });
+        if (!d?.camera) return base;
+        const { camera } = d;
+        const to = directionTo([d.x, d.y], add(grip.at, by));
+        const step = state.snapping !== p.alt ? 5 : 1;
+        const round = (v: number): number => Math.round(v / step) * step;
+        const patch =
+          grip.kind === "aim"
+            ? { direction: normalizeDegrees(round(to)) }
+            : {
+                // The same on both sides of the middle.
+                angle: Math.min(
+                  360,
+                  Math.max(10, round(Math.abs(((to - camera.direction + 540) % 360) - 180) * 2)),
+                ),
+              };
+        return updateItem(base, { kind: "device", id: d.id }, { camera: { ...camera, ...patch } });
+      }
       case "ground-corner":
       case "ground-side": {
         const ground = single && findItem(base, { kind: "ground", id: single.id });
@@ -464,8 +500,8 @@ export class SelectTool implements Tool {
           : nothing
       }
       ${this.grips(floor).map((grip) =>
-        grip.kind === "turn"
-          ? svg`${line(screen, this.pieceEdge(floor), grip.at, "stem")}${handle(screen, grip.at, "turn", 8)}`
+        grip.kind === "turn" || grip.kind === "aim"
+          ? svg`${line(screen, this.gripFrom(floor), grip.at, "stem")}${handle(screen, grip.at, "turn", 8)}`
           : handle(
               screen,
               grip.at,
@@ -475,9 +511,13 @@ export class SelectTool implements Tool {
       )}`;
   }
 
-  /** The middle of the front of the selected piece. */
-  private pieceEdge(floor: Floor): Point {
+  /** Where the line to a handle for turning starts: the front of a piece, or a camera. */
+  private gripFrom(floor: Floor): Point {
     const { single } = this.host.state;
+    if (single?.kind === "device") {
+      const d = findItem(floor, { kind: "device", id: single.id });
+      return d ? [d.x, d.y] : [0, 0];
+    }
     const f = single && findItem(floor, { kind: "furniture", id: single.id });
     return f ? add([f.x, f.y], rotate([0, f.d / 2], f.rotation)) : [0, 0];
   }

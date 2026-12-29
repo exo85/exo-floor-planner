@@ -13,6 +13,7 @@ import { furnitureParts, type Part } from "../core/furniture.ts";
 import { add, along, cross, distance, scale, sub, unit } from "../core/geometry/vec.ts";
 import type { Lamp } from "../core/lamps.ts";
 import { doorOutline, sensorDoors } from "../core/piece-doors.ts";
+import type { Sight } from "../core/sights.ts";
 import { cellColor, wrapped, type Finish } from "../core/surfaces.ts";
 import type { Paint } from "../core/themes.ts";
 import type { Furniture, Point, WallMaterial } from "../core/types.ts";
@@ -264,6 +265,23 @@ export function renderGlows(
           )}
         </radialGradient>
         <path d=${pathOf(area)} fill="url(#lamp-${device.id})" />`;
+    })}
+  </g>`;
+}
+
+/** What cameras see. It fades with the distance. */
+export function renderSights(sights: readonly Sight[]): SVGTemplateResult {
+  return svg`<g class="sights">
+    ${sights.map(({ device, camera, from, area, motion, blind }) => {
+      const id = `sight-${device.id}`;
+      return svg`<g class=${motion ? "motion" : blind ? "blind" : "sees"}>
+        <radialGradient id=${id} gradientUnits="userSpaceOnUse"
+          cx=${n(from[0])} cy=${n(from[1])} r=${n(camera.range)}>
+          <stop offset="0" stop-opacity=${motion ? 0.55 : 0.34} />
+          <stop offset="1" stop-opacity=${motion ? 0.14 : 0.06} />
+        </radialGradient>
+        <path d=${pathOf(area)} fill=${`url(#${id})`} />
+      </g>`;
     })}
   </g>`;
 }

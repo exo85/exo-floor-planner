@@ -203,8 +203,10 @@ export abstract class ExoPlanView extends LitElement {
           const at = this.screenOf([device.x, device.y], device.z);
           if (!at) return [];
           const isValue = /^(sensor|climate)\./.test(device.entity_id);
-          const w = isValue ? marker * 1.9 : marker;
-          return [{ x: at[0] - w / 2 - 2, y: at[1] - marker / 2 - 2, w: w + 4, h: marker + 4 }];
+          const isPicture = device.display === "picture";
+          const w = isPicture ? marker * 3.2 : isValue ? marker * 1.9 : marker;
+          const h = isPicture ? marker * 1.8 : marker;
+          return [{ x: at[0] - w / 2 - 2, y: at[1] - h / 2 - 2, w: w + 4, h: h + 4 }];
         })
       : [];
     const spaces = [

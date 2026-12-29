@@ -214,6 +214,8 @@ export interface DeviceState {
   readonly problem: Problem | null;
   /** Set for lights that are on. */
   readonly light: LightState | null;
+  /** A camera whose sensor sees something move. */
+  readonly motion: boolean;
   /** Something is wrong and a person should look: smoke, water, gas, an open safety device. */
   readonly alert: boolean;
   /** Shows its value as text instead of an icon. */
@@ -227,11 +229,14 @@ export function deviceState(device: Device, states: States): DeviceState {
   const domain = domainOf(device.entity_id);
   const found = problemOf(state);
   const problem = found === "unknown" && UNKNOWN_IS_FINE.has(domain) ? null : found;
-  const active = isActive(state);
+  const sensor = device.camera?.motion_entity;
+  const motion = Boolean(sensor && isActive(states[sensor]));
+  const active = isActive(state) || motion;
   const deviceClass = String(state?.attributes["device_class"] ?? "");
   return {
     domain,
     active,
+    motion,
     problem,
     light: domain === "light" && active ? lightState(state) : null,
     alert:
@@ -289,7 +294,10 @@ export function entitiesOf(floor: Floor): ReadonlySet<string> {
   let ids = floorEntities.get(floor);
   if (!ids) {
     const found = new Set<string>();
-    for (const d of floor.devices) found.add(d.entity_id);
+    for (const d of floor.devices) {
+      found.add(d.entity_id);
+      if (d.camera?.motion_entity) found.add(d.camera.motion_entity);
+    }
     for (const f of floor.furniture) if (f.entity) found.add(f.entity);
     for (const d of sensorDoors(floor)) found.add(d.sensor);
     for (const o of floor.openings) {

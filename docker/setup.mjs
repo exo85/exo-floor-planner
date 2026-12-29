@@ -17,7 +17,7 @@ const AREAS = {
   Toilet: ["ground", ["toilet"]],
   "Utility room": ["ground", ["utility", "washing"]],
   Garage: ["ground", ["garage"]],
-  Garden: ["ground", ["terrace_light", "path_light", "mailbox"]],
+  Garden: ["ground", ["terrace_light", "path_light", "mailbox", "porch"]],
   Bedroom: ["first", ["bedroom", "bedside", "wardrobe"]],
   Bathroom: ["first", ["bathroom"]],
   "Blue room": ["first", ["blue_room"]],

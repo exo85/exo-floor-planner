@@ -4,6 +4,7 @@ import { guard } from "lit/directives/guard.js";
 import type { States } from "../core/device-state.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
 import { lampsOf } from "../core/lamps.ts";
+import { sightsOf } from "../core/sights.ts";
 import type { Floor, Point } from "../core/types.ts";
 import {
   fitView,
@@ -26,6 +27,7 @@ import {
   renderPatterns,
   renderPieceDoors,
   renderRooms,
+  renderSights,
   renderWalls,
 } from "./layers.ts";
 import { PanZoom, type PanZoomHost } from "./pan-zoom.ts";
@@ -264,6 +266,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
           ${guard([geometry, paint], () => renderFurniture(geometry, paint))}
           ${renderPieceDoors(geometry, planStates)}
           ${planStates ? renderGlows(lampsOf(geometry, planStates), paint) : nothing}
+          ${this.showDevices ? renderSights(sightsOf(geometry, planStates)) : nothing}
           ${guard([geometry, paint], () => renderWalls(geometry, paint))}
           ${renderOpenings(geometry, planStates, this.view.rotation)}
         </g>

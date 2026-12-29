@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- **Cameras on the plan**: see where each one looks, in 2D and 3D. The view stops at walls and closed doors, and
+  goes through windows. It turns red while its motion sensor sees something.
+- **Pictures of cameras**: small on the plan if you like, and large when you tap the room. A new one every ten
+  seconds, and a tap opens the live picture of Home Assistant.
+- In the editor, turn a camera with a handle on the plan. When you place one, its own motion sensor is found
+  by itself.
+
 ## 0.2.0
 
 The first release on GitHub. If you tried the test version 0.1.0: your plans stay as they are.

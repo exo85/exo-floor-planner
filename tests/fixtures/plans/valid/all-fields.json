@@ -1,5 +1,5 @@
 {
-  "schema": 3,
+  "schema": 4,
   "name": "Home",
   "north": 0,
   "floors": [
@@ -88,7 +88,8 @@
           "hold_action": {
             "action": "none"
           },
-          "thresholds": null
+          "thresholds": null,
+          "camera": null
         },
         {
           "id": "d2",
@@ -109,7 +110,26 @@
               "from": 20,
               "color": "#43A047"
             }
-          ]
+          ],
+          "camera": null
+        },
+        {
+          "id": "d3",
+          "entity_id": "camera.example",
+          "x": 4.8,
+          "y": 0.2,
+          "z": 2.2,
+          "display": "picture",
+          "label": null,
+          "tap_action": null,
+          "hold_action": null,
+          "thresholds": null,
+          "camera": {
+            "direction": 45,
+            "angle": 110,
+            "range": 7.5,
+            "motion_entity": "binary_sensor.example_motion"
+          }
         }
       ],
       "ha_floor_id": "ground",

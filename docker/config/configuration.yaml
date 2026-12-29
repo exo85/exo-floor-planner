@@ -36,6 +36,8 @@ input_boolean:
     name: "Mailbox (control)"
   demo_hall_motion:
     name: "Hall motion (control)"
+  demo_porch_motion:
+    name: "Porch motion (control)"
   demo_landing_motion:
     name: "Landing motion (control)"
   demo_utility_leak:
@@ -272,6 +274,10 @@ template:
         unique_id: mailbox
         device_class: opening
         state: "{{ is_state('input_boolean.demo_mailbox', 'on') }}"
+      - name: Porch motion
+        unique_id: porch_motion
+        device_class: motion
+        state: "{{ is_state('input_boolean.demo_porch_motion', 'on') }}"
       - name: Hall motion
         unique_id: hall_motion
         device_class: motion

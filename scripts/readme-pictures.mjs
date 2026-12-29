@@ -170,6 +170,20 @@ const PICTURES = {
     await page.waitForTimeout(700);
     await save(page, "room");
   },
+  async cameras() {
+    const page = await open("", [1100, 560]);
+    await page.evaluate(() => window.demo.home.set("binary_sensor.porch_motion", "on"));
+    await page.locator("exo-floor-planner-view-2d").evaluate((v) =>
+      // The garage and the front door, with some of the garden.
+      v.setView({ ...v.view, center: [9.4, 8.2], zoom: 66 }),
+    );
+    await page.locator("[data-room]", { hasText: "Garage" }).focus();
+    await page.keyboard.press("Enter");
+    await page.evaluate(() => document.activeElement.shadowRoot?.activeElement?.blur());
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(900);
+    await save(page, "cameras");
+  },
 };
 const wanted = process.argv.slice(2);
 const jobs = Object.entries(PICTURES).filter(([name]) => !wanted.length || wanted.includes(name));

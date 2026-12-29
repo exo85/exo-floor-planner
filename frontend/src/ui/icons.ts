@@ -59,6 +59,7 @@ import type { EntityState } from "../core/entity-state.ts";
 /** For the card and the view. The editor has its own list, so dashboards stay small. */
 export const ICONS = {
   alert: mdiAlertCircleOutline,
+  camera: mdiCctv,
   chevronDown: mdiChevronDown,
   chevronUp: mdiChevronUp,
   eye: mdiEye,

@@ -18,6 +18,7 @@ const FROM_AREA = new Set([
   "climate",
   "lock",
   "media_player",
+  "camera",
   "vacuum",
   "humidifier",
   "valve",

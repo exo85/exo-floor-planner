@@ -6,6 +6,7 @@ import {
   EMPTY_BACKGROUND,
   SCHEMA_VERSION,
   type Device,
+  type DeviceCamera,
   type Floor,
   type Furniture,
   type Ground,
@@ -16,7 +17,7 @@ import {
   type Room,
   type Wall,
 } from "./types.ts";
-import { edges, pointInPolygon, withoutRepeats } from "./geometry/polygon.ts";
+import { edges, labelPoint, pointInPolygon, withoutRepeats } from "./geometry/polygon.ts";
 import {
   add,
   distance,
@@ -33,6 +34,7 @@ import {
 } from "./geometry/vec.ts";
 import { furnitureType } from "./furniture.ts";
 import { idMaker } from "./ids.ts";
+import { CAMERA_DEFAULTS, directionTo } from "./sights.ts";
 import { edgeKey, fitOpening, mergeStraightWalls, normalizeFloor, wallLength } from "./topology.ts";
 
 export const ITEM_KINDS = ["room", "wall", "opening", "ground", "furniture", "device"] as const;
@@ -488,7 +490,21 @@ const DEVICE_HEIGHTS: Readonly<Record<string, number>> = {
   vacuum: 0.1,
 };
 
-export function addDevice(floor: Floor, entityId: string, at: Point): { floor: Floor; id: string } {
+/** Cameras hang in corners and look into the middle of the room, or down the plan outside. */
+export function newCamera(floor: Floor, at: Point): DeviceCamera {
+  const room = floor.rooms.find((r) => pointInPolygon(at, r.points));
+  const middle = room && labelPoint(room.points);
+  const direction = middle && distance(middle, at) > 0.3 ? directionTo(at, middle) : 0;
+  return { ...CAMERA_DEFAULTS, direction };
+}
+
+/** `motion` is the sensor that belongs to a camera. */
+export function addDevice(
+  floor: Floor,
+  entityId: string,
+  at: Point,
+  motion: string | null = null,
+): { floor: Floor; id: string } {
   const id = idMaker("d", floor.devices)();
   const [x, y] = roundPoint(at);
   const device: Device = {
@@ -502,6 +518,9 @@ export function addDevice(floor: Floor, entityId: string, at: Point): { floor: F
     tap_action: null,
     hold_action: null,
     thresholds: null,
+    camera: entityId.startsWith("camera.")
+      ? { ...newCamera(floor, [x, y]), motion_entity: motion }
+      : null,
   };
   return { id, floor: { ...floor, devices: [...floor.devices, device] } };
 }

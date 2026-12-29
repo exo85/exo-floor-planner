@@ -136,6 +136,7 @@ export class PlanScene {
       if (!known) {
         model.setLampPower(this.lampPower * paint.lamps);
         model.setStates(states);
+        model.showSights(this.withSights);
         this.floors.add(model.group);
       }
       return { floor, model };
@@ -167,6 +168,14 @@ export class PlanScene {
       this.textures.delete(key);
     }
   }
+
+  /** Cards can hide all devices, and then also what cameras see. */
+  showSights(visible: boolean): void {
+    this.withSights = visible;
+    for (const { model } of this.models) model.showSights(visible);
+    this.invalidate();
+  }
+  private withSights = true;
 
   setStates(states: States | null): void {
     for (const { model } of this.models) {

@@ -105,6 +105,39 @@ export const planStyles = css`
     stroke-width: 1;
     stroke-dasharray: 3 3;
   }
+  .sights path {
+    stroke: var(--ph-accent);
+    stroke-width: 1;
+    stroke-opacity: 0.55;
+    stroke-linejoin: round;
+  }
+  .sights stop {
+    stop-color: var(--ph-accent);
+  }
+  .sights .motion path {
+    stroke: var(--ph-error);
+    stroke-width: 1.5;
+    stroke-opacity: 1;
+    animation: sees 1.1s ease-in-out infinite alternate;
+  }
+  .sights .motion stop {
+    stop-color: var(--ph-error);
+  }
+  .sights .blind path {
+    fill: none;
+    stroke: var(--ph-text-2);
+    stroke-dasharray: 3 4;
+  }
+  @keyframes sees {
+    from {
+      fill-opacity: 0.55;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sights .motion path {
+      animation: none;
+    }
+  }
   .piece-doors path {
     fill: var(--ph-open);
     fill-opacity: 0.45;

@@ -151,6 +151,18 @@ export class ExoRoomPanel extends LitElement {
       </button>
       ${entity && !problemOf(entity) ? this.renderControl(entity) : this.renderStart(entity)}
       ${entity ? this.renderSlider(entity) : nothing}
+      ${
+        entity && domainOf(id) === "camera" && !look.problem
+          ? html`<button
+              type="button"
+              class="picture"
+              aria-label=${t("camera.open", { name: entityName(hass, id) })}
+              @click=${() => showMoreInfo(this, id)}
+            >
+              <exo-floor-planner-camera .hass=${hass} .entityId=${id}></exo-floor-planner-camera>
+            </button>`
+          : nothing
+      }
     </li>`;
   }
 
@@ -458,6 +470,23 @@ export class ExoRoomPanel extends LitElement {
         font-weight: 500;
         text-align: center;
       }
+      .picture {
+        flex: 1 0 100%;
+        margin: 0 8px 12px 0;
+        padding: 0;
+        overflow: hidden;
+        border: none;
+        border-radius: 12px;
+        background: none;
+        cursor: pointer;
+      }
+      .picture:focus-visible {
+        outline: 3px solid var(--ph-accent);
+        outline-offset: 2px;
+      }
+      .picture exo-floor-planner-camera {
+        aspect-ratio: 16 / 9;
+      }
       .off,
       .text {
         display: inline-flex;
@@ -606,4 +635,5 @@ const PLAIN_DEVICE = {
   tap_action: null,
   hold_action: null,
   thresholds: null,
+  camera: null,
 } as const;

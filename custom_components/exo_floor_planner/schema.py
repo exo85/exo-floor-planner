@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 3
+SCHEMA_VERSION: Final = 4
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -78,7 +78,7 @@ THEMES: Final = (
     "ink",
 )
 OPENING_TYPES: Final = ("door", "window", "sliding_door", "garage_door", "opening")
-DEVICE_DISPLAYS: Final = ("auto", "icon", "label", "hidden")
+DEVICE_DISPLAYS: Final = ("auto", "icon", "label", "picture", "hidden")
 ACTIONS: Final = ("toggle", "more-info", "none", "navigate", "perform-action")
 
 
@@ -352,6 +352,15 @@ _threshold = _object(
     }
 )
 
+_camera = _object(
+    {
+        "direction": _optional(_number(-360, 360), 0),
+        "angle": _optional(_number(1, 360), 90),
+        "range": _optional(_number(0.1, 100), 6),
+        "motion_entity": _optional(_or_none(_entity_id), None),
+    }
+)
+
 _device = _object(
     {
         "id": _required(_id),
@@ -364,6 +373,7 @@ _device = _object(
         "tap_action": _optional(_or_none(_action), None),
         "hold_action": _optional(_or_none(_action), None),
         "thresholds": _optional(_or_none(_list(_threshold, MAX_THRESHOLDS)), None),
+        "camera": _optional(_or_none(_camera), None),
     }
 )
 
@@ -408,6 +418,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     # 3 has more floors, finishes for walls, a second colour for furniture, areas around
     # the house, and themes. A plan without them looks as before.
     2: lambda plan: plan,
+    # 4 knows where cameras look.
+    3: lambda plan: plan,
 }
 
 

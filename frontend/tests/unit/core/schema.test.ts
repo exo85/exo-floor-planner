@@ -46,6 +46,17 @@ describe("parsePlan", () => {
     expect(result.plan.floors[0]!.devices.map((d) => d.thresholds)).toEqual([null]);
   });
 
+  test("a plan of version 3 stays as it is: cameras have no direction yet", () => {
+    const old = files("valid").find(([name]) => name === "version-3.json")![1] as Plan;
+    const result = parsePlan(old);
+    if (!result.ok) throw new Error("should be accepted");
+    const floors = old.floors.map((f) => ({
+      ...f,
+      devices: f.devices.map((d) => ({ ...d, camera: null })),
+    }));
+    expect(result.plan).toEqual({ ...old, schema: SCHEMA_VERSION, floors });
+  });
+
   test("a complete plan does not change", () => {
     const plan = buildDemoPlan();
     expect(parsePlan(JSON.parse(JSON.stringify(plan)))).toEqual({ ok: true, plan });

@@ -115,9 +115,13 @@ export class DeviceTool implements Tool {
   private readonly host: ToolHost;
   private at: Point | null = null;
 
-  constructor(host: ToolHost, entityId: string) {
+  /** The sensor that belongs to a camera. */
+  private readonly motion: string | null;
+
+  constructor(host: ToolHost, entityId: string, motion: string | null = null) {
     this.host = host;
     this.entityId = entityId;
+    this.motion = motion;
   }
 
   get hint(): string {
@@ -131,7 +135,7 @@ export class DeviceTool implements Tool {
 
   tap(p: Pointer): void {
     const { state } = this.host;
-    const { floor, id } = addDevice(state.committedFloor, this.entityId, p.at);
+    const { floor, id } = addDevice(state.committedFloor, this.entityId, p.at, this.motion);
     state.commitFloor(floor, { select: [{ kind: "device", id }] });
     this.host.done();
   }

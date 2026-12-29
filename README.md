@@ -13,12 +13,15 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **Inside and outside**: 217 pieces of furniture, textures for floors and walls, and a garden with terrace, paths and driveway.
 - **Your look**: 11 themes, from a neon sign to a blueprint, and another one for the night.
 - **Import a PDF or DXF plan**: walls, doors, windows, rooms and names are found for you. You check them before anything is saved.
+- **Cameras**: see where they look and what they see, on the plan and in the list of a room. Red while something moves.
 - **Tap to control**: tap a lamp to switch it, or a room to see all of its devices. Locks, gates and garage doors always ask first.
 - **For phones, wall tablets and computers**, light and dark.
 
 ![The house with its garden, terrace, pool and driveway in 3D](docs/images/garden.webp)
 
 ![Six of the themes: neon, blueprint, paper sketch, winter, synthwave and an architect's model](docs/images/themes.webp)
+
+![What two cameras see: the garage, and the front door, where something moves](docs/images/cameras.webp)
 
 ![The house at night in 3D](docs/images/night.webp)
 

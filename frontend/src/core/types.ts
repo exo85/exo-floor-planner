@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export type Point = readonly [x: number, y: number];
 
@@ -72,7 +72,7 @@ export type ThemeId = (typeof THEMES)[number];
 export const OPENING_TYPES = ["door", "window", "sliding_door", "garage_door", "opening"] as const;
 export type OpeningType = (typeof OPENING_TYPES)[number];
 
-export const DEVICE_DISPLAYS = ["auto", "icon", "label", "hidden"] as const;
+export const DEVICE_DISPLAYS = ["auto", "icon", "label", "picture", "hidden"] as const;
 export type DeviceDisplay = (typeof DEVICE_DISPLAYS)[number];
 
 export const ACTIONS = ["toggle", "more-info", "none", "navigate", "perform-action"] as const;
@@ -185,6 +185,18 @@ export interface Threshold {
   readonly color: string;
 }
 
+/** Where a camera looks. */
+export interface DeviceCamera {
+  /** Clockwise. 0 looks down the plan, like the front of a piece of furniture. */
+  readonly direction: number;
+  /** How wide it sees, in degrees. */
+  readonly angle: number;
+  /** How far the plan shows it, in metres. */
+  readonly range: number;
+  /** A sensor that knows when something moves in the picture. */
+  readonly motion_entity: string | null;
+}
+
 export interface Device {
   readonly id: string;
   readonly entity_id: string;
@@ -197,6 +209,8 @@ export interface Device {
   readonly hold_action: DeviceAction | null;
   /** From the lowest to the highest. `null`: usual ones for this kind of sensor. */
   readonly thresholds: readonly Threshold[] | null;
+  /** Null for everything that is not a camera, and for a camera without a direction. */
+  readonly camera: DeviceCamera | null;
 }
 
 export interface Floor {

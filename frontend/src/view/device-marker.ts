@@ -8,7 +8,9 @@ import { valueColor } from "../core/thresholds.ts";
 import type { Device } from "../core/types.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { deviceName, problemName, stateText, valueText } from "../data/names.ts";
+import { t } from "../i18n/index.ts";
 import { ICONS, entityIconPath, iconPath } from "../ui/icons.ts";
+import { ownPicture } from "./camera-picture.ts";
 
 export function renderDeviceMarker(
   hass: HomeAssistant,
@@ -19,7 +21,12 @@ export function renderDeviceMarker(
   const state = states[device.entity_id];
   const view = deviceState(device, states);
   const name = deviceName(hass, device);
-  const words = view.problem ? problemName(view.problem) : state ? stateText(hass, state) : "";
+  const now = view.problem ? problemName(view.problem) : state ? stateText(hass, state) : "";
+  const words = view.motion ? `${now}, ${t("state.motion")}` : now;
+  const showPicture =
+    device.display === "picture" &&
+    !view.problem &&
+    ownPicture(hass, state?.attributes["entity_picture"]) !== null;
   const showValue = view.asLabel && !view.problem && state;
   const level = showValue ? valueColor(device, state) : null;
   const color = view.light ? `rgb(${view.light.color.join(",")})` : null;
@@ -29,6 +36,8 @@ export function renderDeviceMarker(
     class=${classMap({
       device: true,
       value: Boolean(showValue),
+      picture: showPicture,
+      motion: view.motion,
       on: view.active,
       problem: view.problem !== null,
       missing: view.problem === "missing",
@@ -44,11 +53,25 @@ export function renderDeviceMarker(
             "--on": color,
             "--on-text": luminance(view.light!.color) > 0.55 ? "#1d1d1d" : "#ffffff",
           }
-        : { "--on": `var(--state-${view.domain}-active-color, var(--ph-on))` },
+        : {
+            "--on": view.motion
+              ? "var(--ph-error)"
+              : `var(--state-${view.domain}-active-color, var(--ph-on))`,
+          },
     )}
   >
     ${level ? html`<i class="level" style=${styleMap({ background: level })}></i>` : nothing}
-    ${showValue ? html`<span>${valueText(hass, state)}</span>` : renderIcon(hass, device, states)}
+    ${
+      showPicture
+        ? html`<exo-floor-planner-camera
+            .hass=${hass}
+            .entityId=${device.entity_id}
+            .pixels=${320}
+          ></exo-floor-planner-camera>`
+        : showValue
+          ? html`<span>${valueText(hass, state)}</span>`
+          : renderIcon(hass, device, states)
+    }
     ${view.problem ? html`<i class="badge">${iconPath(ICONS.alert)}</i>` : nothing}
   </button>`;
 }
@@ -56,12 +79,9 @@ export function renderDeviceMarker(
 function renderIcon(hass: HomeAssistant, device: Device, states: States): TemplateResult {
   const state = states[device.entity_id];
   if (!state) return html`${iconPath(ICONS.missing)}`;
-  const picture = state.attributes["entity_picture"];
-  if (state.entity_id.startsWith("person.") && typeof picture === "string") {
-    // Only from Home Assistant itself. Nothing is loaded from the internet.
-    if (/^\/(?!\/)/.test(picture)) {
-      return html`<img src=${hass.hassUrl?.(picture) ?? picture} alt="" draggable="false" />`;
-    }
+  if (state.entity_id.startsWith("person.")) {
+    const picture = ownPicture(hass, state.attributes["entity_picture"]);
+    if (picture) return html`<img src=${picture} alt="" draggable="false" />`;
   }
   // Home Assistant's own element also knows icons that the user chose.
   return customElements.get("ha-state-icon")

@@ -236,10 +236,14 @@ export class ExoEditorCanvas extends ExoView2d {
     if (!this.tool.rests || editor.selection.length === 0) return nothing;
     const boxes = editor.selection.flatMap((ref) => {
       const points = outlineOf(editor.floor, ref).map((p) => toScreen(view, size, p));
-      const more = ref.kind === "device" ? DEVICE_SIZE / 2 : 0;
+      if (ref.kind !== "device") return points;
+      // Values and pictures are wider than icons.
+      const button = this.renderRoot.querySelector<HTMLElement>(`[data-device="${ref.id}"]`);
+      const w = Math.max(DEVICE_SIZE, button?.offsetWidth ?? 0) / 2;
+      const h = Math.max(DEVICE_SIZE, button?.offsetHeight ?? 0) / 2;
       return points.flatMap(([x, y]): Point[] => [
-        [x - more, y - more],
-        [x + more, y + more],
+        [x - w, y - h],
+        [x + w, y + h],
       ]);
     });
     const box = boundsOf(boxes);

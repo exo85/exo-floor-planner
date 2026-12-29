@@ -348,3 +348,26 @@ test("a backup is downloaded, and brings back the plan from before", async ({ pa
   expect(errors).toEqual([]);
   ha.close();
 });
+
+test("the picture of a camera comes from Home Assistant, on the plan and in its room", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await login(page, "/plan-demo/0");
+  const card = page.locator("exo-floor-planner-card");
+  const onPlan = card.locator("[data-device] exo-floor-planner-camera img");
+  await expect(onPlan).toBeVisible();
+  const size = await onPlan.evaluate((image) => {
+    const { naturalWidth, src } = image as HTMLImageElement;
+    return { naturalWidth, own: new URL(src).origin === location.origin };
+  });
+  expect(size.naturalWidth).toBeGreaterThan(50);
+  expect(size.own).toBe(true);
+  await card.locator("[data-room]", { hasText: "Garage" }).focus();
+  await page.keyboard.press("Enter");
+  const picture = page.locator("exo-floor-planner-room-panel exo-floor-planner-camera");
+  await expect(picture.locator("img").first()).toBeVisible();
+  await picture.first().click();
+  await expect(page.locator("ha-more-info-dialog")).toContainText("Demo camera");
+  expect(errors).toEqual([]);
+});

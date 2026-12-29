@@ -293,6 +293,45 @@ test("what is selected can be deleted right on the plan, and brought back", asyn
   expect(errors).toEqual([]);
 });
 
+test("a camera is turned with its handles, and gets a motion sensor", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("plan=none");
+  await editor.tool("Room");
+  await editor.drag(0, 0, 6, 5);
+  await editor.tool("Devices");
+  await page.getByPlaceholder("Search devices").fill("garage camera");
+  await page.getByRole("button", { name: /^Garage camera/ }).click();
+  await editor.tap(3, 0.4);
+  const direction = page.getByLabel("Direction");
+  // Into the middle of the room.
+  await expect(direction).toHaveValue("0");
+  await expect(editor.canvas.locator(".sights path")).toHaveCount(1);
+  const zoom = await editor.canvas.evaluate(
+    (element) => (element as unknown as { view: { zoom: number } }).view.zoom,
+  );
+  const far = 74 / zoom;
+  // The first handle is in front of the camera. It goes to the lower left.
+  await editor.drag(3, 0.4 + far, 3 - 1.5, 0.4 + 1.5);
+  await expect(direction).toHaveValue("45");
+  // The second one is at the side of what it sees: 45 degrees further, so it points to the left.
+  await editor.drag(3 - far, 0.4, 3 - 2, 0.4 + 2 * Math.tan((15 * Math.PI) / 180));
+  await expect(page.getByLabel("Angle of view")).toHaveValue("60");
+  await page.locator(".field", { hasText: "Motion sensor" }).getByRole("button").first().click();
+  await page.getByPlaceholder("Search devices").last().fill("porch");
+  await page.getByRole("button", { name: /^Porch motion/ }).click();
+  const saved = (await editor.save()).floors[0]!.devices[0]!;
+  expect(saved.camera).toEqual({
+    direction: 45,
+    angle: 60,
+    range: 6,
+    motion_entity: "binary_sensor.porch_motion",
+  });
+  await page.getByLabel("Show where it looks").uncheck();
+  await expect(editor.canvas.locator(".sights path")).toHaveCount(0);
+  expect((await editor.save()).floors[0]!.devices[0]!.camera).toBeNull();
+  expect(errors).toEqual([]);
+});
+
 test("each door of a piece gets its own sensor", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start();

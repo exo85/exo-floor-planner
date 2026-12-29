@@ -7,6 +7,7 @@ import type {
 } from "../../frontend/src/data/hass.ts";
 import { BACKUP_PATH } from "../../frontend/src/data/backup.ts";
 import { IMAGE_PATH } from "../../frontend/src/editor/pictures.ts";
+import { cameraPicture } from "./camera-pictures.ts";
 import { AREAS, FLOORS } from "./entities.ts";
 import { FakeBackend } from "./fake-backend.ts";
 
@@ -30,7 +31,17 @@ export class FakeHome {
     const areas: Record<string, AreaRegistryEntry> = {};
     for (const [area_id, area] of Object.entries(AREAS)) {
       areas[area_id] = { area_id, name: area.name, floor_id: area.floor };
-      for (const state of area.entities) {
+      for (const entity of area.entities) {
+        const picture = /^camera:(\w+)$/.exec(String(entity.attributes["entity_picture"]))?.[1];
+        const state = picture
+          ? {
+              ...entity,
+              attributes: {
+                ...entity.attributes,
+                entity_picture: cameraPicture(picture as Parameters<typeof cameraPicture>[0]),
+              },
+            }
+          : entity;
         states[state.entity_id] = state;
         entities[state.entity_id] = { entity_id: state.entity_id, area_id, device_id: null };
       }

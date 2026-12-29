@@ -3,6 +3,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  DoubleSide,
   Group,
   LineSegments,
   Mesh,
@@ -24,11 +25,20 @@ import {
   type OpeningGeometry,
   type RoomGeometry,
 } from "../core/floor-geometry.ts";
-import { ball } from "../core/furniture/parts.ts";
+import { ball, box } from "../core/furniture/parts.ts";
 import { furnitureParts, type Part, type Tone } from "../core/furniture.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
 import { area, boundsOf, pointInPolygon } from "../core/geometry/polygon.ts";
-import { add, along, middle, pointKey, rotate, scale, sub } from "../core/geometry/vec.ts";
+import {
+  add,
+  along,
+  distance,
+  middle,
+  pointKey,
+  rotate,
+  scale,
+  sub,
+} from "../core/geometry/vec.ts";
 import type { WallGeometry } from "../core/geometry/walls.ts";
 import { lampsOf } from "../core/lamps.ts";
 import { SLAB } from "../core/ops.ts";
@@ -42,6 +52,7 @@ import {
   type Vertex,
 } from "../core/piece-doors.ts";
 import { findFaces } from "../core/rooms.ts";
+import { sightsOf, type Sight } from "../core/sights.ts";
 import type { Finish } from "../core/surfaces.ts";
 import type { Paint, PartColors } from "../core/themes.ts";
 import type { Floor, Furniture, Ground, Point } from "../core/types.ts";
@@ -111,6 +122,12 @@ export class FloorModel {
     opacity: 0.15,
     depthWrite: false,
   });
+  private readonly sightMaterial = new MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+  });
   private readonly others: (Material | Texture)[] = [];
   private readonly textureOf: (finish: Finish) => Texture;
   /** Keys of the pictures that it uses. */
@@ -119,6 +136,9 @@ export class FloorModel {
   private readonly doors: Mesh;
   private readonly panes: Mesh;
   private readonly bulbs: Mesh;
+  private readonly sights: Mesh;
+  /** What the cameras see, as it was drawn. */
+  private seen = "";
   private readonly selected: Mesh;
   private readonly moving: readonly Moving[];
   private readonly pieces: readonly MovingPiece[];
@@ -190,6 +210,7 @@ export class FloorModel {
     this.addWalls(solids);
     this.addSlab(solids);
     this.addFurniture(solids, glass);
+    this.addCameras(solids);
     for (const { g, wall } of this.moving) addFrame(solids, g, wall, paint.parts);
     this.add(solids.build(), this.solid, true);
     this.addGround();
@@ -201,6 +222,8 @@ export class FloorModel {
     this.panes = this.add(new BufferGeometry(), this.glass);
     this.panes.renderOrder = 2;
     this.bulbs = this.add(new BufferGeometry(), this.bright);
+    this.sights = this.add(new BufferGeometry(), this.sightMaterial);
+    this.sights.renderOrder = 1;
     this.selected = this.add(new BufferGeometry(), this.selection);
     this.selected.visible = false;
     this.selected.renderOrder = 1;
@@ -327,6 +350,16 @@ export class FloorModel {
     }
   }
 
+  /** Small cameras, turned to where they look. */
+  private addCameras(solids: MeshBuilder): void {
+    for (const { device, from, camera } of sightsOf(this.geometry, null)) {
+      for (const part of CAMERA_PARTS) {
+        const color = this.paint.piece(part.tone, null, null);
+        solids.part(from, camera.direction, { ...part, z: device.z + part.z }, color);
+      }
+    }
+  }
+
   private colorOf(tone: Tone, f: Furniture): string {
     return tone === "glass"
       ? this.paint.parts.glass
@@ -416,7 +449,8 @@ export class FloorModel {
   /** Returns what changed: nothing, only the light, or also things that throw shadows. */
   setStates(states: States | null): { lamps: boolean; doors: boolean } {
     const lamps = states ? lampsOf(this.geometry, states) : [];
-    const changed = this.lampMap.paint(lamps);
+    const lit = this.lampMap.paint(lamps);
+    const changed = this.setSights(sightsOf(this.geometry, states)) || lit;
     if (changed || !this.statesKnown) {
       this.buildBulbs(new Map(lamps.map((l) => [l.device.id, toHex(l.color)])));
     }
@@ -453,6 +487,21 @@ export class FloorModel {
     this.statesKnown = true;
     if (doors) this.buildDoors();
     return { lamps: changed, doors };
+  }
+
+  /** Returns whether something changed. */
+  private setSights(sights: readonly Sight[]): boolean {
+    const seen = sights.map((s) => `${s.device.id}${s.motion}${s.blind}${s.area.length}`).join();
+    if (seen === this.seen) return false;
+    this.seen = seen;
+    this.sights.geometry.dispose();
+    this.sights.geometry = sightFans(sights);
+    return true;
+  }
+
+  /** Not on a card that hides its devices. */
+  showSights(visible: boolean): void {
+    this.sights.visible = visible;
   }
 
   private buildBulbs(colors: ReadonlyMap<string, string>): void {
@@ -577,7 +626,8 @@ export class FloorModel {
         (child.geometry as BufferGeometry).dispose();
       }
     });
-    for (const thing of [this.solid, this.glass, this.bright, this.selection, ...this.others]) {
+    const materials = [this.solid, this.glass, this.bright, this.selection, this.sightMaterial];
+    for (const thing of [...materials, ...this.others]) {
       thing.dispose();
     }
     this.lampMap.dispose();
@@ -605,6 +655,37 @@ function findCorners({ walls, joints }: FloorGeometry): Corner[] {
   });
   for (const joint of joints) corners.get(pointKey(joint[0]!))?.shapes.push(joint);
   return [...corners.values()].filter((c) => c.shapes.length > 0);
+}
+
+/** Relative to the place of the camera. It looks to +y, like the front of furniture. */
+const CAMERA_PARTS: readonly Part[] = [
+  box(0, 0.06, -0.05, 0.1, 0.2, 0.1, "white", 0.02),
+  box(0, 0.165, -0.035, 0.07, 0.02, 0.07, "dark", 0.02),
+  box(0, -0.06, -0.02, 0.04, 0.06, 0.04, "metal", 0),
+];
+
+const SEES = new Color("#1f9fd6");
+const MOVES = new Color("#e53935");
+const BLIND = new Color("#8a919c");
+
+/** Fans on the floor that fade with the distance. */
+function sightFans(sights: readonly Sight[]): BufferGeometry {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  for (const { from, area, camera, motion, blind } of sights) {
+    const { r, g, b } = motion ? MOVES : blind ? BLIND : SEES;
+    const strong = motion ? 0.62 : blind ? 0.1 : 0.32;
+    const corner = (p: Point): void => {
+      const far = Math.min(1, distance(p, from) / camera.range);
+      positions.push(p[0], 0.03, p[1]);
+      colors.push(r, g, b, strong * (1 - far * 0.8));
+    };
+    for (let i = 1; i + 1 < area.length; i++) [from, area[i]!, area[i + 1]!].forEach(corner);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute("color", new BufferAttribute(new Float32Array(colors), 4));
+  return geometry;
 }
 
 /** The parts of a piece without the doors that a sensor moves. */

@@ -3,8 +3,17 @@ import { closestOnSegment, distance } from "./vec.ts";
 
 export type Segment = readonly [Point, Point];
 
+/** Only a part of the circle: `half` on both sides of `middle`, in radians. */
+export interface Sector {
+  readonly middle: number;
+  readonly half: number;
+}
+
+const ALL_AROUND: Sector = { middle: 0, half: Math.PI };
+
 /**
- * The area that a lamp can reach: a circle that stops at walls.
+ * The area that a lamp can reach: a circle that stops at walls. With a sector, it is what a
+ * camera sees, and the first point is the camera.
  * Sends rays to every wall end, and a little past it on both sides, and keeps the first hit.
  */
 export function lightPolygon(
@@ -12,6 +21,7 @@ export function lightPolygon(
   radius: number,
   walls: readonly Segment[],
   circleSteps = 48,
+  { middle, half }: Sector = ALL_AROUND,
 ): Point[] {
   const near = walls.filter(([a, b]) => distance(closestOnSegment(lamp, a, b), lamp) < radius);
   // Work relative to the lamp.
@@ -42,15 +52,21 @@ export function lightPolygon(
       }
     }
   }
-  angles.sort((p, q) => p - q);
+  // From one side of the sector to the other.
+  const whole = half >= Math.PI;
+  const offsets = angles
+    .map((angle) => Math.atan2(Math.sin(angle - middle), Math.cos(angle - middle)))
+    .filter((offset) => whole || Math.abs(offset) < half);
+  if (!whole) offsets.push(-half, half);
+  offsets.sort((p, q) => p - q);
 
-  const polygon: Point[] = [];
+  const polygon: Point[] = whole ? [] : [lamp];
   let last = NaN;
-  for (const angle of angles) {
-    if (Math.abs(angle - last) < 1e-6) continue;
-    last = angle;
-    const dx = Math.cos(angle);
-    const dy = Math.sin(angle);
+  for (const offset of offsets) {
+    if (Math.abs(offset - last) < 1e-6) continue;
+    last = offset;
+    const dx = Math.cos(middle + offset);
+    const dy = Math.sin(middle + offset);
     let reach = radius;
     for (const [ax, ay, bx, by] of segments) {
       const ex = bx - ax;

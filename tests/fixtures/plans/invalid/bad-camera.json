@@ -1,0 +1,45 @@
+{
+  "problems": [
+    "floors[0].devices[0].camera.angle",
+    "floors[0].devices[0].camera.motion_entity",
+    "floors[0].devices[1].camera",
+    "floors[0].devices[2].display"
+  ],
+  "plan": {
+    "schema": 4,
+    "name": "Home",
+    "north": 0,
+    "floors": [
+      {
+        "id": "ground",
+        "name": "Ground floor",
+        "devices": [
+          {
+            "id": "d1",
+            "entity_id": "camera.a",
+            "x": 1,
+            "y": 1,
+            "camera": {
+              "angle": 400,
+              "motion_entity": "motion"
+            }
+          },
+          {
+            "id": "d2",
+            "entity_id": "camera.a",
+            "x": 1,
+            "y": 1,
+            "camera": "north"
+          },
+          {
+            "id": "d3",
+            "entity_id": "camera.a",
+            "x": 1,
+            "y": 1,
+            "display": "film"
+          }
+        ]
+      }
+    ]
+  }
+}
