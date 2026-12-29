@@ -9,7 +9,7 @@ export interface TapHost {
 }
 
 const HOLD_MS = 500;
-const DOUBLE_TAP_MS = 320;
+export const DOUBLE_TAP_MS = 320;
 
 /** A finger is never completely still. */
 export const isFar = (from: Point, to: Point, event: PointerEvent): boolean =>

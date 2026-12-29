@@ -17,6 +17,7 @@ import type { HomeAssistant } from "../data/hass.ts";
 import { problemName } from "../data/names.ts";
 import { t } from "../i18n/index.ts";
 import { renderDeviceMarker } from "./device-marker.ts";
+import { DOUBLE_TAP_MS } from "./taps.ts";
 
 /** A tap this close to a device still counts, so small icons are easy to hit. */
 const TAP_REACH = 14;
@@ -39,6 +40,7 @@ export abstract class PlanhausPlanView extends LitElement {
   @property({ type: Boolean }) showRoomNames = true;
   @property({ type: Boolean }) showDevices = true;
 
+  private roomTimer: ReturnType<typeof setTimeout> | undefined;
   size: Size = { width: 0, height: 0 };
   protected geometry?: FloorGeometry;
   private labels: { look: readonly number[]; places: Map<string, Point | null> } | null = null;
@@ -56,6 +58,11 @@ export abstract class PlanhausPlanView extends LitElement {
   /** Shows the whole floor. */
   abstract fit(animate?: boolean): void;
 
+  /** Back to the first look, for example when nobody uses a wall tablet. */
+  home(): void {
+    this.fit();
+  }
+
   /** In the editor, taps change the plan and never switch a real lamp. */
   protected get editing(): boolean {
     return false;
@@ -63,6 +70,11 @@ export abstract class PlanhausPlanView extends LitElement {
 
   protected isSelected(_device: Device): boolean {
     return false;
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTimeout(this.roomTimer);
   }
 
   protected override willUpdate(_changed: PropertyValues<this>): void {
@@ -191,6 +203,7 @@ export abstract class PlanhausPlanView extends LitElement {
   }
 
   onTap(point: Point, _event?: PointerEvent): void {
+    clearTimeout(this.roomTimer);
     const device = this.deviceAt(point);
     if (device) {
       this.act(device, "tap");
@@ -203,10 +216,14 @@ export abstract class PlanhausPlanView extends LitElement {
     }
     const at = this.floorPoint(point);
     const room = at && this.geometry ? roomAt(this.geometry, at) : null;
-    fireEvent(this, "room-selected", { roomId: room?.room.id ?? null });
+    // Lamps react at once. A room waits, because two taps mean "show everything".
+    this.roomTimer = setTimeout(() => {
+      fireEvent(this, "room-selected", { roomId: room?.room.id ?? null });
+    }, DOUBLE_TAP_MS);
   }
 
   onDoubleTap(point: Point, _event?: PointerEvent): void {
+    clearTimeout(this.roomTimer);
     const device = this.deviceAt(point);
     if (device) this.act(device, "tap");
     else this.fit();

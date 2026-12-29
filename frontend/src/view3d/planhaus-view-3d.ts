@@ -17,6 +17,7 @@ import {
   zoomOf,
   type Box3,
   type Camera,
+  type CameraAngles,
   type CameraAxes,
   type CameraLimits,
 } from "../core/camera.ts";
@@ -40,7 +41,7 @@ export const FLOOR_MODES = ["one", "stacked", "apart"] as const;
 /** Only this floor, also the ones below it, or all with space in between. */
 export type FloorMode = (typeof FLOOR_MODES)[number];
 
-type Angles = Pick<Camera, "azimuth" | "polar">;
+type Angles = CameraAngles;
 /** From the side. The first one that fills the screen well is taken. */
 const SIDES: readonly Angles[] = [25, 45, 65].map((azimuth) => ({ azimuth, polar: 48 }));
 const TOP: Angles = { azimuth: 0, polar: 0 };
@@ -63,6 +64,10 @@ export class PlanhausView3d extends PlanhausPlanView implements OrbitHost {
   @property({ attribute: false }) rotation: QuarterTurn = 0;
   /** Look at the plan from above first, then fly to the side. Shows that it is the same. */
   @property({ type: Boolean }) flyIn = false;
+  /** From the settings of the card. Otherwise the best side is found. */
+  @property({ attribute: false }) startAngles: CameraAngles | null = null;
+  /** The button to choose walls, floors and the camera. */
+  @property({ attribute: false }) withOptions = true;
   /** The small preview in the editor: only for looking, taps never switch anything. */
   @property({ type: Boolean }) preview = false;
 
@@ -198,7 +203,7 @@ export class PlanhausView3d extends PlanhausPlanView implements OrbitHost {
     this.scene?.setSize(this.size);
     if (width === 0 || height === 0) return;
     if (!this.arrived) this.arrive();
-    else if (!this.touched) this.fit(false);
+    else if (!this.touched) this.fit(this.flight !== null);
     else this.setCamera(this.camera, false);
   }
 
@@ -287,7 +292,8 @@ export class PlanhausView3d extends PlanhausPlanView implements OrbitHost {
     if (changed.has("selectedRoom") || changed.has("dark")) this.applySelection();
 
     const otherFloor = changed.has("floor") && !sameFloor;
-    if (this.arrived && (otherFloor || changed.has("selectedRoom") || own.has("floorMode"))) {
+    if (this.arrived && changed.has("startAngles")) this.lookFrom(this.angled);
+    else if (this.arrived && (otherFloor || changed.has("selectedRoom") || own.has("floorMode"))) {
       this.fit();
     } else if (this.arrived && this.preview && changed.has("floor") && !this.touched) {
       // The home grows while somebody draws.
@@ -312,6 +318,7 @@ export class PlanhausView3d extends PlanhausPlanView implements OrbitHost {
 
   /** A wide house on a tall phone looks better from the corner. */
   private get angled(): Angles {
+    if (this.startAngles) return this.startAngles;
     let best = this.turned(SIDES[0]!);
     let distance = this.fitted(best)?.distance ?? 0;
     for (const side of SIDES.slice(1)) {
@@ -336,6 +343,10 @@ export class PlanhausView3d extends PlanhausPlanView implements OrbitHost {
   override fit(animate = true): void {
     const { azimuth, polar } = this.flight?.to ?? this.camera;
     this.lookFrom(this.arrived ? { azimuth, polar } : this.angled, animate);
+  }
+
+  override home(): void {
+    this.lookFrom(this.angled);
   }
 
   private lookFrom(angles: Angles, animate = true): void {
@@ -422,7 +433,7 @@ export class PlanhausView3d extends PlanhausPlanView implements OrbitHost {
           ? html`<p class="empty">${t("view.empty_floor")}</p>`
           : nothing
       }
-      ${this.renderMarkers()} ${this.renderControls()}
+      ${this.renderMarkers()} ${this.withOptions ? this.renderControls() : nothing}
     </div>`;
   }
 

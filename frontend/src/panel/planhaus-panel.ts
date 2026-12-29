@@ -3,7 +3,7 @@ import { property, state } from "lit/decorators.js";
 import { mdiMenu, mdiPencil } from "@mdi/js";
 import { emptyFloor, emptyPlan } from "../core/ops.ts";
 import { parsePlan } from "../core/schema.ts";
-import { statesChanged, watchedEntities } from "../core/device-state.ts";
+import { statesChanged } from "../core/device-state.ts";
 import type { Floor, Plan } from "../core/types.ts";
 import { fireEvent } from "../data/actions.ts";
 import type { HomeAssistant } from "../data/hass.ts";
@@ -41,7 +41,7 @@ export class PlanhausPanel extends LitElement {
 
   set hass(hass: HomeAssistant | undefined) {
     this.latest = hass;
-    const { shown, floor } = this;
+    const { shown, floor, plan } = this;
     if (
       !hass ||
       !shown ||
@@ -52,14 +52,15 @@ export class PlanhausPanel extends LitElement {
       shown.areas !== hass.areas ||
       shown.floors !== hass.floors ||
       shown.user?.is_admin !== hass.user?.is_admin ||
-      (floor && statesChanged(shown.states, hass.states, this.watched(floor)))
+      (floor &&
+        statesChanged(
+          shown.states,
+          hass.states,
+          this.switch.watched(plan, floor, this.roomId, hass),
+        ))
     ) {
       this.shown = hass;
     }
-  }
-
-  private watched(floor: Floor): readonly ReadonlySet<string>[] {
-    return watchedEntities(floor, this.switch.showing === "3d" ? (this.plan?.floors ?? []) : null);
   }
 
   private get plan(): Plan | null {
@@ -242,6 +243,11 @@ export class PlanhausPanel extends LitElement {
       scrollPage: false,
       option: "2d",
       canSwitch: true,
+      showNames: true,
+      showDevices: true,
+      roomPanel: true,
+      camera: null,
+      viewOptions: true,
     };
   }
 

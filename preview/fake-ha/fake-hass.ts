@@ -116,7 +116,7 @@ export class FakeHome {
     const state = this.hass.states[id];
     if (!state || state.state === "unavailable") return;
     const domain = id.split(".")[0];
-    if (domain === "cover") {
+    if (domain === "cover" && service !== "stop_cover") {
       const now = Number(state.attributes["current_position"] ?? 0);
       const to =
         service === "set_cover_position"
@@ -129,6 +129,26 @@ export class FakeHome {
     }
     if (domain === "lock") {
       this.set(id, service === "unlock" ? "unlocked" : "locked");
+      return;
+    }
+    const states: Record<string, string | undefined> = {
+      media_play_pause: state.state === "playing" ? "paused" : "playing",
+      start: "cleaning",
+      return_to_base: "docked",
+      stop_cover: state.state,
+    };
+    const next = states[service];
+    if (next) {
+      this.set(id, next);
+      return;
+    }
+    if (service === "set_temperature" || service === "set_percentage") {
+      const { entity_id: _id, ...attributes } = data;
+      this.set(id, state.state, attributes);
+      return;
+    }
+    if (domain === "scene" || domain === "script") {
+      this.set(id, new Date().toISOString());
       return;
     }
     const on = service === "turn_on" || (service === "toggle" && state.state !== "on");

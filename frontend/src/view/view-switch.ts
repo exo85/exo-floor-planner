@@ -2,15 +2,19 @@
 import {
   html,
   nothing,
+  type LitElement,
   type ReactiveController,
   type ReactiveControllerHost,
   type TemplateResult,
 } from "lit";
+import type { CameraAngles } from "../core/camera.ts";
+import { watchedEntities } from "../core/device-state.ts";
 import { chooseView, type ViewKind, type ViewOption } from "../core/view-choice.ts";
 import type { Floor, Plan } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
 import type { HomeAssistant } from "../data/hass.ts";
+import { roomEntities } from "../data/room-entities.ts";
 import { t } from "../i18n/index.ts";
 import { readHardware } from "./hardware.ts";
 
@@ -28,10 +32,18 @@ export interface ShownPlan {
   readonly option: ViewOption;
   /** Whether people may change it. Then their choice is remembered. */
   readonly canSwitch: boolean;
+  readonly showNames: boolean;
+  readonly showDevices: boolean;
+  /** Opens the devices of a room when it is tapped. */
+  readonly roomPanel: boolean;
+  /** Where one looks from first in 3D. */
+  readonly camera: CameraAngles | null;
+  /** The button in 3D to choose walls and floors. */
+  readonly viewOptions: boolean;
 }
 
 export class ViewSwitch implements ReactiveController {
-  private readonly host: ReactiveControllerHost;
+  private readonly host: ReactiveControllerHost & LitElement;
   private module: "none" | "loading" | "ready" = "none";
   private failed = false;
   private message: string | null = null;
@@ -44,12 +56,43 @@ export class ViewSwitch implements ReactiveController {
   /** What was drawn the last time. */
   showing: ViewKind = "2d";
 
-  constructor(host: ReactiveControllerHost) {
+  private box: HTMLElement | null = null;
+  private readonly sizes = new ResizeObserver(([entry]) => {
+    // The panel of a room is beside the plan, or below it on a phone.
+    this.box?.classList.toggle("wide", entry!.contentRect.width >= 620);
+  });
+
+  constructor(host: ReactiveControllerHost & LitElement) {
     this.host = host;
     host.addController(this);
   }
 
+  hostUpdated(): void {
+    const box = this.host.renderRoot.querySelector<HTMLElement>(".plan-view");
+    if (box === this.box) return;
+    this.sizes.disconnect();
+    this.box = box;
+    if (box) this.sizes.observe(box);
+  }
+
+  /**
+   * Groups of entities that change what is on the screen. `hass` changes many times per
+   * second, and everything else can be ignored.
+   */
+  watched(
+    plan: Plan | null,
+    floor: Floor,
+    roomId: string | null,
+    hass: HomeAssistant | undefined,
+  ): readonly ReadonlySet<string>[] {
+    const groups = watchedEntities(floor, this.showing === "3d" ? (plan?.floors ?? []) : null);
+    const room = roomId && floor.rooms.find((r) => r.id === roomId);
+    return room && hass ? [...groups, new Set(roomEntities(hass, floor, room))] : groups;
+  }
+
   hostDisconnected(): void {
+    this.sizes.disconnect();
+    this.box = null;
     clearTimeout(this.timer);
     this.message = null;
     // The next time it can work again, for example after an update of the browser.
@@ -145,6 +188,10 @@ export class ViewSwitch implements ReactiveController {
               .selectedRoom=${roomId}
               .rotation=${rotation}
               .flyIn=${this.pressed}
+              .showRoomNames=${shown.showNames}
+              .showDevices=${shown.showDevices}
+              .startAngles=${shown.camera}
+              .withOptions=${shown.viewOptions}
               @room-selected=${select}
               @view-failed=${this.fail}
             ></planhaus-view-3d>`
@@ -155,8 +202,21 @@ export class ViewSwitch implements ReactiveController {
               .dark=${dark}
               .selectedRoom=${roomId}
               .rotation=${rotation}
+              .showRoomNames=${shown.showNames}
+              .showDevices=${shown.showDevices}
               @room-selected=${select}
             ></planhaus-view-2d>`
+      }
+      ${
+        shown.roomPanel && floor.rooms.some((r) => r.id === roomId)
+          ? html`<planhaus-room-panel
+              .hass=${hass}
+              .floor=${floor}
+              .roomId=${roomId}
+              .dark=${dark}
+              @room-closed=${() => onRoom(null)}
+            ></planhaus-room-panel>`
+          : nothing
       }
       ${this.message ? html`<p class="view-message" role="status">${this.message}</p>` : nothing}
     </div>`;

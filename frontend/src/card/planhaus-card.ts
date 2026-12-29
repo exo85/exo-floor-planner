@@ -1,9 +1,9 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { state } from "lit/decorators.js";
-import { statesChanged, watchedEntities } from "../core/device-state.ts";
+import { statesChanged } from "../core/device-state.ts";
+import { onlyRooms } from "../core/part.ts";
 import type { Floor, Plan } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
-import { VIEW_OPTIONS, type ViewOption } from "../core/view-choice.ts";
 import { fireEvent } from "../data/actions.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
 import type { HomeAssistant } from "../data/hass.ts";
@@ -14,18 +14,10 @@ import { iconButtons, planColors } from "../ui/theme.ts";
 import type { PlanhausPlanView } from "../view/plan-view.ts";
 import { switchStyles } from "../view/styles.ts";
 import { ViewSwitch, type ShownPlan } from "../view/view-switch.ts";
+import { checkConfig, type PlanhausCardConfig } from "./config.ts";
 
-export interface PlanhausCardConfig {
-  readonly type: string;
-  /** Id of the plan. Without it, the first plan is shown. */
-  readonly plan?: string;
-  /** Id of the floor that is shown first. */
-  readonly floor?: string;
-  /** `auto` shows 3D, but not on weak devices. */
-  readonly view?: ViewOption;
-  /** The button that switches between 2D and 3D. On by default. */
-  readonly show_view_toggle?: boolean;
-}
+/** A wall tablet goes back to the start when nobody touches it for this long. */
+const KIOSK_REST_MS = 2 * 60 * 1000;
 
 export class PlanhausCard extends LitElement {
   @state() private config?: PlanhausCardConfig;
@@ -39,24 +31,22 @@ export class PlanhausCard extends LitElement {
   private latest?: HomeAssistant;
   private readonly planner = new PlanController(this);
   private readonly switch = new ViewSwitch(this);
+  /** The plan with only the chosen rooms. Kept, so that it is the same object every time. */
+  private cropped: { of: Plan; key: string; plan: Plan } | null = null;
+  private restTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** The form in the dashboard. Only loaded when somebody opens it. */
+  static async getConfigElement(): Promise<HTMLElement> {
+    await import("./card-editor.ts");
+    return document.createElement("planhaus-card-editor");
+  }
 
   static getStubConfig(): Omit<PlanhausCardConfig, "type"> {
     return {};
   }
 
   setConfig(config: PlanhausCardConfig): void {
-    if (!config || typeof config !== "object") throw new Error("Invalid configuration");
-    for (const key of ["plan", "floor"] as const) {
-      if (config[key] !== undefined && typeof config[key] !== "string") {
-        throw new Error(`"${key}" must be text`);
-      }
-    }
-    if (config.view !== undefined && !VIEW_OPTIONS.includes(config.view)) {
-      throw new Error(`"view" must be one of: ${VIEW_OPTIONS.join(", ")}`);
-    }
-    if (config.show_view_toggle !== undefined && typeof config.show_view_toggle !== "boolean") {
-      throw new Error('"show_view_toggle" must be true or false');
-    }
+    checkConfig(config);
     if (config.floor !== this.config?.floor) this.floorId = null;
     this.config = config;
   }
@@ -76,8 +66,7 @@ export class PlanhausCard extends LitElement {
   /** Home Assistant sets this many times per second. Most changes are not for us. */
   set hass(hass: HomeAssistant | undefined) {
     this.latest = hass;
-    const { shown } = this;
-    const { floor } = this;
+    const { shown, floor, plan, roomId } = this;
     if (
       !hass ||
       !shown ||
@@ -86,26 +75,34 @@ export class PlanhausCard extends LitElement {
       shown.language !== hass.language ||
       shown.entities !== hass.entities ||
       shown.user?.is_admin !== hass.user?.is_admin ||
-      (floor && statesChanged(shown.states, hass.states, this.watched(floor)))
+      (floor &&
+        statesChanged(shown.states, hass.states, this.switch.watched(plan, floor, roomId, hass)))
     ) {
       this.shown = hass;
     }
   }
 
-  private watched(floor: Floor): readonly ReadonlySet<string>[] {
-    return watchedEntities(floor, this.switch.showing === "3d" ? (this.plan?.floors ?? []) : null);
-  }
-
   private get plan(): Plan | null {
     const { status } = this.planner;
-    return status.kind === "ready" ? status.loaded.plan : null;
+    if (status.kind !== "ready") return null;
+    const { plan } = status.loaded;
+    const { rooms = [], floor } = this.config ?? {};
+    if (rooms.length === 0) return plan;
+    const key = [floor, ...rooms].join();
+    if (this.cropped?.of !== plan || this.cropped.key !== key) {
+      const only = onlyRooms(this.firstFloor(plan), rooms);
+      this.cropped = { of: plan, key, plan: { ...plan, floors: [only] } };
+    }
+    return this.cropped.plan;
   }
 
   private get floor(): Floor | null {
-    const floors = this.plan?.floors;
-    if (!floors?.length) return null;
+    const { plan } = this;
+    return plan && (plan.floors.find((f) => f.id === this.floorId) ?? this.firstFloor(plan));
+  }
+
+  private firstFloor({ floors }: Plan): Floor {
     return (
-      floors.find((f) => f.id === this.floorId) ??
       floors.find((f) => f.id === this.config?.floor) ??
       // The floor at street level.
       [...floors].sort((a, b) => Math.abs(a.elevation) - Math.abs(b.elevation))[0]!
@@ -115,11 +112,35 @@ export class PlanhausCard extends LitElement {
   protected override willUpdate(_changed: PropertyValues): void {
     this.planner.configure(this.shown?.connection, this.config?.plan);
     // States can be newer than what is shown when another floor or plan appears.
-    const { floor, latest, shown } = this;
+    const { floor, plan, latest, shown, roomId } = this;
     if (floor && latest && shown && shown !== latest) {
-      if (statesChanged(shown.states, latest.states, this.watched(floor))) this.shown = latest;
+      const watched = this.switch.watched(plan, floor, roomId, latest);
+      if (statesChanged(shown.states, latest.states, watched)) this.shown = latest;
     }
   }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.addEventListener("pointerdown", this.onTouched);
+    this.addEventListener("keydown", this.onTouched);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.removeEventListener("pointerdown", this.onTouched);
+    this.removeEventListener("keydown", this.onTouched);
+    clearTimeout(this.restTimer);
+  }
+
+  private readonly onTouched = (): void => {
+    clearTimeout(this.restTimer);
+    if (!this.config?.kiosk) return;
+    this.restTimer = setTimeout(() => {
+      this.floorId = null;
+      this.roomId = null;
+      void this.updateComplete.then(() => this.view?.home());
+    }, KIOSK_REST_MS);
+  };
 
   private get view(): PlanhausPlanView | null {
     return this.renderRoot.querySelector("planhaus-view-2d, planhaus-view-3d");
@@ -155,6 +176,8 @@ export class PlanhausCard extends LitElement {
   }
 
   private renderPlan(planId: string, plan: Plan, floor: Floor): TemplateResult {
+    const { config } = this;
+    const kiosk = config?.kiosk ?? false;
     const shown: ShownPlan = {
       planId,
       plan,
@@ -164,56 +187,70 @@ export class PlanhausCard extends LitElement {
       roomId: this.roomId,
       rotation: this.rotation,
       scrollPage: true,
-      option: this.config?.view ?? "2d",
-      canSwitch: this.config?.show_view_toggle ?? true,
+      option: config?.view ?? "2d",
+      canSwitch: !kiosk && (config?.show_view_toggle ?? true),
+      showNames: config?.show_room_names ?? true,
+      showDevices: config?.show_devices ?? true,
+      roomPanel: config?.show_room_panel ?? true,
+      camera: config?.camera ?? null,
+      viewOptions: !kiosk,
     };
+    const manyFloors = plan.floors.length > 1 && !(kiosk && config?.floor);
     return html`
-      <div class="toolbar">
-        <div class="floors" role="tablist" aria-label=${t("view.floors")}>
-          ${
-            plan.floors.length > 1
-              ? plan.floors.map(
-                  (f) =>
-                    html`<button
-                      type="button"
-                      role="tab"
-                      aria-selected=${f.id === floor.id}
-                      @click=${() => this.showFloor(f.id)}
-                    >
-                      ${f.name}
-                    </button>`,
-                )
-              : nothing
-          }
-        </div>
-        ${this.switch.renderButton(shown)}
-        ${
-          this.switch.kind(shown) === "2d"
-            ? html`<button
-                type="button"
-                class="icon-button"
-                title=${t("view.rotate")}
-                aria-label=${t("view.rotate")}
-                @click=${this.rotate}
-              >
-                ${icon("rotate")}
-              </button>`
-            : nothing
-        }
-        <button
-          type="button"
-          class="icon-button"
-          title=${t("view.fit")}
-          aria-label=${t("view.fit")}
-          @click=${() => this.view?.fit()}
-        >
-          ${icon("fit")}
-        </button>
-      </div>
+      ${
+        kiosk && !manyFloors
+          ? nothing
+          : html`<div class="toolbar">
+              ${manyFloors ? this.renderFloors(plan, floor) : html`<div class="floors"></div>`}
+              ${kiosk ? nothing : this.renderButtons(shown)}
+            </div>`
+      }
       ${this.switch.render(shown, (roomId) => {
         this.roomId = roomId === this.roomId ? null : roomId;
       })}
     `;
+  }
+
+  private renderFloors(plan: Plan, floor: Floor): TemplateResult {
+    return html`<div class="floors" role="tablist" aria-label=${t("view.floors")}>
+      ${plan.floors.map(
+        (f) =>
+          html`<button
+            type="button"
+            role="tab"
+            aria-selected=${f.id === floor.id}
+            @click=${() => this.showFloor(f.id)}
+          >
+            ${f.name}
+          </button>`,
+      )}
+    </div>`;
+  }
+
+  private renderButtons(shown: ShownPlan): TemplateResult {
+    return html`${this.switch.renderButton(shown)}
+      ${
+        this.switch.kind(shown) === "2d"
+          ? html`<button
+              type="button"
+              class="icon-button"
+              title=${t("view.rotate")}
+              aria-label=${t("view.rotate")}
+              @click=${this.rotate}
+            >
+              ${icon("rotate")}
+            </button>`
+          : nothing
+      }
+      <button
+        type="button"
+        class="icon-button"
+        title=${t("view.fit")}
+        aria-label=${t("view.fit")}
+        @click=${() => this.view?.fit()}
+      >
+        ${icon("fit")}
+      </button>`;
   }
 
   private showFloor(id: string): void {

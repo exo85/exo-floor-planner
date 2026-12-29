@@ -134,6 +134,13 @@ export const markerStyles = css`
       0 1px 3px rgba(0, 0, 0, 0.28),
       0 0 0 1.5px var(--on);
   }
+  .device .level {
+    flex: none;
+    width: calc(var(--marker) * 0.16 + 4px);
+    height: calc(var(--marker) * 0.16 + 4px);
+    margin-inline-end: calc(var(--marker) * 0.08 + 2px);
+    border-radius: 50%;
+  }
   .device.problem {
     background: var(--ph-surface);
     color: var(--ph-text-2);
@@ -189,7 +196,28 @@ export const switchStyles = css`
   planhaus-view-2d,
   planhaus-view-3d {
     flex: 1;
-    min-height: 0;
+    min-width: 0;
+    min-height: 200px;
+  }
+  /* On a phone, the devices of a room come from below. */
+  planhaus-room-panel {
+    flex: 0 1 auto;
+    max-height: 320px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid var(--ph-line);
+  }
+  .plan-view.wide {
+    flex-direction: row;
+  }
+  .plan-view.wide planhaus-room-panel {
+    flex: 0 0 300px;
+    /* The plan decides how high the card is, not a long list. */
+    height: 0;
+    min-height: 100%;
+    max-height: none;
+    border-top: none;
+    border-inline-start: 1px solid var(--ph-line);
   }
   .icon-button.switch {
     font: inherit;

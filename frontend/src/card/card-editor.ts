@@ -1,0 +1,236 @@
+/** The form for the settings of the card, in the dashboard of Home Assistant. */
+import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { property, state } from "lit/decorators.js";
+import type { CameraAngles } from "../core/camera.ts";
+import type { Plan } from "../core/types.ts";
+import { VIEW_OPTIONS } from "../core/view-choice.ts";
+import { fireEvent } from "../data/actions.ts";
+import type { HomeAssistant } from "../data/hass.ts";
+import { PlanController } from "../data/plan-controller.ts";
+import { checkField, fieldStyles, selectField } from "../editor/fields.ts";
+import { t } from "../i18n/editor.ts";
+import { define } from "../ui/define.ts";
+import { planColors } from "../ui/theme.ts";
+import type { PlanhausCardConfig, SWITCHES } from "./config.ts";
+
+type SwitchName = (typeof SWITCHES)[number];
+
+/** What a setting is when it is left out. Then it is not written to the dashboard. */
+const STANDARD: Readonly<Record<SwitchName, boolean>> = {
+  show_view_toggle: true,
+  show_room_names: true,
+  show_devices: true,
+  show_room_panel: true,
+  kiosk: false,
+};
+const FIRST_CAMERA: CameraAngles = { azimuth: 25, polar: 48 };
+
+/** @fires config-changed with `{ config }` */
+export class PlanhausCardEditor extends LitElement {
+  @property({ attribute: false }) hass?: HomeAssistant;
+  @state() private config?: PlanhausCardConfig;
+  private readonly planner = new PlanController(this);
+
+  setConfig(config: PlanhausCardConfig): void {
+    this.config = config;
+  }
+
+  protected override willUpdate(_changed: PropertyValues): void {
+    this.planner.configure(this.hass?.connection, this.config?.plan);
+  }
+
+  /** `undefined` removes a setting. */
+  private change(patch: {
+    [K in keyof PlanhausCardConfig]?: PlanhausCardConfig[K] | undefined;
+  }): void {
+    const config = Object.fromEntries(
+      Object.entries({ ...this.config, ...patch }).filter(([, value]) => value !== undefined),
+    ) as unknown as PlanhausCardConfig;
+    this.config = config;
+    fireEvent(this, "config-changed", { config });
+  }
+
+  override render(): TemplateResult | typeof nothing {
+    const { config, planner } = this;
+    if (!config || !this.hass) return nothing;
+    const { status, plans } = planner;
+    if (status.kind !== "ready") {
+      return html`<p class="help">
+        ${status.kind === "message" ? status.text : t("card_editor.no_plan")}
+      </p>`;
+    }
+    const { plan } = status.loaded;
+    return html`
+      ${
+        plans.length > 1
+          ? selectField({
+              label: t("card_editor.plan"),
+              value: config.plan ?? "",
+              options: [
+                { value: "", label: t("card_editor.first_plan") },
+                ...plans.map((p) => ({ value: p.id, label: p.name })),
+              ],
+              change: (id) =>
+                this.change({ plan: id || undefined, floor: undefined, rooms: undefined }),
+            })
+          : nothing
+      }
+      ${this.renderFloor(plan)}
+      ${selectField({
+        label: t("card_editor.view"),
+        value: config.view ?? "2d",
+        options: VIEW_OPTIONS.map((value) => ({ value, label: t(`card_editor.view_${value}`) })),
+        change: (view) => this.change({ view: view === "2d" ? undefined : view }),
+      })}
+      ${this.renderCamera()}
+      <h3>${t("card_editor.shown")}</h3>
+      ${(["show_room_names", "show_devices", "show_room_panel", "show_view_toggle"] as const).map(
+        (name) => this.renderSwitch(name),
+      )}
+      ${this.renderSwitch("kiosk")}
+      <p class="help">${t("card_editor.kiosk_help")}</p>
+    `;
+  }
+
+  private renderSwitch(name: SwitchName): TemplateResult {
+    return checkField({
+      label: t(`card_editor.${name}`),
+      value: this.config![name] ?? STANDARD[name],
+      change: (value) => this.change({ [name]: value === STANDARD[name] ? undefined : value }),
+    });
+  }
+
+  private renderFloor(plan: Plan): TemplateResult {
+    const { floor: id, rooms = [] } = this.config!;
+    const floor = plan.floors.find((f) => f.id === id) ?? plan.floors[0]!;
+    const toggle = (roomId: string): void => {
+      const next = rooms.includes(roomId) ? rooms.filter((r) => r !== roomId) : [...rooms, roomId];
+      // The ids of rooms only mean something together with their floor.
+      this.change(next.length ? { rooms: next, floor: floor.id } : { rooms: undefined });
+    };
+    return html`${
+      plan.floors.length > 1
+        ? selectField({
+            label: t("card_editor.floor"),
+            value: id ?? "",
+            options: [
+              { value: "", label: t("card_editor.ground_floor") },
+              ...plan.floors.map((f) => ({ value: f.id, label: f.name })),
+            ],
+            change: (value) => this.change({ floor: value || undefined, rooms: undefined }),
+          })
+        : nothing
+    }
+    ${
+      plan.floors.length === 1 || id
+        ? html`<div class="field">
+            <span>${t("card_editor.rooms")}</span>
+            <div class="chips" role="group" aria-label=${t("card_editor.rooms")}>
+              ${floor.rooms.map(
+                (r) =>
+                  html`<button
+                    type="button"
+                    aria-pressed=${rooms.includes(r.id)}
+                    @click=${() => toggle(r.id)}
+                  >
+                    ${r.name || t("room.title")}
+                  </button>`,
+              )}
+            </div>
+          </div>`
+        : nothing
+    }`;
+  }
+
+  private renderCamera(): TemplateResult | typeof nothing {
+    const { view = "2d", show_view_toggle = true, kiosk = false, camera } = this.config!;
+    if (view === "2d" && (!show_view_toggle || kiosk)) return nothing;
+    const slider = (
+      label: string,
+      value: number,
+      [min, max]: readonly [number, number],
+      patch: (value: number) => Partial<CameraAngles>,
+    ): TemplateResult =>
+      html`<label class="field">
+        <span>${label}: ${value}°</span>
+        <input
+          type="range"
+          min=${min}
+          max=${max}
+          step="5"
+          .value=${String(value)}
+          @input=${(event: Event) =>
+            this.change({
+              camera: { ...camera!, ...patch(Number((event.target as HTMLInputElement).value)) },
+            })}
+        />
+      </label>`;
+    return html`${checkField({
+      label: t("card_editor.camera"),
+      value: camera !== undefined,
+      change: (own) => this.change({ camera: own ? FIRST_CAMERA : undefined }),
+    })}
+    ${
+      camera
+        ? html`${slider(t("card_editor.azimuth"), camera.azimuth, [-180, 180], (azimuth) => ({
+            azimuth,
+          }))}
+          ${slider(t("card_editor.polar"), camera.polar, [0, 80], (polar) => ({ polar }))}`
+        : nothing
+    }`;
+  }
+
+  static override styles = [
+    planColors,
+    fieldStyles,
+    css`
+      :host {
+        display: block;
+        color: var(--ph-text);
+        font-size: 14px;
+      }
+      h3 {
+        margin: 16px 0 0;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .help {
+        margin: 0 0 8px;
+        color: var(--ph-text-2);
+        font-size: 13px;
+      }
+      .field input[type="range"] {
+        height: 32px;
+        padding: 0;
+        border: none;
+        accent-color: var(--ph-accent);
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .chips button {
+        min-height: 44px;
+        padding: 0 16px;
+        border: 1px solid var(--ph-line);
+        border-radius: 22px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .chips button[aria-pressed="true"] {
+        border-color: var(--ph-accent);
+        box-shadow: inset 0 0 0 1px var(--ph-accent);
+        color: var(--ph-accent);
+      }
+      button:focus-visible {
+        outline: 2px solid var(--ph-accent);
+        outline-offset: 2px;
+      }
+    `,
+  ];
+}
+
+define("planhaus-card-editor", PlanhausCardEditor);

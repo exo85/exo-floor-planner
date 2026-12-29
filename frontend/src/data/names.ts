@@ -17,6 +17,16 @@ export function entityName(hass: HomeAssistant, entityId: string): string {
 export const deviceName = (hass: HomeAssistant, device: Device): string =>
   device.label || entityName(hass, device.entity_id);
 
+/**
+ * The name without the name of its room: "Living room ceiling" is "Ceiling" in the list of
+ * the living room.
+ */
+export function nameInRoom(name: string, room: string): string {
+  if (!room || !name.toLowerCase().startsWith(`${room.toLowerCase()} `)) return name;
+  const rest = name.slice(room.length).trim();
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : name;
+}
+
 const problemText: Record<Problem, () => string> = {
   missing: () => t("state.missing"),
   unavailable: () => t("state.unavailable"),

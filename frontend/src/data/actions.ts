@@ -38,6 +38,26 @@ function toggle(hass: HomeAssistant, entityId: string): Promise<unknown> {
   }
 }
 
+/** Asks before something that can open the home. Returns whether to go on. */
+function askFirst(names: string): Promise<boolean> {
+  return confirm({
+    title: t("confirm.title"),
+    text: t("confirm.text", { name: names }),
+    confirm: t("confirm.yes"),
+  });
+}
+
+/** For the controls of a room. Locks, gates, garage doors and alarms always ask first. */
+export async function callEntity(
+  hass: HomeAssistant,
+  entityId: string,
+  service: string,
+  data: Record<string, unknown> = {},
+): Promise<void> {
+  if (isRisky(entityId, hass.states) && !(await askFirst(entityName(hass, entityId)))) return;
+  await hass.callService(domainOf(entityId), service, data, { entity_id: entityId });
+}
+
 /** Runs the tap or hold action of a device. Risky things ask first, whatever is set. */
 export async function runDeviceAction(
   host: HTMLElement,
@@ -60,12 +80,7 @@ export async function runDeviceAction(
     const names = risky.length
       ? risky.map((id) => entityName(hass, id)).join(", ")
       : deviceName(hass, device);
-    const ok = await confirm({
-      title: t("confirm.title"),
-      text: t("confirm.text", { name: names }),
-      confirm: t("confirm.yes"),
-    });
-    if (!ok) return;
+    if (!(await askFirst(names))) return;
   }
   switch (action.action) {
     case "toggle":

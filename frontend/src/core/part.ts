@@ -1,0 +1,62 @@
+/** Parts of a plan: the devices of a room, and a floor with only some of its rooms. */
+import type { Floor, Room } from "./types.ts";
+import { edges, pointInPolygon } from "./geometry/polygon.ts";
+import { edgeKey } from "./topology.ts";
+
+const edgesOf = (room: Room): string[] => [...edges(room.points)].map(([a, b]) => edgeKey(a, b));
+
+/**
+ * Entities that somebody placed in a room: devices, and the blinds and locks of its doors
+ * and windows.
+ */
+export function entitiesInRoom(floor: Floor, room: Room): string[] {
+  const walls = new Set(edgesOf(room));
+  const own = new Set(floor.walls.filter((w) => walls.has(edgeKey(w.a, w.b))).map((w) => w.id));
+  return [
+    ...new Set([
+      ...floor.devices
+        .filter((d) => pointInPolygon([d.x, d.y], room.points))
+        .map((d) => d.entity_id),
+      ...floor.openings
+        .flatMap((o) => (own.has(o.wall_id) ? [o.cover_entity, o.lock_entity] : []))
+        .filter((id): id is string => id !== null),
+    ]),
+  ];
+}
+
+const cache = new WeakMap<Floor, Map<string, Floor>>();
+
+/** A floor with only these rooms and what is in them. Without any of them, the whole floor. */
+export function onlyRooms(floor: Floor, ids: readonly string[]): Floor {
+  const rooms = floor.rooms.filter((r) => ids.includes(r.id));
+  if (rooms.length === 0) return floor;
+  const key = rooms.map((r) => r.id).join();
+  let known = cache.get(floor);
+  if (!known) {
+    known = new Map();
+    cache.set(floor, known);
+  }
+  let part = known.get(key);
+  if (!part) {
+    const inside = ({ x, y }: { readonly x: number; readonly y: number }): boolean =>
+      rooms.some((r) => pointInPolygon([x, y], r.points));
+    const sides = new Set(rooms.flatMap(edgesOf));
+    const walls = floor.walls.filter((w) => {
+      if (sides.has(edgeKey(w.a, w.b))) return true;
+      // A wall that stands free in one of the rooms.
+      const [x, y] = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2];
+      return inside({ x, y });
+    });
+    const wallIds = new Set(walls.map((w) => w.id));
+    part = {
+      ...floor,
+      rooms,
+      walls,
+      openings: floor.openings.filter((o) => wallIds.has(o.wall_id)),
+      furniture: floor.furniture.filter(inside),
+      devices: floor.devices.filter(inside),
+    };
+    known.set(key, part);
+  }
+  return part;
+}

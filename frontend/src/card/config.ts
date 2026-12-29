@@ -1,0 +1,67 @@
+/** The settings of the card, as they are in the dashboard. */
+import { MAX_POLAR, type CameraAngles } from "../core/camera.ts";
+import { VIEW_OPTIONS, type ViewOption } from "../core/view-choice.ts";
+
+export interface PlanhausCardConfig {
+  readonly type: string;
+  /** Id of the plan. Without it, the first plan is shown. */
+  readonly plan?: string;
+  /** Id of the floor that is shown first. */
+  readonly floor?: string;
+  /** Ids of rooms on this floor. Only they are shown, and no other floor. */
+  readonly rooms?: readonly string[];
+  /** `auto` shows 3D, but not on weak devices. */
+  readonly view?: ViewOption;
+  /** The button that switches between 2D and 3D. On by default. */
+  readonly show_view_toggle?: boolean;
+  readonly show_room_names?: boolean;
+  readonly show_devices?: boolean;
+  /** Tapping a room opens its devices. On by default. */
+  readonly show_room_panel?: boolean;
+  /**
+   * Where one looks from in 3D, in degrees. `azimuth` 0 is the bottom of the plan and 90 its
+   * right side. `polar` 0 is straight from above.
+   */
+  readonly camera?: CameraAngles;
+  /** Only the plan, without buttons. Goes back to the start when nobody touches it. */
+  readonly kiosk?: boolean;
+}
+
+export const SWITCHES = [
+  "show_view_toggle",
+  "show_room_names",
+  "show_devices",
+  "show_room_panel",
+  "kiosk",
+] as const;
+
+const isAngle = (v: unknown, low: number, high: number): boolean =>
+  typeof v === "number" && v >= low && v <= high;
+
+/** Throws with a message that Home Assistant shows instead of the card. */
+export function checkConfig(config: PlanhausCardConfig): void {
+  if (!config || typeof config !== "object") throw new Error("Invalid configuration");
+  for (const key of ["plan", "floor"] as const) {
+    if (config[key] !== undefined && typeof config[key] !== "string") {
+      throw new Error(`"${key}" must be text`);
+    }
+  }
+  const { rooms, view, camera } = config;
+  if (rooms !== undefined && !(Array.isArray(rooms) && rooms.every((r) => typeof r === "string"))) {
+    throw new Error('"rooms" must be a list of room ids');
+  }
+  if (view !== undefined && !VIEW_OPTIONS.includes(view)) {
+    throw new Error(`"view" must be one of: ${VIEW_OPTIONS.join(", ")}`);
+  }
+  for (const key of SWITCHES) {
+    if (config[key] !== undefined && typeof config[key] !== "boolean") {
+      throw new Error(`"${key}" must be true or false`);
+    }
+  }
+  if (
+    camera !== undefined &&
+    !(isAngle(camera?.azimuth, -360, 360) && isAngle(camera?.polar, 0, MAX_POLAR))
+  ) {
+    throw new Error(`"camera" needs azimuth (-360 to 360) and polar (0 to ${MAX_POLAR})`);
+  }
+}

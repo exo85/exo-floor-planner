@@ -18,6 +18,8 @@ export interface Camera {
   readonly polar: number;
 }
 
+export type CameraAngles = Pick<Camera, "azimuth" | "polar">;
+
 /** What has to be visible: a box. */
 export interface Box3 extends Bounds {
   readonly minZ: number;
@@ -96,12 +98,7 @@ const corners = (b: Box3): Point3[] =>
   );
 
 /** Shows the whole box, as large as possible, with `margin` pixels around it. */
-export function fitCamera(
-  box: Box3,
-  size: Size,
-  angles: Pick<Camera, "azimuth" | "polar">,
-  margin = 24,
-): Camera {
+export function fitCamera(box: Box3, size: Size, angles: CameraAngles, margin = 24): Camera {
   const points = corners(box);
   let camera: Camera = {
     ...angles,

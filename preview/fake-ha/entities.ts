@@ -40,6 +40,7 @@ const cover = (id: string, name: string, position: number, device_class: string)
   entity(`cover.${id}`, name, position > 0 ? "open" : "closed", {
     current_position: position,
     device_class,
+    supported_features: 1 + 2 + 4 + 8,
   });
 
 /** Areas with their floor and the entities in them. */
@@ -69,11 +70,17 @@ export const AREAS: Readonly<
         temperature: 21,
         hvac_action: "idle",
       }),
-      entity("media_player.living_room", "Living room TV", "playing", { media_title: "Demo film" }),
+      entity("media_player.living_room", "Living room TV", "playing", {
+        media_title: "Demo film",
+        supported_features: 16384 + 1 + 128 + 256,
+      }),
       cover("living_room_blind_left", "Living room blind left", 100, "shutter"),
       cover("living_room_blind_right", "Living room blind right", 40, "shutter"),
       contact("terrace_door", "Terrace door", false, "door"),
-      entity("vacuum.robot_vacuum", "Robot vacuum", "docked", { battery_level: 100 }),
+      entity("vacuum.robot_vacuum", "Robot vacuum", "docked", {
+        battery_level: 100,
+        supported_features: 8192 + 16 + 4,
+      }),
       entity("scene.movie_night", "Movie night", "unknown"),
     ],
   },
