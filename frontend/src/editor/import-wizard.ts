@@ -25,7 +25,7 @@ import { ROLE_COLORS, renderDrawing } from "../import/render-drawing.ts";
 import type { ExoEditorCanvas } from "./canvas.ts";
 import { renderCounts } from "./counts.ts";
 import { EditorState } from "./editor-state.ts";
-import { button, parseNumber, selectField } from "./fields.ts";
+import { button, checkField, parseNumber, selectField } from "./fields.ts";
 import { distanceForm } from "./forms.ts";
 import { icon } from "./icons.ts";
 import type { LoadedPicture } from "./pictures.ts";
@@ -91,7 +91,9 @@ export class ExoImport extends LitElement implements ToolHost {
   @state() private ownArea: Bounds | null = null;
   @state() private targets: readonly (string | null)[] = [];
   @state() private newPlan = false;
-  @state() private found: readonly Detected[] = [];
+  /** Everything that was found, also when the furniture is not wanted. */
+  @state() private all: readonly Detected[] = [];
+  @state() private furniture = true;
   @state() private busy = false;
   @state() private failed: string | null = null;
   @state() private picture: LoadedPicture | null = null;
@@ -288,12 +290,21 @@ export class ExoImport extends LitElement implements ToolHost {
         areas: Object.values(this.hass.areas ?? {}).map(({ area_id, name }) => ({ area_id, name })),
       });
       if (mine !== this.turnOfWork) return;
-      this.found = found;
+      this.all = found;
       this.busy = false;
       this.showSheet();
     } catch (error) {
       this.fail(error);
     }
+  }
+
+  private get found(): readonly Detected[] {
+    if (this.furniture) return this.all;
+    return this.all.map((f) => ({
+      ...f,
+      floor: { ...f.floor, furniture: [] },
+      notes: { ...f.notes, guesses: [] },
+    }));
   }
 
   private fail(error: unknown): void {
@@ -474,6 +485,18 @@ export class ExoImport extends LitElement implements ToolHost {
               this.busy,
             )
           : html`<p class="help bad" role="status">${t("wizard.no_walls")}</p>`
+      }
+      ${
+        this.all.some((f) => f.floor.furniture.length > 0)
+          ? checkField({
+              label: t("wizard.furniture"),
+              value: this.furniture,
+              change: (furniture) => {
+                this.furniture = furniture;
+                this.showSheet();
+              },
+            })
+          : nothing
       }`;
   }
 

@@ -1,5 +1,6 @@
 /** Guesses what a layer or block is from its name, in many languages. */
 import type { Role } from "./drawing.ts";
+import { pieceKind } from "./furniture/names.ts";
 
 /**
  * Parts of names. Checked in this order, so "door dimensions" is a dimension.
@@ -31,6 +32,31 @@ const WORDS: readonly (readonly [Role, readonly string[]])[] = [
       "tratteggio",
       "arcering",
       "kreskow",
+      "scale",
+      "axis",
+      "achse",
+      "axes",
+      "grid",
+      "raster",
+      "title",
+      "schriftfeld",
+      "plankopf",
+      "cartouche",
+      "frame",
+      "rahmen",
+      "electr",
+      "elektr",
+      "hvac",
+      "heiz",
+      "plumb",
+      "defpoints",
+      "viewport",
+      "vport",
+    ],
+  ],
+  [
+    "furniture",
+    [
       "furn",
       "moebel",
       "möbel",
@@ -52,27 +78,7 @@ const WORDS: readonly (readonly [Role, readonly string[]])[] = [
       "trepp",
       "escal",
       "trap",
-      "scale",
       "schod",
-      "axis",
-      "achse",
-      "axes",
-      "grid",
-      "raster",
-      "title",
-      "schriftfeld",
-      "plankopf",
-      "cartouche",
-      "frame",
-      "rahmen",
-      "electr",
-      "elektr",
-      "hvac",
-      "heiz",
-      "plumb",
-      "defpoints",
-      "viewport",
-      "vport",
     ],
   ],
   [
@@ -232,5 +238,5 @@ export function suggestRole(name: string): Role | null {
       return role;
     }
   }
-  return null;
+  return pieceKind(name) ? "furniture" : null;
 }

@@ -91,6 +91,8 @@ export interface InspectorHost {
   mergeSelectedRooms(): void;
   /** The next taps give other rooms the floor and the walls of this one. */
   copyLook(room: Room): void;
+  /** Opens the catalogue to choose another piece for this place. */
+  swapPiece(id: string): void;
   /** The next taps add rooms to the selection. */
   selectRooms(): void;
   readonly choosesRooms: boolean;
@@ -1040,6 +1042,7 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
     </div>
     <div class="buttons">
       ${button(t("furniture.turn"), () => turnSelection(state, 90), { icon: "turn" })}
+      ${button(t("furniture.swap"), () => host.swapPiece(f.id), { icon: "furniture" })}
     </div>
     ${
       tones.has("main") || tones.has("soft")

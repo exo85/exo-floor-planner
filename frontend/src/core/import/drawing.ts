@@ -9,7 +9,15 @@ import { boundsOf, type Bounds } from "../geometry/polygon.ts";
 import { distance } from "../geometry/vec.ts";
 
 /** What the shapes of a layer mean. `other`: not a wall, but helps to find doors and windows. */
-export const ROLES = ["walls", "doors", "windows", "names", "other", "ignore"] as const;
+export const ROLES = [
+  "walls",
+  "doors",
+  "windows",
+  "furniture",
+  "names",
+  "other",
+  "ignore",
+] as const;
 export type Role = (typeof ROLES)[number];
 
 export interface Arc {
@@ -26,6 +34,15 @@ export interface Shape {
   /** Painted, like the inside of a wall. */
   readonly filled: boolean;
   readonly arc: Arc | null;
+  /** Shapes with the same number were one block in the file, for example a bed. */
+  readonly symbol?: number;
+}
+
+/** A block whose name tells which piece of furniture it is. */
+export interface DrawnSymbol {
+  readonly name: string;
+  /** How far it was turned, in degrees. Clockwise, once `y` points down. */
+  readonly angle: number;
 }
 
 export interface DrawnText {
@@ -62,6 +79,7 @@ export type ScaleSource = "file" | "text" | "guess" | "none";
 export interface Drawing {
   readonly layers: readonly DrawingLayer[];
   readonly shapes: readonly Shape[];
+  readonly symbols: readonly DrawnSymbol[];
   readonly texts: readonly DrawnText[];
   readonly bounds: Bounds;
   /** Size of one unit, and where we know it from. A `guess` has to be checked by a person. */
@@ -77,6 +95,7 @@ export interface Drawing {
 export interface RawDrawing {
   readonly layers: readonly Omit<DrawingLayer, "shapes" | "texts">[];
   readonly shapes: readonly Shape[];
+  readonly symbols?: readonly DrawnSymbol[];
   readonly texts: readonly DrawnText[];
   readonly skipped: Readonly<Record<string, number>>;
 }
@@ -84,7 +103,7 @@ export interface RawDrawing {
 /** The only place where `y` is turned around. Also moves drawings that are far away to zero. */
 export function toPlanAxes(
   raw: RawDrawing,
-): Pick<Drawing, "layers" | "shapes" | "texts" | "bounds"> {
+): Pick<Drawing, "layers" | "shapes" | "symbols" | "texts" | "bounds"> {
   const box = boundsOf(
     (function* () {
       for (const s of raw.shapes) yield* s.points;
@@ -102,6 +121,7 @@ export function toPlanAxes(
       points: s.points.map(flip),
       arc: s.arc && { ...s.arc, center: flip(s.arc.center) },
     })),
+    symbols: (raw.symbols ?? []).map((s) => ({ ...s, angle: -s.angle })),
     texts: raw.texts.map((t) => ({ ...t, at: flip(t.at) })),
     bounds: { minX: 0, minY: 0, maxX: box.maxX - box.minX, maxY: box.maxY - box.minY },
   };
@@ -151,6 +171,7 @@ export function turnDrawing(drawing: Drawing, quarters: number): Drawing {
       points: s.points.map(turn),
       arc: s.arc && { ...s.arc, center: turn(s.arc.center) },
     })),
+    symbols: drawing.symbols.map((s) => ({ ...s, angle: s.angle + 90 * n })),
     texts: drawing.texts.map((t) => ({ ...t, at: turn(t.at) })),
     bounds: n === 2 ? drawing.bounds : { minX: 0, minY: 0, maxX: maxY, maxY: maxX },
   };

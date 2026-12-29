@@ -492,6 +492,19 @@ export function addFurniture(
   return { id, floor: { ...floor, furniture: [...floor.furniture, piece] } };
 }
 
+/**
+ * Another piece at the same place. It keeps its size when that is about right for the new one,
+ * because drawings know how large something is, but not always what it is.
+ */
+export function swapPiece(floor: Floor, id: string, type: string): Floor {
+  const next = furnitureType(type);
+  const piece = floor.furniture.find((f) => f.id === id);
+  if (!next || !piece) return floor;
+  const fits = (a: number, b: number): boolean => Math.max(a / b, b / a) < 1.6;
+  const { w, d } = fits(piece.w, next.w) && fits(piece.d, next.d) ? piece : next;
+  return updateItem(floor, { kind: "furniture", id }, { type, w, d, h: next.h, z: next.z });
+}
+
 /** Height above the floor where a device usually hangs or stands. */
 const DEVICE_HEIGHTS: Readonly<Record<string, number>> = {
   light: 2.3,

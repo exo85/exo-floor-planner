@@ -16,6 +16,7 @@ import {
   type OpenParts,
 } from "./chains.ts";
 import type { Drawing, Role, Shape } from "./drawing.ts";
+import { findFurniture, type FurnitureInput, type Part } from "./furniture/index.ts";
 import { isRoomName, matchArea, namesInside, type PlacedText } from "./names.ts";
 import type { Gap, Hint } from "./openings.ts";
 import { findFaces } from "../rooms.ts";
@@ -40,6 +41,8 @@ export interface FloorNotes {
   readonly gaps: readonly OpenGap[];
   /** Openings that were only a guess. */
   readonly unsure: readonly string[];
+  /** Furniture that was only a guess, and what it was taken for. */
+  readonly guesses: readonly { readonly id: string; readonly type: string }[];
   /** What was found but left out, with how many. */
   readonly skipped: { readonly small: number; readonly pillars: number };
 }
@@ -52,6 +55,8 @@ export interface DetectOptions {
   readonly crop?: Bounds | undefined;
   /** How walls are drawn. `auto` finds out. */
   readonly walls?: "auto" | "double" | "single";
+  /** Also look for furniture. That takes longer, and is of no use while walls are still unknown. */
+  readonly furniture?: boolean;
   readonly areas?: readonly { readonly area_id: string; readonly name: string }[];
 }
 
@@ -88,7 +93,7 @@ export function detectFloor(drawing: Drawing, options: DetectOptions): Detected 
   const hintShapes: { shape: Shape; role: Role; name: string }[] = [];
   for (const shape of drawing.shapes) {
     const role = roles[shape.layer] ?? "ignore";
-    if (role === "ignore" || role === "names") continue;
+    if (role === "ignore" || role === "names" || role === "furniture") continue;
     // A shape belongs to the part when most of it is there.
     const hits = shape.points.filter((p) => inside(crop, p)).length;
     if (hits < shape.points.length * 0.5) continue;
@@ -160,18 +165,69 @@ export function detectFloor(drawing: Drawing, options: DetectOptions): Detected 
   ]);
   addLoneOpenings(chains, hints, [...found.openParts.keys()], found.used);
   joinEnds(chains);
-  const texts = drawing.texts
+  const written = drawing.texts
     .filter((t) => (roles[t.layer] ?? "ignore") !== "ignore" && inside(crop, t.at))
-    .map((t): PlacedText => ({
+    .map((t) => ({
+      role: roles[t.layer]!,
       text: t.text,
       at: straight(toMetres(t.at)),
       height: t.height * scale,
     }));
+  const texts = written.filter((t) => t.role !== "furniture");
+  const { floor, notes } = toFloor(chains, gaps, texts, options.areas ?? [], pillars);
+  const { furniture, unsure } = options.furniture
+    ? findFurniture({
+        ...furnitureShapes(drawing, options, crop, (p) => straight(toMetres(p)), turned),
+        texts: written,
+        floor,
+      })
+    : { furniture: [], unsure: [] };
   return {
-    ...toFloor(chains, gaps, texts, options.areas ?? [], pillars),
+    floor: { ...floor, furniture },
+    notes: {
+      ...notes,
+      guesses: furniture.flatMap(({ id, type }) => (unsure.includes(id) ? [{ id, type }] : [])),
+    },
     origin,
     turned,
     mode,
+  };
+}
+
+/** Blocks with a telling name stay together. Everything else is just lines. */
+function furnitureShapes(
+  drawing: Drawing,
+  { roles, metresPerUnit }: DetectOptions,
+  crop: Bounds,
+  place: (p: Point) => Point,
+  turned: number,
+): Pick<FurnitureInput, "parts" | "symbols"> {
+  const parts: Part[] = [];
+  const blocks = new Map<number, Part[]>();
+  for (const shape of drawing.shapes) {
+    const role = roles[shape.layer] ?? "ignore";
+    if (role !== "furniture" && role !== "other") continue;
+    const hits = shape.points.filter((p) => inside(crop, p)).length;
+    if (hits < shape.points.length * 0.5) continue;
+    if (role === "other" && isSwing(shape, metresPerUnit)) continue;
+    const points = shape.points.map(place);
+    const meets = points.length > 3 && distance(points[0]!, points[points.length - 1]!) < 0.004;
+    const part: Part = {
+      points: meets && !shape.closed ? points.slice(0, -1) : points,
+      closed: shape.closed || meets,
+      layer: shape.layer,
+      vague: role === "other",
+    };
+    const block = role === "furniture" ? shape.symbol : undefined;
+    if (block === undefined) parts.push(part);
+    else blocks.set(block, [...(blocks.get(block) ?? []), part]);
+  }
+  return {
+    parts,
+    symbols: [...blocks].map(([i, list]) => {
+      const { name, angle } = drawing.symbols[i]!;
+      return { name, angle: angle - turned, parts: list };
+    }),
   };
 }
 
@@ -383,6 +439,7 @@ function toFloor(
       texts: texts.filter((t) => isRoomName(t.text)),
       gaps: openGaps,
       unsure,
+      guesses: [],
       skipped: { small: small.length, pillars },
     },
   };

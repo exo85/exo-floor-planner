@@ -10,9 +10,9 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 
 - **Live**: lamps shine in their colour and stop at walls. Doors, windows and blinds move with their sensors, and so do the doors of a fridge, a wardrobe or a mailbox. Day and night follow the sun.
 - **One plan**: change a wall once, and both views have it.
-- **Inside and outside**: 217 pieces of furniture, textures for floors and walls, and a garden with terrace, paths and driveway.
+- **Inside and outside**: 218 pieces of furniture, textures for floors and walls, and a garden with terrace, paths and driveway.
 - **Your look**: 11 themes, from a neon sign to a blueprint, and another one for the night.
-- **Import a PDF or DXF plan**: walls, doors, windows, rooms and names are found for you. You check them before anything is saved.
+- **Import a PDF or DXF plan**: walls, doors, windows, rooms, names and much of the furniture are found for you. You check them before anything is saved.
 - **Cameras**: see where they look and what they see, on the plan and in the list of a room. Red while something moves.
 - **Alarm system**: arm and disarm on the plan, and see what is open. When it goes off, you see where. With [Alarmo](https://github.com/nielsfaber/alarmo) or any other alarm of Home Assistant.
 - **Energy**: see the electricity run through your home, along the walls like real cables. Every dot has the colour of its source: sun, battery or grid. With what each device and room uses, now and in the last days.
@@ -90,7 +90,7 @@ Only administrators can change a plan. Everybody who can see the dashboard can u
 
 | File                       | What you get                                                                                     |
 | -------------------------- | ------------------------------------------------------------------------------------------------ |
-| DXF (text)                 | Walls, doors, windows, rooms and names                                                           |
+| DXF (text)                 | Walls, doors, windows, rooms, names and furniture                                                |
 | PDF from a drawing program | The same                                                                                         |
 | Scan, photo, scanned PDF   | A picture with the right scale, to draw on top of it                                             |
 | DWG, binary DXF            | Not possible. Save the drawing as a text DXF first, for example with the free ODA File Converter |
@@ -161,7 +161,7 @@ The backups of Home Assistant itself have your plans as well.
 ## Known limits
 
 - Walls are straight. No round or sloping walls, and no roofs yet.
-- Furniture in an imported drawing is not taken over.
+- An import finds the usual furniture, stairs, kitchens and bathrooms of a drawing, but not every shape. What it is not sure about, it asks.
 - 3D needs WebGL 2. Without it, the card stays in 2D and says so.
 - 3D has not been tried on many old wall tablets yet. If yours is slow, choose 2D for that card, and please tell us.
 

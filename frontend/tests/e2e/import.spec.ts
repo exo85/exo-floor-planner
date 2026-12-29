@@ -66,6 +66,50 @@ test("a DXF with two floors, from the start page to the saved plan", async ({ pa
   expect(errors).toEqual([]);
 });
 
+test("furniture comes along, and a guess can be swapped for the right piece", async ({ page }) => {
+  const errors = await open(page, "page=panel&plan=none");
+  await page
+    .getByLabel("Import a floor plan (PDF, DXF or picture)")
+    .setInputFiles(sample("furnished.dxf"));
+  await expect(page.getByText("This home is 9.30 × 8.90 m.")).toBeVisible();
+  expect(await count(page, "Furniture")).toBe("21");
+  const wanted = page.getByLabel("Take over the furniture");
+  await wanted.uncheck();
+  await expect(page.locator("dl.counts div", { hasText: "Furniture" })).toHaveCount(0);
+  await wanted.check();
+  await accept(page);
+
+  // Only one piece is a guess. With another one in its place, the question is gone.
+  const guess = page.getByText("Not sure about this one: Sideboard?");
+  await expect(guess).toBeVisible();
+  await page.getByRole("button", { name: "Something else" }).click();
+  await page.keyboard.type("low book");
+  await page
+    .locator("exo-floor-planner-dialog")
+    .getByRole("button", { name: "Low bookshelf" })
+    .click();
+  await expect(page.getByRole("heading", { name: "Low bookshelf" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Nothing looks doubtful.")).toBeVisible();
+  await expect(guess).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  expect(await count(page, "Furniture")).toBe("20");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Yes", exact: true }).click();
+  await expect(page.getByText("Nothing looks doubtful.")).toBeVisible();
+  await page.getByRole("button", { name: "Use this plan" }).click();
+
+  const editor = new Editor(page);
+  const [ground] = (await editor.save()).floors as [Floor];
+  expect(ground.furniture).toHaveLength(21);
+  expect(new Set(ground.furniture.map((f) => f.id)).size).toBe(21);
+  const toilet = ground.furniture.find((f) => f.type === "toilet")!;
+  expect([toilet.w, toilet.d, toilet.rotation]).toEqual([0.36, 0.68, 90]);
+  expect(errors).toEqual([]);
+});
+
 test("a page of a PDF becomes a new floor on top of the plan that is there", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start("");

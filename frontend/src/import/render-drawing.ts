@@ -9,6 +9,7 @@ export const ROLE_COLORS: Readonly<Record<Role, string>> = {
   walls: "#e91e63",
   doors: "#f57c00",
   windows: "#039be5",
+  furniture: "#7e57c2",
   names: "#43a047",
   other: "#8d6e63",
   ignore: "#9e9e9e",
@@ -62,7 +63,7 @@ export function renderDrawing(
   };
 
   // Less important things first, so that walls are on top.
-  const order: Role[] = ["ignore", "other", "names", "windows", "doors", "walls"];
+  const order: Role[] = ["ignore", "other", "furniture", "names", "windows", "doors", "walls"];
   for (const role of order) {
     if (role === "ignore" && !colored) continue;
     context.globalAlpha = role === "ignore" ? 0.4 : 1;

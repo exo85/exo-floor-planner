@@ -16,6 +16,7 @@ import {
   mtext,
   polyline,
 } from "./samples/dxf.ts";
+import { BLOCKS, LOOSE, LOOSE_TEXTS, STAIRS } from "./samples/furniture.ts";
 import { sampleHome } from "./samples/home.ts";
 import { writePdf } from "./samples/pdf.ts";
 
@@ -235,6 +236,27 @@ for (const [name, unit, perMetre] of [
   save("german.dxf", Buffer.from(file.toString(), "latin1"));
 }
 
+// The flat with furniture: loose lines in the bathroom and the kitchen, blocks for the rest.
+{
+  const at = place(1000);
+  const file = new DxfWriter({ units: 4 });
+  file.add(...home.faces.map(([a, b]) => line(ENGLISH.walls, at(a), at(b))));
+  file.add(...details(home, at, 1000, ENGLISH));
+  file.add(...LOOSE.map((l) => polyline("A-FIXTURES", l.points.map(at), l.closed)));
+  file.add(...STAIRS.map((l) => polyline("A-STAIRS", l.points.map(at), l.closed)));
+  file.add(...LOOSE_TEXTS.map((t) => label(ENGLISH.text, at(t.at), 90, t.text)));
+  for (const { name, at: middle, turn, lines } of BLOCKS) {
+    // Everything in a block is on layer 0, as CAD programs like it.
+    file.block(
+      name,
+      lines.map((l) => polyline("0", l.points.map(place(1000)), l.closed)),
+    );
+    // In DXF, `y` points up, so a turn to the right is a negative angle.
+    file.add(insert("A-FURN", name, at(middle), { rotation: -turn }));
+  }
+  save("furnished.dxf", Buffer.from(file.toString(), "latin1"));
+}
+
 // Broken in different ways.
 {
   const at = place(1000);
@@ -322,6 +344,21 @@ function pdfPage(d: FloorDrawing, title: string, scale: string | null): string {
 }
 
 const ground = pdfPage(home, "Ground floor", "1:50");
+// The same with furniture in thin blue lines. No name tells what they are.
+save(
+  "furnished.pdf",
+  writePdf(
+    [
+      [
+        ground,
+        "0.2 0.3 0.7 RG 0.35 w",
+        ...[...LOOSE, ...STAIRS].map((l) => path(l.points, l.closed ? "h S" : "S")),
+        ...LOOSE_TEXTS.map((t) => pdfText(t.at, 6, t.text)),
+      ].join("\n"),
+    ],
+    { size: A3 },
+  ),
+);
 const pdf = writePdf([ground], { size: A3 });
 save("flat.pdf", pdf);
 save(

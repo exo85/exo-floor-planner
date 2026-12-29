@@ -316,6 +316,10 @@ export const UTILITY: readonly FurnitureType[] = [
     ...machine(w, d, h),
     round(0, -0.03, h, w * 0.4, d * 0.4, 0.006, "metal"),
   ]),
+  utility.wall("tumble_dryer", [0.6, 0.6, 0.85], (w, d, h) => [
+    ...machine(w, d, h),
+    box(w * 0.22, d / 2 - 0.02, 0.04, w * 0.34, 0.03, 0.1, "metal", 0),
+  ]),
   utility.wall("washer_dryer", [0.6, 0.62, 1.72], (w, d, h) => [
     ...machine(w, d, h * 0.495),
     ...machine(w, d, h, h * 0.505),

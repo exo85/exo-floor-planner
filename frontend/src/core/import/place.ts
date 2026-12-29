@@ -134,6 +134,7 @@ export function placeFloors(
       rooms: placed.rooms,
       walls: placed.walls,
       openings: placed.openings,
+      furniture: placed.furniture,
       background: placed.background,
     }));
     ids.push(id);

@@ -5,10 +5,12 @@
 import {
   arcFromPoints,
   type Arc,
+  type DrawnSymbol,
   type RawDrawing,
   type Role,
   type Shape,
 } from "../../core/import/drawing.ts";
+import { pieceKind } from "../../core/import/furniture/names.ts";
 import { suggestRole } from "../../core/import/roles.ts";
 import type { Point } from "../../core/types.ts";
 import { ImportError } from "../files.ts";
@@ -50,6 +52,7 @@ type LayerInfo = RawDrawing["layers"][number];
 
 class Flattener {
   readonly shapes: Shape[] = [];
+  readonly symbols: DrawnSymbol[] = [];
   readonly texts: RawDrawing["texts"][number][] = [];
   readonly layers: LayerInfo[] = [];
   readonly skipped: Record<string, number> = {};
@@ -59,6 +62,8 @@ class Flattener {
   private readonly hidden: ReadonlySet<string>;
   private readonly colors: ReadonlyMap<string, number>;
   private lines = 0;
+  /** The piece of furniture that is being read. */
+  private symbol: number | null = null;
 
   constructor(file: DxfFile, tick: Tick) {
     this.file = file;
@@ -104,6 +109,7 @@ class Flattener {
       closed: false,
       filled: false,
       arc: options.arc ?? (options.closed ? null : arcFromPoints(points)),
+      ...(this.symbol === null ? {} : { symbol: this.symbol }),
       ...options,
     });
     if (this.shapes.length % 5000 === 0) this.tick(this.lines / MAX_LINES);
@@ -152,8 +158,11 @@ class Flattener {
       this.skip("BLOCK");
       return;
     }
-    const role = suggestRole(name);
-    const named = parent ?? (role && !name.startsWith("*") ? { name, role } : null);
+    const telling = !name.startsWith("*");
+    const role = telling ? suggestRole(name) : null;
+    const named = parent ?? (role ? { name, role } : null);
+    // Cushions are a part of their sofa.
+    const isPiece = telling && this.symbol === null && pieceKind(name) !== null;
     const angle = num(e, 50) * RAD;
     const sx = num(e, 41, 1) || 1;
     const sy = num(e, 42, 1) || 1;
@@ -172,7 +181,12 @@ class Flattener {
           num(e, 20) + sin * i * num(e, 44) + cos * j * num(e, 45),
         ];
         const m = multiply(multiply(matrix, place), [1, 0, 0, 1, -block.x, -block.y]);
+        if (isPiece) {
+          this.symbol = this.symbols.length;
+          this.symbols.push({ name, angle: Math.atan2(m[1], m[0]) / RAD });
+        }
         this.all(block.entities, m, layerName, named, [...path, name]);
+        if (isPiece) this.symbol = null;
       }
     }
     // Texts that were filled in for this block, for example a room name.
@@ -525,7 +539,7 @@ function hatchOutlines(e: Entity): Point[][] {
 export function flattenDxf(file: DxfFile, tick: Tick = () => undefined): RawDrawing {
   const flat = new Flattener(file, tick);
   flat.run(file.entities);
-  const { shapes, texts, skipped } = flat;
+  const { shapes, symbols, texts, skipped } = flat;
   let { layers } = flat;
   // Without any lines on the wall layers, their hatching is the only drawing of the walls.
   const lines = new Set(shapes.filter((s) => !s.filled).map((s) => s.layer));
@@ -535,5 +549,5 @@ export function flattenDxf(file: DxfFile, tick: Tick = () => undefined): RawDraw
       l.kind === "hatch" && suggestRole(l.name) === "walls" ? { ...l, role: "walls" } : l,
     );
   }
-  return { layers, shapes, texts, skipped };
+  return { layers, shapes, symbols, texts, skipped };
 }

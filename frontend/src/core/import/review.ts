@@ -23,11 +23,13 @@ type Areas = readonly { readonly area_id: string; readonly name: string }[];
 export interface Check {
   /** Stays the same while the problem is there, so that it can be marked as done. */
   readonly key: string;
-  readonly kind: "gap" | "window" | "names" | "unnamed";
+  readonly kind: "gap" | "window" | "names" | "unnamed" | "furniture";
   readonly at: Point;
   readonly ref?: ItemRef;
   readonly gap?: OpenGap;
   readonly names?: readonly string[];
+  /** What a piece of furniture was taken for. */
+  readonly type?: string;
 }
 
 /**
@@ -75,6 +77,18 @@ export function openChecks(floor: Floor, notes: FloorNotes, done: ReadonlySet<st
     } else if (!room.name) {
       checks.push({ key: `unnamed.${room.id}`, kind: "unnamed", at, ref });
     }
+  }
+  for (const { id, type } of notes.guesses) {
+    const piece = floor.furniture.find((f) => f.id === id);
+    // Somebody has chosen another one already.
+    if (piece?.type !== type) continue;
+    checks.push({
+      key: `furniture.${id}`,
+      kind: "furniture",
+      at: [piece.x, piece.y],
+      ref: { kind: "furniture", id },
+      type,
+    });
   }
   return checks.filter((c) => !done.has(c.key));
 }

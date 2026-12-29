@@ -8,7 +8,7 @@ import { placeFloors } from "../core/import/place.ts";
 import { closeGap, nameRooms, openChecks, renameParts, type Check } from "../core/import/review.ts";
 import { outerBox, toFloor } from "../core/import/sheet.ts";
 import { withMargin } from "../core/import/parts.ts";
-import { emptyPlan, updateFloor } from "../core/ops.ts";
+import { deleteItems, emptyPlan, updateFloor } from "../core/ops.ts";
 import {
   EMPTY_BACKGROUND,
   OPENING_TYPES,
@@ -25,6 +25,7 @@ import { EditorState } from "./editor-state.ts";
 import { button, checkField, textField } from "./fields.ts";
 import type { Mark } from "./canvas.ts";
 import { renderCounts } from "./counts.ts";
+import { pieceName } from "./inspector.ts";
 import type { ImportChoice } from "./import-wizard.ts";
 import { uploadPicture, type LoadedPicture } from "./pictures.ts";
 
@@ -168,6 +169,11 @@ export class Review {
     this.state.set({});
   }
 
+  private remove({ ref }: Check): void {
+    const { state } = this;
+    state.commitFloor(deleteItems(state.committedFloor, [ref!]));
+  }
+
   fixGap(check: Check, what: OpeningType | "wall"): void {
     const { state } = this;
     state.commitFloor(this.name(closeGap(state.committedFloor, check.gap!, what)));
@@ -206,7 +212,8 @@ export class Review {
           : html`<p class="help">${t("review.checks", { count: checks.length })}</p>
               <ol class="checks">
                 ${checks.map((check, i) => this.renderCheck(check, i, host))}
-              </ol>`
+              </ol>
+              ${this.renderManyGuesses(checks)}`
       }
       ${
         small + pillars > 0
@@ -253,6 +260,28 @@ export class Review {
     `;
   }
 
+  /** One answer for all pieces that are only a guess, when there are many of them. */
+  private renderManyGuesses(checks: readonly Check[]): TemplateResult | typeof nothing {
+    const guesses = checks.filter((c) => c.kind === "furniture");
+    if (guesses.length < 4) return nothing;
+    const { state } = this;
+    return html`<p class="help">${t("review.guesses", { count: guesses.length })}</p>
+      <div class="buttons">
+        ${button(t("review.keep_guesses"), () => {
+          for (const { key } of guesses) this.done.add(key);
+          state.set({});
+        })}
+        ${button(t("review.remove_guesses"), () =>
+          state.commitFloor(
+            deleteItems(
+              state.committedFloor,
+              guesses.map((c) => c.ref!),
+            ),
+          ),
+        )}
+      </div>`;
+  }
+
   private renderCheck(check: Check, i: number, host: ReviewHost): TemplateResult {
     const fix = (label: string, click: () => void): TemplateResult => button(label, click);
     const text = (): string => {
@@ -265,6 +294,8 @@ export class Review {
           return t("check.names", { names: check.names!.join(", ") });
         case "unnamed":
           return t("check.unnamed");
+        case "furniture":
+          return t("check.furniture", { name: pieceName(check.type!) });
       }
     };
     return html`<li>
@@ -289,6 +320,12 @@ export class Review {
         ${check.kind === "unnamed" ? fix(t("check.give_name"), () => host.showCheck(check)) : nothing}
         ${fix(t(ACCEPT[check.kind]), () => this.accept(check))}
         ${check.kind === "window" ? fix(t("check.change"), () => host.showCheck(check)) : nothing}
+        ${
+          check.kind === "furniture"
+            ? html`${fix(t("check.other"), () => host.swapPiece(check.ref!.id))}
+              ${fix(t("check.remove"), () => this.remove(check))}`
+            : nothing
+        }
       </div>
     </li>`;
   }
@@ -312,6 +349,7 @@ const ACCEPT: Readonly<Record<Check["kind"], EditorTextKey>> = {
   window: "check.right",
   names: "check.one_room",
   unnamed: "check.no_name",
+  furniture: "check.right",
 };
 
 export interface ReviewHost {
@@ -319,6 +357,8 @@ export interface ReviewHost {
   divideRoom(roomId: string): void;
   findRooms(): void;
   moveFloor(): void;
+  /** Opens the catalogue to choose another piece for this place. */
+  swapPiece(id: string): void;
 }
 
 /** Points of the notes are measured from the corner of the picture. */
@@ -364,6 +404,10 @@ export const reviewStyles = css`
     gap: 6px;
     margin: 0 0 16px;
     text-align: center;
+  }
+  .counts.many {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .counts[aria-busy="true"] {
     opacity: 0.4;

@@ -152,7 +152,7 @@ describe("DXF", () => {
     };
     expectSameHome(detectPart(file).floor, { precision: 0.01, names: (n) => names[n]! });
     // Furniture is off at first.
-    expect(file.drawing.layers.find((l) => l.name === "Möbel")?.role ?? "ignore").toBe("ignore");
+    expect(file.drawing.layers.find((l) => l.name === "Möbel")?.role ?? "ignore").toBe("furniture");
   });
 
   test("two floors on one sheet, far away from zero, with a frame around them", () => {

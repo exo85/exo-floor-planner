@@ -12,6 +12,7 @@ import {
   copyItems,
   moveItems,
   pasteItems,
+  swapPiece,
   type GroundKind,
   type ItemRef,
 } from "../core/ops.ts";
@@ -83,6 +84,7 @@ type Dialog =
       readonly filter: (id: string) => boolean;
       readonly done: (entity: string | null) => void;
     }
+  | { readonly kind: "swap"; readonly id: string }
   | { readonly kind: "scale"; readonly a: Point; readonly b: Point }
   | {
       readonly kind: "pages";
@@ -460,6 +462,10 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     return new Promise((resolve) => {
       this.dialog = { kind: "entity", ...options, done: resolve };
     });
+  }
+
+  swapPiece(id: string): void {
+    this.dialog = { kind: "swap", id };
   }
 
   private closeDialog(): void {
@@ -1740,6 +1746,24 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
               this.answer(dialog.done, event.detail.entityId)}
           ></exo-floor-planner-entity-list>`,
         );
+      case "swap": {
+        const { id } = dialog;
+        return frame(
+          t("furniture.swap"),
+          html`<exo-floor-planner-catalog
+            autofocus
+            .chosen=${this.state.floor.furniture.find((f) => f.id === id)?.type ?? null}
+            .dark=${this.dark}
+            @piece-picked=${(event: CustomEvent<{ type: string }>) => {
+              const { state } = this;
+              this.dialog = null;
+              state.commitFloor(swapPiece(state.committedFloor, id, event.detail.type), {
+                select: [{ kind: "furniture", id }],
+              });
+            }}
+          ></exo-floor-planner-catalog>`,
+        );
+      }
       case "scale":
         return frame(
           t("picture.scale_title"),

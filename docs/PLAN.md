@@ -213,10 +213,25 @@ Not tested, because there was no way to: a real old wall tablet, the app of Home
 5. `chains.ts`, `openings.ts`: pieces in one line become one wall. What is drawn in the gap between them
    tells if it is a door (with its hinge and direction), a window or a passage. Otherwise it is a question.
 6. `../rooms.ts`: areas with walls all around are rooms. `names.ts` finds their names.
-7. `place.ts`, `review.ts`: into the plan, on top of the floor below, and what a person should look at.
+7. `furniture/`: pieces of the catalogue, see below.
+8. `place.ts`, `review.ts`: into the plan, on top of the floor below, and what a person should look at.
 
 `scripts/make-samples.ts` draws an invented flat into files of many different kinds. The tests compare every
 wall, door and window with that flat: 1 cm for DXF, 2 cm for PDF.
+
+### Furniture in a drawing
+
+- **Blocks** of a DXF often have a name. `names.ts` knows words for furniture in several languages, and the size
+  decides which piece it is: a sofa of 1.5 m is a two-seater. A block with a wrong size counts as loose lines.
+- **Loose lines** are recognised by their shape: four rings in a box are a hob, an oval next to a small box is a toilet,
+  many lines with the same distance are stairs. A counter becomes a row of cupboards with its sink and its hob. Where
+  a counter or a shower is drawn only by its front, the walls are the other sides.
+- **Letters** like "DW" only count in a box that is as large as a machine.
+- A **PDF** has no names for its lines. When there is a toilet, a basin or a hob among the lines with the same look, all
+  of these lines count as furniture. Otherwise only stairs and hobs are found.
+- Boxes of the right size become a **guess**, and the check asks about each of them. Outside of the walls, only trees,
+  plants and cars are taken over.
+- Every shape is used once, so the order in `furniture/index.ts` matters: first what is certain, at last the guesses.
 
 ## How to publish a version
 
@@ -256,7 +271,8 @@ GitHub API, also over a version that was copied by hand.
   are left out.
 - Moving a whole room also moves the corners that it shares with its neighbours. To take a room away
   from its neighbours, cut it (Ctrl+X) and paste it (Ctrl+V).
-- Furniture and stairs of a drawing are not imported. Keep the drawing as a picture to place them on top.
+- Furniture of a drawing is recognised by rules. Rounded sofas, wardrobes behind a single line and other unusual
+  shapes are missing. Keep the drawing as a picture to place them on top.
 - Walls can not be found in scans and photos. They can be used as a picture to trace.
 - Binary DXF files and DWG files can not be read. Both get a message that says what to do.
 - Two walls in one line with a different thickness share their middle line, so one face can be off

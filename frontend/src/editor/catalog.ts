@@ -50,6 +50,11 @@ export class ExoCatalog extends LitElement {
 
   @state() private group = lastGroup;
 
+  /** The cursor goes to the search field, ready for typing. */
+  override focus(): void {
+    this.renderRoot.querySelector("input")?.focus();
+  }
+
   private get found(): readonly FurnitureType[] {
     const words = this.query.toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length === 0) return FURNITURE.filter((f) => f.group === this.group);

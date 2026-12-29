@@ -14,7 +14,13 @@ import { divideRoom } from "../../../src/core/divide.ts";
 import type { Floor, Point } from "../../../src/core/types.ts";
 import { sampleHome } from "../../../../scripts/samples/home.ts";
 
-const NOTES: FloorNotes = { texts: [], gaps: [], unsure: [], skipped: { small: 0, pillars: 0 } };
+const NOTES: FloorNotes = {
+  texts: [],
+  gaps: [],
+  unsure: [],
+  guesses: [],
+  skipped: { small: 0, pillars: 0 },
+};
 const label = (text: string, at: Point) => ({ text, at, height: 0.2 });
 
 /** Two rooms, but the wall between them has a gap from y = 1 to y = 1.9. */

@@ -62,7 +62,7 @@ const work: {
   pdf: (raw) => keep(analysePdf(raw)),
   parts: ({ turn, roles, metresPerUnit }) => partsOf(drawing(turn), roles, metresPerUnit),
   detect: ({ turn, crops, ...options }) =>
-    crops.map((crop) => detectFloor(drawing(turn), { ...options, crop })),
+    crops.map((crop) => detectFloor(drawing(turn), { ...options, crop, furniture: true })),
 };
 
 const answer = (message: Answer): void => self.postMessage(message);

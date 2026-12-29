@@ -54,7 +54,7 @@ export function fitOpening(opening: Opening, wall: Wall): Opening {
 }
 
 /** Returns a function that maps every point to its corner. Close points get the same corner. */
-function weld(points: Iterable<Point>): (p: Point) => Point {
+export function weld(points: Iterable<Point>): (p: Point) => Point {
   const cell = WELD_DISTANCE * 2;
   const grid = new Map<string, Point[]>();
   const known = new Map<string, Point>();

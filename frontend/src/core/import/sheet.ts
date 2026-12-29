@@ -19,7 +19,7 @@ export function sheetFloor(id: string, found: readonly Detected[], metresPerUnit
   const all = emptyFloor(id, "");
   return {
     ...all,
-    ...found.reduce<Pick<Floor, "rooms" | "walls" | "openings">>(
+    ...found.reduce<Pick<Floor, "rooms" | "walls" | "openings" | "furniture">>(
       (sum, { floor, origin, turned }, i) => {
         const key = (part: string): string => `${i}.${part}`;
         const place = (p: Point): Point => {
@@ -39,9 +39,16 @@ export function sheetFloor(id: string, found: readonly Detected[], metresPerUnit
             ...sum.openings,
             ...floor.openings.map((o) => ({ ...o, id: key(o.id), wall_id: key(o.wall_id) })),
           ],
+          furniture: [
+            ...sum.furniture,
+            ...floor.furniture.map((f) => {
+              const [x, y] = place([f.x, f.y]);
+              return { ...f, id: key(f.id), x, y, rotation: f.rotation + turned };
+            }),
+          ],
         };
       },
-      { rooms: [], walls: [], openings: [] },
+      { rooms: [], walls: [], openings: [], furniture: [] },
     ),
   };
 }
