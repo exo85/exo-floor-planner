@@ -4,13 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The rules of the Marketplace can change without us.
+  schedule:
+    - cron: "17 3 * * 1"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -39,7 +43,7 @@ jobs:
           name: playwright-demo
           path: test-results
       - name: Pack the integration
-        run: cd custom_components/planhaus && zip -qr ../../planhaus.zip . -x '*__pycache__*'
+        run: npm run pack
       - uses: actions/upload-artifact@v7
         with:
           name: planhaus
@@ -72,10 +76,17 @@ jobs:
       - run: pytest -q
 
   home-assistant:
-    name: Real Home Assistant
+    name: Real Home Assistant (${{ matrix.version }})
     needs: frontend
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The newest, and the oldest that hacs.json allows.
+        version: [stable, "2026.3"]
+    env:
+      HA_VERSION: ${{ matrix.version }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -92,7 +103,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-ha
+          name: playwright-ha-${{ matrix.version }}
           path: test-results
 
   hassfest:

@@ -182,6 +182,23 @@ test("the card is live: a lamp changes in both directions", async ({ page }) => 
   ha.close();
 });
 
+test("the card also comes when it is loaded before Home Assistant itself", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.route(/\/frontend_latest\/app\.[^/]+\.js$/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.continue();
+  });
+  await login(page, "/plan-demo/0");
+  await expect(page.locator("planhaus-card [data-device]").first()).toBeVisible();
+  // A page that is opened again has the login already, so the order is different.
+  await page.reload();
+  const card = page.locator("planhaus-card");
+  await expect(card.locator("[data-device]").first()).toBeVisible();
+  await card.getByRole("button", { name: "Show in 3D" }).click();
+  await expect(card.locator("planhaus-view-3d canvas")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("the same plan in 3D, live, with the sun of Home Assistant", async ({ page }) => {
   test.slow();
   const errors = watchErrors(page);
