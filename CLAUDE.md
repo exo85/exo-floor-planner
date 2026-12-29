@@ -34,6 +34,8 @@ npm run dev            # demo page on http://localhost:5173
 npm run check          # lint, format check, type check, unit tests
 npm run build          # build into custom_components/planhaus/frontend
 npm run size           # check bundle size limits
+npm run pack           # pack the built integration into planhaus.zip and check it
+npm run pictures       # README pictures from the demo house (needs npm run dev)
 npm run e2e            # Playwright tests against the demo page
 npm run ha             # test Home Assistant in Docker on http://localhost:8123 (demo / demo)
 npm run e2e:ha         # Playwright tests against that Home Assistant
@@ -56,6 +58,9 @@ pytest                 # needs requirements_test.txt in a Python 3.14 environmen
   belong there, not in one of the views. How 3D works: `docs/PLAN.md`.
 - 3D must stay idle when nothing changes. Every change goes through `PlanScene.invalidate()`. Tests count frames.
 - After `npm run build`, restart the test Home Assistant: it remembers the names of the old files.
+- Register elements only with `ui/define.ts`. Older versions of Home Assistant lose them otherwise.
+- `HA_VERSION=2026.3 npm run ha` starts the oldest supported version.
+- How to publish a version: `docs/PLAN.md`.
 - `tsconfig` allows ES2021 only. This keeps functions out that old wall tablets do not have.
 - `npm run demo-plan` writes the demo house to `tests/fixtures`. Run it after changing it.
 - `npm run samples` writes the invented DXF and PDF files for the import tests. The flat in them is

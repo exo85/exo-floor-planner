@@ -1,21 +1,65 @@
 # Planhaus
 
-![Planhaus icon](docs/brand/icon.svg)
+Draw your home once, inside Home Assistant. See the same plan live in **2D** or in **3D**, and switch with one button. No Blender, no Sweet Home 3D, no YAML.
 
-Draw your home once, inside Home Assistant. See the same plan live in **2D** or in **3D**, and switch with one button.
+| 2D                                                                                      | 3D                                                                          |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| ![The plan of an invented house in 2D, with lamps and values](docs/images/plan-2d.webp) | ![The same house in 3D, with walls and furniture](docs/images/plan-3d.webp) |
 
-> Planhaus is being built. There is no release yet. The live plan in 2D and 3D, the editor and the import of PDF and DXF plans work.
-> See [docs/PLAN.md](docs/PLAN.md) for the state of things.
+- **Live**: lamps shine in their colour and stop at walls. Doors, windows and blinds move with their sensors. Day and night follow the sun.
+- **One plan**: change a wall once, and both views have it.
+- **Import a PDF or DXF plan**: walls, doors, windows, rooms and names are found for you. You check them before anything is saved.
+- **Tap to control**: tap a lamp to switch it, or a room to see all of its devices. Locks, gates and garage doors always ask first.
+- **For phones, wall tablets and computers**, light and dark.
 
-## Try it without touching your Home Assistant
+![The house at night in 3D](docs/images/night.webp)
 
-You only need Docker:
+The house in all pictures is invented.
 
-```bash
-docker compose up
-```
+<!-- ha-marketplace:exclude-start -->
 
-Then open <http://localhost:8123> and log in with `demo` / `demo`.
+## Install
+
+You need Home Assistant 2026.3 or newer.
+
+### Home Assistant 2026.11 and newer: Marketplace
+
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=exo85&repository=planhaus&category=integration)
+
+1. Press the button above. Or go to **Settings > Marketplace**, choose **Add from link**, and paste `https://github.com/exo85/planhaus`. Home Assistant may ask you to connect GitHub first.
+2. Install Planhaus.
+
+### Home Assistant 2026.3 to 2026.10: HACS
+
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=exo85&repository=planhaus&category=integration)
+
+1. Press the button above. Or open **HACS**, choose **Custom repositories** in the menu, and add `https://github.com/exo85/planhaus` with the type **Integration**.
+2. Download Planhaus and restart Home Assistant.
+
+<!-- ha-marketplace:exclude-end -->
+
+## Quick start
+
+1. Go to **Settings > Devices & services > Add integration** and choose **Planhaus**. There is nothing to fill in.
+2. Open **Planhaus** in the sidebar. Choose **Start drawing**, or **Import a floor plan** if you have a PDF, a DXF file or a picture.
+3. Draw your rooms, then add doors, windows and furniture. For an imported plan: check the size, look at the marked places, and press **Use this plan**.
+4. Choose **Devices** and place your lamps, sensors and other devices. Then press **Save**.
+5. Edit a dashboard, add the card **Planhaus**, and press **3D**.
+
+| The editor, with a live 3D view                                   | An imported DXF file, before it is saved                                                                     |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| ![The editor with the plan in 2D and 3D](docs/images/editor.webp) | ![The import shows the found walls, doors, windows and rooms on top of the drawing](docs/images/import.webp) |
+
+Only administrators can change a plan. Everybody who can see the dashboard can use the card.
+
+### Which files can be imported?
+
+| File                       | What you get                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------ |
+| DXF (text)                 | Walls, doors, windows, rooms and names                                                           |
+| PDF from a drawing program | The same                                                                                         |
+| Scan, photo, scanned PDF   | A picture with the right scale, to draw on top of it                                             |
+| DWG, binary DXF            | Not possible. Save the drawing as a text DXF first, for example with the free ODA File Converter |
 
 ## Options of the card
 
@@ -35,6 +79,37 @@ show_room_panel: true # tapping a room opens its devices
 kiosk: false # only the plan, without buttons
 ```
 
+<img src="docs/images/room.webp" alt="The devices of a room on a phone" width="300">
+
+## Privacy
+
+- Your plan is stored in your Home Assistant, and nowhere else. Backups of Home Assistant include it.
+- Planhaus sends nothing to anybody: no account, no cloud, no statistics, no files from other servers.
+- PDF and DXF files are read in your browser. Only the plan that you save goes to your Home Assistant, or the picture if you choose to draw on top of one.
+- Pictures of a plan can only be opened by people who are logged in, or with a link that Home Assistant signs and that ends after a while.
+- Please do not post your real floor plan in an issue. Everybody can read it.
+
+## Known limits
+
+- Walls are straight. No round or sloping walls, and no roofs yet.
+- Furniture in an imported drawing is not taken over.
+- 3D needs WebGL 2. Without it, the card stays in 2D and says so.
+- 3D has not been tried on many old wall tablets yet. If yours is slow, choose 2D for that card, and please tell us.
+
+More in [docs/PLAN.md](docs/PLAN.md). What comes next is in the [roadmap](docs/ROADMAP.md).
+
+<!-- ha-marketplace:exclude-start -->
+
+## Try it without touching your Home Assistant
+
+You need Docker and the files of this repository:
+
+```bash
+docker compose up
+```
+
+Then open <http://localhost:8123> and log in with `demo` / `demo`.
+
 ## Work on it
 
 ```bash
@@ -42,7 +117,9 @@ npm ci
 npm run dev
 ```
 
-This opens a demo page with an invented house and a fake Home Assistant.
+This opens a demo page with an invented house and a fake Home Assistant. [CLAUDE.md](CLAUDE.md) lists the other commands, and [docs/PLAN_FORMAT.md](docs/PLAN_FORMAT.md) describes how a plan is stored.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Credits
 
@@ -55,8 +132,10 @@ Planhaus is written from scratch. These projects showed what a floor plan in Hom
 [Diorama](https://github.com/CarlesRojas/ha-diorama) and
 [Homeslice](https://github.com/headtr1ck/homeslice).
 
-Planhaus is built with AI help (Claude Code) and checked by automated tests.
+It was built with AI help: Claude Code wrote the code, a person decided what it should do and tried it. Automated tests check every change, also in a real Home Assistant.
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). Software of others in the built files is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Planhaus is not part of Home Assistant and not made by its developers.

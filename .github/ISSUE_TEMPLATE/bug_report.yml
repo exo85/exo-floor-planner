@@ -1,0 +1,39 @@
+name: Something does not work
+description: Tell us what went wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Everybody can read this.** Please do not post your real floor plan, address, or pictures of your
+        home. If a file does not import, describe it, or draw a small one that has the same problem.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it as well?
+      placeholder: "1. Open the editor  2. ..."
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: "Planhaus 0.1.0, Home Assistant 2026.12.4"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: "Android tablet from 2019, Home Assistant app"
+  - type: textarea
+    id: log
+    attributes:
+      label: Messages from the browser console or the Home Assistant log
+      render: text

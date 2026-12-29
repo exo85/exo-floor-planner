@@ -64,23 +64,27 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 
 ## Milestones
 
-|        | Build                                                                                   | Done when                                                                                            | Status               |
-| ------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------- |
-| **M0** | Repo, tooling, CI, demo page with fake `hass`, Docker test setup                        | CI is green and the integration loads in the test Home Assistant                                     | done                 |
-| **M1** | Plan format, geometry core, storage, websocket API                                      | Demo plan saves and reloads; core and Python tests pass                                              | done                 |
-| **M2** | 2D view with live states and control                                                    | A light toggled in the plan changes in Home Assistant, and the other way round                       | done                 |
-| **M3** | 2D editor                                                                               | Trace a picture or a PDF page, draw 3 rooms with doors, place lights and save. **Stop for feedback** | done                 |
-| **M4** | PDF and DXF import with review screen                                                   | All sample files import or fail with a clear message, and one real plan works. **Stop for feedback** | done                 |
-| **M5** | 3D view and the 2D/3D switch                                                            | The same plan shows in both views, live, and idle rendering stops                                    | done                 |
-| **M6** | Room panel, all device types, card editor, polish                                       | Everything for v0.1 is ticked, or listed honestly as missing. **Stop for feedback**                  | waiting for feedback |
-| **M7** | README, release workflow, privacy scan, go public after an explicit yes, release v0.1.0 | Installable with Marketplace > Add from link                                                         |                      |
-| **M8** | v0.2 features, one at a time                                                            | Each ships in its own small release                                                                  |                      |
+|        | Build                                                                                   | Done when                                                                                            | Status            |
+| ------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
+| **M0** | Repo, tooling, CI, demo page with fake `hass`, Docker test setup                        | CI is green and the integration loads in the test Home Assistant                                     | done              |
+| **M1** | Plan format, geometry core, storage, websocket API                                      | Demo plan saves and reloads; core and Python tests pass                                              | done              |
+| **M2** | 2D view with live states and control                                                    | A light toggled in the plan changes in Home Assistant, and the other way round                       | done              |
+| **M3** | 2D editor                                                                               | Trace a picture or a PDF page, draw 3 rooms with doors, place lights and save. **Stop for feedback** | done              |
+| **M4** | PDF and DXF import with review screen                                                   | All sample files import or fail with a clear message, and one real plan works. **Stop for feedback** | done              |
+| **M5** | 3D view and the 2D/3D switch                                                            | The same plan shows in both views, live, and idle rendering stops                                    | done              |
+| **M6** | Room panel, all device types, card editor, polish                                       | Everything for v0.1 is ticked, or listed honestly as missing. **Stop for feedback**                  | done              |
+| **M7** | README, release workflow, privacy scan, go public after an explicit yes, release v0.1.0 | Installable with Marketplace > Add from link                                                         | waiting for a yes |
+| **M8** | v0.2 features, one at a time                                                            | Each ships in its own small release                                                                  |                   |
 
 ## Decisions taken along the way
 
 - **Tests use `pytest-homeassistant`** (published by Home Assistant itself since 2026.11) for the
   current version and `pytest-homeassistant-custom-component` for 2026.3, because the
   community package stops at 2026.10. Both offer the same fixtures.
+- **Older versions of Home Assistant replace the browser's list of custom elements while they start.** The
+  card loads at the same moment and was sometimes lost, until the page was loaded again. `ui/define.ts`
+  registers it a second time. CI runs all tests in the newest and in the oldest supported version.
+- **No `categories` in the manifest.** They are optional, and none of them is about floor plans or dashboards.
 - **The built frontend is not committed.** CI and the release workflow build it. The
   Marketplace installs `planhaus.zip` from a release, which contains it.
 - **oxlint instead of ESLint**, because `typescript-eslint` does not support TypeScript 7 yet.
@@ -170,6 +174,20 @@ Not tested, because there was no way to: a real old wall tablet, the app of Home
 
 `scripts/make-samples.ts` draws an invented flat into files of many different kinds. The tests compare every
 wall, door and window with that flat: 1 cm for DXF, 2 cm for PDF.
+
+## How to publish a version
+
+1. Put the same new version into `manifest.json`, `package.json` and `package-lock.json`, and write what is new
+   under that version in `CHANGELOG.md`. People read these notes before they update.
+2. Commit, push, and wait until CI is green.
+3. `git tag v1.2.3 && git push origin v1.2.3`. The workflow "Release" runs all checks again, compares the
+   versions, builds, and publishes a release with `planhaus.zip`. A version like `1.3.0-beta.1` becomes a
+   pre-release.
+
+Everybody can install Planhaus with "Add from link" as soon as the repository is public and has a release.
+Being listed in the Marketplace for everyone is a separate step, which only the owner can take: a pull request
+to [hacs/default](https://github.com/hacs/default). The
+[guide](https://contributors.home-assistant.io/marketplace/guides/catalog/) lists what is needed.
 
 ## Known limits
 
