@@ -235,7 +235,10 @@ export interface EnergyUsed {
   /** Kilowatt hours for each kind of source. Null when it has no counter. */
   readonly from: Readonly<Record<SourceKind, number | null>>;
   readonly to: Readonly<Record<SourceKind, number | null>>;
+  /** Null when a counter of a source is missing. A sum without it would be wrong. */
   readonly used: number | null;
+  /** Sources without a number for this time. */
+  readonly missing: readonly EnergySource[];
   readonly mix: Mix;
   readonly devices: readonly {
     readonly device: EnergyDevice;
@@ -265,18 +268,23 @@ export function energyUsed(
   const from = both("from");
   const to = both("to");
   const measured = setup.meter ? (counted.get(setup.meter.id) ?? null) : null;
-  const known = SOURCE_KINDS.some((k) => from[k] !== null);
+  const missing = setup.sources.filter((s) =>
+    [...s.from, ...s.to].some((id) => (counted.get(id) ?? null) === null),
+  );
   const came = SOURCE_KINDS.reduce((sum, k) => sum + (from[k] ?? 0) - (to[k] ?? 0), 0);
-  const used = measured ?? (known ? Math.max(0, came) : null);
+  const isKnown = setup.sources.length > 0 && missing.length === 0;
+  const used = measured ?? (isKnown ? Math.max(0, came) : null);
 
   // What went into the battery or back to the grid was from the sun first.
   const away = (to.grid ?? 0) + (to.battery ?? 0);
   const sun = from.solar ?? 0;
-  const mix = mixOf([
-    ["solar", Math.max(0, sun - away)],
-    ["battery", from.battery ?? 0],
-    ["grid", Math.max(0, (from.grid ?? 0) - Math.max(0, away - sun))],
-  ]);
+  const mix = isKnown
+    ? mixOf([
+        ["solar", Math.max(0, sun - away)],
+        ["battery", from.battery ?? 0],
+        ["grid", Math.max(0, (from.grid ?? 0) - Math.max(0, away - sun))],
+      ])
+    : [];
 
   const values = setup.devices.map((device) => ({ device, value: counted.get(device.id) ?? null }));
   const devices = values.map(({ device, value }) => ({
@@ -288,6 +296,7 @@ export function energyUsed(
     from,
     to,
     used,
+    missing,
     mix,
     devices,
     rest: used === null ? null : Math.max(0, used - (knownOf(values) ?? 0)),

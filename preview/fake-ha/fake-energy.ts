@@ -76,6 +76,8 @@ const sensor = (id: string, name: string, value: number, unit: "W" | "kWh" | "%"
 });
 
 export class FakeEnergy {
+  /** Counters without numbers, for the tests. */
+  readonly silent = new Set<string>();
   private readonly home: FakeHome;
   private solar = 4200;
   private battery = -1200;
@@ -117,7 +119,8 @@ export class FakeEnergy {
     if (message.type !== "recorder/statistic_during_period") return null;
     const { start_time } = message["fixed_period"] as { start_time: string };
     const days = (Date.now() - Date.parse(start_time)) / 86_400_000;
-    const values = COUNTERS[String(message["statistic_id"])];
+    const id = String(message["statistic_id"]);
+    const values = this.silent.has(id) ? undefined : COUNTERS[id];
     return { change: values?.[days <= 1.05 ? 0 : days <= 7.05 ? 1 : 2] ?? null };
   }
 

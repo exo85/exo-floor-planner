@@ -245,6 +245,7 @@ describe("some days", () => {
       setup,
       new Map([
         ["sensor.grid_in", 10],
+        ["sensor.grid_out", 0],
         ["sensor.battery_in", 4],
         ["sensor.battery_out", 3],
         ["sensor.sun", 1],
@@ -255,6 +256,24 @@ describe("some days", () => {
       ["battery", 3],
       ["grid", 7],
     ]);
+  });
+
+  test("one counter is missing: what is known stays, but there is no wrong sum", () => {
+    const used = energyUsed(
+      setup,
+      new Map<string, number | null>([
+        ["sensor.grid_in", null],
+        ["sensor.grid_out", 1],
+        ["sensor.sun", 9],
+        ["sensor.battery_out", 2],
+        ["sensor.battery_in", 3],
+        ["sensor.kitchen", 4],
+      ]),
+    );
+    expect([used.used, used.rest, used.mix]).toEqual([null, null, []]);
+    expect(used.missing.map((s) => s.kind)).toEqual(["grid"]);
+    expect([used.from.solar, used.from.grid, used.to.grid]).toEqual([9, null, 1]);
+    expect(used.devices[0]!.kwh).toBe(4);
   });
 
   test("without any counter, nothing is claimed", () => {

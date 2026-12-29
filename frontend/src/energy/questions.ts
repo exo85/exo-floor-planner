@@ -76,7 +76,9 @@ export async function loadCounted(
         types: ["change"],
         units: { energy: "kWh" },
       });
-      return [id, typeof change === "number" ? change : null];
+      // A counter never goes down. If it did, something was wrong in this time, and the number too.
+      const isRight = typeof change === "number" && change > -0.01;
+      return [id, isRight ? Math.max(0, change) : null];
     } catch {
       return [id, null];
     }

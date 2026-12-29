@@ -478,6 +478,10 @@ test("energy: from the settings of Home Assistant to moving cables on the plan",
   // From the statistics of Home Assistant.
   await panel.getByRole("button", { name: "7 days" }).click();
   await expect(panel.locator(".total")).toContainText(/\d+(\.\d)? kWh used/);
+  // docker/setup.mjs invents 15.6 kWh for each day. Today is not over yet.
+  const used = Number.parseFloat(await panel.locator(".total strong").innerText());
+  expect(used).toBeGreaterThan(6 * 15.6 - 1);
+  expect(used).toBeLessThan(7 * 15.6 + 1);
   await expect(panel.locator(".rows li").first()).toContainText(/Heat pump\s*\d.*kWh/);
   expect(errors).toEqual([]);
   ha.close();

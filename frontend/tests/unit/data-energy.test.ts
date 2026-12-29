@@ -137,13 +137,19 @@ test("how much each counter went up, one question for each", async () => {
   const hass = home([], ({ statistic_id }) => {
     if (statistic_id === "sensor.a") return { change: 1.25 };
     if (statistic_id === "sensor.b") return { change: null };
+    if (statistic_id === "sensor.back") return { change: -14.4 };
+    if (statistic_id === "sensor.round") return { change: -0.0000001 };
     throw new Error("no such statistic");
   });
-  const counted = await loadCounted(hass, setupOf("sensor.a", "sensor.b", "sensor.c"), 0);
+  const ids = ["sensor.a", "sensor.b", "sensor.c", "sensor.back", "sensor.round"];
+  const counted = await loadCounted(hass, setupOf(...ids), 0);
   expect([...counted]).toEqual([
     ["sensor.a", 1.25],
     ["sensor.b", null],
     ["sensor.c", null],
+    // It can not have used less than nothing.
+    ["sensor.back", null],
+    ["sensor.round", 0],
   ]);
 });
 

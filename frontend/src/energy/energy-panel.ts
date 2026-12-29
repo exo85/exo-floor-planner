@@ -189,7 +189,7 @@ export class ExoEnergyPanel extends LitElement {
   }
 
   private renderPeriod(): TemplateResult {
-    const { used } = this;
+    const { used, setup } = this;
     return html`<div class="choice" role="group" aria-label=${t("period")}>
         ${PERIODS.map(
           (p) =>
@@ -203,28 +203,36 @@ export class ExoEnergyPanel extends LitElement {
         )}
       </div>
       ${
-        !used
-          ? html`<p class="quiet">${t("counting")}</p>`
-          : used.used === null
-            ? html`<p class="quiet">${t("used_none")}</p>`
-            : this.renderUsed(used, used.used)
+        // Some people only measure devices.
+        setup.sources.length === 0 && !setup.meter
+          ? nothing
+          : used
+            ? this.renderUsed(used)
+            : html`<p class="quiet">${t("counting")}</p>`
       }`;
   }
 
-  private renderUsed({ from, to, mix }: EnergyUsed, used: number): TemplateResult {
+  private renderUsed({ from, to, mix, used, missing }: EnergyUsed): TemplateResult {
     const own = mix.filter((m) => m.kind !== "grid").reduce((sum, m) => sum + m.part, 0);
     const rows = [
       ...SOURCE_KINDS.map((kind) => ({ side: "from", kind, kwh: from[kind] })),
       ...(["battery", "grid"] as const).map((kind) => ({ side: "to", kind, kwh: to[kind] })),
     ].flatMap(({ side, kind, kwh }) => (kwh === null ? [] : [{ side, kind, kwh }]));
-    return html`<p class="total">
-        <strong>${t("used", { energy: this.energy(used) })}</strong>
-        ${
-          from.solar !== null && used > 0
-            ? html`<small>${t("own", { percent: Math.round(own * 100) })}</small>`
-            : nothing
-        }
-      </p>
+    const names = missing.map((s) => this.nameOf(s.id)).join(", ");
+    return html`${
+        used === null
+          ? html`<p class="quiet">
+              ${names && rows.length > 0 ? t("used_silent", { names }) : t("used_none")}
+            </p>`
+          : html`<p class="total">
+              <strong>${t("used", { energy: this.energy(used) })}</strong>
+              ${
+                from.solar !== null && used > 0 && mix.length > 0
+                  ? html`<small>${t("own", { percent: Math.round(own * 100) })}</small>`
+                  : nothing
+              }
+            </p>`
+      }
       ${this.renderMix(mix)}
       <ul class="sources plain">
         ${rows.map(
@@ -291,7 +299,7 @@ export class ExoEnergyPanel extends LitElement {
     const content = html`<span class="line">
         <span>${name}</span>
         <b
-          >${kwh === null ? html`<em>${this.used ? t("no_answer") : "…"}</em>` : this.energy(kwh)}</b
+          >${kwh === null ? html`<em>${this.used ? t("no_numbers") : "…"}</em>` : this.energy(kwh)}</b
         >
       </span>
       <span class="bar"

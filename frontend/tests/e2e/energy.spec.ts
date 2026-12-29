@@ -169,6 +169,26 @@ test("when the grid does not answer, nobody claims to know everything", async ({
   await expect(chip(page)).toHaveAccessibleName("Energy: 2.03 kW");
 });
 
+test("a counter without numbers: what is known stays, but there is no wrong sum", async ({
+  page,
+}) => {
+  await open(page);
+  await openEnergy(page);
+  await expect(panel(page).getByText("13.2 kWh used")).toBeVisible();
+  await page.evaluate(() => {
+    window.demo.home.energy.silent.add("sensor.grid_import");
+    window.demo.home.energy.silent.add("sensor.fridge_energy");
+  });
+  await panel(page).getByRole("button", { name: "7 days" }).click();
+  await expect(panel(page).getByText("No numbers for this time from: Grid.")).toBeVisible();
+  await expect(panel(page).getByText(/kWh used/)).toHaveCount(0);
+  await expect(panel(page).getByText(/from your own roof/)).toHaveCount(0);
+  await expect(panel(page).locator(".sources li", { hasText: "From the sun" })).toContainText(
+    "121 kWh",
+  );
+  await expect(panel(page).locator(".rows li", { hasText: "Fridge" })).toContainText("no numbers");
+});
+
 test("always on the plan, hidden, or a home without energy settings", async ({ page }) => {
   await open(page);
   await configure(page, { energy: "always", kiosk: true });

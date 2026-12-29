@@ -139,7 +139,7 @@ async function setFirstStates() {
   await call("vacuum.return_to_base", ids("vacuum"));
 }
 
-/** Like Settings > Energy. With three invented days, so that there is something to see. */
+/** Like Settings > Energy. With 35 invented days, so that there is something to see. */
 async function setUpEnergy() {
   const known = await ha.ws({ type: "energy/get_prefs" }).catch(() => null);
   if (known?.energy_sources.length) return;
@@ -157,17 +157,22 @@ async function setUpEnergy() {
   };
   const states = await ha.ws({ type: "get_states" });
   const hour = 3_600_000;
+  const hours = 35 * 24;
   const now = Math.floor(Date.now() / hour) * hour;
   for (const [id, [day, night]] of Object.entries(counters)) {
     let sum = 0;
-    const stats = Array.from({ length: 72 }, (_, i) => {
-      const start = new Date(now - (72 - i) * hour);
+    const stats = Array.from({ length: hours }, (_, i) => {
+      const start = new Date(now - (hours - i) * hour);
       sum += start.getHours() >= 7 && start.getHours() < 19 ? day : night;
       return { start: start.toISOString(), sum };
     });
-    // The counters have to end where the sensors are now. Otherwise the next count is a big jump.
+    // Home Assistant starts counting a new sensor at 0, with the value that it has now. So the
+    // invented past has to end like that. Otherwise the first count after it is a big jump.
     const end = Number(states.find((s) => s.entity_id === `sensor.${id}`).state);
-    for (const stat of stats) stat.state = end - (sum - stat.sum);
+    for (const stat of stats) {
+      stat.sum -= sum;
+      stat.state = end + stat.sum;
+    }
     await ha.ws({
       type: "recorder/import_statistics",
       metadata: {
