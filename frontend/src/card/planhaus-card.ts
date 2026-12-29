@@ -307,8 +307,12 @@ export class PlanhausCard extends LitElement {
         flex: 1;
         min-width: 0;
         gap: 4px;
+        padding-inline-end: 12px;
         overflow-x: auto;
         scrollbar-width: none;
+        /* Names that do not fit fade out, so one sees that there is more. */
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+        mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
       }
       .floors::-webkit-scrollbar {
         display: none;

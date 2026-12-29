@@ -175,7 +175,12 @@ export class ViewSwitch implements ReactiveController {
       event.stopPropagation();
       onRoom(event.detail.roomId);
     };
+    const before = this.showing;
     this.showing = this.kind(shown);
+    if (this.showing !== before) {
+      // 3D follows more, for example the sun. What it did not follow until now can be hours old.
+      queueMicrotask(() => this.host.requestUpdate());
+    }
     return html`<div class="plan-view">
       ${
         this.showing === "3d"

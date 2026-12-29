@@ -146,6 +146,17 @@ test("doors move with their sensor, and day and night follow the sun", async ({ 
   expect(errors).toEqual([]);
 });
 
+test("the sun is right at once, also when it moved while the plan was in 2D", async ({ page }) => {
+  await open(page);
+  await setState(page, "sun.sun", "below_horizon", { elevation: -30, azimuth: 0 });
+  await button(page, "Show in 3D").click();
+  await rests(page);
+  const light = await view(page).evaluate(
+    (v) => (v as unknown as { scene: { sky: { intensity: number } } }).scene.sky.intensity,
+  );
+  expect(light).toBeLessThan(1);
+});
+
 test("one finger or the mouse turns, the wheel zooms, keys work as well", async ({ page }) => {
   await show3d(page);
   const start = await camera(page);
