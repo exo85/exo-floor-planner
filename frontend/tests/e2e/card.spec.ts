@@ -223,3 +223,40 @@ test("the demo page remembers what was drawn, until it is told to start over", a
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(page.getByRole("button", { name: "Start drawing" })).toBeVisible();
 });
+
+test("a plan that the demo saved in an older format still opens", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Draw your own" }).click();
+  await page.evaluate(() => {
+    const plan = {
+      schema: 1,
+      name: "From before",
+      floors: [
+        {
+          id: "a",
+          name: "Old floor",
+          rooms: [
+            {
+              id: "r1",
+              name: "Old room",
+              points: [
+                [0, 0],
+                [4, 0],
+                [4, 3],
+                [0, 3],
+              ],
+            },
+          ],
+          devices: [{ id: "d1", entity_id: "sensor.hall_temperature", x: 1, y: 1 }],
+        },
+      ],
+    };
+    const version = { revision: 3, updated_at: new Date().toISOString(), updated_by: null, plan };
+    const record = { id: "plan1", current: version, history: [{ ...version, revision: 2 }] };
+    localStorage.setItem("planhaus-demo-own", JSON.stringify([record]));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Draw your own" }).click();
+  await expect(page.getByRole("heading", { name: "From before" })).toBeVisible();
+  await expect(page.locator("[data-room]", { hasText: "Old room" })).toBeVisible();
+});

@@ -36,7 +36,10 @@ export class FakeBackend {
     try {
       const records = JSON.parse(localStorage.getItem(store) ?? "[]") as Record_[];
       for (const record of records) {
-        this.check(record.current.plan);
+        // Like the server, this brings old plans to the current format.
+        for (const version of [record.current, ...record.history]) {
+          version.plan = this.check(version.plan);
+        }
         this.records.set(record.id, record);
       }
     } catch {
