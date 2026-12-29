@@ -202,6 +202,16 @@ const opening = object({
   lock_entity: optional(orNull(entityId), null),
 });
 
+const ground = object({
+  id: required(id),
+  name: optional(text, ""),
+  area_id: optional(orNull(text), null),
+  points: required(list(point, LIMITS.points, 3)),
+  material: optional(oneOf(FLOOR_MATERIALS), "grass"),
+  color: optional(orNull(color), null),
+  height: optional(number(0, 10), 0),
+});
+
 const furniture = object({
   id: required(id),
   type: required(id),
@@ -243,6 +253,7 @@ const floor = object({
   rooms: optional(list(room, LIMITS.rooms), []),
   walls: optional(list(wall, LIMITS.walls), []),
   openings: optional(list(opening, LIMITS.openings), []),
+  grounds: optional(list(ground, LIMITS.rooms), []),
   furniture: optional(list(furniture, LIMITS.furniture), []),
   devices: optional(list(device, LIMITS.devices), []),
 });
@@ -265,8 +276,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   // 2 has `thresholds` for devices. Nothing to change: a missing field means "the usual ones".
   // It is a new version so that an old page can not save the plan and lose them.
   1: (plan) => plan,
-  // 3 has more floors, finishes for walls, a second colour for furniture, and themes. A plan
-  // without them looks as before.
+  // 3 has more floors, finishes for walls, a second colour for furniture, areas around the
+  // house, and themes. A plan without them looks as before.
   2: (plan) => plan,
 };
 
@@ -315,8 +326,12 @@ export function parsePlan(data: unknown): PlanResult {
 }
 
 function checkReferences(result: Plan, report: Report): void {
-  const unique = (items: readonly { id: string }[], path: string): void => {
-    const seen = new Set<string>();
+  const unique = (
+    items: readonly { id: string }[],
+    path: string,
+    taken: readonly { id: string }[] = [],
+  ): void => {
+    const seen = new Set(taken.map((item) => item.id));
     items.forEach((item, i) => {
       if (seen.has(item.id)) report(`${path}[${i}].id`, `"${item.id}" is used twice`);
       seen.add(item.id);
@@ -326,6 +341,8 @@ function checkReferences(result: Plan, report: Report): void {
   result.floors.forEach((f, i) => {
     const at = `floors[${i}]`;
     unique(f.rooms, `${at}.rooms`);
+    // Rooms and areas outside are looked up together.
+    unique(f.grounds, `${at}.grounds`, f.rooms);
     unique(f.walls, `${at}.walls`);
     unique(f.openings, `${at}.openings`);
     unique(f.furniture, `${at}.furniture`);

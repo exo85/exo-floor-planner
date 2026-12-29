@@ -143,6 +143,14 @@ export const AREAS: Readonly<
       entity("camera.demo_camera", "Garage camera", "idle"),
     ],
   },
+  garden: {
+    name: "Garden",
+    floor: "ground_floor",
+    entities: [
+      light("terrace_light", "Terrace light", true, { color_temp_kelvin: 2700, brightness: 200 }),
+      light("path_light", "Path light", false),
+    ],
+  },
   bedroom: {
     name: "Bedroom",
     floor: "first_floor",

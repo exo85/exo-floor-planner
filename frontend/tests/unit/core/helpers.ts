@@ -55,6 +55,7 @@ export const floor = (parts: Partial<Floor> = {}): Floor => ({
   rooms: [],
   walls: [],
   openings: [],
+  grounds: [],
   furniture: [],
   devices: [],
   ...parts,

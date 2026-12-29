@@ -21,6 +21,7 @@ import { markerStyles, stageStyles } from "../view/styles.ts";
 import {
   renderFurniture,
   renderGlows,
+  renderGrounds,
   renderOpenings,
   renderPatterns,
   renderRooms,
@@ -44,8 +45,6 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
   protected panZoom?: PanZoom;
   private resizeObserver?: ResizeObserver;
   private animation = 0;
-  /** The user moved the plan, so a new size must not fit it again. */
-  private touched = false;
 
   get bounds(): Bounds | null {
     return this.geometry?.bounds ?? null;
@@ -113,6 +112,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
       const before = changed.get("floor") as Floor | undefined;
       if (before?.id !== this.floor?.id) this.fit(false);
     }
+    if (changed.has("wholeGarden") && changed.get("wholeGarden") !== undefined) this.fit(false);
     if (changed.has("rotation") && changed.get("rotation") !== undefined) {
       this.updateFit();
       this.fit(false);
@@ -128,16 +128,22 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
     return 24;
   }
 
+  private get fitted(): View {
+    const box = this.fitsAll ? this.bounds : (this.geometry?.house ?? null);
+    return fitView(box, this.size, this.view.rotation, this.fitMargin);
+  }
+
   private updateFit(): void {
     if (this.size.width > 0) {
-      this.fitZoom = fitView(this.bounds, this.size, this.view.rotation, this.fitMargin).zoom;
+      this.fitZoom = this.fitted.zoom;
     }
   }
 
   override fit(animate = true): void {
     if (this.size.width === 0) return;
     this.touched = false;
-    const target = fitView(this.bounds, this.size, this.view.rotation, this.fitMargin);
+    const target = this.fitted;
+    this.fitZoom = target.zoom;
     if (animate) this.flyTo(target);
     else this.applyView(target);
   }
@@ -198,7 +204,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
 
   private onKeyDown(event: KeyboardEvent): void {
     if (this.editing || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === "0") this.fit();
+    if (event.key === "0") this.fitNext();
     else if (event.key === "Escape" && this.selectedRoom) {
       fireEvent(this, "room-selected", { roomId: null });
     } else if (!this.panZoom?.key(event)) return;
@@ -247,6 +253,9 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
         <g id="world">
           ${this.renderBelow()}
           ${guard([geometry, paint, this.selectedRoom], () =>
+            renderGrounds(geometry, paint, this.selectedRoom),
+          )}
+          ${guard([geometry, paint, this.selectedRoom], () =>
             renderRooms(geometry, paint, this.selectedRoom),
           )}
           ${guard([geometry, paint], () => renderFurniture(geometry, paint))}
@@ -256,7 +265,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
         </g>
       </svg>
       ${
-        !this.editing && floor.rooms.length === 0 && floor.walls.length === 0
+        !this.editing && floor.rooms.length + floor.walls.length + floor.grounds.length === 0
           ? html`<p class="empty">${t("view.empty_floor")}</p>`
           : nothing
       }

@@ -4,12 +4,15 @@
  */
 import { snapFurnitureToWall, nearestWall } from "../../frontend/src/core/snap.ts";
 import {
+  GROUND_KINDS,
   addDevice,
   addFloor,
   addFurniture,
+  addGround,
   addOpening,
   addRoom,
   emptyPlan,
+  stripAlong,
   updateFloor,
   updateItem,
 } from "../../frontend/src/core/ops.ts";
@@ -19,6 +22,7 @@ import type {
   Floor,
   FloorMaterial,
   Furniture,
+  Ground,
   Opening,
   OpeningType,
   Plan,
@@ -38,6 +42,12 @@ class FloorBuilder {
   room(name: string, area_id: string, floor_material: FloorMaterial, points: Point[]): this {
     const { floor, id } = addRoom(this.floor, points, { name, area_id });
     this.floor = updateItem(floor, { kind: "room", id }, { floor_material });
+    return this;
+  }
+
+  /** Lawn, terrace and so on. */
+  ground(points: Point[], options: Partial<Ground>): this {
+    this.floor = addGround(this.floor, points, options).floor;
     return this;
   }
 
@@ -202,6 +212,79 @@ function groundFloor(empty: Floor): Floor {
     .put("car", [12.9, 5.6], { rotation: 0, color: "#7c93a6" })
     .put("storage_rack", [13.2, 2.75], { w: 2, color: "#7d93a8" })
     .put("bicycle", [11.65, 5.2], { free: true, color: "#c2553f" })
+    .ground(
+      [
+        [-9, -9],
+        [24, -9],
+        [24, 15],
+        [-9, 15],
+      ],
+      GROUND_KINDS.lawn,
+    )
+    .ground(
+      [
+        [0.4, -4.4],
+        [8.4, -4.4],
+        [8.4, 0],
+        [0.4, 0],
+      ],
+      {
+        ...GROUND_KINDS.terrace,
+        name: "Terrace",
+        area_id: "garden",
+      },
+    )
+    .ground(
+      stripAlong(
+        [
+          [7.2, 8.4],
+          [7.2, 11],
+          [8.4, 13],
+          [8.4, 15],
+        ],
+        1.3,
+      ),
+      GROUND_KINDS.path,
+    )
+    .ground(
+      [
+        [11.15, 8.4],
+        [14.65, 8.4],
+        [14.65, 15],
+        [11.15, 15],
+      ],
+      GROUND_KINDS.driveway,
+    )
+    .ground(
+      [
+        [0.6, 8.7],
+        [5.4, 8.7],
+        [5.4, 9.6],
+        [0.6, 9.6],
+      ],
+      GROUND_KINDS.bed,
+    )
+    .put("garden_set", [2.6, -2.2], { free: true, color: "#8ba0a8" })
+    .put("garden_lounge", [6.8, -2.9], { free: true, color: "#d9cdb8" })
+    .put("parasol", [2.6, -2.2], { free: true, color: "#d98d6f" })
+    .put("bbq", [0.95, -0.6], { free: true, rotation: 0 })
+    .put("pool", [14.2, -4.6], { free: true, w: 7, d: 3.4 })
+    .put("sun_lounger", [11.4, -1.5], { free: true, color: "#cfe3e8" })
+    .put("sun_lounger", [12.5, -1.5], { free: true, color: "#cfe3e8" })
+    .put("tree", [-5.6, -5.4], { free: true, w: 3.4, d: 3.4 })
+    .put("tree", [-5.2, 11.6], { free: true })
+    .put("tree", [20.6, 4.6], { free: true, w: 3.6, d: 3.6 })
+    .put("conifer", [21.6, -6.2], { free: true })
+    .put("hedge", [-3, -8.6], { free: true, w: 10 })
+    .put("hedge", [17.6, -8.6], { free: true, w: 10 })
+    .put("bush", [-1.4, 1.2], { free: true })
+    .put("bush", [-1.5, 6.6], { free: true })
+    .put("flower_bed", [1.8, 9.15], { free: true, w: 2.2, d: 0.7, color: "#c2557a" })
+    .put("flower_bed", [4.2, 9.15], { free: true, w: 2.2, d: 0.7, color: "#d3a03a" })
+    .put("trampoline", [18.8, 0.4], { free: true, color: "#35677a" })
+    .put("waste_bins", [15.9, 8.9], { free: true, rotation: 0 })
+    .put("mailbox", [9.6, 14.2], { free: true, color: "#a8493c" })
+    .put("garden_lamp", [6.2, 10.6], { free: true })
     .device("light.living_room_ceiling", [2.6, 2.9])
     .device("light.living_room_floor_lamp", [5.45, 4.65], { z: 1.5 })
     .device("light.living_room_tv_strip", [0.9, 4.95], { z: 0.6 })
@@ -223,7 +306,9 @@ function groundFloor(empty: Floor): Floor {
     .device("binary_sensor.utility_room_leak", [9.1, 8])
     .device("light.garage_light", [12.9, 3.7])
     .device("sensor.garage_temperature", [14.1, 7.5])
-    .device("camera.demo_camera", [14.3, 2.9]).floor;
+    .device("camera.demo_camera", [14.3, 2.9])
+    .device("light.terrace_light", [4.6, -0.7], { z: 2.2 })
+    .device("light.path_light", [6.2, 10.6], { z: 0.8 }).floor;
 }
 
 function firstFloor(empty: Floor): Floor {

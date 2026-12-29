@@ -37,8 +37,8 @@ export function lampsOf(geometry: FloorGeometry, states: States): Lamp[] {
 
   const passing = new Set(
     // Outside there is no floor to shine on.
-    geometry.openings.flatMap(({ opening, inside }) =>
-      inside && lightPasses(opening, states) ? [opening.id] : [],
+    geometry.openings.flatMap(({ opening, toGround }) =>
+      toGround && lightPasses(opening, states) ? [opening.id] : [],
     ),
   );
   const open = [...passing].join();

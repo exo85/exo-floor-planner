@@ -8,6 +8,7 @@ export const TOOLS = [
   "room",
   "wall",
   "opening",
+  "ground",
   "furniture",
   "device",
   "picture",

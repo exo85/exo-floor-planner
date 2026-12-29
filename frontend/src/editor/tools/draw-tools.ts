@@ -1,7 +1,16 @@
 import { nothing, svg } from "lit";
 import { isSimplePolygon } from "../../core/geometry/polygon.ts";
 import { distance, dot, sub } from "../../core/geometry/vec.ts";
-import { addOpening, addRoom, addWall, updateItem } from "../../core/ops.ts";
+import {
+  GROUND_KINDS,
+  addGround,
+  addOpening,
+  addRoom,
+  addWall,
+  stripAlong,
+  updateItem,
+  type GroundKind,
+} from "../../core/ops.ts";
 import { floorGeometry } from "../../core/floor-geometry.ts";
 import { nearestWall, snapPoint, type SnapResult } from "../../core/snap.ts";
 import type { Opening, OpeningType, Point } from "../../core/types.ts";
@@ -24,8 +33,10 @@ const corners = (a: Point, b: Point): Point[] => [a, [b[0], a[1]], b, [a[0], b[1
 /** Drag for a rectangle, or tap corner by corner for any shape. */
 export class RoomTool implements Tool {
   readonly cursor = "crosshair";
-  private readonly host: ToolHost;
-  private points: Point[] = [];
+  protected readonly host: ToolHost;
+  protected points: Point[] = [];
+  /** Corners that are needed for a shape. */
+  protected readonly least: number = 3;
   private start: SnapResult | null = null;
   private next: SnapResult | null = null;
 
@@ -40,6 +51,17 @@ export class RoomTool implements Tool {
     if (this.points.length > 0) return t(touch ? "hint.room_points_touch" : "hint.room_points");
     if (state.showPicture && state.floor.background.image_id) return t("hint.room_trace");
     return t(touch ? "hint.room_touch" : "hint.room");
+  }
+
+  /** What a drag from one point to another makes. */
+  protected fromDrag(a: Point, b: Point): Point[] | null {
+    const [w, d] = sub(b, a);
+    return Math.abs(w) >= MIN_ROOM && Math.abs(d) >= MIN_ROOM ? corners(a, b) : null;
+  }
+
+  /** What tapping corner by corner makes. */
+  protected fromPoints(points: readonly Point[]): Point[] {
+    return [...points];
   }
 
   private snap(p: Pointer): SnapResult {
@@ -73,8 +95,8 @@ export class RoomTool implements Tool {
       return;
     }
     const end = this.snap(p).point;
-    const [w, d] = sub(end, start.point);
-    if (Math.abs(w) >= MIN_ROOM && Math.abs(d) >= MIN_ROOM) this.add(corners(start.point, end));
+    const shape = this.fromDrag(start.point, end);
+    if (shape) this.add(shape);
     else this.host.redraw();
   }
 
@@ -121,10 +143,12 @@ export class RoomTool implements Tool {
   }
 
   private finish(): void {
-    if (this.points.length >= 3 && isSimplePolygon(this.points)) this.add(this.points);
+    if (this.points.length < this.least) return;
+    const shape = this.fromPoints(this.points);
+    if (shape.length >= 3 && isSimplePolygon(shape)) this.add(shape);
   }
 
-  private add(points: readonly Point[]): void {
+  protected add(points: readonly Point[]): void {
     const { state } = this.host;
     const { floor, id } = addRoom(state.committedFloor, points);
     this.points = [];
@@ -134,7 +158,8 @@ export class RoomTool implements Tool {
   draw(screen: Screen): Drawing {
     const { points, start, next } = this;
     if (start && next) {
-      const box = corners(start.point, next.point);
+      const box = this.fromDrag(start.point, next.point);
+      if (!box) return svg`${guides(screen, next.guides)}`;
       return svg`${outline(screen, box, "draft")}
         ${guides(screen, next.guides)}
         ${measure(screen, box[0]!, box[1]!, -16)}${measure(screen, box[1]!, box[2]!, -16)}`;
@@ -142,11 +167,55 @@ export class RoomTool implements Tool {
     const last = points[points.length - 1];
     const shape = next ? [...points, next.point] : points;
     return svg`
-      ${points.length > 1 ? outline(screen, shape, "draft") : nothing}
+      ${points.length > this.least - 2 && shape.length >= this.least ? outline(screen, this.fromPoints(shape), "draft") : nothing}
       ${last && next ? svg`${line(screen, last, next.point, "draft-line")}${measure(screen, last, next.point)}` : nothing}
       ${guides(screen, next?.guides ?? [])}
-      ${points.map((p, i) => handle(screen, p, i === 0 && points.length > 2 ? "close" : "corner"))}
+      ${points.map((p, i) => handle(screen, p, i === 0 && points.length > 2 && this.least > 2 ? "close" : "corner"))}
       ${next ? handle(screen, next.point, `aim ${next.kind}`, 5) : nothing}`;
+  }
+}
+
+const PATH_WIDTH = 1.2;
+
+/** Areas around the house. Like rooms, but without walls. */
+export class GroundTool extends RoomTool {
+  readonly kind: GroundKind;
+  protected override readonly least: number;
+
+  constructor(host: ToolHost, kind: GroundKind) {
+    super(host);
+    this.kind = kind;
+    // A path is a line that gets wide. Everything else is a shape with corners.
+    this.least = kind === "path" ? 2 : 3;
+  }
+
+  override get hint(): string {
+    const touch = touchOnly();
+    if (this.kind === "path") {
+      if (this.points.length > 0) return t(touch ? "hint.path_points_touch" : "hint.path_points");
+      return t("hint.path");
+    }
+    if (this.points.length > 0) return t(touch ? "hint.room_points_touch" : "hint.room_points");
+    return t("hint.ground");
+  }
+
+  protected override fromDrag(a: Point, b: Point): Point[] | null {
+    if (this.kind !== "path") return super.fromDrag(a, b);
+    return distance(a, b) >= MIN_ROOM ? stripAlong([a, b], PATH_WIDTH) : null;
+  }
+
+  protected override fromPoints(points: readonly Point[]): Point[] {
+    return this.kind === "path" ? stripAlong(points, PATH_WIDTH) : super.fromPoints(points);
+  }
+
+  protected override add(points: readonly Point[]): void {
+    const { state } = this.host;
+    const { floor, id } = addGround(state.committedFloor, points, {
+      ...GROUND_KINDS[this.kind],
+      name: this.kind === "terrace" || this.kind === "balcony" ? t(`ground.${this.kind}`) : "",
+    });
+    this.points = [];
+    state.commitFloor(floor, { select: [{ kind: "ground", id }] });
   }
 }
 

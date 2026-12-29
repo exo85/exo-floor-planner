@@ -2,7 +2,7 @@
  * Themes: looks for the whole plan. A theme is only colours and light. What things mean stays
  * the same everywhere: open doors are orange, problems red, and lamps have their own colour.
  */
-import { darken, mixRgb, parseHex, toHex, toneColor } from "./colors.ts";
+import { darken, lighten, mixRgb, parseHex, toHex, toneColor } from "./colors.ts";
 import type { Tone } from "./furniture.ts";
 import { floorFinish, recolor, wallFinish, type Finish } from "./surfaces.ts";
 import type { FloorMaterial, ThemeId, WallMaterial } from "./types.ts";
@@ -43,6 +43,8 @@ interface Theme {
     readonly floors: readonly string[];
     readonly line: string;
     readonly material?: FloorMaterial;
+    /** Around the house. */
+    readonly ground: string;
     readonly wall: string;
     readonly piece: string;
     readonly soft: string;
@@ -80,6 +82,7 @@ const LOOKS: Readonly<Record<ThemeId, Theme>> = {
     plain: {
       floors: ["#0d1628"],
       line: "#1a3350",
+      ground: "#0a1a1c",
       wall: "#14233f",
       piece: "#1b2145",
       soft: "#252c5a",
@@ -106,6 +109,7 @@ const LOOKS: Readonly<Record<ThemeId, Theme>> = {
       floors: ["#241048"],
       line: "#c13c93",
       material: "tile",
+      ground: "#1c1140",
       wall: "#371763",
       piece: "#2d1a66",
       soft: "#3b2480",
@@ -131,6 +135,7 @@ const LOOKS: Readonly<Record<ThemeId, Theme>> = {
       floors: ["#1a5096"],
       line: "#2f68b2",
       material: "tile",
+      ground: "#14427f",
       wall: "#2460aa",
       piece: "#1f59a3",
       soft: "#2a67b5",
@@ -154,6 +159,7 @@ const LOOKS: Readonly<Record<ThemeId, Theme>> = {
       floors: ["#efede8"],
       line: "#efede8",
       material: "none",
+      ground: "#e4e1da",
       wall: "#fbfaf7",
       piece: "#ffffff",
       soft: "#f6f5f2",
@@ -198,6 +204,7 @@ const LOOKS: Readonly<Record<ThemeId, Theme>> = {
     plain: {
       floors: ["#ffd9d2", "#d4ecd3", "#d2e4f8", "#fdeebf", "#e4d8f4", "#c9ede7"],
       line: "#ffffff",
+      ground: "#dff0d8",
       wall: "#ffffff",
       piece: "#ffffff",
       soft: "#f7f2fb",
@@ -213,6 +220,7 @@ const LOOKS: Readonly<Record<ThemeId, Theme>> = {
     plain: {
       floors: ["#fbf5e6"],
       line: "#e3d5b8",
+      ground: "#f1e7cc",
       wall: "#fdf9ee",
       piece: "#fdf7e8",
       soft: "#f6ecd6",
@@ -243,6 +251,7 @@ const LOOKS: Readonly<Record<ThemeId, Theme>> = {
     plain: {
       floors: ["#ffffff"],
       line: "#c4c4c4",
+      ground: "#ffffff",
       wall: "#ffffff",
       piece: "#ffffff",
       soft: "#ffffff",
@@ -301,6 +310,7 @@ export interface Paint {
   readonly paperPiece: (color: string) => string;
   /** `index` is the number of the room on its floor. */
   readonly floor: (material: FloorMaterial, color: string | null, index: number) => Finish;
+  readonly ground: (material: FloorMaterial, color: string | null, index: number) => Finish;
   readonly wall: (material: WallMaterial, color: string | null) => Finish;
   readonly piece: (tone: Tone, color: string | null, wood: string | null) => string;
 }
@@ -365,6 +375,12 @@ function makePaint(theme: ThemeId, accent: string | null, darkHome: boolean): Pa
         plain.line,
         darken(base, 0.05),
       );
+    },
+    ground: (material, color, index) => {
+      if (!plain) return recolored(floorFinish(material, color));
+      // A little different from each other, so that a path can be seen on the lawn.
+      const base = index % 2 ? lighten(plain.ground, 0.08) : plain.ground;
+      return recolor(floorFinish(material, null), base, darken(base, 0.12), darken(base, 0.06));
     },
     wall: (material, color) => {
       if (!plain) return recolored(wallFinish(material, color));

@@ -1,21 +1,26 @@
 /** Parts of a plan: the devices of a room, and a floor with only some of its rooms. */
-import type { Floor, Room } from "./types.ts";
+import type { Floor, Place, Room } from "./types.ts";
 import { edges, pointInPolygon } from "./geometry/polygon.ts";
 import { edgeKey } from "./topology.ts";
 
-const edgesOf = (room: Room): string[] => [...edges(room.points)].map(([a, b]) => edgeKey(a, b));
+const edgesOf = (room: Pick<Room, "points">): string[] =>
+  [...edges(room.points)].map(([a, b]) => edgeKey(a, b));
 
 /**
  * Entities that somebody placed in a room: devices, and the blinds and locks of its doors
  * and windows.
  */
-export function entitiesInRoom(floor: Floor, room: Room): string[] {
-  const walls = new Set(edgesOf(room));
+export function entitiesInRoom(floor: Floor, room: Place): string[] {
+  // Under the house is the lawn as well, but what stands in a room belongs to that room.
+  const outside = floor.grounds.some((g) => g.id === room.id);
+  const inRoom = (x: number, y: number): boolean =>
+    floor.rooms.some((r) => pointInPolygon([x, y], r.points));
+  const walls = new Set(outside ? [] : edgesOf(room));
   const own = new Set(floor.walls.filter((w) => walls.has(edgeKey(w.a, w.b))).map((w) => w.id));
   return [
     ...new Set([
       ...floor.devices
-        .filter((d) => pointInPolygon([d.x, d.y], room.points))
+        .filter((d) => pointInPolygon([d.x, d.y], room.points) && !(outside && inRoom(d.x, d.y)))
         .map((d) => d.entity_id),
       ...floor.openings
         .flatMap((o) => (own.has(o.wall_id) ? [o.cover_entity, o.lock_entity] : []))
@@ -53,10 +58,32 @@ export function onlyRooms(floor: Floor, ids: readonly string[]): Floor {
       rooms,
       walls,
       openings: floor.openings.filter((o) => wallIds.has(o.wall_id)),
+      grounds: [],
       furniture: floor.furniture.filter(inside),
       devices: floor.devices.filter(inside),
     };
     known.set(key, part);
   }
   return part;
+}
+
+const inner = new WeakMap<Floor, Floor>();
+
+/** A floor without the garden and what stands in it. */
+export function withoutSurroundings(floor: Floor): Floor {
+  if (floor.grounds.length === 0) return floor;
+  let house = inner.get(floor);
+  if (!house) {
+    const outside = ({ x, y }: { readonly x: number; readonly y: number }): boolean =>
+      !floor.rooms.some((r) => pointInPolygon([x, y], r.points)) &&
+      floor.grounds.some((g) => pointInPolygon([x, y], g.points));
+    house = {
+      ...floor,
+      grounds: [],
+      furniture: floor.furniture.filter((f) => !outside(f)),
+      devices: floor.devices.filter((d) => !outside(d)),
+    };
+    inner.set(floor, house);
+  }
+  return house;
 }

@@ -39,6 +39,26 @@ export async function middleOf(locator: Locator): Promise<{ x: number; y: number
   return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 };
 }
 
+/** Where a point of the plan, in metres, is on the screen. Only for the 2D view. */
+export async function onPlan(page: Page, x: number, y: number): Promise<[number, number]> {
+  const view = page.locator("exo-floor-planner-view-2d");
+  const box = (await view.boundingBox())!;
+  const [sx, sy] = await view.evaluate(
+    (element, [px, py]) => {
+      const { view: v, size } = element as unknown as {
+        view: { center: [number, number]; zoom: number };
+        size: { width: number; height: number };
+      };
+      return [
+        size.width / 2 + (px - v.center[0]) * v.zoom,
+        size.height / 2 + (py - v.center[1]) * v.zoom,
+      ] as const;
+    },
+    [x, y] as const,
+  );
+  return [box.x + sx, box.y + sy];
+}
+
 /** The plan as the server has it. */
 export const savedPlan = (page: Page): Promise<Plan> =>
   page.evaluate(async () => {

@@ -1,6 +1,6 @@
 /** Finds what is under a finger or the mouse in the editor. */
 import type { Floor, Furniture, Point } from "./types.ts";
-import { floorGeometry, roomAt } from "./floor-geometry.ts";
+import { floorGeometry, groundAt, roomAt } from "./floor-geometry.ts";
 import { distance, distanceToSegment, rotate, sub } from "./geometry/vec.ts";
 import type { ItemRef } from "./ops.ts";
 
@@ -61,7 +61,9 @@ export function hitTest(
   if (wall) return wall;
 
   const room = roomAt(geometry, at);
-  return room ? { kind: "room", id: room.room.id } : null;
+  if (room) return { kind: "room", id: room.room.id };
+  const ground = groundAt(geometry, at);
+  return ground ? { kind: "ground", id: ground.ground.id } : null;
 }
 
 /** Everything inside a rectangle, for selecting many things at once. */
@@ -78,6 +80,9 @@ export function itemsInside(floor: Floor, a: Point, b: Point): ItemRef[] {
     ...floor.walls
       .filter((w) => inside(w.a) && inside(w.b))
       .map((w): ItemRef => ({ kind: "wall", id: w.id })),
+    ...floor.grounds
+      .filter((g) => g.points.every(inside))
+      .map((g): ItemRef => ({ kind: "ground", id: g.id })),
     ...floor.furniture
       .filter((f) => inside([f.x, f.y]))
       .map((f): ItemRef => ({ kind: "furniture", id: f.id })),

@@ -20,11 +20,10 @@ import { toHex } from "../core/colors.ts";
 import { wallHeights, type WallMode } from "../core/cutaway.ts";
 import type { States } from "../core/device-state.ts";
 import type { FloorGeometry } from "../core/floor-geometry.ts";
-import { boundsOf } from "../core/geometry/polygon.ts";
+import { boundsOf, type Bounds } from "../core/geometry/polygon.ts";
 import type { Daylight } from "../core/sun.ts";
 import type { Finish } from "../core/surfaces.ts";
 import { paintOf, type Paint } from "../core/themes.ts";
-import type { Point } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
 import { FloorModel } from "./floor-model.ts";
 import { finishTexture } from "./ground.ts";
@@ -229,9 +228,22 @@ export class PlanScene {
 
   /** Everything that is shown, or null when there is nothing. */
   get box(): Box3 | null {
+    return this.boxOf(({ walls, grounds, bounds }) => {
+      const outside = grounds.flatMap((g) => g.ground.points);
+      return boundsOf([...walls.flatMap((w) => w.outline), ...outside]) ?? bounds;
+    });
+  }
+
+  /** Without the garden. */
+  get house(): Box3 | null {
+    return this.boxOf(({ walls, grounds, house, bounds }) =>
+      grounds.length > 0 ? house : (boundsOf(walls.flatMap((w) => w.outline)) ?? bounds),
+    );
+  }
+
+  private boxOf(boundsOfFloor: (geometry: FloorGeometry) => Bounds | null): Box3 | null {
     const boxes = this.models.flatMap(({ floor }): Box3[] => {
-      const { walls, bounds } = floor.geometry;
-      const b = boundsOf(walls.flatMap((w) => w.outline as Point[])) ?? bounds;
+      const b = boundsOfFloor(floor.geometry);
       return b ? [{ ...b, minZ: floor.z, maxZ: floor.z + floor.geometry.floor.height }] : [];
     });
     if (boxes.length === 0) return null;

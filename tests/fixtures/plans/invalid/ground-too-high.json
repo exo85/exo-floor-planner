@@ -1,0 +1,44 @@
+{
+  "problems": [
+    "floors[0].grounds[0].points",
+    "floors[0].grounds[0].material",
+    "floors[0].grounds[0].height"
+  ],
+  "plan": {
+    "schema": 3,
+    "name": "Home",
+    "north": 0,
+    "floors": [
+      {
+        "id": "ground",
+        "name": "Ground floor",
+        "rooms": [
+          {
+            "id": "r1",
+            "name": "Living room",
+            "area_id": null,
+            "points": [
+              [0, 0],
+              [5, 0],
+              [5, 4],
+              [0, 4]
+            ],
+            "floor_material": "wood",
+            "wall_color": null
+          }
+        ],
+        "grounds": [
+          {
+            "id": "g1",
+            "points": [
+              [0, 0],
+              [1, 1]
+            ],
+            "material": "lava",
+            "height": 11
+          }
+        ]
+      }
+    ]
+  }
+}

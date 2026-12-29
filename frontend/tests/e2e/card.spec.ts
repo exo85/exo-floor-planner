@@ -299,3 +299,40 @@ test("a theme changes the plan, and another one comes when the sun goes down", a
     /rgb\(255, 160, 74\)/,
   );
 });
+
+test("the card starts at the house, shows the whole garden on request, or hides it", async ({
+  page,
+}) => {
+  await page.goto("/?nobar");
+  const card = page.locator("exo-floor-planner-card");
+  const kitchen = card.locator("[data-room]", { hasText: "Kitchen" });
+  const hall = card.locator("[data-room]", { hasText: "Hall" });
+  await expect(kitchen).toBeVisible();
+  /** How far two names are from each other on the screen: larger when one is closer. */
+  const size = async (): Promise<number> => {
+    const [a, b] = [(await kitchen.boundingBox())!, (await hall.boundingBox())!];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  const all = card.getByRole("button", { name: "Show everything" });
+  const near = await size();
+  await all.click();
+  await expect.poll(size).toBeLessThan(near * 0.65);
+  await all.click();
+  await expect.poll(size).toBeGreaterThan(near * 0.95);
+
+  // The terrace is a place with its own devices.
+  await card.locator("[data-room]", { hasText: "Terrace" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(card.getByRole("heading", { name: "Terrace" })).toBeVisible();
+  await expect(card.getByText("Path light")).toBeVisible();
+
+  await card.evaluate((element) =>
+    (element as unknown as { setConfig(config: object): void }).setConfig({
+      type: "custom:exo-floor-planner-card",
+      surroundings: "hidden",
+    }),
+  );
+  await expect(card.locator(".grounds path")).toHaveCount(0);
+  await expect(card.locator("[data-room]", { hasText: "Terrace" })).toHaveCount(0);
+  await expect(kitchen).toBeVisible();
+});

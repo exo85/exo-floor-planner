@@ -2,6 +2,7 @@
 import { LitElement, css, html, nothing, svg, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { fromHsl, toHsl, type Hsl } from "../core/colors.ts";
+import { GROUND_KINDS, type GroundKind } from "../core/ops.ts";
 import { floorFinish, wallFinish, type Finish } from "../core/surfaces.ts";
 import { paintOf, themeSample } from "../core/themes.ts";
 import {
@@ -9,6 +10,7 @@ import {
   THEMES,
   WALL_MATERIALS,
   type FloorMaterial,
+  type Ground,
   type Plan,
   type ThemeId,
   type WallMaterial,
@@ -318,6 +320,7 @@ export function usedColors(plan: Plan): string[] {
     add(floor.outside_color);
     for (const r of floor.rooms) [r.floor_color, r.wall_color].forEach(add);
     for (const w of floor.walls) add(w.color);
+    for (const g of floor.grounds) add(g.color);
     for (const f of floor.furniture) [f.color, f.wood_color].forEach(add);
   }
   return [...found];
@@ -395,9 +398,10 @@ export const floorField = (
   value: FloorMaterial,
   color: string | null,
   change: (value: FloorMaterial) => void,
+  label = t("room.floor"),
 ): TemplateResult =>
   materialField({
-    label: t("room.floor"),
+    label,
     value,
     kind: "floor",
     choices: FLOOR_MATERIALS.map((m) => ({
@@ -407,6 +411,28 @@ export const floorField = (
     })),
     change,
   });
+
+/** What to draw around the house. */
+export const groundKinds = (
+  value: GroundKind,
+  change: (kind: GroundKind) => void,
+): TemplateResult =>
+  html`<div class="materials">
+    <div role="radiogroup" aria-label=${t("ground.kind")}>
+      ${(Object.keys(GROUND_KINDS) as GroundKind[]).map((kind) => {
+        const { material, color }: Partial<Ground> = GROUND_KINDS[kind];
+        return html`<button
+          type="button"
+          role="radio"
+          aria-checked=${kind === value}
+          @click=${() => change(kind)}
+        >
+          <i>${sample(floorFinish(material ?? "grass", color ?? null), "floor")}</i>
+          ${t(`ground.${kind}`)}
+        </button>`;
+      })}
+    </div>
+  </div>`;
 
 export const wallField = (
   label: string,

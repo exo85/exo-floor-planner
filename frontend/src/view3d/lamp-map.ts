@@ -7,7 +7,9 @@ import type { Bounds } from "../core/geometry/polygon.ts";
 import type { Lamp } from "../core/lamps.ts";
 import type { FloorUniforms } from "./materials.ts";
 
-const PIXELS = 512;
+/** For each metre, but never less or more than this. A large garden needs a larger picture. */
+const PIXELS_PER_METRE = 26;
+const [MIN_PIXELS, MAX_PIXELS] = [512, 2048];
 /** Light gets weaker with the distance. Softer than in 2D, because walls catch it as well. */
 const FALLOFF: readonly (readonly [offset: number, strength: number])[] = [
   [0, 1],
@@ -29,7 +31,8 @@ export class LampMap {
     this.bounds = bounds;
     const w = Math.max(1, bounds.maxX - bounds.minX);
     const h = Math.max(1, bounds.maxY - bounds.minY);
-    this.scale = PIXELS / Math.max(w, h);
+    const size = Math.max(w, h);
+    this.scale = Math.min(MAX_PIXELS, Math.max(MIN_PIXELS, size * PIXELS_PER_METRE)) / size;
     this.canvas.width = Math.ceil(w * this.scale);
     this.canvas.height = Math.ceil(h * this.scale);
     this.texture = new CanvasTexture(this.canvas);

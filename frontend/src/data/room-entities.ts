@@ -1,7 +1,7 @@
 /** What the panel of a room shows. */
 import { domainOf } from "../core/device-state.ts";
 import { entitiesInRoom } from "../core/part.ts";
-import type { Floor, Room } from "../core/types.ts";
+import type { Floor, Place } from "../core/types.ts";
 import { PLACEABLE_DOMAINS, areaOf } from "./entities.ts";
 import type { HomeAssistant } from "./hass.ts";
 import { entityName } from "./names.ts";
@@ -36,7 +36,7 @@ interface Known {
 const cache = new Map<string, Known>();
 
 /** Entity ids, sorted: lights first, then by name. */
-export function roomEntities(hass: HomeAssistant, floor: Floor, room: Room): readonly string[] {
+export function roomEntities(hass: HomeAssistant, floor: Floor, room: Place): readonly string[] {
   const key = `${floor.id}.${room.id}`;
   const known = cache.get(key);
   if (

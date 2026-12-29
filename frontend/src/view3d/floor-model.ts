@@ -10,7 +10,7 @@ import {
   type Material,
   type Texture,
 } from "three";
-import { toHex } from "../core/colors.ts";
+import { darken, toHex } from "../core/colors.ts";
 import { domainOf, openingState, type OpeningState, type States } from "../core/device-state.ts";
 import {
   doorLeafEnd,
@@ -29,7 +29,7 @@ import { SLAB } from "../core/ops.ts";
 import { findFaces } from "../core/rooms.ts";
 import type { Finish } from "../core/surfaces.ts";
 import type { Paint, PartColors } from "../core/themes.ts";
-import type { Floor, Point } from "../core/types.ts";
+import type { Floor, Ground, Point } from "../core/types.ts";
 import { shadeTexture } from "./ground.ts";
 import { LampMap } from "./lamp-map.ts";
 import {
@@ -117,7 +117,10 @@ export class FloorModel {
     this.geometry = geometry;
     const outlined = paint.lines !== null;
     this.solid = solidMaterial(this.uniforms, outlined);
-    const box = boundsOf(geometry.walls.flatMap((w) => w.outline)) ??
+    const box = boundsOf([
+      ...geometry.walls.flatMap((w) => w.outline),
+      ...geometry.grounds.flatMap((g) => g.ground.points),
+    ]) ??
       geometry.bounds ?? { minX: 0, minY: 0, maxX: 10, maxY: 8 };
     this.bounds = {
       minX: box.minX - MARGIN,
@@ -159,6 +162,7 @@ export class FloorModel {
     for (const { g, wall } of this.moving) addFrame(solids, g, wall, paint.parts);
     this.add(solids.build(), this.solid, true);
     this.addGround();
+    this.addSurroundings();
     if (paint.lines) this.addLines(paint.lines);
     if (!glass.isEmpty) this.add(glass.build(), this.glass);
 
@@ -257,6 +261,9 @@ export class FloorModel {
         });
       }
     });
+    this.geometry.grounds.forEach(({ ground }, i) => {
+      lines.loop(ground.points, groundHeight(ground, i) + 0.004, colors.pieces);
+    });
     for (const f of this.geometry.floor.furniture) {
       for (const part of furnitureParts(f)) {
         lines.part([f.x, f.y], f.rotation, part, colors.pieces);
@@ -312,21 +319,60 @@ export class FloorModel {
         this.paint.lines !== null,
       );
       this.others.push(material);
-      const { w, h, turn } = finish.pattern ?? { w: 1, h: 1, turn: 0 };
-      const place = (p: Point): Point => {
-        const [x, y] = turn ? rotate(p, -turn) : p;
-        return [x / w, y / h];
-      };
-      const mesh = this.add(flat(rooms, 0, place), material, true);
+      const outlines = rooms.map((r) => r.inner);
+      const mesh = this.add(flat(outlines, 0, tiled(finish)), material, true);
       mesh.castShadow = false;
     }
 
+    this.addShade(
+      this.geometry.rooms.map((r) => r.inner),
+      0.006,
+    );
+  }
+
+  /** Lawn, terrace and paths. They lie a little lower than the floor of the house. */
+  private addSurroundings(): void {
+    const { grounds } = this.geometry;
+    if (grounds.length === 0) return;
+    const sides = new MeshBuilder();
+    grounds.forEach(({ ground }, i) => {
+      const finish = this.paint.ground(ground.material, ground.color, i);
+      const z = groundHeight(ground, i);
+      const material = groundMaterial(
+        this.uniforms,
+        this.textureOf(finish),
+        this.paint.lines !== null,
+      );
+      this.others.push(material);
+      const mesh = this.add(flat([ground.points], z, tiled(finish)), material, true);
+      mesh.castShadow = false;
+      const color = darken(finish.base, 0.3);
+      const outline = { top: null, side: () => color };
+      sides.prism(ground.points, -EARTH, z, outline, { lit: 0.6 });
+    });
+    this.add(sides.build(), this.solid, true);
+    grounds.forEach(({ ground }, i) => {
+      this.addShade([ground.points], groundHeight(ground, i) + 0.004);
+    });
+  }
+
+  private shade: { texture: Texture; material: MeshBasicMaterial } | null = null;
+
+  /** Soft shadows of walls and furniture on a floor. */
+  private addShade(outlines: readonly (readonly Point[])[], z: number): void {
     const { minX, minY, maxX, maxY } = this.bounds;
-    const shade = shadeTexture(this.geometry, this.bounds, this.paint.glow);
-    const material = new MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false });
-    this.others.push(shade, material);
+    if (!this.shade) {
+      const texture = shadeTexture(this.geometry, this.bounds, this.paint.glow);
+      const material = new MeshBasicMaterial({
+        map: texture,
+        transparent: true,
+        depthWrite: false,
+      });
+      this.shade = { texture, material };
+      this.others.push(texture, material);
+    }
     const uv = ([x, y]: Point): Point => [(x - minX) / (maxX - minX), (y - minY) / (maxY - minY)];
-    this.add(flat(this.geometry.rooms, 0.006, uv), material);
+    this.add(flat(outlines, z, uv), this.shade.material);
   }
 
   // -------------------------------------------------------------------------------------
@@ -390,10 +436,14 @@ export class FloorModel {
 
   setSelected(roomId: string | null, color: string): void {
     const room = this.geometry.rooms.find((r) => r.room.id === roomId);
-    this.selected.visible = room !== undefined;
-    if (!room) return;
+    const index = this.geometry.grounds.findIndex((g) => g.ground.id === roomId);
+    const ground = this.geometry.grounds[index]?.ground;
+    const outline = room?.inner ?? ground?.points;
+    this.selected.visible = outline !== undefined;
+    if (!outline) return;
+    const z = ground && !room ? groundHeight(ground, index) : 0;
     this.selected.geometry.dispose();
-    this.selected.geometry = flat([room], 0.012, () => [0, 0]);
+    this.selected.geometry = flat([outline], z + 0.012, () => [0, 0]);
     this.selection.color = new Color(color);
   }
 
@@ -494,12 +544,32 @@ function replace(mesh: Mesh, builder: MeshBuilder): void {
   mesh.visible = !builder.isEmpty;
 }
 
-/** Floors of rooms as one mesh that looks up. */
-function flat(rooms: readonly RoomGeometry[], z: number, uv: (p: Point) => Point): BufferGeometry {
+/** How deep the ground around the house goes. Without it, it would look like paper. */
+const EARTH = 0.2;
+
+/** Above each other, so that a path does not flicker on the lawn. */
+const groundHeight = (ground: Ground, index: number): number =>
+  -0.035 + ground.height + index * 0.0015;
+
+/** Where a point is on the picture of a finish. */
+const tiled = ({ pattern }: Finish): ((p: Point) => Point) => {
+  const { w, h, turn } = pattern ?? { w: 1, h: 1, turn: 0 };
+  return (p) => {
+    const [x, y] = turn ? rotate(p, -turn) : p;
+    return [x / w, y / h];
+  };
+};
+
+/** Floors as one mesh that looks up. */
+function flat(
+  outlines: readonly (readonly Point[])[],
+  z: number,
+  uv: (p: Point) => Point,
+): BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
-  for (const { inner } of rooms) {
-    for (const [a, b, c] of triangulate(inner)) {
+  for (const outline of outlines) {
+    for (const [a, b, c] of triangulate(outline)) {
       const turned = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0;
       for (const p of turned ? [a, c, b] : [a, b, c]) {
         positions.push(p[0], z, p[1]);

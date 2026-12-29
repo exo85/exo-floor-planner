@@ -6,7 +6,7 @@ import { styleMap } from "lit/directives/style-map.js";
 import { openingState } from "../core/device-state.ts";
 import {
   floorGeometry,
-  roomAt,
+  placeAt,
   type FloorGeometry,
   type OpeningGeometry,
 } from "../core/floor-geometry.ts";
@@ -60,6 +60,8 @@ export abstract class ExoPlanView extends LitElement {
   @property({ type: Boolean }) scrollPage = false;
   @property({ type: Boolean }) showRoomNames = true;
   @property({ type: Boolean }) showDevices = true;
+  /** Start with the whole garden, not only with the house. */
+  @property({ type: Boolean }) wholeGarden = false;
 
   private roomTimer: ReturnType<typeof setTimeout> | undefined;
   size: Size = { width: 0, height: 0 };
@@ -76,11 +78,33 @@ export abstract class ExoPlanView extends LitElement {
    * changed by more than 1. Until then they keep their place in the plan.
    */
   protected abstract get look(): readonly number[];
-  /** Shows the whole floor. */
+  /** Shows the whole floor: the house, or with `wholeGarden` everything around it as well. */
   abstract fit(animate?: boolean): void;
+
+  /** Somebody moved the plan, so a new size must not fit it again. */
+  protected touched = false;
+  /** Everything was asked for, not only the house. */
+  private withGarden = false;
+
+  /** What `fit` shows. */
+  protected get fitsAll(): boolean {
+    return this.wholeGarden || this.withGarden || this.editing;
+  }
+
+  /**
+   * For the button and a double tap: the house first, then everything around it, and back.
+   * After somebody moved the plan, it first goes back to where it was.
+   */
+  fitNext(): void {
+    const { geometry } = this;
+    const hasGarden = geometry !== undefined && geometry.house !== geometry.bounds;
+    if (hasGarden && !this.touched && !this.selectedRoom) this.withGarden = !this.withGarden;
+    this.fit();
+  }
 
   /** Back to the first look, for example when nobody uses a wall tablet. */
   home(): void {
+    this.withGarden = false;
     this.fit();
   }
 
@@ -172,7 +196,15 @@ export abstract class ExoPlanView extends LitElement {
           return [{ x: at[0] - w / 2 - 2, y: at[1] - marker / 2 - 2, w: w + 4, h: marker + 4 }];
         })
       : [];
-    const labels = geometry.rooms.flatMap((g): LabelRequest[] => {
+    const spaces = [
+      ...geometry.rooms.map(({ room, inner, label }) => ({ room, inner, label })),
+      ...geometry.grounds.map(({ ground, label }) => ({
+        room: ground,
+        inner: ground.points,
+        label,
+      })),
+    ].filter((g) => g.room.name);
+    const labels = spaces.flatMap((g): LabelRequest[] => {
       const corners = g.inner.map((p) => this.screenOf(p, 0));
       const at = this.screenOf(g.label, 0);
       if (!at || corners.includes(null)) return [];
@@ -247,10 +279,10 @@ export abstract class ExoPlanView extends LitElement {
       return;
     }
     const at = this.floorPoint(point);
-    const room = at && this.geometry ? roomAt(this.geometry, at) : null;
+    const place = at && this.geometry ? placeAt(this.geometry, at) : null;
     // Lamps react at once. A room waits, because two taps mean "show everything".
     this.roomTimer = setTimeout(() => {
-      fireEvent(this, "room-selected", { roomId: room?.room.id ?? null });
+      fireEvent(this, "room-selected", { roomId: place?.id ?? null });
     }, DOUBLE_TAP_MS);
   }
 
@@ -258,7 +290,7 @@ export abstract class ExoPlanView extends LitElement {
     clearTimeout(this.roomTimer);
     const device = this.deviceAt(point);
     if (device) this.act(device, "tap");
-    else this.fit();
+    else this.fitNext();
   }
 
   onHold(point: Point, _event?: PointerEvent): boolean {
@@ -318,7 +350,7 @@ export abstract class ExoPlanView extends LitElement {
     return html`${
       this.showRoomNames
         ? repeat(
-            floor.rooms.filter((r) => r.name),
+            [...floor.rooms, ...floor.grounds].filter((r) => r.name),
             (r) => r.id,
             (r) =>
               html`<button

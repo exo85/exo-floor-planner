@@ -2,7 +2,7 @@
  * Everything the renderers need to know about a floor, worked out once per floor version.
  * Plans are never changed in place, so the floor object itself is the cache key.
  */
-import type { Floor, Opening, Point, Room } from "./types.ts";
+import type { Floor, Ground, Opening, Place, Point, Room } from "./types.ts";
 import {
   area,
   boundsOf,
@@ -50,11 +50,21 @@ export interface OpeningGeometry {
   readonly swing: Point;
   /** Has a room on both sides, so it does not lead outside. */
   readonly inside: boolean;
+  /** Leads to a terrace, a lawn or something else that light can fall on. */
+  readonly toGround: boolean;
+}
+
+export interface GroundGeometry {
+  readonly ground: Ground;
+  readonly area: number;
+  readonly label: Point;
 }
 
 export interface FloorGeometry {
   readonly floor: Floor;
   readonly bounds: Bounds | null;
+  /** Only the house with a little space around it. The same as `bounds` without a garden. */
+  readonly house: Bounds | null;
   readonly rooms: readonly RoomGeometry[];
   readonly walls: readonly (WallGeometry & {
     readonly height: number;
@@ -62,7 +72,12 @@ export interface FloorGeometry {
   })[];
   readonly joints: readonly (readonly Point[])[];
   readonly openings: readonly OpeningGeometry[];
+  /** From the largest to the smallest: small ones lie on top of large ones. */
+  readonly grounds: readonly GroundGeometry[];
 }
+
+/** How much of the garden one sees at first, in metres. */
+const AROUND = 0.8;
 
 const cache = new WeakMap<Floor, FloorGeometry>();
 
@@ -104,20 +119,37 @@ function calculate(floor: Floor): FloorGeometry {
   const openings: OpeningGeometry[] = [];
   for (const opening of floor.openings) {
     const wall = byId.get(opening.wall_id);
-    if (wall) openings.push(openingGeometry(opening, wall, floor.rooms));
+    if (wall) openings.push(openingGeometry(opening, wall, floor.rooms, floor.grounds));
   }
+
+  const grounds = floor.grounds
+    .map((ground): GroundGeometry => ({
+      ground,
+      area: area(ground.points),
+      label: labelPoint(ground.points),
+    }))
+    .sort((a, b) => b.area - a.area);
+
+  const house = [...walls.flatMap((w) => w.outline), ...floor.rooms.flatMap((room) => room.points)];
+  const things = [...floor.furniture, ...floor.devices].map((i): Point => [i.x, i.y]);
+  const bounds = boundsOf([...house, ...floor.grounds.flatMap((g) => g.points), ...things]);
+  const inner = floor.grounds.length > 0 ? boundsOf(house) : null;
 
   return {
     floor,
     rooms,
     joints,
     openings,
-    bounds: boundsOf([
-      ...walls.flatMap((w) => w.outline),
-      ...floor.rooms.flatMap((room) => room.points),
-      ...floor.furniture.map((f): Point => [f.x, f.y]),
-      ...floor.devices.map((d): Point => [d.x, d.y]),
-    ]),
+    grounds,
+    bounds,
+    house: inner
+      ? {
+          minX: inner.minX - AROUND,
+          minY: inner.minY - AROUND,
+          maxX: inner.maxX + AROUND,
+          maxY: inner.maxY + AROUND,
+        }
+      : bounds,
     walls: walls.map((w) => {
       const height = w.wall.height ?? floor.height;
       return { ...w, height, pieces: wallPieces(w, openingsOf.get(w.wall.id) ?? [], height) };
@@ -129,17 +161,23 @@ export function openingGeometry(
   opening: Opening,
   wall: WallGeometry,
   rooms: readonly Room[] = [],
+  grounds: readonly Ground[] = [],
 ): OpeningGeometry {
   const { from, to } = openingSpan(wall, opening);
   const atA = opening.hinge === "left";
   const center = pointOnWall(wall, (from + to) / 2);
   const beside = wall.wall.thickness / 2 + 0.05;
-  const hasRoom = (side: number): boolean => {
+  const isIn = (
+    places: readonly { readonly points: readonly Point[] }[],
+    side: number,
+  ): boolean => {
     const p = add(center, scale(wall.normal, side * beside));
-    return rooms.some((r) => pointInPolygon(p, r.points));
+    return places.some(({ points }) => pointInPolygon(p, points));
   };
+  const [right, left] = [isIn(rooms, 1), isIn(rooms, -1)];
   return {
-    inside: hasRoom(1) && hasRoom(-1),
+    inside: right && left,
+    toGround: (right || isIn(grounds, 1)) && (left || isIn(grounds, -1)),
     opening,
     wall,
     from,
@@ -160,6 +198,24 @@ export function roomAt(geometry: FloorGeometry, point: Point): RoomGeometry | nu
   }
   return best;
 }
+
+/** The area outside at a point. The smallest one is on top. */
+export function groundAt(geometry: FloorGeometry, point: Point): GroundGeometry | null {
+  const found = geometry.grounds.filter((g) => pointInPolygon(point, g.ground.points));
+  return found[found.length - 1] ?? null;
+}
+
+/** The room at a point, or else the area outside. A lawn without a name is only a lawn. */
+export function placeAt(geometry: FloorGeometry, point: Point): Place | null {
+  const room = roomAt(geometry, point)?.room;
+  if (room) return room;
+  const ground = groundAt(geometry, point)?.ground;
+  return ground && (ground.name || ground.area_id) ? ground : null;
+}
+
+/** A room or an area outside by its id. */
+export const findPlace = (floor: Floor, id: string | null): Place | undefined =>
+  floor.rooms.find((r) => r.id === id) ?? floor.grounds.find((g) => g.id === id);
 
 /**
  * The parts of the walls that stop light, seen from above.

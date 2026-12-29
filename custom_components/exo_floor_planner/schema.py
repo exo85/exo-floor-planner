@@ -315,6 +315,18 @@ _opening = _object(
     }
 )
 
+_ground = _object(
+    {
+        "id": _required(_id),
+        "name": _optional(_text, ""),
+        "area_id": _optional(_or_none(_text), None),
+        "points": _required(_list(_point, MAX_POINTS, 3)),
+        "material": _optional(_one_of(FLOOR_MATERIALS), "grass"),
+        "color": _optional(_or_none(_color), None),
+        "height": _optional(_number(0, 10), 0),
+    }
+)
+
 _furniture = _object(
     {
         "id": _required(_id),
@@ -366,6 +378,7 @@ _floor = _object(
         "rooms": _optional(_list(_room, MAX_ROOMS), []),
         "walls": _optional(_list(_wall, MAX_WALLS), []),
         "openings": _optional(_list(_opening, MAX_ITEMS), []),
+        "grounds": _optional(_list(_ground, MAX_ROOMS), []),
         "furniture": _optional(_list(_furniture, MAX_ITEMS), []),
         "devices": _optional(_list(_device, MAX_ITEMS), []),
     }
@@ -390,8 +403,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     # sensor has the usual ones. It is a new version so that an old page can not save
     # the plan and lose them.
     1: lambda plan: plan,
-    # 3 has more floors, finishes for walls, a second colour for furniture, and themes.
-    # A plan without them looks as before.
+    # 3 has more floors, finishes for walls, a second colour for furniture, areas around
+    # the house, and themes. A plan without them looks as before.
     2: lambda plan: plan,
 }
 
@@ -441,8 +454,8 @@ def parse_plan(data: Any) -> Json:
 def _check_references(plan: Json, problems: list[Problem]) -> None:
     """Check that ids are unique and that openings are on a wall."""
 
-    def unique(items: list[Json], path: str) -> None:
-        seen: set[str] = set()
+    def unique(items: list[Json], path: str, taken: list[Json] | None = None) -> None:
+        seen: set[str] = {item["id"] for item in taken or []}
         for i, item in enumerate(items):
             if item["id"] in seen:
                 problems.append(
@@ -453,7 +466,10 @@ def _check_references(plan: Json, problems: list[Problem]) -> None:
     unique(plan["floors"], "floors")
     for i, floor in enumerate(plan["floors"]):
         at = f"floors[{i}]"
-        for name in ("rooms", "walls", "openings", "furniture", "devices"):
+        unique(floor["rooms"], f"{at}.rooms")
+        # Rooms and areas outside are looked up together.
+        unique(floor["grounds"], f"{at}.grounds", floor["rooms"])
+        for name in ("walls", "openings", "furniture", "devices"):
             unique(floor[name], f"{at}.{name}")
         lengths = {
             wall["id"]: math.dist(wall["a"], wall["b"]) for wall in floor["walls"]

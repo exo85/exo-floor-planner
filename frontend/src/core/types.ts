@@ -111,6 +111,23 @@ export interface Room {
 }
 
 /**
+ * An area without walls: lawn, terrace, path, driveway, balcony. Small ones lie on large
+ * ones, and the house stands on all of them. `height` is how much it stands out.
+ */
+export interface Ground {
+  readonly id: string;
+  readonly name: string;
+  readonly area_id: string | null;
+  readonly points: readonly Point[];
+  readonly material: FloorMaterial;
+  readonly color: string | null;
+  readonly height: number;
+}
+
+/** Something with a name and devices in it: a room, or an area outside. */
+export type Place = Pick<Room, "id" | "name" | "area_id" | "points">;
+
+/**
  * `height: null` means: as high as the floor. `color` and `material` are for both sides of
  * this wall. `null` means: as in its rooms, and outside as the outside of the floor.
  */
@@ -193,6 +210,7 @@ export interface Floor {
   readonly rooms: readonly Room[];
   readonly walls: readonly Wall[];
   readonly openings: readonly Opening[];
+  readonly grounds: readonly Ground[];
   readonly furniture: readonly Furniture[];
   readonly devices: readonly Device[];
 }

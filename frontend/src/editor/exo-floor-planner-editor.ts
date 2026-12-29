@@ -1,13 +1,17 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { backgroundCenter, freeSpot, rotateBackground, scaleBackground } from "../core/arrange.ts";
+import { floorGeometry } from "../core/floor-geometry.ts";
 import { boundsOf } from "../core/geometry/polygon.ts";
 import {
+  GROUND_KINDS,
   addDevice,
   addFloor,
+  addGround,
   copyItems,
   moveItems,
   pasteItems,
+  type GroundKind,
   type ItemRef,
 } from "../core/ops.ts";
 import { parsePlan, type PlanProblem } from "../core/schema.ts";
@@ -41,6 +45,7 @@ import type { ExoEditorCanvas } from "./canvas.ts";
 import { readDraft, removeDraft, writeDraft } from "./drafts.ts";
 import { EditorState } from "./editor-state.ts";
 import { button, checkField, numberField, parseNumber } from "./fields.ts";
+import { groundKinds } from "./finish-fields.ts";
 import { distanceForm } from "./forms.ts";
 import { icon } from "./icons.ts";
 import type { ImportChoice, ImportSource } from "./import-wizard.ts";
@@ -56,7 +61,7 @@ import {
 import { loadPicture, uploadPicture, type LoadedPicture } from "./pictures.ts";
 import { Review, type ReviewHost } from "./review.ts";
 import { editorStyles } from "./styles.ts";
-import { OpeningTool, RoomTool, WallTool } from "./tools/draw-tools.ts";
+import { GroundTool, OpeningTool, RoomTool, WallTool } from "./tools/draw-tools.ts";
 import { DivideTool, MoveFloorTool } from "./tools/import-tools.ts";
 import { DeviceTool, FurnitureTool, PictureTool, ScaleTool } from "./tools/place-tools.ts";
 import { SelectTool } from "./tools/select-tool.ts";
@@ -90,6 +95,7 @@ const KEY_TOOLS: Readonly<Record<string, ToolId>> = {
   r: "room",
   w: "wall",
   d: "opening",
+  g: "ground",
   f: "furniture",
   e: "device",
   p: "picture",
@@ -112,6 +118,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
 
   @state() private toolId: ToolId = "select";
   @state() private openingType: OpeningType = "door";
+  @state() private groundKind: GroundKind = "lawn";
   @state() private picture: LoadedPicture | null = null;
   @state() private pictureFailed = false;
   @state() private dialog: Dialog | null = null;
@@ -310,6 +317,9 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
       case "opening":
         this.useTool(new OpeningTool(this, this.openingType), id);
         break;
+      case "ground":
+        this.useTool(new GroundTool(this, this.groundKind), id);
+        break;
       default:
         this.useTool(new SelectTool(this), id);
     }
@@ -321,6 +331,32 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     this.state.select([]);
     this.useTool(new OpeningTool(this, type), "opening");
   }
+
+  private chooseGround(kind: GroundKind): void {
+    this.groundKind = kind;
+    this.state.select([]);
+    this.useTool(new GroundTool(this, kind), "ground");
+  }
+
+  /** One tap for what most people want first: a lawn with some space on all sides. */
+  private readonly addLawn = (): void => {
+    const { state } = this;
+    const box = floorGeometry(state.committedFloor).bounds;
+    if (!box) return;
+    const [x0, y0, x1, y1] = [box.minX - 5, box.minY - 5, box.maxX + 5, box.maxY + 5].map((v) =>
+      Math.round(v),
+    ) as [number, number, number, number];
+    const corners: Point[] = [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1],
+    ];
+    const { floor, id } = addGround(state.committedFloor, corners, GROUND_KINDS.lawn);
+    state.commitFloor(floor, { select: [{ kind: "ground", id }] });
+    // The canvas has to know about the lawn before it can show all of it.
+    void this.updateComplete.then(() => this.canvas?.fit());
+  };
 
   private chooseFurniture(type: string): void {
     this.state.select([]);
@@ -489,6 +525,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     const refs: ItemRef[] = [
       ...floor.rooms.map(({ id }): ItemRef => ({ kind: "room", id })),
       ...floor.walls.map(({ id }): ItemRef => ({ kind: "wall", id })),
+      ...floor.grounds.map(({ id }): ItemRef => ({ kind: "ground", id })),
       ...floor.furniture.map(({ id }): ItemRef => ({ kind: "furniture", id })),
       ...floor.devices.map(({ id }): ItemRef => ({ kind: "device", id })),
     ];
@@ -1387,6 +1424,8 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     switch (toolId) {
       case "opening":
         return html`${this.renderOpeningTypes()} ${selected ?? nothing}`;
+      case "ground":
+        return html`${this.renderGroundKinds()} ${selected ?? nothing}`;
       case "furniture":
         return (
           selected ??
@@ -1437,6 +1476,22 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
           </button>`,
       )}
     </div>`;
+  }
+
+  private renderGroundKinds(): TemplateResult {
+    return html`${
+      this.state.floor.grounds.length === 0
+        ? html`<p class="help">${t("ground.help")}</p>
+            ${
+              floorGeometry(this.state.floor).bounds
+                ? html`<div class="buttons">
+                    ${button(t("ground.around"), this.addLawn, { look: "main" })}
+                  </div>`
+                : nothing
+            }`
+        : nothing
+    }
+    ${groundKinds(this.groundKind, (kind) => this.chooseGround(kind))}`;
   }
 
   private renderPicturePanel(): TemplateResult {
@@ -1612,6 +1667,7 @@ function renderShortcuts(): TemplateResult {
     ["R", "tool.room"],
     ["W", "tool.wall"],
     ["D", "tool.opening"],
+    ["G", "tool.ground"],
     ["F", "tool.furniture"],
     ["E", "tool.device"],
     ["P", "tool.picture"],

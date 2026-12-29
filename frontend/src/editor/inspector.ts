@@ -15,6 +15,7 @@ import { toneColor } from "../core/colors.ts";
 import { domainOf } from "../core/device-state.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
 import { furnitureParts } from "../core/furniture.ts";
+import { area } from "../core/geometry/polygon.ts";
 import { middle, normalizeDegrees } from "../core/geometry/vec.ts";
 import { isEmptyFloor, lineUp, moveFloor } from "../core/import/place.ts";
 import {
@@ -46,6 +47,7 @@ import {
   type Device,
   type DeviceAction,
   type Furniture,
+  type Ground,
   type Opening,
   type Room,
   type Threshold,
@@ -140,6 +142,10 @@ export function renderInspector(host: InspectorHost): TemplateResult {
     case "opening": {
       const opening = findItem(floor, { kind: "opening", id: single.id });
       return opening ? renderOpening(host, opening) : html``;
+    }
+    case "ground": {
+      const ground = findItem(floor, { kind: "ground", id: single.id });
+      return ground ? renderGround(host, ground) : html``;
     }
     case "furniture": {
       const piece = findItem(floor, { kind: "furniture", id: single.id });
@@ -522,6 +528,61 @@ function renderRoomDevices(host: InspectorHost, room: Room): TemplateResult {
           </div>`
         : nothing
     }
+  `;
+}
+
+// ---------------------------------------------------------------------------------------
+// Around the house
+
+function renderGround(host: InspectorHost, ground: Ground): TemplateResult {
+  const { state, hass } = host;
+  const change = (patch: Partial<Ground>): void => set(host, "ground", ground.id, patch);
+  const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
+  return html`
+    <h2>${t("ground.title")}</h2>
+    ${textField({
+      label: t("room.name"),
+      value: ground.name,
+      change: (name) => change({ name }),
+    })}
+    ${
+      areas.length > 0
+        ? selectField({
+            label: t("room.area"),
+            value: ground.area_id ?? "",
+            options: [
+              { value: "", label: t("room.no_area") },
+              ...areas.map((a) => ({ value: a.area_id, label: a.name })),
+            ],
+            change: (id) => change({ area_id: id || null }),
+          })
+        : nothing
+    }
+    <p class="help">${t("room.surface")}: ${area(ground.points).toFixed(1)} m²</p>
+    ${floorField(
+      ground.material,
+      ground.color,
+      (material) => change({ material, color: null }),
+      t("ground.surface"),
+    )}
+    ${colorField({
+      label: t("color.title"),
+      value: ground.color,
+      standard: floorFinish(ground.material, null).base,
+      used: usedColors(state.plan),
+      change: (color) => change({ color }),
+    })}
+    ${numberField({
+      label: t("ground.height"),
+      value: ground.height * 100,
+      unit: "cm",
+      digits: 0,
+      min: 0,
+      max: 300,
+      change: (cm) => change({ height: cm / 100 }),
+    })}
+    <p class="help">${t("ground.corners_help")}</p>
+    ${renderItemButtons(host, true)}
   `;
 }
 

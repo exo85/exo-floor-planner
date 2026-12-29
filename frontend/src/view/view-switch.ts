@@ -9,6 +9,7 @@ import {
 } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import type { CameraAngles } from "../core/camera.ts";
+import { findPlace } from "../core/floor-geometry.ts";
 import { watchedEntities } from "../core/device-state.ts";
 import { chooseView, type ViewKind, type ViewOption } from "../core/view-choice.ts";
 import { sunIsDown } from "../core/sun.ts";
@@ -29,6 +30,8 @@ export interface ShownPlan {
   readonly hass: HomeAssistant | undefined;
   /** Home Assistant is dark. */
   readonly dark: boolean;
+  /** Start with the whole garden, not only with the house. */
+  readonly wholeGarden: boolean;
   /** Instead of the themes of the plan, for this card only. */
   readonly theme: ThemeId | null;
   readonly themeNight: ThemeId | null;
@@ -101,7 +104,7 @@ export class ViewSwitch implements ReactiveController {
       this.showing === "3d" ? (plan?.floors ?? []) : null,
       this.followsSun,
     );
-    const room = roomId && floor.rooms.find((r) => r.id === roomId);
+    const room = findPlace(floor, roomId);
     return room && hass ? [...groups, new Set(roomEntities(hass, floor, room))] : groups;
   }
 
@@ -220,6 +223,7 @@ export class ViewSwitch implements ReactiveController {
               .flyIn=${this.pressed}
               .showRoomNames=${shown.showNames}
               .showDevices=${shown.showDevices}
+              .wholeGarden=${shown.wholeGarden}
               .startAngles=${shown.camera}
               .withOptions=${shown.viewOptions}
               @room-selected=${select}
@@ -236,11 +240,12 @@ export class ViewSwitch implements ReactiveController {
               .rotation=${rotation}
               .showRoomNames=${shown.showNames}
               .showDevices=${shown.showDevices}
+              .wholeGarden=${shown.wholeGarden}
               @room-selected=${select}
             ></exo-floor-planner-view-2d>`
       }
       ${
-        shown.roomPanel && floor.rooms.some((r) => r.id === roomId)
+        shown.roomPanel && findPlace(floor, roomId)
           ? html`<exo-floor-planner-room-panel
               .hass=${hass}
               .floor=${floor}

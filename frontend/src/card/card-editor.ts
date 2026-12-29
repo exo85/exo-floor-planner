@@ -11,7 +11,7 @@ import { checkField, fieldStyles, selectField } from "../editor/fields.ts";
 import { t } from "../i18n/editor.ts";
 import { define } from "../ui/define.ts";
 import { planColors } from "../ui/theme.ts";
-import type { ExoCardConfig, SWITCHES } from "./config.ts";
+import { SURROUNDINGS, type ExoCardConfig, type SWITCHES } from "./config.ts";
 
 type SwitchName = (typeof SWITCHES)[number];
 
@@ -83,6 +83,20 @@ export class ExoCardEditor extends LitElement {
         change: (view) => this.change({ view: view === "2d" ? undefined : view }),
       })}
       ${this.renderCamera()} ${this.renderTheme()}
+      ${
+        plan.floors.some((f) => f.grounds.length > 0)
+          ? selectField({
+              label: t("card_editor.surroundings"),
+              value: config.surroundings ?? "house",
+              options: SURROUNDINGS.map((value) => ({
+                value,
+                label: t(`card_editor.surroundings_${value}`),
+              })),
+              change: (value) =>
+                this.change({ surroundings: value === "house" ? undefined : value }),
+            })
+          : nothing
+      }
       <h3>${t("card_editor.shown")}</h3>
       ${(["show_room_names", "show_devices", "show_room_panel", "show_view_toggle"] as const).map(
         (name) => this.renderSwitch(name),

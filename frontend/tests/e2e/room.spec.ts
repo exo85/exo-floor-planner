@@ -1,5 +1,5 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
-import { calls, open, setState } from "./helpers.ts";
+import { calls, onPlan, open, setState } from "./helpers.ts";
 
 const panel = (page: Page): Locator => page.locator("exo-floor-planner-room-panel");
 const row = (page: Page, id: string): Locator => panel(page).locator(`[data-entity="${id}"]`);
@@ -51,12 +51,22 @@ test("one tap opens a room, a second one closes it, and two quick ones show ever
   page,
 }) => {
   await open(page);
-  const box = (await page.locator("exo-floor-planner-view-2d").boundingBox())!;
-  const at: [number, number] = [box.x + box.width * 0.5, box.y + box.height * 0.66];
-  await page.mouse.dblclick(...at);
-  await page.waitForTimeout(500);
+  const view = page.locator("exo-floor-planner-view-2d");
+  const zoom = (): Promise<number> =>
+    view.evaluate((element) => (element as unknown as { view: { zoom: number } }).view.zoom);
+  const start = await zoom();
+  const stairs = [4.9, 7.6] as const;
+  // To the whole garden, and back to the house.
+  await page.mouse.dblclick(...(await onPlan(page, ...stairs)));
+  await expect.poll(zoom).toBeLessThan(start * 0.7);
+  await page.waitForTimeout(400);
   await expect(panel(page)).toHaveCount(0);
-  await page.mouse.click(...at);
+  await page.mouse.dblclick(...(await onPlan(page, -6, 3)));
+  await expect.poll(zoom).toBeCloseTo(start, 1);
+  await page.waitForTimeout(400);
+  await expect(panel(page)).toHaveCount(0);
+
+  await page.mouse.click(...(await onPlan(page, ...stairs)));
   await expect(panel(page)).toHaveCount(1);
   const name = await panel(page).getByRole("heading").textContent();
   await page.locator("[data-room]", { hasText: name!.trim() }).focus();

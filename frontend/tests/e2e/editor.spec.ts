@@ -236,6 +236,58 @@ test("a room gets a floor, a wall finish and any colour, and all rooms can follo
   expect(errors).toEqual([]);
 });
 
+test("a garden: lawn, terrace, a path and a corner that is dragged", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("plan=none");
+  await editor.tool("Room");
+  await editor.drag(0, 0, 6, 4);
+  await editor.tool("Garden");
+  await editor.button("Lawn around the house").click();
+  await expect(page.getByRole("heading", { name: "Area outside" })).toBeVisible();
+  await page.waitForTimeout(500); // The view flies to the new size.
+
+  await editor.tool("Garden");
+  await page.getByRole("radio", { name: "Terrace" }).click();
+  await editor.drag(1, 4, 5, 6.5);
+  await expect(page.getByLabel("Name")).toHaveValue("Terrace");
+  await page.locator("summary", { hasText: "Surface" }).click();
+  await page.getByRole("radio", { name: "Stone" }).click();
+
+  await page.getByRole("radio", { name: "Path" }).click();
+  for (const [x, y] of [
+    [-1, 2],
+    [-3, 2],
+    [-3, 5],
+  ] as const) {
+    await editor.tap(x, y);
+  }
+  await page.keyboard.press("Enter");
+
+  // The terrace gets larger, and the house stays as it is.
+  await editor.tool("Select");
+  await editor.tap(3, 5.5);
+  await editor.drag(5, 6.5, 6, 7.5);
+  const saved = (await editor.save()).floors[0]!;
+  const [lawn, terrace, path] = saved.grounds;
+  expect(lawn).toMatchObject({
+    material: "grass",
+    points: [
+      [-5, -5],
+      [11, -5],
+      [11, 9],
+      [-5, 9],
+    ],
+  });
+  expect(terrace).toMatchObject({ name: "Terrace", material: "stone" });
+  expect(terrace!.points).toContainEqual([6, 7.5]);
+  expect(path!.points).toHaveLength(6);
+  expect(saved.rooms[0]!.points).toHaveLength(4);
+
+  await page.keyboard.press("Delete");
+  expect((await editor.save()).floors[0]!.grounds).toHaveLength(2);
+  expect(errors).toEqual([]);
+});
+
 test("furniture is found by other words, and gets two colours", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start("plan=none");

@@ -21,6 +21,10 @@ export const planStyles = css`
     stroke-width: 0.13;
     stroke-linejoin: round;
   }
+  .grounds {
+    stroke-width: 1;
+    stroke-linejoin: round;
+  }
   .wall-glow {
     fill: none;
     stroke-linejoin: round;

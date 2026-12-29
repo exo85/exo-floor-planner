@@ -91,6 +91,7 @@ def test_old_plan_becomes_the_current_version() -> None:
     )
     assert floor.pop("outside_color") is None
     assert floor.pop("outside_material") == "paint"
+    assert floor.pop("grounds") == []
     for room in floor["rooms"]:
         assert room.pop("floor_color") is None
         assert room.pop("wall_material") == "paint"

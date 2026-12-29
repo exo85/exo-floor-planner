@@ -206,7 +206,7 @@ export class ExoPanel extends LitElement {
                 class="icon-button"
                 title=${text("view.fit")}
                 aria-label=${text("view.fit")}
-                @click=${() => this.view?.fit()}
+                @click=${() => this.view?.fitNext()}
               >
                 ${icon("fit")}
               </button>`
@@ -238,6 +238,7 @@ export class ExoPanel extends LitElement {
       floor,
       hass: shown,
       dark: shown?.themes?.darkMode ?? false,
+      wholeGarden: false,
       theme: null,
       themeNight: null,
       roomId: this.roomId,

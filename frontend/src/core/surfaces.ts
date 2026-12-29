@@ -288,7 +288,7 @@ const FLOORS: Readonly<Record<FloorMaterial, Design>> = {
     pattern: pattern(0.6, 0.6, [], { specks: specks(1400, 0.6, 0.6, 0.0075), spread: 0.12 }),
   },
   grass: {
-    base: "#a9cf8c",
+    base: "#abcb93",
     pattern: pattern(1.5, 1.5, [], { specks: specks(1800, 1.5, 1.5, 0.019), spread: 0.22 }),
   },
   decking: {

@@ -3,6 +3,9 @@ import { MAX_POLAR, type CameraAngles } from "../core/camera.ts";
 import { THEMES, type ThemeId } from "../core/types.ts";
 import { VIEW_OPTIONS, type ViewOption } from "../core/view-choice.ts";
 
+export const SURROUNDINGS = ["house", "all", "hidden"] as const;
+export type Surroundings = (typeof SURROUNDINGS)[number];
+
 export interface ExoCardConfig {
   readonly type: string;
   /** Id of the plan. Without it, the first plan is shown. */
@@ -17,6 +20,8 @@ export interface ExoCardConfig {
   readonly theme?: ThemeId;
   /** And another one while the sun is down. Only together with `theme`. */
   readonly theme_night?: ThemeId;
+  /** What is around the house: start at the `house` (standard), with `all`, or `hidden`. */
+  readonly surroundings?: Surroundings;
   /** The button that switches between 2D and 3D. On by default. */
   readonly show_view_toggle?: boolean;
   readonly show_room_names?: boolean;
@@ -51,12 +56,15 @@ export function checkConfig(config: ExoCardConfig): void {
       throw new Error(`"${key}" must be text`);
     }
   }
-  const { rooms, view, camera } = config;
+  const { rooms, view, camera, surroundings } = config;
   if (rooms !== undefined && !(Array.isArray(rooms) && rooms.every((r) => typeof r === "string"))) {
     throw new Error('"rooms" must be a list of room ids');
   }
   if (view !== undefined && !VIEW_OPTIONS.includes(view)) {
     throw new Error(`"view" must be one of: ${VIEW_OPTIONS.join(", ")}`);
+  }
+  if (surroundings !== undefined && !SURROUNDINGS.includes(surroundings)) {
+    throw new Error(`"surroundings" must be one of: ${SURROUNDINGS.join(", ")}`);
   }
   for (const key of ["theme", "theme_night"] as const) {
     const theme = config[key];

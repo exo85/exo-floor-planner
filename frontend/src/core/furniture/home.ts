@@ -705,8 +705,8 @@ export const OUTDOOR: readonly FurnitureType[] = [
     box(0, 0, 0, w, d, h * 0.3, "wood", 0.02),
     box(0, 0, h * 0.3, w - 0.08, d - 0.08, 0.01, "dark", 0),
     ...times(Math.max(6, Math.round(w * 9)), (i) => {
-      const x = (((i * 0.618) % 1) - 0.5) * (w - 0.28);
-      const y = (((i * 0.381) % 1) - 0.5) * (d - 0.26);
+      const x = (((i * 0.7549) % 1) - 0.5) * (w - 0.28);
+      const y = (((i * 0.5698) % 1) - 0.5) * (d - 0.26);
       return ball(
         x,
         y,

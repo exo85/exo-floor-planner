@@ -21,6 +21,9 @@ const line = (a: Point, b: Point): string => `M${xy(a)}L${xy(b)}`;
 // ---------------------------------------------------------------------------------------
 // Floors
 
+const groundFinishes = (geometry: FloorGeometry, paint: Paint): Finish[] =>
+  geometry.grounds.map(({ ground }, i) => paint.ground(ground.material, ground.color, i));
+
 /** The finish of a room as it is on the screen. */
 const finishOf = (geometry: FloorGeometry, paint: Paint): Finish[] =>
   geometry.rooms.map(({ room }, i) => paint.floor(room.floor_material, room.floor_color, i));
@@ -64,12 +67,34 @@ export function renderPattern(finish: Finish, paint: Paint): SVGTemplateResult {
 }
 
 export function renderPatterns(geometry: FloorGeometry, paint: Paint): SVGTemplateResult {
-  const finishes = new Map(finishOf(geometry, paint).map((f) => [f.key, f]));
+  const all = [...groundFinishes(geometry, paint), ...finishOf(geometry, paint)];
+  const finishes = new Map(all.map((f) => [f.key, f]));
   return svg`${[...finishes.values()].map((f) => (f.pattern ? renderPattern(f, paint) : nothing))}`;
 }
 
 const fillOf = (finish: Finish, paint: Paint): string =>
   finish.pattern ? `url(#floor-${finish.key})` : paint.paperFloor(finish.base);
+
+/** Lawn, terrace and paths. */
+export function renderGrounds(
+  geometry: FloorGeometry,
+  paint: Paint,
+  selected: string | null,
+): SVGTemplateResult {
+  const finishes = groundFinishes(geometry, paint);
+  return svg`<g class="grounds">
+    ${geometry.grounds.map(({ ground }, i) => {
+      const finish = finishes[i]!;
+      return svg`<path d=${pathOf(ground.points)} fill=${fillOf(finish, paint)}
+        stroke=${paint.lines?.pieces ?? paint.paperFloor(darken(finish.base, 0.22))} />`;
+    })}
+    ${geometry.grounds.map(({ ground }) =>
+      ground.id === selected
+        ? svg`<path class="selected-room" d=${pathOf(ground.points)} />`
+        : nothing,
+    )}
+  </g>`;
+}
 
 export function renderRooms(
   geometry: FloorGeometry,

@@ -8,6 +8,7 @@ import {
   type Device,
   type Floor,
   type Furniture,
+  type Ground,
   type Opening,
   type OpeningType,
   type Plan,
@@ -19,19 +20,22 @@ import { edges, pointInPolygon, withoutRepeats } from "./geometry/polygon.ts";
 import {
   add,
   distance,
+  distanceToSegment,
   lerp,
   pointKey,
   project,
   roundMm,
   roundPoint,
   samePoint,
+  scale,
   sub,
+  unit,
 } from "./geometry/vec.ts";
 import { furnitureType } from "./furniture.ts";
 import { idMaker } from "./ids.ts";
 import { edgeKey, fitOpening, mergeStraightWalls, normalizeFloor, wallLength } from "./topology.ts";
 
-export const ITEM_KINDS = ["room", "wall", "opening", "furniture", "device"] as const;
+export const ITEM_KINDS = ["room", "wall", "opening", "ground", "furniture", "device"] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
 /** Points to one thing on a floor. */
@@ -72,6 +76,7 @@ export function emptyFloor(id: string, name: string): Floor {
     rooms: [],
     walls: [],
     openings: [],
+    grounds: [],
     furniture: [],
     devices: [],
   };
@@ -136,7 +141,11 @@ export function addFloor(
           cover_entity: null,
           lock_entity: null,
         })),
-        furniture: source.furniture.map((f) => ({ ...f, entity: null })),
+        // There is only one garden.
+        grounds: [],
+        furniture: source.furniture
+          .filter((f) => source.rooms.some((r) => pointInPolygon([f.x, f.y], r.points)))
+          .map((f) => ({ ...f, entity: null })),
         devices: [],
       }
     : emptyFloor(id, name);
@@ -318,6 +327,9 @@ export function moveItems(floor: Floor, refs: readonly ItemRef[], by: Point): Fl
   });
   return {
     ...moveCorners(floor, moves),
+    grounds: floor.grounds.map((g) =>
+      selected("ground", g.id) ? { ...g, points: g.points.map((p) => roundPoint(add(p, by))) } : g,
+    ),
     furniture: floor.furniture.map((f) =>
       selected("furniture", f.id) || comesAlong(f.x, f.y) ? shift(f) : f,
     ),
@@ -325,6 +337,91 @@ export function moveItems(floor: Floor, refs: readonly ItemRef[], by: Point): Fl
       selected("device", d.id) || comesAlong(d.x, d.y) ? shift(d) : d,
     ),
   };
+}
+
+// ---------------------------------------------------------------------------------------
+// Around the house
+
+/** A strip along a line, for paths. Its corners are pointed, like those of a wall. */
+export function stripAlong(line: readonly Point[], width: number): Point[] {
+  const points = line.filter((p, i) => i === 0 || distance(p, line[i - 1]!) > 0.01);
+  if (points.length < 2) return [];
+  const side = (sign: 1 | -1): Point[] =>
+    points.map((p, i) => {
+      const before = i > 0 ? unit(sub(p, points[i - 1]!)) : null;
+      const after = i + 1 < points.length ? unit(sub(points[i + 1]!, p)) : null;
+      const [a, b] = [before ?? after!, after ?? before!];
+      const normal = unit([-(a[1] + b[1]), a[0] + b[0]]);
+      // Very sharp corners would reach far out.
+      const long = Math.min(2, 1 / Math.max(0.1, Math.abs(normal[0] * -a[1] + normal[1] * a[0])));
+      return roundPoint(add(p, scale(normal, (sign * width * long) / 2)));
+    });
+  return [...side(1), ...side(-1).reverse()];
+}
+
+/** Kinds of areas to choose from before drawing. The rest is in the properties. */
+export const GROUND_KINDS = {
+  lawn: { material: "grass", height: 0 },
+  terrace: { material: "decking", height: 0.05 },
+  path: { material: "paving", height: 0.02 },
+  driveway: { material: "paving", height: 0.02, color: "#a9a7a1" },
+  gravel: { material: "gravel", height: 0 },
+  bed: { material: "gravel", height: 0.06, color: "#7a5c44" },
+  sand: { material: "sand", height: 0 },
+  water: { material: "water", height: 0.02 },
+  balcony: { material: "tile", height: 0.02 },
+} as const satisfies Record<string, Partial<Ground>>;
+export type GroundKind = keyof typeof GROUND_KINDS;
+
+export function addGround(
+  floor: Floor,
+  points: readonly Point[],
+  options: Partial<Omit<Ground, "id" | "points">> = {},
+): { floor: Floor; id: string } {
+  const id = idMaker("g", floor.grounds)();
+  const ground: Ground = {
+    name: "",
+    area_id: null,
+    material: "grass",
+    color: null,
+    height: 0,
+    ...options,
+    id,
+    points: points.map(roundPoint),
+  };
+  return { id, floor: { ...floor, grounds: [...floor.grounds, ground] } };
+}
+
+/** Changes one corner. `insert` adds a new one behind it instead. */
+export function moveGroundCorner(
+  floor: Floor,
+  id: string,
+  index: number,
+  to: Point,
+  insert = false,
+): Floor {
+  const ground = floor.grounds.find((g) => g.id === id);
+  if (!ground) return floor;
+  const points = [...ground.points];
+  if (insert) points.splice(index + 1, 0, roundPoint(to));
+  else points[index] = roundPoint(to);
+  return updateItem(floor, { kind: "ground", id }, { points });
+}
+
+/** After a drag: a corner on top of another one, or in a straight line, is one too many. */
+export function tidyGrounds(floor: Floor): Floor {
+  let changed = false;
+  const grounds = floor.grounds.flatMap((g) => {
+    const points = g.points.filter((p, i) => {
+      const before = g.points[(i + g.points.length - 1) % g.points.length]!;
+      const after = g.points[(i + 1) % g.points.length]!;
+      return distance(p, before) > 0.02 && distanceToSegment(p, before, after) > 0.01;
+    });
+    if (points.length === g.points.length) return [g];
+    changed = true;
+    return points.length >= 3 ? [{ ...g, points }] : [];
+  });
+  return changed ? { ...floor, grounds } : floor;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -412,6 +509,7 @@ export interface ItemTypes {
   room: Room;
   wall: Wall;
   opening: Opening;
+  ground: Ground;
   furniture: Furniture;
   device: Device;
 }
@@ -420,6 +518,7 @@ const LISTS = {
   room: "rooms",
   wall: "walls",
   opening: "openings",
+  ground: "grounds",
   furniture: "furniture",
   device: "devices",
 } as const satisfies Record<ItemKind, keyof Floor>;
@@ -479,6 +578,7 @@ export function deleteItems(floor: Floor, refs: readonly ItemRef[]): Floor {
 
   const places = floor.walls.flatMap((w) => (left.has(w.id) ? [] : [w.a, w.b]));
   const openings = ids("opening");
+  const grounds = ids("ground");
   const furniture = ids("furniture");
   const devices = ids("device");
   return mergeStraightWalls(
@@ -487,6 +587,7 @@ export function deleteItems(floor: Floor, refs: readonly ItemRef[]): Floor {
       rooms,
       walls,
       openings: floor.openings.filter((o) => !openings.has(o.id) && left.has(o.wall_id)),
+      grounds: floor.grounds.filter((g) => !grounds.has(g.id)),
       furniture: floor.furniture.filter((f) => !furniture.has(f.id)),
       devices: floor.devices.filter((d) => !devices.has(d.id)),
     },
@@ -498,6 +599,7 @@ export interface Clipboard {
   readonly rooms: readonly Room[];
   readonly walls: readonly Wall[];
   readonly openings: readonly Opening[];
+  readonly grounds: readonly Ground[];
   readonly furniture: readonly Furniture[];
   readonly devices: readonly Device[];
   /** Middle of everything, so a paste can put it under the pointer. */
@@ -517,7 +619,9 @@ export function copyItems(floor: Floor, refs: readonly ItemRef[]): Clipboard | n
     rooms.some((r) => pointInPolygon([x, y], r.points));
   const furniture = floor.furniture.filter((f) => has("furniture", f.id) || inside(f.x, f.y));
   const devices = floor.devices.filter((d) => has("device", d.id) || inside(d.x, d.y));
+  const grounds = floor.grounds.filter((g) => has("ground", g.id));
   const points: Point[] = [
+    ...grounds.flatMap((g) => g.points),
     ...walls.flatMap((w) => [w.a, w.b]),
     ...rooms.flatMap((r) => r.points),
     ...[...furniture, ...devices].map((i): Point => [i.x, i.y]),
@@ -529,6 +633,7 @@ export function copyItems(floor: Floor, refs: readonly ItemRef[]): Clipboard | n
     rooms,
     walls,
     openings: floor.openings.filter((o) => wallIds.has(o.wall_id)),
+    grounds,
     furniture,
     devices,
     center: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2],
@@ -561,6 +666,7 @@ export function pasteItems(
   const rooms = renew("room", "r", clip.rooms, floor.rooms);
   const walls = renew("wall", "w", clip.walls, floor.walls);
   const openings = renew("opening", "o", clip.openings, floor.openings);
+  const grounds = renew("ground", "g", clip.grounds, floor.grounds);
   const furniture = renew("furniture", "f", clip.furniture, floor.furniture);
   const devices = renew("device", "d", clip.devices, floor.devices);
   const placed = <T extends { x: number; y: number }>(item: T): T => {
@@ -584,6 +690,10 @@ export function pasteItems(
         id: openings.get(o.id)!,
         wall_id: walls.get(o.wall_id)!,
       })),
+    ],
+    grounds: [
+      ...floor.grounds,
+      ...clip.grounds.map((g) => ({ ...g, id: grounds.get(g.id)!, points: g.points.map(move) })),
     ],
     furniture: [
       ...floor.furniture,

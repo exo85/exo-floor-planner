@@ -60,6 +60,7 @@ export function moveFloor(floor: Floor, by: Point): Floor {
     ...floor,
     rooms: floor.rooms.map((r) => ({ ...r, points: r.points.map(move) })),
     walls: floor.walls.map((w) => ({ ...w, a: move(w.a), b: move(w.b) })),
+    grounds: floor.grounds.map((g) => ({ ...g, points: g.points.map(move) })),
     furniture: floor.furniture.map((f) => {
       const [fx, fy] = move([f.x, f.y]);
       return { ...f, x: fx, y: fy };

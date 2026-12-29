@@ -22,7 +22,8 @@ import {
   type CameraLimits,
 } from "../core/camera.ts";
 import { WALL_MODES, type WallMode } from "../core/cutaway.ts";
-import { floorGeometry } from "../core/floor-geometry.ts";
+import { findPlace, floorGeometry } from "../core/floor-geometry.ts";
+import { boundsOf } from "../core/geometry/polygon.ts";
 import { daylight, fixedLight } from "../core/sun.ts";
 import type { Plan, Point } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
@@ -85,7 +86,6 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   private visibility?: IntersectionObserver;
   private onScreen = true;
   /** The user moved the camera, so a new size must not change it. */
-  private touched = false;
   private arrived = false;
   private elevation = 0;
 
@@ -297,7 +297,10 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
 
     const otherFloor = changed.has("floor") && !sameFloor;
     if (this.arrived && changed.has("startAngles")) this.lookFrom(this.angled);
-    else if (this.arrived && (otherFloor || changed.has("selectedRoom") || own.has("floorMode"))) {
+    else if (
+      this.arrived &&
+      (otherFloor || changed.has("selectedRoom") || own.has("floorMode") || own.has("wholeGarden"))
+    ) {
       this.fit();
     } else if (this.arrived && this.preview && changed.has("floor") && !this.touched) {
       // The home grows while somebody draws.
@@ -316,7 +319,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   }
 
   private fitted(angles: Angles): Camera | null {
-    const box = this.scene?.box;
+    const box = this.fitsAll ? this.scene?.box : this.scene?.house;
     return box && this.size.width > 0 ? fitCamera(box, this.size, angles, this.margin) : null;
   }
 
@@ -354,10 +357,11 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   }
 
   private lookFrom(angles: Angles, animate = true): void {
-    const room = this.geometry?.rooms.find((r) => r.room.id === this.selectedRoom);
+    const place = this.floor && findPlace(this.floor, this.selectedRoom);
+    const bounds = place && boundsOf(place.points);
     let to = this.fitted(angles);
-    if (room && to) {
-      const box: Box3 = { ...room.bounds, minZ: this.elevation, maxZ: this.elevation + 1.2 };
+    if (bounds && to) {
+      const box: Box3 = { ...bounds, minZ: this.elevation, maxZ: this.elevation + 1.2 };
       const polar = angles.polar === 0 ? 0 : Math.min(angles.polar, ROOM_POLAR);
       to = fitCamera(box, this.size, { ...angles, polar }, this.margin * 1.6);
     }
@@ -405,7 +409,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     else if (event.key === "Escape" && this.selectedRoom) {
       fireEvent(this, "room-selected", { roomId: null });
     } else if ((event.target as HTMLElement).closest(".controls")) return;
-    else if (event.key === "0") this.fit();
+    else if (event.key === "0") this.fitNext();
     else if (!this.orbit?.key(event)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -434,7 +438,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
       @focusin=${this.onFocusIn}
     >
       ${
-        floor.rooms.length === 0 && floor.walls.length === 0
+        floor.rooms.length + floor.walls.length + floor.grounds.length === 0
           ? html`<p class="empty">${t("view.empty_floor")}</p>`
           : nothing
       }

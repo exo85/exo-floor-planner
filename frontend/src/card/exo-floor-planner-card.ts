@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { statesChanged } from "../core/device-state.ts";
-import { onlyRooms } from "../core/part.ts";
+import { onlyRooms, withoutSurroundings } from "../core/part.ts";
 import type { Floor, Plan } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
 import { fireEvent } from "../data/actions.ts";
@@ -87,12 +87,15 @@ export class ExoCard extends LitElement {
     const { status } = this.planner;
     if (status.kind !== "ready") return null;
     const { plan } = status.loaded;
-    const { rooms = [], floor } = this.config ?? {};
-    if (rooms.length === 0) return plan;
-    const key = [floor, ...rooms].join();
+    const { rooms = [], floor, surroundings } = this.config ?? {};
+    const hidden = surroundings === "hidden";
+    if (rooms.length === 0 && !hidden) return plan;
+    const key = [hidden, floor, ...rooms].join();
     if (this.cropped?.of !== plan || this.cropped.key !== key) {
-      const only = onlyRooms(this.firstFloor(plan), rooms);
-      this.cropped = { of: plan, key, plan: { ...plan, floors: [only] } };
+      const floors = rooms.length
+        ? [onlyRooms(this.firstFloor(plan), rooms)]
+        : plan.floors.map(withoutSurroundings);
+      this.cropped = { of: plan, key, plan: { ...plan, floors } };
     }
     return this.cropped.plan;
   }
@@ -185,6 +188,7 @@ export class ExoCard extends LitElement {
       floor,
       hass: this.shown,
       dark: this.shown?.themes?.darkMode ?? false,
+      wholeGarden: config?.surroundings === "all",
       theme: config?.theme ?? null,
       themeNight: config?.theme_night ?? null,
       roomId: this.roomId,
@@ -250,7 +254,7 @@ export class ExoCard extends LitElement {
         class="icon-button"
         title=${t("view.fit")}
         aria-label=${t("view.fit")}
-        @click=${() => this.view?.fit()}
+        @click=${() => this.view?.fitNext()}
       >
         ${icon("fit")}
       </button>`;

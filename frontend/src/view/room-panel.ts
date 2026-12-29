@@ -5,7 +5,8 @@ import { repeat } from "lit/directives/repeat.js";
 import { deviceState, domainOf, isActive, problemOf } from "../core/device-state.ts";
 import type { EntityState } from "../core/entity-state.ts";
 import { valueColor } from "../core/thresholds.ts";
-import type { Floor, Room } from "../core/types.ts";
+import { findPlace } from "../core/floor-geometry.ts";
+import type { Floor, Place } from "../core/types.ts";
 import { callEntity, showMoreInfo } from "../data/actions.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { entityName, nameInRoom, problemName, stateText, valueText } from "../data/names.ts";
@@ -51,8 +52,8 @@ export class ExoRoomPanel extends LitElement {
   /** A slider that is being moved. Home Assistant only hears about the end. */
   @state() private sliding: { id: string; value: number } | null = null;
 
-  private get room(): Room | null {
-    return this.floor?.rooms.find((r) => r.id === this.roomId) ?? null;
+  private get room(): Place | null {
+    return this.floor ? (findPlace(this.floor, this.roomId) ?? null) : null;
   }
 
   private call(entity: EntityState, service: string, data?: Record<string, unknown>): void {

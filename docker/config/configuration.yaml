@@ -97,6 +97,16 @@ template:
         turn_on: []
         turn_off: []
         set_level: []
+      - name: Terrace light
+        unique_id: terrace_light
+        turn_on: []
+        turn_off: []
+        set_level: []
+      - name: Path light
+        unique_id: path_light
+        turn_on: []
+        turn_off: []
+        set_level: []
       - name: Bedroom ceiling
         unique_id: bedroom_ceiling
         turn_on: []
