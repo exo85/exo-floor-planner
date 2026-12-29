@@ -132,7 +132,7 @@ Planhaus is written from scratch. These projects showed what a floor plan in Hom
 [Diorama](https://github.com/CarlesRojas/ha-diorama) and
 [Homeslice](https://github.com/headtr1ck/homeslice).
 
-It was built with AI help: Claude Code wrote the code, a person decided what it should do and tried it. Automated tests check every change, also in a real Home Assistant.
+It was built with AI help: Claude Code wrote the code, and a person decided what it should do. Automated tests check every change, also in a real Home Assistant.
 
 ## Licence
 
