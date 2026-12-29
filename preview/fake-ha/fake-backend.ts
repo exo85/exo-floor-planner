@@ -1,4 +1,4 @@
-/** Does in the browser what the Planhaus integration does in Home Assistant. */
+/** Does in the browser what the Exo Floor Planner integration does in Home Assistant. */
 import { parsePlan } from "../../frontend/src/core/schema.ts";
 import type { Plan } from "../../frontend/src/core/types.ts";
 import type { PlanSummary } from "../../frontend/src/data/plan-client.ts";
@@ -51,7 +51,8 @@ export class FakeBackend {
 
   forget(): void {
     if (this.store) localStorage.removeItem(this.store);
-    for (const { id } of this.records.values()) localStorage.removeItem(`planhaus-draft-${id}`);
+    for (const { id } of this.records.values())
+      localStorage.removeItem(`exo-floor-planner-draft-${id}`);
   }
 
   private write(): void {
@@ -119,23 +120,23 @@ export class FakeBackend {
     const write = /\/(save|import|delete|restore)$/.test(message.type);
     if (write && !this.isAdmin) fail("unauthorized", "Unauthorized");
     switch (message.type) {
-      case "planhaus/plan/list":
+      case "exo_floor_planner/plan/list":
         return this.list();
-      case "planhaus/plan/get": {
+      case "exo_floor_planner/plan/get": {
         const { id, current, history } = this.record(message);
         const revision = message["revision"] ?? current.revision;
         const found = [current, ...history].find((v) => v.revision === revision);
         return found ? { id, ...found } : fail("not_found", "This version is not stored any more");
       }
-      case "planhaus/plan/versions": {
+      case "exo_floor_planner/plan/versions": {
         const { current, history } = this.record(message);
         return [current, ...history].map(({ plan: _plan, ...rest }) => rest);
       }
-      case "planhaus/plan/export":
+      case "exo_floor_planner/plan/export":
         return this.record(message).current.plan;
-      case "planhaus/plan/import":
+      case "exo_floor_planner/plan/import":
         return this.add(this.check(message["data"]), "Demo");
-      case "planhaus/plan/save": {
+      case "exo_floor_planner/plan/save": {
         const plan = this.check(message["plan"]);
         if (message["plan_id"] === undefined) return this.add(plan, "Demo");
         const record = this.record(message);
@@ -146,19 +147,19 @@ export class FakeBackend {
         record.current = this.version(record.current.revision + 1, plan, "Demo");
         return this.changed(record.id);
       }
-      case "planhaus/plan/restore": {
+      case "exo_floor_planner/plan/restore": {
         const record = this.record(message);
         const old =
           record.history.find((v) => v.revision === message["revision"]) ??
           fail("not_found", "This version is not stored any more");
         return this.run({
-          type: "planhaus/plan/save",
+          type: "exo_floor_planner/plan/save",
           plan_id: record.id,
           base_revision: message["base_revision"],
           plan: old.plan,
         });
       }
-      case "planhaus/plan/delete": {
+      case "exo_floor_planner/plan/delete": {
         const { id } = this.record(message);
         this.records.delete(id);
         this.write();

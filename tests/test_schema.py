@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from custom_components.planhaus.schema import (
+from custom_components.exo_floor_planner.schema import (
     SCHEMA_VERSION,
     PlanInvalidError,
     image_ids,

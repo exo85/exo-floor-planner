@@ -5,7 +5,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 
-const root = new URL("../custom_components/planhaus/frontend/", import.meta.url).pathname;
+const root = new URL("../custom_components/exo_floor_planner/frontend/", import.meta.url).pathname;
 const entries = JSON.parse(readFileSync(join(root, "entrypoints.json"), "utf8"));
 
 /** Chunks that load later, by the start of their name. */
@@ -15,7 +15,7 @@ const chunk = (name) =>
 const worker = `assets/${readdirSync(join(root, "assets")).find((f) => f.startsWith("worker-"))}`;
 
 const LIMITS = [
-  { name: "Card with 2D view", file: entries.planhaus, limit: 350 },
+  { name: "Card with 2D view", file: entries.card, limit: 350 },
   { name: "Sidebar page", file: entries.panel, limit: 350 },
   { name: "Editor", file: chunk("editor"), limit: 600, later: true },
   { name: "3D view", file: chunk("view3d"), limit: 1100, later: true },

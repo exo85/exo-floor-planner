@@ -1,0 +1,16 @@
+{
+  "title": "Exo Floor Planner",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add Exo Floor Planner",
+        "description": "Exo Floor Planner adds a page to the sidebar where you draw your home, and a card that shows it on your dashboards. Everything stays in your Home Assistant."
+      }
+    }
+  },
+  "exceptions": {
+    "frontend_missing": {
+      "message": "The frontend files of Exo Floor Planner are missing. Install it again from a release, or run \"npm ci && npm run build\" if you use the source code."
+    }
+  }
+}

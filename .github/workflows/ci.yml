@@ -46,8 +46,8 @@ jobs:
         run: npm run pack
       - uses: actions/upload-artifact@v7
         with:
-          name: planhaus
-          path: planhaus.zip
+          name: exo_floor_planner
+          path: exo_floor_planner.zip
           retention-days: 14
 
   python:

@@ -10,11 +10,15 @@ const url = process.env["HA_URL"] ?? "http://localhost:8123";
 // ready, at any moment. That is not what these tests are about.
 test.use({ serviceWorkers: "block" });
 
-/** Errors in the page. Without its service worker, Home Assistant itself has one. */
+/**
+ * Errors in the page, without two of Home Assistant itself: one because it has no service
+ * worker here, and one of older versions when two of its page transitions overlap.
+ */
 function watchErrors(page: Page): string[] {
+  const known = ["(reading 'addEventListener')", "Transition was skipped"];
   const errors: string[] = [];
   page.on("pageerror", ({ message }) => {
-    if (!message.includes("(reading 'addEventListener')")) errors.push(message);
+    if (!known.some((text) => message.includes(text))) errors.push(message);
   });
   return errors;
 }
@@ -30,23 +34,23 @@ async function login(page: Page, path: string): Promise<void> {
 }
 
 test("the sidebar page fills the window, also in the editor", async ({ page }) => {
-  await login(page, "/planhaus");
+  await login(page, "/exo-floor-planner");
   const { height } = page.viewportSize()!;
   const bottomOf = async (selector: string): Promise<number> => {
     const box = await page.locator(selector).boundingBox();
     return box ? box.y + box.height : 0;
   };
-  await expect(page.locator("planhaus-view-2d")).toBeVisible();
-  expect(await bottomOf("planhaus-view-2d")).toBe(height);
+  await expect(page.locator("exo-floor-planner-view-2d")).toBeVisible();
+  expect(await bottomOf("exo-floor-planner-view-2d")).toBe(height);
   await page.getByRole("button", { name: "Edit" }).click();
-  await expect(page.locator("planhaus-editor-canvas")).toBeVisible();
-  expect(await bottomOf("planhaus-editor-canvas")).toBe(height);
+  await expect(page.locator("exo-floor-planner-editor-canvas")).toBeVisible();
+  expect(await bottomOf("exo-floor-planner-editor-canvas")).toBe(height);
   await expect(page.getByRole("button", { name: "Add a floor" })).toBeInViewport({ ratio: 1 });
 });
 
 test("the card has a useful size in every kind of dashboard", async ({ page }) => {
   const ha = await connect(url);
-  const card = { type: "custom:planhaus-card" };
+  const card = { type: "custom:exo-floor-planner-card" };
   await ha.ws({
     type: "lovelace/dashboards/create",
     url_path: "plan-sizes",
@@ -76,7 +80,7 @@ test("the card has a useful size in every kind of dashboard", async ({ page }) =
     await login(page, "/plan-sizes/masonry");
     for (const view of ["masonry", "panel", "sidebar", "sections"]) {
       await page.goto(`/plan-sizes/${view}`);
-      const plan = page.locator("planhaus-card planhaus-view-2d");
+      const plan = page.locator("exo-floor-planner-card exo-floor-planner-view-2d");
       await expect(plan, view).toBeVisible();
       const box = (await plan.boundingBox())!;
       expect(box.height, view).toBeGreaterThan(250);
@@ -98,9 +102,9 @@ test("import a DXF as a new floor, keep the drawing, and save", async ({ page })
   const ha = await connect(url);
   type Summary = { id: string; revision: number };
   type Saved = { revision: number; plan: Plan };
-  const [before] = await ha.ws<Summary[]>({ type: "planhaus/plan/list" });
+  const [before] = await ha.ws<Summary[]>({ type: "exo_floor_planner/plan/list" });
 
-  await login(page, "/planhaus");
+  await login(page, "/exo-floor-planner");
   await page.getByRole("button", { name: "Edit" }).click();
   await page.locator("nav.tools").getByRole("button", { name: "Import" }).click();
   // The worker, and for the PDF also pdf.js, come from Home Assistant.
@@ -120,7 +124,7 @@ test("import a DXF as a new floor, keep the drawing, and save", async ({ page })
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
 
-  const saved = await ha.ws<Saved>({ type: "planhaus/plan/get", plan_id: before!.id });
+  const saved = await ha.ws<Saved>({ type: "exo_floor_planner/plan/get", plan_id: before!.id });
   expect(saved.revision).toBe(before!.revision + 1);
   const floor = saved.plan.floors.find((f) => f.name === "Floor 4")!;
   expect(floor.rooms).toHaveLength(6);
@@ -132,7 +136,7 @@ test("import a DXF as a new floor, keep the drawing, and save", async ({ page })
 
   // Leave the test system as it was.
   await ha.ws({
-    type: "planhaus/plan/restore",
+    type: "exo_floor_planner/plan/restore",
     plan_id: before!.id,
     revision: before!.revision,
     base_revision: saved.revision,
@@ -158,7 +162,7 @@ test("the card is live: a lamp changes in both directions", async ({ page }) => 
   await service("turn_off");
   await login(page, "/plan-demo/0");
   const marker = page
-    .locator("planhaus-card [data-device]")
+    .locator("exo-floor-planner-card [data-device]")
     .and(page.getByRole("button", { name: /^Kitchen ceiling/ }));
   await expect(marker).toBeVisible();
   await expect(marker).not.toHaveClass(/\bon\b/);
@@ -175,7 +179,7 @@ test("the card is live: a lamp changes in both directions", async ({ page }) => 
 
   // The dialog of Home Assistant opens for everything that is not a switch.
   await page
-    .locator("planhaus-card [data-device]")
+    .locator("exo-floor-planner-card [data-device]")
     .and(page.getByRole("button", { name: /^Front door lock/ }))
     .click();
   await expect(page.locator("ha-more-info-dialog")).toContainText("Front door lock");
@@ -189,13 +193,13 @@ test("the card also comes when it is loaded before Home Assistant itself", async
     await route.continue();
   });
   await login(page, "/plan-demo/0");
-  await expect(page.locator("planhaus-card [data-device]").first()).toBeVisible();
+  await expect(page.locator("exo-floor-planner-card [data-device]").first()).toBeVisible();
   // A page that is opened again has the login already, so the order is different.
   await page.reload();
-  const card = page.locator("planhaus-card");
+  const card = page.locator("exo-floor-planner-card");
   await expect(card.locator("[data-device]").first()).toBeVisible();
   await card.getByRole("button", { name: "Show in 3D" }).click();
-  await expect(card.locator("planhaus-view-3d canvas")).toBeVisible();
+  await expect(card.locator("exo-floor-planner-view-3d canvas")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -213,7 +217,7 @@ test("the same plan in 3D, live, with the sun of Home Assistant", async ({ page 
   await service("turn_off");
   await login(page, "/plan-demo/0");
   await page.getByRole("button", { name: "Show in 3D" }).click();
-  const view = page.locator("planhaus-view-3d");
+  const view = page.locator("exo-floor-planner-view-3d");
   await expect(view.locator("canvas")).toBeVisible();
   const frames = (): Promise<number> =>
     view.evaluate((v) => (v as unknown as { scene: { frames: number } }).scene.frames);
@@ -242,7 +246,7 @@ test("the same plan in 3D, live, with the sun of Home Assistant", async ({ page 
   expect(await frames()).toBe(idle);
 
   await page.getByRole("button", { name: "Show in 2D" }).click();
-  await expect(page.locator("planhaus-view-2d")).toBeVisible();
+  await expect(page.locator("exo-floor-planner-view-2d")).toBeVisible();
   expect(errors).toEqual([]);
   ha.close();
 });
@@ -250,20 +254,20 @@ test("the same plan in 3D, live, with the sun of Home Assistant", async ({ page 
 test("the form of the card works in the dashboard editor", async ({ page }) => {
   test.slow();
   await login(page, "/plan-demo/0");
-  await expect(page.locator("planhaus-card planhaus-view-2d")).toBeVisible();
+  await expect(page.locator("exo-floor-planner-card exo-floor-planner-view-2d")).toBeVisible();
   await page.goto("/plan-demo/0?edit=1");
   const card = page.locator("hui-card-edit-mode").first();
-  await expect(card.locator("planhaus-view-2d")).toBeVisible();
+  await expect(card.locator("exo-floor-planner-view-2d")).toBeVisible();
   const box = (await card.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 200);
   await page.waitForTimeout(500);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  const form = page.locator("planhaus-card-editor");
+  const form = page.locator("exo-floor-planner-card-editor");
   await form.getByRole("combobox", { name: /First floor to show/ }).selectOption("First floor");
   await form.getByRole("button", { name: "Bathroom" }).click();
   await form.getByLabel("Names of rooms").uncheck();
   // The preview next to the form follows.
-  const preview = page.locator("hui-card planhaus-card").last();
+  const preview = page.locator("hui-card exo-floor-planner-card").last();
   await expect(preview.locator("[data-device]")).toHaveCount(3);
   await expect(preview.locator("[data-room]")).toHaveCount(0);
   // Home Assistant shows the same settings as text.
@@ -286,9 +290,9 @@ test("a room lists its devices, and turns off its lights", async ({ page }) => {
     target: { entity_id: ["light.kitchen_ceiling", "light.kitchen_counter"] },
   });
   await login(page, "/plan-demo/0");
-  await page.locator("planhaus-card [data-room]", { hasText: "Kitchen" }).focus();
+  await page.locator("exo-floor-planner-card [data-room]", { hasText: "Kitchen" }).focus();
   await page.keyboard.press("Enter");
-  const panel = page.locator("planhaus-room-panel");
+  const panel = page.locator("exo-floor-planner-room-panel");
   await expect(panel.locator('[data-entity="light.kitchen_counter"]')).toContainText("Counter");
   await panel.getByRole("button", { name: "All lights off" }).click();
   await expect.poll(() => stateOf("light.kitchen_ceiling")).toBe("off");

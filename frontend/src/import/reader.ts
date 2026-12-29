@@ -23,7 +23,7 @@ export class DrawingReader {
       this.onAnswer(data),
     );
     this.worker.addEventListener("error", (event) => {
-      console.error("Planhaus: the import stopped.", event.message);
+      console.error("Exo Floor Planner: the import stopped.", event.message);
       this.stop(new ImportError("error_damaged"));
     });
   }

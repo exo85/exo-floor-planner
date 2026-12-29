@@ -59,7 +59,7 @@ export function writePdf(pages: readonly string[], options: PdfOptions = {}): Bu
     );
   }
 
-  const id = md5(Buffer.from("planhaus sample"));
+  const id = md5(Buffer.from("exo floor planner sample"));
   let key: Buffer | null = null;
   let encryptId = 0;
   if (password) {

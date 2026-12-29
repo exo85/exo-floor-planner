@@ -112,7 +112,7 @@ function patch<T extends Material>(material: T, uniforms: FloorUniforms, isCut: 
       .replace("#include <common>", FRAGMENT_HEAD)
       .replace("#include <opaque_fragment>", FRAGMENT_LIGHT);
   };
-  material.customProgramCacheKey = () => `planhaus-${isCut ? "cut" : "whole"}`;
+  material.customProgramCacheKey = () => `exo-floor-planner-${isCut ? "cut" : "whole"}`;
   return material;
 }
 

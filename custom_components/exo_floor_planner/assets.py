@@ -1,4 +1,4 @@
-"""Everything that makes the frontend of Planhaus available in the browser."""
+"""Everything that makes the frontend of Exo Floor Planner available in the browser."""
 
 from dataclasses import dataclass
 import json
@@ -37,7 +37,7 @@ def load_entrypoints(directory: Path = FRONTEND_DIR) -> Entrypoints | None:
     try:
         names = json.loads((directory / "entrypoints.json").read_text("utf-8"))
         return Entrypoints(
-            card_url=f"{STATIC_URL}/{names['planhaus']}",
+            card_url=f"{STATIC_URL}/{names['card']}",
             panel_url=f"{STATIC_URL}/{names['panel']}",
         )
     except (OSError, ValueError, KeyError) as err:
@@ -74,7 +74,7 @@ async def async_remove_frontend(hass: HomeAssistant, urls: Entrypoints) -> None:
 
 
 async def async_remove_dashboard_resource(hass: HomeAssistant) -> None:
-    """Remove our dashboard resource, when Planhaus is removed or turned off."""
+    """Remove our dashboard resource, when the integration is removed or off."""
     await _async_set_dashboard_resource(hass, None)
 
 

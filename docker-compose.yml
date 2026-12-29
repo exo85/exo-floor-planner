@@ -1,10 +1,10 @@
-# A throwaway Home Assistant to try Planhaus. It never touches your real system.
+# A throwaway Home Assistant to try Exo Floor Planner. It never touches your real system.
 #
 #   docker compose up        start on http://localhost:8123, user "demo", password "demo"
 #   docker compose down -v   stop and forget everything
 #
 # "build" makes the frontend, so you do not need Node on your computer.
-name: planhaus-test
+name: exo-floor-planner-test
 
 services:
   build:
@@ -27,7 +27,7 @@ services:
     volumes:
       - config:/config
       - ./docker/config/configuration.yaml:/config/configuration.yaml:ro
-      - ./custom_components/planhaus:/config/custom_components/planhaus:ro
+      - ./custom_components/exo_floor_planner:/config/custom_components/exo_floor_planner:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8123/manifest.json"]
       interval: 3s

@@ -9,8 +9,8 @@
 import "./fake-ha/ha-elements.ts";
 import "../frontend/src/card/index.ts";
 import "../frontend/src/panel/index.ts";
-import type { PlanhausCard } from "../frontend/src/card/planhaus-card.ts";
-import type { PlanhausPanel } from "../frontend/src/panel/planhaus-panel.ts";
+import type { ExoCard } from "../frontend/src/card/exo-floor-planner-card.ts";
+import type { ExoPanel } from "../frontend/src/panel/exo-floor-planner-panel.ts";
 import { buildDemoPlan } from "./demo/build-plan.ts";
 import { renderBar, type DemoPage } from "./demo-bar.ts";
 import { FakeHome } from "./fake-ha/fake-hass.ts";
@@ -26,7 +26,7 @@ let home: FakeHome;
 /** The dashboard card, or the page from the sidebar. Both get a new `hass` on every change. */
 function show(page: "card" | "panel"): void {
   if (page === "panel") {
-    const panel = document.createElement("planhaus-panel") as PlanhausPanel;
+    const panel = document.createElement("exo-floor-planner-panel") as ExoPanel;
     panel.narrow = innerWidth < 870;
     panel.hass = home.hass;
     home.onChange = (hass) => {
@@ -36,8 +36,8 @@ function show(page: "card" | "panel"): void {
     stage.replaceChildren(panel);
     return;
   }
-  const card = document.createElement("planhaus-card") as PlanhausCard;
-  card.setConfig({ type: "custom:planhaus-card" });
+  const card = document.createElement("exo-floor-planner-card") as ExoCard;
+  card.setConfig({ type: "custom:exo-floor-planner-card" });
   card.hass = home.hass;
   home.onChange = (hass) => {
     card.hass = hass;
@@ -50,7 +50,23 @@ document.addEventListener("hass-more-info", (event) => {
   openMoreInfo(home, (event as CustomEvent<{ entityId: string }>).detail.entityId);
 });
 
+/** This project was called Planhaus before. Plans that were drawn here at that time stay. */
+function keepOldPlans(): void {
+  try {
+    for (const old of Object.keys(localStorage).filter((key) => /^planhaus(-|$)/.test(key))) {
+      const key = old.replace("planhaus", "exo-floor-planner");
+      if (localStorage.getItem(key) === null) {
+        localStorage.setItem(key, localStorage.getItem(old)!);
+      }
+      localStorage.removeItem(old);
+    }
+  } catch {
+    // No storage in this browser, or it is full: then the old plans stay where they are.
+  }
+}
+
 function startWithBar(): void {
+  keepOldPlans();
   const isDark = (): boolean =>
     root.dataset["theme"]
       ? root.dataset["theme"] === "dark"
@@ -61,7 +77,7 @@ function startWithBar(): void {
     current = page;
     root.dataset["theme"] = dark ? "dark" : "light";
     // Two separate homes: the demo house, and an empty one to draw in.
-    const store = page === "empty" ? "planhaus-demo-own" : "planhaus-demo-house";
+    const store = page === "empty" ? "exo-floor-planner-demo-own" : "exo-floor-planner-demo-house";
     home = new FakeHome({ dark, admin: true });
     if (!home.backend.remember(store) && page !== "empty") home.backend.add(buildDemoPlan());
     show(page === "card" ? "card" : "panel");

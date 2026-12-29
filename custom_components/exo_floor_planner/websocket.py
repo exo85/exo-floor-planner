@@ -43,7 +43,9 @@ def _with_store(
         hass: HomeAssistant, connection: ActiveConnection, msg: Message
     ) -> None:
         if (plans := _store(hass)) is None:
-            connection.send_error(msg["id"], "not_loaded", "Planhaus is not running")
+            connection.send_error(
+                msg["id"], "not_loaded", "Exo Floor Planner is not running"
+            )
             return
         try:
             result = await handler(hass, connection, msg, plans)
@@ -59,7 +61,7 @@ def _with_store(
     return wrapper
 
 
-@websocket_api.websocket_command({vol.Required("type"): "planhaus/plan/list"})
+@websocket_api.websocket_command({vol.Required("type"): "exo_floor_planner/plan/list"})
 @websocket_api.async_response
 @_with_store
 async def ws_list(
@@ -71,7 +73,7 @@ async def ws_list(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "planhaus/plan/get",
+        vol.Required("type"): "exo_floor_planner/plan/get",
         vol.Required("plan_id"): str,
         vol.Optional("revision"): int,
     }
@@ -90,7 +92,7 @@ async def ws_get(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "planhaus/plan/versions",
+        vol.Required("type"): "exo_floor_planner/plan/versions",
         vol.Required("plan_id"): str,
     }
 )
@@ -105,7 +107,7 @@ async def ws_versions(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "planhaus/plan/save",
+        vol.Required("type"): "exo_floor_planner/plan/save",
         # Without an id, a new plan is made.
         vol.Inclusive("plan_id", "existing"): str,
         vol.Inclusive("base_revision", "existing"): int,
@@ -131,7 +133,7 @@ async def ws_save(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "planhaus/plan/restore",
+        vol.Required("type"): "exo_floor_planner/plan/restore",
         vol.Required("plan_id"): str,
         vol.Required("revision"): int,
         vol.Required("base_revision"): int,
@@ -151,7 +153,7 @@ async def ws_restore(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "planhaus/plan/delete",
+        vol.Required("type"): "exo_floor_planner/plan/delete",
         vol.Required("plan_id"): str,
     }
 )
@@ -168,7 +170,7 @@ async def ws_delete(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "planhaus/plan/export",
+        vol.Required("type"): "exo_floor_planner/plan/export",
         vol.Required("plan_id"): str,
     }
 )
@@ -183,7 +185,7 @@ async def ws_export(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "planhaus/plan/import",
+        vol.Required("type"): "exo_floor_planner/plan/import",
         # Anything: a wrong file gets a clear message from our own check.
         vol.Required("data"): object,
     }
@@ -198,7 +200,7 @@ async def ws_import(
     return await plans.async_create(msg["data"], connection.user.name)
 
 
-@websocket_api.websocket_command({vol.Required("type"): "planhaus/subscribe"})
+@websocket_api.websocket_command({vol.Required("type"): "exo_floor_planner/subscribe"})
 @callback
 def ws_subscribe(
     hass: HomeAssistant, connection: ActiveConnection, msg: Message
@@ -209,7 +211,9 @@ def ws_subscribe(
     changes that it missed.
     """
     if (plans := _store(hass)) is None:
-        connection.send_error(msg["id"], "not_loaded", "Planhaus is not running")
+        connection.send_error(
+            msg["id"], "not_loaded", "Exo Floor Planner is not running"
+        )
         return
 
     @callback

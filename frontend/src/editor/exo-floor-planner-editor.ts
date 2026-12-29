@@ -37,7 +37,7 @@ import { DrawingReader } from "../import/reader.ts";
 import { renderDrawing } from "../import/render-drawing.ts";
 import { choose, confirm } from "../ui/confirm.ts";
 import { readHardware } from "../view/hardware.ts";
-import type { PlanhausEditorCanvas } from "./canvas.ts";
+import type { ExoEditorCanvas } from "./canvas.ts";
 import { renderCatalog } from "./catalog.ts";
 import { readDraft, removeDraft, writeDraft } from "./drafts.ts";
 import { EditorState } from "./editor-state.ts";
@@ -102,7 +102,7 @@ const KEY_TOOLS: Readonly<Record<string, ToolId>> = {
  * @fires editor-closed when the user is done
  * @fires plan-chosen with `{ id: string | null }` to go to another plan
  */
-export class PlanhausEditor extends LitElement implements ToolHost, InspectorHost, ReviewHost {
+export class ExoEditor extends LitElement implements ToolHost, InspectorHost, ReviewHost {
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) client!: PlanClient;
   /** The newest saved version. */
@@ -258,7 +258,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
       await import("../view3d/index.ts");
       if (this.preview === "loading") this.preview = "on";
     } catch (error) {
-      console.warn("Planhaus: 3D could not be loaded.", error);
+      console.warn("Exo Floor Planner: 3D could not be loaded.", error);
       this.stopPreview();
     }
   };
@@ -271,8 +271,8 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
   // -------------------------------------------------------------------------------------
   // Tools
 
-  private get canvas(): PlanhausEditorCanvas | null {
-    return this.renderRoot.querySelector("planhaus-editor-canvas");
+  private get canvas(): ExoEditorCanvas | null {
+    return this.renderRoot.querySelector("exo-floor-planner-editor-canvas");
   }
 
   redraw(): void {
@@ -636,7 +636,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = `planhaus-${plan.name.replace(/[^\p{L}\p{N}]+/gu, "-") || "plan"}.json`;
+    link.download = `exo-floor-planner-${plan.name.replace(/[^\p{L}\p{N}]+/gu, "-") || "plan"}.json`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
@@ -788,7 +788,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
       else await this.addPicture(await readPicture(file, kind));
     } catch (error) {
       const key = error instanceof ImportError ? error.key : "error_damaged";
-      if (!(error instanceof ImportError)) console.warn("Planhaus: import failed.", error);
+      if (!(error instanceof ImportError)) console.warn("Exo Floor Planner: import failed.", error);
       if (key !== "error_cancelled") this.say(t(`picture.${key}`, { max: MAX_FILE_MB }), true);
       this.closeSource();
     } finally {
@@ -963,7 +963,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
       this.settingsOpen = true;
       void this.updateComplete.then(() => this.canvas?.fit(false));
     } catch (error) {
-      console.warn("Planhaus: import failed.", error);
+      console.warn("Exo Floor Planner: import failed.", error);
       this.say(t("error.general", { message: toApiError(error).message }), true);
     } finally {
       this.busy = null;
@@ -1110,7 +1110,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
           @drop=${this.onDrop}
           @pointermove=${this.onPointerMove}
         >
-          <planhaus-editor-canvas
+          <exo-floor-planner-editor-canvas
             .hass=${this.hass}
             .editor=${state}
             .floor=${state.floor}
@@ -1119,17 +1119,17 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
             .pictureOnTop=${this.review !== null}
             .marks=${this.review?.marks ?? []}
             .dark=${this.dark}
-          ></planhaus-editor-canvas>
+          ></exo-floor-planner-editor-canvas>
           ${
             this.preview === "on"
-              ? html`<planhaus-view-3d
+              ? html`<exo-floor-planner-view-3d
                   preview
                   .hass=${this.hass}
                   .plan=${state.plan}
                   .floor=${state.committedFloor}
                   .dark=${this.dark}
                   @view-failed=${this.stopPreview}
-                ></planhaus-view-3d>`
+                ></exo-floor-planner-view-3d>`
               : nothing
           }
           ${this.renderFloors()}
@@ -1176,7 +1176,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
       </div>
       ${
         this.source
-          ? html`<planhaus-import
+          ? html`<exo-floor-planner-import
               .hass=${this.hass}
               .source=${this.source}
               .plan=${state.plan}
@@ -1185,7 +1185,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
               .compact=${compact}
               @import-closed=${this.closeSource}
               @import-chosen=${this.onImportChosen}
-            ></planhaus-import>`
+            ></exo-floor-planner-import>`
           : nothing
       }
       ${this.renderDialog()}
@@ -1398,12 +1398,12 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
       case "device":
         return (
           selected ??
-          html`<planhaus-entity-list
+          html`<exo-floor-planner-entity-list
             .hass=${this.hass}
             .placed=${this.placedEntities}
             @entity-picked=${(event: CustomEvent<{ entityId: string }>) =>
               this.chooseDevice(event.detail.entityId)}
-          ></planhaus-entity-list>`
+          ></exo-floor-planner-entity-list>`
         );
       case "picture":
         return this.renderPicturePanel();
@@ -1502,21 +1502,21 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
     const { dialog } = this;
     if (!dialog) return nothing;
     const frame = (heading: string, content: TemplateResult): TemplateResult =>
-      html`<planhaus-dialog .heading=${heading} @dialog-closed=${this.closeDialog}>
+      html`<exo-floor-planner-dialog .heading=${heading} @dialog-closed=${this.closeDialog}>
         <div class="dialog">${content}</div>
-      </planhaus-dialog>`;
+      </exo-floor-planner-dialog>`;
     switch (dialog.kind) {
       case "entity":
         return frame(
           dialog.title,
-          html`<planhaus-entity-list
+          html`<exo-floor-planner-entity-list
             .hass=${this.hass}
             .filter=${dialog.filter}
             .firstArea=${dialog.area}
             .placed=${this.placedEntities}
             @entity-picked=${(event: CustomEvent<{ entityId: string }>) =>
               this.answer(dialog.done, event.detail.entityId)}
-          ></planhaus-entity-list>`,
+          ></exo-floor-planner-entity-list>`,
         );
       case "scale":
         return frame(

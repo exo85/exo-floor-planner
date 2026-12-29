@@ -1,5 +1,5 @@
 /**
- * Packs the built integration into planhaus.zip, the file that the Marketplace installs, and
+ * Packs the built integration into exo_floor_planner.zip, the file that the Marketplace installs, and
  * checks that everything is in it and nothing else. Usage: npm run build && npm run pack
  *
  * With a tag (`npm run pack -- v1.2.3`), also checks that all versions are the same, and
@@ -10,15 +10,15 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:
 import { join } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
-const folder = join(root, "custom_components/planhaus");
-const zip = join(root, "planhaus.zip");
+const folder = join(root, "custom_components/exo_floor_planner");
+const zip = join(root, "exo_floor_planner.zip");
 const json = (path) => JSON.parse(readFileSync(join(root, path), "utf8"));
 const stop = (message) => {
   console.error(`FAIL ${message}`);
   process.exit(1);
 };
 
-const { version } = json("custom_components/planhaus/manifest.json");
+const { version } = json("custom_components/exo_floor_planner/manifest.json");
 if (json("package.json").version !== version) {
   stop("package.json and manifest.json have different versions");
 }
@@ -37,7 +37,9 @@ rmSync(zip, { force: true });
 execFileSync("zip", ["-qr", zip, ".", "-x", "*__pycache__*", "*.pyc", ".*"], { cwd: folder });
 const files = execFileSync("unzip", ["-Z1", zip], { encoding: "utf8" }).trim().split("\n");
 
-const entries = Object.values(json("custom_components/planhaus/frontend/entrypoints.json"));
+const entries = Object.values(
+  json("custom_components/exo_floor_planner/frontend/entrypoints.json"),
+);
 const needed = [
   "manifest.json",
   "__init__.py",
@@ -53,5 +55,5 @@ const unexpected = files.filter((file) =>
 if (unexpected.length) stop(`these files do not belong in the zip: ${unexpected.join(", ")}`);
 if (!existsSync(join(folder, "frontend"))) stop("run npm run build first");
 console.log(
-  `ok   planhaus.zip ${version}: ${files.length} files, ${(statSync(zip).size / 1e6).toFixed(1)} MB`,
+  `ok   exo_floor_planner.zip ${version}: ${files.length} files, ${(statSync(zip).size / 1e6).toFixed(1)} MB`,
 );

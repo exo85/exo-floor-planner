@@ -1,13 +1,13 @@
 /** The editor. Loaded when an admin starts to edit. */
 import { define } from "../ui/define.ts";
-import { PlanhausEditorCanvas } from "./canvas.ts";
-import { PlanhausDialog } from "./dialog.ts";
-import { PlanhausEntityList } from "./entity-list.ts";
-import { PlanhausImport } from "./import-wizard.ts";
-import { PlanhausEditor } from "./planhaus-editor.ts";
+import { ExoEditorCanvas } from "./canvas.ts";
+import { ExoDialog } from "./dialog.ts";
+import { ExoEntityList } from "./entity-list.ts";
+import { ExoImport } from "./import-wizard.ts";
+import { ExoEditor } from "./exo-floor-planner-editor.ts";
 
-define("planhaus-dialog", PlanhausDialog);
-define("planhaus-entity-list", PlanhausEntityList);
-define("planhaus-editor-canvas", PlanhausEditorCanvas);
-define("planhaus-import", PlanhausImport);
-define("planhaus-editor", PlanhausEditor);
+define("exo-floor-planner-dialog", ExoDialog);
+define("exo-floor-planner-entity-list", ExoEntityList);
+define("exo-floor-planner-editor-canvas", ExoEditorCanvas);
+define("exo-floor-planner-import", ExoImport);
+define("exo-floor-planner-editor", ExoEditor);

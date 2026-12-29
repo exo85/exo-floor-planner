@@ -1,9 +1,9 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 import type { Camera } from "../../src/core/camera.ts";
-import type { PlanhausView3d } from "../../src/view3d/planhaus-view-3d.ts";
+import type { ExoView3d } from "../../src/view3d/exo-floor-planner-view-3d.ts";
 import { Editor, calls, device, middleOf, open, setState } from "./helpers.ts";
 
-const view = (page: Page) => page.locator("planhaus-view-3d");
+const view = (page: Page) => page.locator("exo-floor-planner-view-3d");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 /** Opens the demo in 3D and waits until it is still. */
@@ -15,10 +15,9 @@ async function show3d(page: Page, query = ""): Promise<string[]> {
 }
 
 const frames = (page: Page): Promise<number> =>
-  view(page).evaluate((v) => (v as PlanhausView3d).scene?.frames ?? 0);
+  view(page).evaluate((v) => (v as ExoView3d).scene?.frames ?? 0);
 
-const camera = (page: Page): Promise<Camera> =>
-  view(page).evaluate((v) => (v as PlanhausView3d).camera);
+const camera = (page: Page): Promise<Camera> => view(page).evaluate((v) => (v as ExoView3d).camera);
 
 /** Waits until nothing is drawn any more. */
 async function rests(page: Page): Promise<number> {
@@ -58,7 +57,7 @@ test("switching keeps the floor and the room, and is remembered", async ({ page 
 
   await button(page, "Show in 3D").click();
   await rests(page);
-  await expect(page.locator("planhaus-view-2d")).toHaveCount(0);
+  await expect(page.locator("exo-floor-planner-view-2d")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "First floor" })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -77,9 +76,9 @@ test("switching keeps the floor and the room, and is remembered", async ({ page 
   await page.reload();
   await rests(page);
   await button(page, "Show in 2D").click();
-  await expect(page.locator("planhaus-view-2d")).toBeVisible();
+  await expect(page.locator("exo-floor-planner-view-2d")).toBeVisible();
   await page.reload();
-  await expect(page.locator("planhaus-view-2d")).toBeVisible();
+  await expect(page.locator("exo-floor-planner-view-2d")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -124,7 +123,7 @@ test("doors move with their sensor, and day and night follow the sun", async ({ 
   const errors = await show3d(page);
   const contact = await view(page).evaluate(
     (v) =>
-      (v as PlanhausView3d).floor!.openings.find((o) => o.type === "door" && o.contact_entity)!
+      (v as ExoView3d).floor!.openings.find((o) => o.type === "door" && o.contact_entity)!
         .contact_entity!,
   );
   await setState(page, contact, "off");
@@ -217,9 +216,9 @@ test("walls, floors and the view from above can be chosen", async ({ page }) => 
 test("20 times in and out: everything is given back", async ({ page }) => {
   const errors = await show3d(page);
   const left = await page.evaluate(async () => {
-    const card = document.querySelector("planhaus-card")!;
+    const card = document.querySelector("exo-floor-planner-card")!;
     const parent = card.parentElement!;
-    const find = (): PlanhausView3d => card.shadowRoot!.querySelector("planhaus-view-3d")!;
+    const find = (): ExoView3d => card.shadowRoot!.querySelector("exo-floor-planner-view-3d")!;
     const wait = (ms: number): Promise<void> =>
       new Promise((resolve) => {
         setTimeout(resolve, ms);
@@ -288,7 +287,7 @@ test("without WebGL there is a short message, and the plan stays in 2D", async (
   const errors = await open(page);
   await button(page, "Show in 3D").click();
   await expect(page.getByText("This device can not show the plan in 3D.")).toBeVisible();
-  await expect(page.locator("planhaus-view-2d")).toBeVisible();
+  await expect(page.locator("exo-floor-planner-view-2d")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -296,7 +295,7 @@ test("the graphics chip goes away: it comes back, or 2D takes over", async ({ pa
   await show3d(page);
   const lose = (): Promise<void> =>
     view(page).evaluate((v) => {
-      const canvas = (v as PlanhausView3d).scene!.canvas;
+      const canvas = (v as ExoView3d).scene!.canvas;
       const extension = canvas.getContext("webgl2")!.getExtension("WEBGL_lose_context")!;
       (window as unknown as { restore: () => void }).restore = () => extension.restoreContext();
       extension.loseContext();
@@ -309,7 +308,7 @@ test("the graphics chip goes away: it comes back, or 2D takes over", async ({ pa
   await rests(page);
 
   await lose();
-  await expect(page.locator("planhaus-view-2d")).toBeVisible({ timeout: 8000 });
+  await expect(page.locator("exo-floor-planner-view-2d")).toBeVisible({ timeout: 8000 });
   await expect(page.getByText("This device can not show the plan in 3D.")).toBeVisible();
 });
 
@@ -318,28 +317,28 @@ test("the plan has a useful size when the dashboard gives the card no height", a
   await page.addStyleTag({ content: "body { display: block; } #stage { height: auto; }" });
   const height = async (name: string): Promise<number> =>
     (await page.locator(name).boundingBox())?.height ?? 0;
-  await expect.poll(() => height("planhaus-view-2d")).toBeGreaterThan(250);
+  await expect.poll(() => height("exo-floor-planner-view-2d")).toBeGreaterThan(250);
   await button(page, "Show in 3D").click();
   await rests(page);
-  expect(await height("planhaus-view-3d")).toBeGreaterThan(250);
-  expect(await height("planhaus-view-3d canvas")).toBeGreaterThan(250);
+  expect(await height("exo-floor-planner-view-3d")).toBeGreaterThan(250);
+  expect(await height("exo-floor-planner-view-3d canvas")).toBeGreaterThan(250);
 });
 
 test("the card can choose the view, and hide the button", async ({ page }) => {
   const errors = await open(page);
   const configure = (config: object): Promise<void> =>
     page.evaluate((c) => {
-      const card = document.querySelector("planhaus-card") as unknown as {
+      const card = document.querySelector("exo-floor-planner-card") as unknown as {
         setConfig(config: object): void;
       };
-      card.setConfig({ type: "custom:planhaus-card", ...c });
+      card.setConfig({ type: "custom:exo-floor-planner-card", ...c });
     }, config);
   await configure({ view: "3d", show_view_toggle: false });
   await rests(page);
   await expect(button(page, "Show in 2D")).toHaveCount(0);
   // This test computer has no graphics chip, so `auto` takes 2D.
   await configure({ view: "auto" });
-  await expect(page.locator("planhaus-view-2d")).toBeVisible();
+  await expect(page.locator("exo-floor-planner-view-2d")).toBeVisible();
   await expect(button(page, "Show in 3D")).toBeVisible();
   await expect(configure({ view: "4d" })).rejects.toThrow('"view" must be one of');
   expect(errors).toEqual([]);

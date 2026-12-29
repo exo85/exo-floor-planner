@@ -200,14 +200,14 @@ export const switchStyles = css`
     flex-direction: column;
     min-height: 0;
   }
-  planhaus-view-2d,
-  planhaus-view-3d {
+  exo-floor-planner-view-2d,
+  exo-floor-planner-view-3d {
     flex: 1;
     min-width: 0;
     min-height: 200px;
   }
   /* On a phone, the devices of a room come from below. */
-  planhaus-room-panel {
+  exo-floor-planner-room-panel {
     flex: 0 1 auto;
     max-height: 320px;
     overflow: auto;
@@ -217,7 +217,7 @@ export const switchStyles = css`
   .plan-view.wide {
     flex-direction: row;
   }
-  .plan-view.wide planhaus-room-panel {
+  .plan-view.wide exo-floor-planner-room-panel {
     flex: 0 0 300px;
     /* The plan decides how high the card is, not a long list. */
     height: 0;

@@ -1,5 +1,5 @@
 /**
- * The parts of Home Assistant's `hass` object that Planhaus uses.
+ * The parts of Home Assistant's `hass` object that Exo Floor Planner uses.
  * See https://contributors.home-assistant.io/frontend/reference/hass-object/
  */
 import type { EntityState } from "../core/entity-state.ts";

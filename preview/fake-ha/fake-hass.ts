@@ -54,7 +54,7 @@ export class FakeHome {
       connected: true,
       connection: {
         subscribeMessage: async (callback, message) => {
-          if (message.type !== "planhaus/subscribe") throw new Error(message.type);
+          if (message.type !== "exo_floor_planner/subscribe") throw new Error(message.type);
           return backend.subscribe(callback as (event: unknown) => void);
         },
         sendMessagePromise: ws,
@@ -63,7 +63,7 @@ export class FakeHome {
       callService: (domain, service, data = {}, target = {}) =>
         this.service(domain, service, data, target.entity_id),
       fetchWithAuth: (path, init) =>
-        path === "/api/planhaus/images" && init?.body instanceof FormData
+        path === "/api/exo_floor_planner/images" && init?.body instanceof FormData
           ? backend.upload(init.body)
           : fetch(path, init),
       formatEntityState: (state, value = state.state) => {

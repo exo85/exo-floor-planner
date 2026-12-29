@@ -1,14 +1,14 @@
 {
-  "domain": "planhaus",
-  "name": "Planhaus",
+  "domain": "exo_floor_planner",
+  "name": "Exo Floor Planner",
   "after_dependencies": ["lovelace"],
   "codeowners": ["@exo85"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
-  "documentation": "https://github.com/exo85/planhaus",
+  "documentation": "https://github.com/exo85/exo-floor-planner",
   "integration_type": "service",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/exo85/planhaus/issues",
+  "issue_tracker": "https://github.com/exo85/exo-floor-planner/issues",
   "requirements": [],
   "single_config_entry": true,
   "version": "0.1.0"

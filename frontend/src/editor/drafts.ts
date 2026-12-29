@@ -9,7 +9,7 @@ export interface Draft {
   readonly time: number;
 }
 
-const key = (planId: string): string => `planhaus-draft-${planId}`;
+const key = (planId: string): string => `exo-floor-planner-draft-${planId}`;
 
 export function readDraft(planId: string): Draft | null {
   try {

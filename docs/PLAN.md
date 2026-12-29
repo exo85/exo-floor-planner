@@ -1,4 +1,4 @@
-# Planhaus: build plan
+# Exo Floor Planner: build plan
 
 Draw your home once inside Home Assistant. See the same plan live in 2D or 3D and
 switch with one button.
@@ -27,7 +27,7 @@ switch with one button.
 
 ```
 Home Assistant (Python)                       Browser (TypeScript)
-custom_components/planhaus                    frontend/src
+custom_components/exo_floor_planner           frontend/src
   storage.py    plans + last 10 versions        core/     model, geometry, state mapping
   schema.py     checks every save               data/     talks to the websocket API
   images.py     background pictures             view2d/   SVG
@@ -38,7 +38,7 @@ custom_components/planhaus                    frontend/src
                                                 panel/    sidebar page
 ```
 
-Bundles: `planhaus-<hash>.js` (card with 2D view, loaded on dashboards) and `panel-<hash>.js`
+Bundles: `card-<hash>.js` (card with 2D view, loaded on dashboards) and `panel-<hash>.js`
 (sidebar page). The editor, pdf.js and later 3D are chunks that load when they are needed. File names carry a
 content hash and Python finds them through the Vite manifest, so browsers never mix old
 and new files.
@@ -85,8 +85,10 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
   card loads at the same moment and was sometimes lost, until the page was loaded again. `ui/define.ts`
   registers it a second time. CI runs all tests in the newest and in the oldest supported version.
 - **No `categories` in the manifest.** They are optional, and none of them is about floor plans or dashboards.
+- **The name.** Until shortly before the first release the project was called Planhaus. Old commits have that
+  name, and the demo page still finds plans that were saved under it.
 - **The built frontend is not committed.** CI and the release workflow build it. The
-  Marketplace installs `planhaus.zip` from a release, which contains it.
+  Marketplace installs `exo_floor_planner.zip` from a release, which contains it.
 - **oxlint instead of ESLint**, because `typescript-eslint` does not support TypeScript 7 yet.
 - **Dashboard resource**: in Home Assistant 2026.3, adding a resource before the resource list
   is loaded overwrites the user's other resources. We always load the list first. There is a test for this.
@@ -156,7 +158,7 @@ Not tested, because there was no way to: a real old wall tablet, the app of Home
 - `lamp-map.ts`, `ground.ts`, `materials.ts`: light, floor patterns, soft shadows.
 - `scene.ts`: draws only when something changed. Uses less when frames are slow: first fewer pixels and
   smaller shadows, then no shadows. Gives everything back to the browser when the card goes away.
-- `planhaus-view-3d.ts`: the element. Buttons of devices, taps and names come from `view/plan-view.ts`,
+- `exo-floor-planner-view-3d.ts`: the element. Buttons of devices, taps and names come from `view/plan-view.ts`,
   which the 2D view uses as well.
 
 ## How the import finds walls
@@ -181,10 +183,10 @@ wall, door and window with that flat: 1 cm for DXF, 2 cm for PDF.
    under that version in `CHANGELOG.md`. People read these notes before they update.
 2. Commit, push, and wait until CI is green.
 3. `git tag v1.2.3 && git push origin v1.2.3`. The workflow "Release" runs all checks again, compares the
-   versions, builds, and publishes a release with `planhaus.zip`. A version like `1.3.0-beta.1` becomes a
+   versions, builds, and publishes a release with `exo_floor_planner.zip`. A version like `1.3.0-beta.1` becomes a
    pre-release.
 
-Everybody can install Planhaus with "Add from link" as soon as the repository is public and has a release.
+Everybody can install Exo Floor Planner with "Add from link" as soon as the repository is public and has a release.
 Being listed in the Marketplace for everyone is a separate step, which only the owner can take: a pull request
 to [hacs/default](https://github.com/hacs/default). The
 [guide](https://contributors.home-assistant.io/marketplace/guides/catalog/) lists what is needed.

@@ -1,4 +1,4 @@
-custom_components/planhaus/frontend/
+custom_components/exo_floor_planner/frontend/
 dist/
 docker/data/
 local/

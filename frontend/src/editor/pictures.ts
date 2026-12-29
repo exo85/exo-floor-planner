@@ -1,7 +1,7 @@
 /** Loads background pictures. They need a login, so the browser gets a signed address. */
 import type { HomeAssistant } from "../data/hass.ts";
 
-export const IMAGE_PATH = "/api/planhaus/images";
+export const IMAGE_PATH = "/api/exo_floor_planner/images";
 
 export interface LoadedPicture {
   readonly id: string;

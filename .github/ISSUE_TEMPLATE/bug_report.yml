@@ -24,7 +24,7 @@ body:
     id: versions
     attributes:
       label: Versions
-      placeholder: "Planhaus 0.1.0, Home Assistant 2026.12.4"
+      placeholder: "Exo Floor Planner 0.1.0, Home Assistant 2026.12.4"
     validations:
       required: true
   - type: input

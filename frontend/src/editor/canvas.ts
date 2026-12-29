@@ -7,7 +7,7 @@ import { rotate } from "../core/geometry/vec.ts";
 import type { Device, Point } from "../core/types.ts";
 import { svgTransform, toPlan, toScreen } from "../core/view.ts";
 import { pathOf } from "../view2d/layers.ts";
-import { PlanhausView2d } from "../view2d/planhaus-view-2d.ts";
+import { ExoView2d } from "../view2d/exo-floor-planner-view-2d.ts";
 import type { EditorState } from "./editor-state.ts";
 import type { LoadedPicture } from "./pictures.ts";
 import type { Pointer, Tool } from "./tools/tool.ts";
@@ -19,7 +19,7 @@ export interface Mark {
 }
 
 /** The 2D view with handles, a grid and the picture to trace. */
-export class PlanhausEditorCanvas extends PlanhausView2d {
+export class ExoEditorCanvas extends ExoView2d {
   @property({ attribute: false }) editor!: EditorState;
   @property({ attribute: false }) tool!: Tool;
   @property({ attribute: false }) picture: LoadedPicture | null = null;
@@ -224,7 +224,7 @@ export class PlanhausEditorCanvas extends PlanhausView2d {
   }
 
   static override styles = [
-    PlanhausView2d.styles,
+    ExoView2d.styles,
     css`
       .grid {
         pointer-events: none;

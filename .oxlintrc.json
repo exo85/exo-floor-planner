@@ -45,7 +45,12 @@
     ],
     "unicorn/require-post-message-target-origin": "off"
   },
-  "ignorePatterns": ["custom_components/planhaus/frontend", "dist", "docker/data", "local"],
+  "ignorePatterns": [
+    "custom_components/exo_floor_planner/frontend",
+    "dist",
+    "docker/data",
+    "local"
+  ],
   "overrides": [
     {
       "files": ["frontend/src/core/**"],

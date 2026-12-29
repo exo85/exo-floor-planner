@@ -1,6 +1,6 @@
 # Roadmap
 
-What Planhaus can do now is in the [README](../README.md), and what changed in the
+What Exo Floor Planner can do now is in the [README](../README.md), and what changed in the
 [changelog](../CHANGELOG.md). Wishes are welcome as an issue.
 
 ## Next: v0.2

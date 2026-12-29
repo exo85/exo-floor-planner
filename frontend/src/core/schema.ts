@@ -1,6 +1,6 @@
 /**
  * Checks and completes plan data from outside: files, old versions, the clipboard, an AI.
- * The server checks every save again with the same rules (custom_components/planhaus/schema.py).
+ * The server checks every save again with the same rules (custom_components/exo_floor_planner/schema.py).
  * Both are tested with the same files in tests/fixtures/plans.
  */
 import {
@@ -247,7 +247,7 @@ const plan = object({
 
 /**
  * Steps from one version of the format to the next: `MIGRATIONS[1]` turns version 1 into 2.
- * Keep in step with `MIGRATIONS` in custom_components/planhaus/schema.py.
+ * Keep in step with `MIGRATIONS` in custom_components/exo_floor_planner/schema.py.
  */
 export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   // 2 has `thresholds` for devices. Nothing to change: a missing field means "the usual ones".
@@ -287,7 +287,10 @@ export function parsePlan(data: unknown): PlanResult {
     return { ok: false, problems };
   }
   if (version > SCHEMA_VERSION) {
-    report("schema", `is ${version}, but this Planhaus only knows up to ${SCHEMA_VERSION}`);
+    report(
+      "schema",
+      `is ${version}, but this Exo Floor Planner only knows up to ${SCHEMA_VERSION}`,
+    );
     return { ok: false, problems };
   }
 

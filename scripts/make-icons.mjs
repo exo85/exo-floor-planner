@@ -14,7 +14,7 @@ for (const [size, name] of [
     `<style>body{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${svg}`,
   );
   await page.screenshot({
-    path: `${root}custom_components/planhaus/brand/${name}`,
+    path: `${root}custom_components/exo_floor_planner/brand/${name}`,
     omitBackground: true,
   });
 }

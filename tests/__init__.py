@@ -1,1 +1,1 @@
-"""Tests for Planhaus."""
+"""Tests for Exo Floor Planner."""

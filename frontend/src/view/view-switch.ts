@@ -127,7 +127,7 @@ export class ViewSwitch implements ReactiveController {
       this.module = "ready";
       this.host.requestUpdate();
     } catch (error) {
-      console.warn("Planhaus: 3D could not be loaded.", error);
+      console.warn("Exo Floor Planner: 3D could not be loaded.", error);
       this.module = "none";
       this.fail();
     }
@@ -184,7 +184,7 @@ export class ViewSwitch implements ReactiveController {
     return html`<div class="plan-view">
       ${
         this.showing === "3d"
-          ? html`<planhaus-view-3d
+          ? html`<exo-floor-planner-view-3d
               .scrollPage=${scrollPage}
               .hass=${hass}
               .plan=${plan}
@@ -199,8 +199,8 @@ export class ViewSwitch implements ReactiveController {
               .withOptions=${shown.viewOptions}
               @room-selected=${select}
               @view-failed=${this.fail}
-            ></planhaus-view-3d>`
-          : html`<planhaus-view-2d
+            ></exo-floor-planner-view-3d>`
+          : html`<exo-floor-planner-view-2d
               .scrollPage=${scrollPage}
               .hass=${hass}
               .floor=${floor}
@@ -210,17 +210,17 @@ export class ViewSwitch implements ReactiveController {
               .showRoomNames=${shown.showNames}
               .showDevices=${shown.showDevices}
               @room-selected=${select}
-            ></planhaus-view-2d>`
+            ></exo-floor-planner-view-2d>`
       }
       ${
         shown.roomPanel && floor.rooms.some((r) => r.id === roomId)
-          ? html`<planhaus-room-panel
+          ? html`<exo-floor-planner-room-panel
               .hass=${hass}
               .floor=${floor}
               .roomId=${roomId}
               .dark=${dark}
               @room-closed=${() => onRoom(null)}
-            ></planhaus-room-panel>`
+            ></exo-floor-planner-room-panel>`
           : nothing
       }
       ${this.message ? html`<p class="view-message" role="status">${this.message}</p>` : nothing}

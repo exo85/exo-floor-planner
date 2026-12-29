@@ -75,7 +75,8 @@ self.addEventListener(
       const result = work[kind](input, (progress) => answer({ id, progress }));
       answer({ id, result });
     } catch (error) {
-      if (!(error instanceof ImportError)) console.error("Planhaus: import failed.", error);
+      if (!(error instanceof ImportError))
+        console.error("Exo Floor Planner: import failed.", error);
       answer({ id, error: error instanceof ImportError ? error.key : "error_damaged" });
     }
   },

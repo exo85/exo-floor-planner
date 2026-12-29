@@ -1,7 +1,7 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import { calls, open, setState } from "./helpers.ts";
 
-const panel = (page: Page): Locator => page.locator("planhaus-room-panel");
+const panel = (page: Page): Locator => page.locator("exo-floor-planner-room-panel");
 const row = (page: Page, id: string): Locator => panel(page).locator(`[data-entity="${id}"]`);
 
 /** Opens a room with the keyboard, which works wherever its name is. */
@@ -51,7 +51,7 @@ test("one tap opens a room, a second one closes it, and two quick ones show ever
   page,
 }) => {
   await open(page);
-  const box = (await page.locator("planhaus-view-2d").boundingBox())!;
+  const box = (await page.locator("exo-floor-planner-view-2d").boundingBox())!;
   const at: [number, number] = [box.x + box.width * 0.5, box.y + box.height * 0.66];
   await page.mouse.dblclick(...at);
   await page.waitForTimeout(500);
@@ -160,8 +160,8 @@ test("a person is shown with the picture from Home Assistant, but never from els
       const { home } = window.demo;
       home.set("person.demo", "home", { friendly_name: "Demo person", entity_picture: p });
       const view = document
-        .querySelector("planhaus-card")!
-        .shadowRoot!.querySelector("planhaus-view-2d")! as unknown as {
+        .querySelector("exo-floor-planner-card")!
+        .shadowRoot!.querySelector("exo-floor-planner-view-2d")! as unknown as {
         floor: { devices: { entity_id: string }[] };
         hass: unknown;
       };
@@ -184,15 +184,15 @@ test("a person is shown with the picture from Home Assistant, but never from els
 
 const configure = (page: Page, config: object): Promise<void> =>
   page.evaluate((c) => {
-    const card = document.querySelector("planhaus-card") as unknown as {
+    const card = document.querySelector("exo-floor-planner-card") as unknown as {
       setConfig(config: object): void;
     };
-    card.setConfig({ type: "custom:planhaus-card", ...c });
+    card.setConfig({ type: "custom:exo-floor-planner-card", ...c });
   }, config);
 
 const roomIds = (page: Page, names: string[]): Promise<string[]> =>
   page
-    .locator("planhaus-view-2d")
+    .locator("exo-floor-planner-view-2d")
     .evaluate(
       (view, wanted) =>
         (view as unknown as { floor: { rooms: { id: string; name: string }[] } }).floor.rooms
@@ -212,7 +212,7 @@ test("a card with only one room, without names and panel", async ({ page }) => {
     .evaluateAll((all) => all.map((e) => e.getAttribute("title") ?? ""));
   expect(names.length).toBeGreaterThan(1);
   for (const name of names) expect(name).toMatch(/Kitchen|Coffee|Dishwasher|Fridge/);
-  const box = (await page.locator("planhaus-view-2d").boundingBox())!;
+  const box = (await page.locator("exo-floor-planner-view-2d").boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.62);
   await page.waitForTimeout(400);
   await expect(panel(page)).toHaveCount(0);
@@ -255,13 +255,13 @@ test("wrong settings get a clear message", async ({ page }) => {
 test("the form of the card writes only what is not standard", async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(async () => {
-    const card = document.querySelector("planhaus-card") as unknown as { hass: unknown };
-    const type = customElements.get("planhaus-card") as unknown as {
+    const card = document.querySelector("exo-floor-planner-card") as unknown as { hass: unknown };
+    const type = customElements.get("exo-floor-planner-card") as unknown as {
       getConfigElement(): Promise<HTMLElement & { hass: unknown; setConfig(c: object): void }>;
     };
     const form = await type.getConfigElement();
     form.hass = card.hass;
-    form.setConfig({ type: "custom:planhaus-card" });
+    form.setConfig({ type: "custom:exo-floor-planner-card" });
     form.addEventListener("config-changed", (event) => {
       const { config } = (event as CustomEvent<{ config: object }>).detail;
       (window as unknown as { config: object }).config = config;
@@ -271,7 +271,7 @@ test("the form of the card writes only what is not standard", async ({ page }) =
   });
   const config = (): Promise<unknown> =>
     page.evaluate(() => (window as unknown as { config: object }).config);
-  const form = page.locator("planhaus-card-editor");
+  const form = page.locator("exo-floor-planner-card-editor");
 
   await form.getByRole("combobox", { name: /First floor to show/ }).selectOption("First floor");
   await form.getByRole("button", { name: "Bathroom" }).click();
@@ -283,7 +283,7 @@ test("the form of the card writes only what is not standard", async ({ page }) =
   await form.getByLabel("Names of rooms").uncheck();
   await form.getByLabel("Kiosk mode").check();
   expect(await config()).toEqual({
-    type: "custom:planhaus-card",
+    type: "custom:exo-floor-planner-card",
     floor,
     rooms,
     view: "3d",
@@ -297,7 +297,7 @@ test("the form of the card writes only what is not standard", async ({ page }) =
   await form.getByRole("button", { name: "Bathroom" }).click();
   await form.getByRole("combobox", { name: /First floor to show/ }).selectOption({ index: 0 });
   await form.getByRole("combobox", { name: /View/ }).selectOption({ index: 0 });
-  expect(await config()).toEqual({ type: "custom:planhaus-card" });
+  expect(await config()).toEqual({ type: "custom:exo-floor-planner-card" });
   expect(errors).toEqual([]);
 });
 
@@ -308,7 +308,7 @@ test.describe("on a phone", () => {
   test("the panel comes from below, and the plan stays visible", async ({ page }) => {
     const errors = await open(page);
     await openRoom(page, "Living room");
-    const plan = (await page.locator("planhaus-view-2d").boundingBox())!;
+    const plan = (await page.locator("exo-floor-planner-view-2d").boundingBox())!;
     const list = (await panel(page).boundingBox())!;
     expect(plan.height).toBeGreaterThan(200);
     expect(list.y).toBeGreaterThanOrEqual(plan.y + plan.height - 1);

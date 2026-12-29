@@ -11,16 +11,16 @@ import { PlanController } from "../data/plan-controller.ts";
 import { t } from "../i18n/index.ts";
 import { icon } from "../ui/icons.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
-import type { PlanhausPlanView } from "../view/plan-view.ts";
+import type { ExoPlanView } from "../view/plan-view.ts";
 import { switchStyles } from "../view/styles.ts";
 import { ViewSwitch, type ShownPlan } from "../view/view-switch.ts";
-import { checkConfig, type PlanhausCardConfig } from "./config.ts";
+import { checkConfig, type ExoCardConfig } from "./config.ts";
 
 /** A wall tablet goes back to the start when nobody touches it for this long. */
 const KIOSK_REST_MS = 2 * 60 * 1000;
 
-export class PlanhausCard extends LitElement {
-  @state() private config?: PlanhausCardConfig;
+export class ExoCard extends LitElement {
+  @state() private config?: ExoCardConfig;
   /** Only replaced when something on this card changed. */
   @state() private shown?: HomeAssistant;
   @state() private floorId: string | null = null;
@@ -38,14 +38,14 @@ export class PlanhausCard extends LitElement {
   /** The form in the dashboard. Only loaded when somebody opens it. */
   static async getConfigElement(): Promise<HTMLElement> {
     await import("./card-editor.ts");
-    return document.createElement("planhaus-card-editor");
+    return document.createElement("exo-floor-planner-card-editor");
   }
 
-  static getStubConfig(): Omit<PlanhausCardConfig, "type"> {
+  static getStubConfig(): Omit<ExoCardConfig, "type"> {
     return {};
   }
 
-  setConfig(config: PlanhausCardConfig): void {
+  setConfig(config: ExoCardConfig): void {
     checkConfig(config);
     if (config.floor !== this.config?.floor) this.floorId = null;
     this.config = config;
@@ -142,8 +142,8 @@ export class PlanhausCard extends LitElement {
     }, KIOSK_REST_MS);
   };
 
-  private get view(): PlanhausPlanView | null {
-    return this.renderRoot.querySelector("planhaus-view-2d, planhaus-view-3d");
+  private get view(): ExoPlanView | null {
+    return this.renderRoot.querySelector("exo-floor-planner-view-2d, exo-floor-planner-view-3d");
   }
 
   override render(): TemplateResult {
@@ -276,7 +276,7 @@ export class PlanhausCard extends LitElement {
   };
 
   private readonly openEditor = (): void => {
-    history.pushState(null, "", "/planhaus");
+    history.pushState(null, "", "/exo-floor-planner");
     fireEvent(window, "location-changed", { replace: false });
   };
 

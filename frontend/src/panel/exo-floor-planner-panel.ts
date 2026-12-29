@@ -9,17 +9,17 @@ import { fireEvent } from "../data/actions.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { toApiError } from "../data/plan-client.ts";
 import { PlanController } from "../data/plan-controller.ts";
-import type { PlanhausEditor } from "../editor/planhaus-editor.ts";
+import type { ExoEditor } from "../editor/exo-floor-planner-editor.ts";
 import { t } from "../i18n/editor.ts";
 import { t as text } from "../i18n/index.ts";
 import { icon, iconPath } from "../ui/icons.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
-import type { PlanhausPlanView } from "../view/plan-view.ts";
+import type { ExoPlanView } from "../view/plan-view.ts";
 import { switchStyles } from "../view/styles.ts";
 import { ViewSwitch, type ShownPlan } from "../view/view-switch.ts";
 
 /** The page in the sidebar: the plan in full size, and the editor for admins. */
-export class PlanhausPanel extends LitElement {
+export class ExoPanel extends LitElement {
   @property({ type: Boolean, reflect: true }) narrow = false;
 
   @state() private shown?: HomeAssistant;
@@ -121,7 +121,7 @@ export class PlanhausPanel extends LitElement {
   }
 
   protected override updated(): void {
-    const editor = this.renderRoot.querySelector<PlanhausEditor>("planhaus-editor");
+    const editor = this.renderRoot.querySelector<ExoEditor>("exo-floor-planner-editor");
     if (!editor || !this.fileToImport) return;
     const file = this.fileToImport;
     this.fileToImport = null;
@@ -167,7 +167,7 @@ export class PlanhausPanel extends LitElement {
     const { status } = planner;
     const dark = shown.themes?.darkMode ?? false;
     if (this.editing && status.kind === "ready") {
-      return html`<planhaus-editor
+      return html`<exo-floor-planner-editor
         .hass=${this.shown}
         .client=${planner.client}
         .loaded=${status.loaded}
@@ -182,7 +182,7 @@ export class PlanhausPanel extends LitElement {
           this.floorId = null;
           if (!event.detail.id) this.editing = false;
         }}
-      ></planhaus-editor>`;
+      ></exo-floor-planner-editor>`;
     }
     return html`<div class="page">
       <header>
@@ -224,8 +224,8 @@ export class PlanhausPanel extends LitElement {
     </div>`;
   }
 
-  private get view(): PlanhausPlanView | null {
-    return this.renderRoot.querySelector("planhaus-view-2d, planhaus-view-3d");
+  private get view(): ExoPlanView | null {
+    return this.renderRoot.querySelector("exo-floor-planner-view-2d, exo-floor-planner-view-3d");
   }
 
   private get shownPlan(): ShownPlan | null {
@@ -445,7 +445,7 @@ export class PlanhausPanel extends LitElement {
         color: var(--ph-accent);
         box-shadow: inset 0 0 0 1px var(--ph-line);
       }
-      planhaus-view-2d {
+      exo-floor-planner-view-2d {
         flex: 1;
         min-height: 0;
       }

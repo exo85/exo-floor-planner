@@ -1,5 +1,5 @@
 /** Small Home Assistant client for the test system: log in, REST and websocket. */
-const CLIENT_ID = "http://planhaus.test/";
+const CLIENT_ID = "http://exo-floor-planner.test/";
 
 export async function connect(url, { username = "demo", password = "demo" } = {}) {
   const post = async (path, body, token) => {

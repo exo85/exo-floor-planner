@@ -100,7 +100,7 @@ test("doubtful places are listed and fixed one by one", async ({ page }) => {
   await accept(page);
   const checks = page.locator("ol.checks > li");
   await expect(checks).toHaveCount(4);
-  await expect(page.locator("planhaus-editor-canvas .mark")).toHaveCount(4);
+  await expect(page.locator("exo-floor-planner-editor-canvas .mark")).toHaveCount(4);
 
   // The gap gets a door. Then the bedroom is a room of its own.
   const gap = checks.filter({ hasText: "There is a gap in the wall." });
@@ -122,7 +122,7 @@ test("doubtful places are listed and fixed one by one", async ({ page }) => {
   await page.waitForTimeout(400);
   await openRoom.getByRole("button", { name: "Divide this room" }).click();
   await expect(page.getByText("Tap where the line between both rooms begins")).toBeVisible();
-  const state = await page.locator("planhaus-editor-canvas").evaluate((element) => {
+  const state = await page.locator("exo-floor-planner-editor-canvas").evaluate((element) => {
     const { floor } = element as unknown as { floor: Floor };
     const ends = floor.walls.flatMap((w) => [w.a, w.b]);
     // The free end of the wall between both.
@@ -194,7 +194,7 @@ test("a marked area, other layers, and a measured size", async ({ page }) => {
   await expect(page.getByText("This home is 9.30 × 8.90 m.")).toBeVisible();
 
   // Measure from one outer wall to the other, and say that it is longer.
-  const wizard = page.locator("planhaus-import");
+  const wizard = page.locator("exo-floor-planner-import");
   await wizard.getByRole("button", { name: "Measure" }).click();
   const image = (await wizard.locator("image.picture").boundingBox())!;
   const found = wizard.locator(".walls");
@@ -229,7 +229,7 @@ test("a drawing can also be only a picture, in the right size", async ({ page })
   await add(page, "flat-cm.dxf");
   await page.getByRole("button", { name: "Yes, it is right" }).click();
   await page.getByRole("button", { name: "Only use it as a picture" }).click();
-  await expect(page.locator("planhaus-import")).toHaveCount(0);
+  await expect(page.locator("exo-floor-planner-import")).toHaveCount(0);
   await expect(page.locator("image.picture")).toHaveCount(1);
   const [floor] = (await editor.save()).floors;
   expect(floor!.walls).toEqual([]);

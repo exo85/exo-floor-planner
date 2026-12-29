@@ -11,9 +11,9 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-# Built frontend (made by CI and the release workflow, shipped in planhaus.zip)
-custom_components/planhaus/frontend/
-planhaus.zip
+# Built frontend (made by CI and the release workflow, shipped in exo_floor_planner.zip)
+custom_components/exo_floor_planner/frontend/
+exo_floor_planner.zip
 release-notes.md
 
 # Tests

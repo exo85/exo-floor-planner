@@ -31,7 +31,7 @@ import { readSettings, writeSettings } from "../data/device-settings.ts";
 import { t } from "../i18n/index.ts";
 import { ICONS, iconPath } from "../ui/icons.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
-import { PlanhausPlanView } from "../view/plan-view.ts";
+import { ExoPlanView } from "../view/plan-view.ts";
 import { readHardware } from "../view/hardware.ts";
 import { markerStyles, stageStyles } from "../view/styles.ts";
 import { Orbit, type OrbitHost } from "./orbit.ts";
@@ -57,7 +57,7 @@ const APART = 4;
  * @fires room-selected with `{ roomId: string | null }`
  * @fires view-failed when there is no WebGL, or when it stopped working
  */
-export class PlanhausView3d extends PlanhausPlanView implements OrbitHost {
+export class ExoView3d extends ExoPlanView implements OrbitHost {
   /** All floors, for showing several at once. */
   @property({ attribute: false }) plan?: Plan;
   /** Quarter turns of the 2D plan. In 3D, one starts from the same side. */
@@ -164,7 +164,7 @@ export class PlanhausView3d extends PlanhausPlanView implements OrbitHost {
     try {
       this.scene = new PlanScene(canvas, this, startQuality());
     } catch (error) {
-      console.warn("Planhaus: 3D does not work here.", error);
+      console.warn("Exo Floor Planner: 3D does not work here.", error);
       canvas.remove();
       this.fail();
       return;

@@ -20,7 +20,7 @@ from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
-IMAGE_URL: Final = "/api/planhaus/images"
+IMAGE_URL: Final = "/api/exo_floor_planner/images"
 MAX_BYTES: Final = 15 * 1024 * 1024
 MAX_SIDE: Final = 8192
 # SVG is not allowed: it can contain scripts.
@@ -117,7 +117,7 @@ class ImageUploadView(HomeAssistantView):
     """Receives a picture. Only for admins."""
 
     url = IMAGE_URL
-    name = "api:planhaus:images"
+    name = "api:exo_floor_planner:images"
 
     def __init__(self, hass: HomeAssistant, images: ImageStore) -> None:
         """Initialize."""
@@ -156,7 +156,7 @@ class ImageView(HomeAssistantView):
     """Sends a picture to a logged-in user. `<img>` uses a signed path."""
 
     url = IMAGE_URL + "/{image_id}"
-    name = "api:planhaus:image"
+    name = "api:exo_floor_planner:image"
 
     def __init__(self, hass: HomeAssistant, images: ImageStore) -> None:
         """Initialize."""

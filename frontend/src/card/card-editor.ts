@@ -11,7 +11,7 @@ import { checkField, fieldStyles, selectField } from "../editor/fields.ts";
 import { t } from "../i18n/editor.ts";
 import { define } from "../ui/define.ts";
 import { planColors } from "../ui/theme.ts";
-import type { PlanhausCardConfig, SWITCHES } from "./config.ts";
+import type { ExoCardConfig, SWITCHES } from "./config.ts";
 
 type SwitchName = (typeof SWITCHES)[number];
 
@@ -26,12 +26,12 @@ const STANDARD: Readonly<Record<SwitchName, boolean>> = {
 const FIRST_CAMERA: CameraAngles = { azimuth: 25, polar: 48 };
 
 /** @fires config-changed with `{ config }` */
-export class PlanhausCardEditor extends LitElement {
+export class ExoCardEditor extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
-  @state() private config?: PlanhausCardConfig;
+  @state() private config?: ExoCardConfig;
   private readonly planner = new PlanController(this);
 
-  setConfig(config: PlanhausCardConfig): void {
+  setConfig(config: ExoCardConfig): void {
     this.config = config;
   }
 
@@ -41,11 +41,11 @@ export class PlanhausCardEditor extends LitElement {
 
   /** `undefined` removes a setting. */
   private change(patch: {
-    [K in keyof PlanhausCardConfig]?: PlanhausCardConfig[K] | undefined;
+    [K in keyof ExoCardConfig]?: ExoCardConfig[K] | undefined;
   }): void {
     const config = Object.fromEntries(
       Object.entries({ ...this.config, ...patch }).filter(([, value]) => value !== undefined),
-    ) as unknown as PlanhausCardConfig;
+    ) as unknown as ExoCardConfig;
     this.config = config;
     fireEvent(this, "config-changed", { config });
   }
@@ -233,4 +233,4 @@ export class PlanhausCardEditor extends LitElement {
   ];
 }
 
-define("planhaus-card-editor", PlanhausCardEditor);
+define("exo-floor-planner-card-editor", ExoCardEditor);

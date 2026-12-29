@@ -16,7 +16,7 @@ import {
 import { fireEvent } from "../data/actions.ts";
 import { t } from "../i18n/index.ts";
 import { planColors } from "../ui/theme.ts";
-import { PlanhausPlanView } from "../view/plan-view.ts";
+import { ExoPlanView } from "../view/plan-view.ts";
 import { markerStyles, stageStyles } from "../view/styles.ts";
 import {
   renderFurniture,
@@ -35,7 +35,7 @@ import { planStyles } from "./styles.ts";
  * Moving and zooming never renders again: it only changes one transform and the places of
  * the markers. On a dashboard, one finger scrolls the page until the plan is zoomed in.
  */
-export class PlanhausView2d extends PlanhausPlanView implements PanZoomHost {
+export class ExoView2d extends ExoPlanView implements PanZoomHost {
   @property({ attribute: false }) rotation: QuarterTurn = 0;
 
   view: View = { center: [0, 0], zoom: 40, rotation: 0 };

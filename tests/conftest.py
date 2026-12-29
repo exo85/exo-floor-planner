@@ -13,14 +13,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 import pytest
 
-from custom_components.planhaus.const import DOMAIN
+from custom_components.exo_floor_planner.const import DOMAIN
 
 try:
     from pytest_homeassistant.common import MockConfigEntry
 except ImportError:
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-ENTRYPOINTS = {"planhaus": "planhaus-abc123.js", "panel": "panel-def456.js"}
+ENTRYPOINTS = {"card": "card-abc123.js", "panel": "panel-def456.js"}
 
 
 @pytest.fixture(autouse=True)
@@ -43,9 +43,9 @@ def frontend_dir(tmp_path: Path) -> Generator[Path]:
     for name in ENTRYPOINTS.values():
         (directory / name).write_text("export {};\n", "utf-8")
     with (
-        patch("custom_components.planhaus.assets.FRONTEND_DIR", directory),
+        patch("custom_components.exo_floor_planner.assets.FRONTEND_DIR", directory),
         patch(
-            "custom_components.planhaus.assets.load_entrypoints.__defaults__",
+            "custom_components.exo_floor_planner.assets.load_entrypoints.__defaults__",
             (directory,),
         ),
     ):
@@ -55,7 +55,7 @@ def frontend_dir(tmp_path: Path) -> Generator[Path]:
 @pytest.fixture
 def config_entry() -> MockConfigEntry:
     """Return a config entry that is not set up yet."""
-    return MockConfigEntry(domain=DOMAIN, title="Planhaus")
+    return MockConfigEntry(domain=DOMAIN, title="Exo Floor Planner")
 
 
 @pytest.fixture
@@ -71,10 +71,10 @@ async def frontend_ready(hass: HomeAssistant) -> None:
 
 
 @pytest.fixture
-async def setup_planhaus(
+async def setup_integration(
     hass: HomeAssistant, frontend_ready: None, config_entry: MockConfigEntry
 ) -> MockConfigEntry:
-    """Set up Planhaus and return its config entry."""
+    """Set up Exo Floor Planner and return its config entry."""
     config_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()

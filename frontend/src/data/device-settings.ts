@@ -2,7 +2,7 @@
 import type { WallMode } from "../core/cutaway.ts";
 import type { ViewKind } from "../core/view-choice.ts";
 
-const KEY = "planhaus";
+const KEY = "exo-floor-planner";
 
 export interface DeviceSettings {
   /** Quarter turns of the 2D view, by plan. */

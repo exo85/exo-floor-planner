@@ -1,6 +1,6 @@
-# Planhaus: notes for Claude
+# Exo Floor Planner: notes for Claude
 
-A Home Assistant custom integration (`planhaus`) with its own dashboard card and editor.
+A Home Assistant custom integration (`exo_floor_planner`) with its own dashboard card and editor.
 The user draws the home once; the same plan is shown live in 2D and 3D.
 Read `docs/PLAN.md` for milestones and decisions, `docs/PLAN_FORMAT.md` for the data format.
 
@@ -32,9 +32,9 @@ Read `docs/PLAN.md` for milestones and decisions, `docs/PLAN_FORMAT.md` for the 
 npm ci                 # install
 npm run dev            # demo page on http://localhost:5173
 npm run check          # lint, format check, type check, unit tests
-npm run build          # build into custom_components/planhaus/frontend
+npm run build          # build into custom_components/exo_floor_planner/frontend
 npm run size           # check bundle size limits
-npm run pack           # pack the built integration into planhaus.zip and check it
+npm run pack           # pack the built integration into exo_floor_planner.zip and check it
 npm run pictures       # README pictures from the demo house (needs npm run dev)
 npm run e2e            # Playwright tests against the demo page
 npm run ha             # test Home Assistant in Docker on http://localhost:8123 (demo / demo)
@@ -53,8 +53,8 @@ pytest                 # needs requirements_test.txt in a Python 3.14 environmen
 
 ## Useful facts
 
-- The editor builds on the 2D view (`PlanhausEditorCanvas extends PlanhausView2d`), so both look the same.
-- Both views extend `view/plan-view.ts` (`PlanhausPlanView`): device buttons, taps, names and accessibility
+- The editor builds on the 2D view (`ExoEditorCanvas extends ExoView2d`), so both look the same.
+- Both views extend `view/plan-view.ts` (`ExoPlanView`): device buttons, taps, names and accessibility
   belong there, not in one of the views. How 3D works: `docs/PLAN.md`.
 - 3D must stay idle when nothing changes. Every change goes through `PlanScene.invalidate()`. Tests count frames.
 - After `npm run build`, restart the test Home Assistant: it remembers the names of the old files.

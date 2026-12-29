@@ -14,7 +14,7 @@ const MAX_SHOWN = 120;
  * Devices by area, with a search field.
  * @fires entity-picked with `{ entityId: string }`
  */
-export class PlanhausEntityList extends LitElement {
+export class ExoEntityList extends LitElement {
   @property({ attribute: false }) hass!: HomeAssistant;
   /** Only show some of them. */
   @property({ attribute: false }) filter: ((entityId: string) => boolean) | null = null;

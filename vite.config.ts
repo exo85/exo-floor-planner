@@ -33,7 +33,7 @@ function pdfjsFiles(): Map<string, string> {
 /** Puts the files of pdf.js next to ours, so nothing comes from the internet. */
 function pdfjsAssets(): Plugin {
   return {
-    name: "planhaus-pdfjs",
+    name: "exo-floor-planner-pdfjs",
     configureServer(server) {
       const files = pdfjsFiles();
       server.middlewares.use(`/${pdfjsFolder}`, (request, response, next) => {
@@ -73,7 +73,7 @@ function licences(): Plugin {
     "pdfjs-dist",
   ];
   return {
-    name: "planhaus-licences",
+    name: "exo-floor-planner-licences",
     generateBundle() {
       const parts = packages.map((name) => {
         const folder = resolve(root, "node_modules", name);
@@ -88,7 +88,7 @@ function licences(): Plugin {
       this.emitFile({
         type: "asset",
         fileName: "LICENSES.txt",
-        source: `${[`Planhaus ${version} (MIT)\n\n${own}`, ...parts].join(`\n\n${"-".repeat(80)}\n\n`)}\n`,
+        source: `${[`Exo Floor Planner ${version} (MIT)\n\n${own}`, ...parts].join(`\n\n${"-".repeat(80)}\n\n`)}\n`,
       });
     },
   };
@@ -97,7 +97,7 @@ function licences(): Plugin {
 /** Tells Python which hashed file belongs to which entry. */
 function entrypoints(): Plugin {
   return {
-    name: "planhaus-entrypoints",
+    name: "exo-floor-planner-entrypoints",
     generateBundle(_options, bundle) {
       const entries: Record<string, string> = {};
       for (const file of Object.values(bundle)) {
@@ -116,7 +116,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
   // Built scripts are one folder deep (chunks/ or assets/). The dev server uses the root.
   const dev = command === "serve" && !isPreview;
   const define = {
-    PLANHAUS_VERSION: JSON.stringify(version),
+    EXO_VERSION: JSON.stringify(version),
     PDFJS_FOLDER: JSON.stringify(dev ? `/${pdfjsFolder}/` : `../${pdfjsFolder}/`),
   };
 
@@ -143,7 +143,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
     plugins: [entrypoints(), pdfjsAssets(), licences()],
     build: {
       target,
-      outDir: resolve(root, "custom_components/planhaus/frontend"),
+      outDir: resolve(root, "custom_components/exo_floor_planner/frontend"),
       emptyOutDir: true,
       modulePreload: false,
       sourcemap: false,
@@ -152,7 +152,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
       chunkSizeWarningLimit: 1200,
       rolldownOptions: {
         input: {
-          planhaus: resolve(root, "frontend/src/card/index.ts"),
+          card: resolve(root, "frontend/src/card/index.ts"),
           panel: resolve(root, "frontend/src/panel/index.ts"),
         },
         output: {

@@ -1,5 +1,5 @@
 /**
- * Prepares the test Home Assistant: user, floors, areas, Planhaus and a dashboard.
+ * Prepares the test Home Assistant: user, floors, areas, Exo Floor Planner and a dashboard.
  * Safe to run again: it only adds what is missing.
  */
 import { readFile } from "node:fs/promises";
@@ -61,17 +61,20 @@ for (const [name, [floor, prefixes]] of Object.entries(AREAS)) {
   }
 }
 
-const entries = await ha.ws({ type: "config_entries/get", domain: "planhaus" });
+const entries = await ha.ws({ type: "config_entries/get", domain: "exo_floor_planner" });
 if (!entries.length) {
-  const flow = await ha.post("/api/config/config_entries/flow", { handler: "planhaus" });
+  const flow = await ha.post("/api/config/config_entries/flow", { handler: "exo_floor_planner" });
   await ha.post(`/api/config/config_entries/flow/${flow.flow_id}`, {});
 }
 
-const plans = await ha.ws({ type: "planhaus/plan/list" });
+const plans = await ha.ws({ type: "exo_floor_planner/plan/list" });
 if (!plans.length) {
   await setFirstStates();
   const file = new URL("../tests/fixtures/plans/valid/demo-house.json", import.meta.url);
-  await ha.ws({ type: "planhaus/plan/import", data: JSON.parse(await readFile(file, "utf8")) });
+  await ha.ws({
+    type: "exo_floor_planner/plan/import",
+    data: JSON.parse(await readFile(file, "utf8")),
+  });
 }
 
 const dashboards = await ha.ws({ type: "lovelace/dashboards/list" });
@@ -94,16 +97,18 @@ if (!dashboards.some((d) => d.url_path === "plan-demo")) {
           title: "Home",
           type: "sections",
           max_columns: 2,
-          sections: [{ type: "grid", column_span: 2, cards: [{ type: "custom:planhaus-card" }] }],
+          sections: [
+            { type: "grid", column_span: 2, cards: [{ type: "custom:exo-floor-planner-card" }] },
+          ],
         },
       ],
     },
   });
 }
 
-const [entry] = await ha.ws({ type: "config_entries/get", domain: "planhaus" });
+const [entry] = await ha.ws({ type: "config_entries/get", domain: "exo_floor_planner" });
 ha.close();
-console.log(`Planhaus: ${entry.state}. Open ${url} and log in with demo / demo.`);
+console.log(`Exo Floor Planner: ${entry.state}. Open ${url} and log in with demo / demo.`);
 if (entry.state !== "loaded") process.exit(1);
 
 /** The demo entities are "unknown" until something sets them. */

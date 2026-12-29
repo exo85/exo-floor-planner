@@ -1,5 +1,5 @@
 /**
- * Talks to the Planhaus integration. All cards on a page share one client, so a plan is
+ * Talks to the Exo Floor Planner integration. All cards on a page share one client, so a plan is
  * loaded once and every card hears about changes from other screens.
  */
 import { SCHEMA_VERSION, type Plan } from "../core/types.ts";
@@ -75,7 +75,9 @@ export class PlanClient {
 
   private start(): void {
     this.stop = this.connection
-      .subscribeMessage<PlanEvent>((event) => this.receive(event), { type: "planhaus/subscribe" })
+      .subscribeMessage<PlanEvent>((event) => this.receive(event), {
+        type: "exo_floor_planner/subscribe",
+      })
       .catch((error: unknown) => {
         // The integration is not installed, or Home Assistant is still starting.
         this.set({ status: "error", error: toApiError(error) });
@@ -127,7 +129,7 @@ export class PlanClient {
     const cached = this.cache.get(id);
     if (cached?.revision === revision) return cached.plan;
     const plan = this.connection
-      .sendMessagePromise<LoadedPlan>({ type: "planhaus/plan/get", plan_id: id })
+      .sendMessagePromise<LoadedPlan>({ type: "exo_floor_planner/plan/get", plan_id: id })
       .then((result) => {
         if (result.plan.schema !== SCHEMA_VERSION) {
           throw { code: "old_page", message: "" } satisfies ApiError;
@@ -142,22 +144,29 @@ export class PlanClient {
   }
 
   loadVersion(id: string, revision: number): Promise<LoadedPlan> {
-    return this.connection.sendMessagePromise({ type: "planhaus/plan/get", plan_id: id, revision });
+    return this.connection.sendMessagePromise({
+      type: "exo_floor_planner/plan/get",
+      plan_id: id,
+      revision,
+    });
   }
 
   versions(id: string): Promise<PlanVersion[]> {
-    return this.connection.sendMessagePromise({ type: "planhaus/plan/versions", plan_id: id });
+    return this.connection.sendMessagePromise({
+      type: "exo_floor_planner/plan/versions",
+      plan_id: id,
+    });
   }
 
   /** Makes a new plan. */
   create(plan: Plan): Promise<PlanSummary> {
-    return this.connection.sendMessagePromise({ type: "planhaus/plan/save", plan });
+    return this.connection.sendMessagePromise({ type: "exo_floor_planner/plan/save", plan });
   }
 
   /** Saves a change, if nobody else did since `baseRevision`. */
   save(id: string, baseRevision: number, plan: Plan): Promise<PlanSummary> {
     return this.connection.sendMessagePromise({
-      type: "planhaus/plan/save",
+      type: "exo_floor_planner/plan/save",
       plan_id: id,
       base_revision: baseRevision,
       plan,
@@ -165,15 +174,21 @@ export class PlanClient {
   }
 
   import(data: unknown): Promise<PlanSummary> {
-    return this.connection.sendMessagePromise({ type: "planhaus/plan/import", data });
+    return this.connection.sendMessagePromise({ type: "exo_floor_planner/plan/import", data });
   }
 
   export(id: string): Promise<Plan> {
-    return this.connection.sendMessagePromise({ type: "planhaus/plan/export", plan_id: id });
+    return this.connection.sendMessagePromise({
+      type: "exo_floor_planner/plan/export",
+      plan_id: id,
+    });
   }
 
   remove(id: string): Promise<void> {
-    return this.connection.sendMessagePromise({ type: "planhaus/plan/delete", plan_id: id });
+    return this.connection.sendMessagePromise({
+      type: "exo_floor_planner/plan/delete",
+      plan_id: id,
+    });
   }
 }
 

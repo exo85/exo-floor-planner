@@ -22,7 +22,7 @@ import { t } from "../i18n/editor.ts";
 import { ImportError } from "../import/files.ts";
 import type { DrawingReader } from "../import/reader.ts";
 import { ROLE_COLORS, renderDrawing } from "../import/render-drawing.ts";
-import type { PlanhausEditorCanvas } from "./canvas.ts";
+import type { ExoEditorCanvas } from "./canvas.ts";
 import { renderCounts } from "./counts.ts";
 import { EditorState } from "./editor-state.ts";
 import { button, parseNumber, selectField } from "./fields.ts";
@@ -70,7 +70,7 @@ const PREVIEW_SIDE = 3000;
  * @fires import-chosen with an `ImportChoice`
  * @fires import-closed when the user stops
  */
-export class PlanhausImport extends LitElement implements ToolHost {
+export class ExoImport extends LitElement implements ToolHost {
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) source!: ImportSource;
   /** The plan in the editor. */
@@ -125,8 +125,8 @@ export class PlanhausImport extends LitElement implements ToolHost {
     if (this.picture) URL.revokeObjectURL(this.picture.url);
   }
 
-  private get canvas(): PlanhausEditorCanvas | null {
-    return this.renderRoot.querySelector("planhaus-editor-canvas");
+  private get canvas(): ExoEditorCanvas | null {
+    return this.renderRoot.querySelector("exo-floor-planner-editor-canvas");
   }
 
   redraw(): void {
@@ -431,7 +431,7 @@ export class PlanhausImport extends LitElement implements ToolHost {
           })}
         </header>
         <main>
-          <planhaus-editor-canvas
+          <exo-floor-planner-editor-canvas
             .hass=${this.hass}
             .editor=${state}
             .floor=${state.floor}
@@ -440,7 +440,7 @@ export class PlanhausImport extends LitElement implements ToolHost {
             .pictureOnTop=${true}
             .focusOn=${this.focusOn}
             .dark=${this.dark}
-          ></planhaus-editor-canvas>
+          ></exo-floor-planner-editor-canvas>
           <p class="hint">${this.tool.hint}</p>
         </main>
         <aside aria-label=${t("wizard.settings")}>
@@ -452,14 +452,14 @@ export class PlanhausImport extends LitElement implements ToolHost {
       </div>
       ${
         this.measured
-          ? html`<planhaus-dialog
+          ? html`<exo-floor-planner-dialog
               .heading=${t("picture.scale_title")}
               @dialog-closed=${() => {
                 this.measured = null;
               }}
             >
               <div class="dialog">${distanceForm((value) => this.applyMeasure(value))}</div>
-            </planhaus-dialog>`
+            </exo-floor-planner-dialog>`
           : nothing
       }`;
   }

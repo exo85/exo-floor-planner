@@ -2,7 +2,7 @@
 import { MAX_POLAR, type CameraAngles } from "../core/camera.ts";
 import { VIEW_OPTIONS, type ViewOption } from "../core/view-choice.ts";
 
-export interface PlanhausCardConfig {
+export interface ExoCardConfig {
   readonly type: string;
   /** Id of the plan. Without it, the first plan is shown. */
   readonly plan?: string;
@@ -39,7 +39,7 @@ const isAngle = (v: unknown, low: number, high: number): boolean =>
   typeof v === "number" && v >= low && v <= high;
 
 /** Throws with a message that Home Assistant shows instead of the card. */
-export function checkConfig(config: PlanhausCardConfig): void {
+export function checkConfig(config: ExoCardConfig): void {
   if (!config || typeof config !== "object") throw new Error("Invalid configuration");
   for (const key of ["plan", "floor"] as const) {
     if (config[key] !== undefined && typeof config[key] !== "string") {

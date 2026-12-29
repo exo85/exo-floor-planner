@@ -45,10 +45,10 @@ test("draw three rooms with doors, place lights, save and load again", async ({ 
 
   // Close and open again: the same plan, now live.
   await editor.button("Close the editor").click();
-  await expect(page.locator("planhaus-view-2d [data-device]")).toHaveCount(3);
+  await expect(page.locator("exo-floor-planner-view-2d [data-device]")).toHaveCount(3);
   await page.getByRole("button", { name: "Edit" }).click();
   await expect(editor.button("Saved")).toBeVisible();
-  await expect(page.locator("planhaus-editor-canvas [data-device]")).toHaveCount(3);
+  await expect(page.locator("exo-floor-planner-editor-canvas [data-device]")).toHaveCount(3);
   expect(errors).toEqual([]);
 });
 
@@ -323,16 +323,16 @@ test.describe("nothing gets lost", () => {
     const saveElsewhere = (name: string): Promise<void> =>
       page.evaluate(async (value) => {
         const { backend } = window.demo.home;
-        const [plan] = (await backend.handle({ type: "planhaus/plan/list" })) as {
+        const [plan] = (await backend.handle({ type: "exo_floor_planner/plan/list" })) as {
           id: string;
           revision: number;
         }[];
         const data = (await backend.handle({
-          type: "planhaus/plan/export",
+          type: "exo_floor_planner/plan/export",
           plan_id: plan!.id,
         })) as object;
         await backend.handle({
-          type: "planhaus/plan/save",
+          type: "exo_floor_planner/plan/save",
           plan_id: plan!.id,
           base_revision: plan!.revision,
           plan: { ...data, name: value },
@@ -390,7 +390,7 @@ test.describe("nothing gets lost", () => {
     const download = page.waitForEvent("download");
     await page.getByRole("menuitem", { name: "Export as a file" }).click();
     const file = await download;
-    expect(file.suggestedFilename()).toBe("planhaus-Demo-house.json");
+    expect(file.suggestedFilename()).toBe("exo-floor-planner-Demo-house.json");
     await page.locator("#plan-file").setInputFiles(await file.path());
     await expect(page.getByText("Imported as a new plan.")).toBeVisible();
     expect(await savedPlan(page)).toMatchObject({ name: "Demo house" });
@@ -406,7 +406,7 @@ test.describe("nothing gets lost", () => {
 
 test("visitors see the plan, but no way to edit it", async ({ page }) => {
   await open(page, "page=panel&user=visitor");
-  await expect(page.locator("planhaus-view-2d [data-device]").first()).toBeVisible();
+  await expect(page.locator("exo-floor-planner-view-2d [data-device]").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit" })).toHaveCount(0);
 });
 

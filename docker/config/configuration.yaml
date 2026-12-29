@@ -1,4 +1,4 @@
-# Test system for Planhaus. Every name here is invented.
+# Test system for Exo Floor Planner. Every name here is invented.
 default_config:
 
 homeassistant:
@@ -12,7 +12,7 @@ homeassistant:
 logger:
   default: warning
   logs:
-    custom_components.planhaus: debug
+    custom_components.exo_floor_planner: debug
 
 # Media players, cameras and more from Home Assistant's own demo.
 demo:

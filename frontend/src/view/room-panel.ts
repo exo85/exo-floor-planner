@@ -43,7 +43,7 @@ const STARTED: Readonly<Record<string, string>> = {
  *
  * @fires room-closed
  */
-export class PlanhausRoomPanel extends LitElement {
+export class ExoRoomPanel extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
   @property({ attribute: false }) floor?: Floor;
   @property({ attribute: false }) roomId: string | null = null;

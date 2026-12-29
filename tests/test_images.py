@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from PIL import Image
 import pytest
 
-from custom_components.planhaus.images import IMAGE_URL, MAX_BYTES, ImageStore
+from custom_components.exo_floor_planner.images import IMAGE_URL, MAX_BYTES, ImageStore
 
 from .conftest import MockConfigEntry
 
@@ -34,7 +34,7 @@ async def upload(client: Any, data: bytes, name: str = "plan.png") -> Any:
 @pytest.fixture
 def folder(hass: HomeAssistant) -> Path:
     """Return the folder with the pictures."""
-    return Path(hass.config.path("planhaus", "images"))
+    return Path(hass.config.path("exo_floor_planner", "images"))
 
 
 @pytest.mark.parametrize(
@@ -43,7 +43,7 @@ def folder(hass: HomeAssistant) -> Path:
 )
 async def test_upload_and_show(
     hass: HomeAssistant,
-    setup_planhaus: MockConfigEntry,
+    setup_integration: MockConfigEntry,
     hass_client: Any,
     hass_client_no_auth: Any,
     hass_ws_client: Any,
@@ -74,7 +74,7 @@ async def test_upload_and_show(
 
 async def test_only_admins_upload(
     hass: HomeAssistant,
-    setup_planhaus: MockConfigEntry,
+    setup_integration: MockConfigEntry,
     hass_client: Any,
     hass_read_only_access_token: str,
     folder: Path,
@@ -98,7 +98,7 @@ async def test_only_admins_upload(
 )
 async def test_refuses_other_files(
     hass: HomeAssistant,
-    setup_planhaus: MockConfigEntry,
+    setup_integration: MockConfigEntry,
     hass_client: Any,
     folder: Path,
     data: bytes,
@@ -111,7 +111,7 @@ async def test_refuses_other_files(
 
 
 async def test_size_limits(
-    hass: HomeAssistant, setup_planhaus: MockConfigEntry, hass_client: Any
+    hass: HomeAssistant, setup_integration: MockConfigEntry, hass_client: Any
 ) -> None:
     """Files that are too large get a clear message."""
     client = await hass_client()
@@ -125,7 +125,7 @@ async def test_size_limits(
 
 
 async def test_unknown_picture(
-    hass: HomeAssistant, setup_planhaus: MockConfigEntry, hass_client: Any
+    hass: HomeAssistant, setup_integration: MockConfigEntry, hass_client: Any
 ) -> None:
     """A picture that does not exist is not found."""
     response = await (await hass_client()).get(f"{IMAGE_URL}/{'0' * 32}")
@@ -142,7 +142,7 @@ def test_nothing_outside_the_folder(tmp_path: Path) -> None:
 
 async def test_unused_pictures_are_deleted(
     hass: HomeAssistant,
-    setup_planhaus: MockConfigEntry,
+    setup_integration: MockConfigEntry,
     hass_client: Any,
     hass_ws_client: Any,
     folder: Path,
@@ -161,13 +161,16 @@ async def test_unused_pictures_are_deleted(
     socket = await hass_ws_client(hass)
     floor = {"id": "a", "background": {"image_id": used}}
     await socket.send_json_auto_id(
-        {"type": "planhaus/plan/save", "plan": {"schema": 1, "floors": [floor]}}
+        {
+            "type": "exo_floor_planner/plan/save",
+            "plan": {"schema": 1, "floors": [floor]},
+        }
     )
     plan_id = (await socket.receive_json())["result"]["id"]
     # The next version does not use the picture any more, but the old version does.
     await socket.send_json_auto_id(
         {
-            "type": "planhaus/plan/save",
+            "type": "exo_floor_planner/plan/save",
             "plan_id": plan_id,
             "base_revision": 1,
             "plan": {"schema": 1, "floors": [{"id": "a"}]},

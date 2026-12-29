@@ -8,7 +8,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 import pytest
 
-from custom_components.planhaus.const import DOMAIN
+from custom_components.exo_floor_planner.const import DOMAIN
 
 from .conftest import MockConfigEntry
 
@@ -27,7 +27,9 @@ class Client:
 
     async def send(self, command: str, **data: Any) -> dict[str, Any]:
         """Send a command and return the whole answer."""
-        await self.socket.send_json_auto_id({"type": f"planhaus/{command}", **data})
+        await self.socket.send_json_auto_id(
+            {"type": f"exo_floor_planner/{command}", **data}
+        )
         return await self.socket.receive_json()
 
     async def ok(self, command: str, **data: Any) -> Any:
@@ -45,7 +47,7 @@ class Client:
 
 @pytest.fixture
 async def client(
-    hass: HomeAssistant, setup_planhaus: MockConfigEntry, hass_ws_client: Any
+    hass: HomeAssistant, setup_integration: MockConfigEntry, hass_ws_client: Any
 ) -> Client:
     """Return a connection of an admin."""
     return Client(await hass_ws_client(hass))
@@ -54,7 +56,7 @@ async def client(
 @pytest.fixture
 async def visitor(
     hass: HomeAssistant,
-    setup_planhaus: MockConfigEntry,
+    setup_integration: MockConfigEntry,
     hass_ws_client: Any,
     hass_read_only_access_token: str,
 ) -> Client:
@@ -70,7 +72,7 @@ def named(name: str) -> dict[str, Any]:
 async def test_save_and_reload(
     hass: HomeAssistant,
     client: Client,
-    setup_planhaus: MockConfigEntry,
+    setup_integration: MockConfigEntry,
     hass_storage: dict[str, Any],
 ) -> None:
     """The demo plan is stored, and is the same after a restart."""
@@ -81,7 +83,7 @@ async def test_save_and_reload(
 
     # Only what is on disk survives.
     assert summary["id"] in hass_storage[DOMAIN]["data"]["plans"]
-    assert await hass.config_entries.async_reload(setup_planhaus.entry_id)
+    assert await hass.config_entries.async_reload(setup_integration.entry_id)
     plan = await client.ok("plan/get", plan_id=summary["id"])
     assert plan["plan"] == DEMO
     assert plan["revision"] == 1
@@ -189,7 +191,7 @@ async def test_subscribe(
     hass: HomeAssistant,
     client: Client,
     visitor: Client,
-    setup_planhaus: MockConfigEntry,
+    setup_integration: MockConfigEntry,
 ) -> None:
     """Every screen hears about changes, also after the integration was reloaded."""
     await visitor.ok("subscribe")
@@ -201,7 +203,7 @@ async def test_subscribe(
     event = (await visitor.socket.receive_json())["event"]
     assert event == {"type": "changed", "plan": summary}
 
-    assert await hass.config_entries.async_reload(setup_planhaus.entry_id)
+    assert await hass.config_entries.async_reload(setup_integration.entry_id)
     event = (await visitor.socket.receive_json())["event"]
     assert event == {"type": "list", "plans": [summary]}
 
@@ -211,20 +213,20 @@ async def test_subscribe(
 
 
 async def test_not_loaded(
-    hass: HomeAssistant, client: Client, setup_planhaus: MockConfigEntry
+    hass: HomeAssistant, client: Client, setup_integration: MockConfigEntry
 ) -> None:
     """A stopped integration gives a message instead of an endless wait."""
-    await hass.config_entries.async_unload(setup_planhaus.entry_id)
+    await hass.config_entries.async_unload(setup_integration.entry_id)
     assert (await client.error("plan/list"))["code"] == "not_loaded"
     assert (await client.error("subscribe"))["code"] == "not_loaded"
 
 
 async def test_removing_keeps_the_plan(
-    hass: HomeAssistant, client: Client, setup_planhaus: MockConfigEntry
+    hass: HomeAssistant, client: Client, setup_integration: MockConfigEntry
 ) -> None:
     """Remove the integration, add it again: the plan is still there."""
     await client.ok("plan/save", plan=named("Home"))
-    await hass.config_entries.async_remove(setup_planhaus.entry_id)
+    await hass.config_entries.async_remove(setup_integration.entry_id)
     entry = MockConfigEntry(domain=DOMAIN)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -234,17 +236,17 @@ async def test_removing_keeps_the_plan(
 async def test_plan_from_newer_version(
     hass: HomeAssistant,
     client: Client,
-    setup_planhaus: MockConfigEntry,
+    setup_integration: MockConfigEntry,
     hass_storage: dict[str, Any],
 ) -> None:
     """A plan that we do not understand is reported, and its file is not touched."""
     plan_id = (await client.ok("plan/save", plan=named("Home")))["id"]
-    await hass.config_entries.async_unload(setup_planhaus.entry_id)
+    await hass.config_entries.async_unload(setup_integration.entry_id)
     stored = hass_storage[f"{DOMAIN}.plan_{plan_id}"]["data"]
     stored["current"]["plan"]["schema"] = 99
     before = deepcopy(stored)
-    assert await hass.config_entries.async_setup(setup_planhaus.entry_id)
+    assert await hass.config_entries.async_setup(setup_integration.entry_id)
     [summary] = await client.ok("plan/list")
-    assert "Update Planhaus first" in summary["problem"]
+    assert "Update Exo Floor Planner first" in summary["problem"]
     assert (await client.error("plan/get", plan_id=plan_id))["code"] == "not_found"
     assert hass_storage[f"{DOMAIN}.plan_{plan_id}"]["data"] == before

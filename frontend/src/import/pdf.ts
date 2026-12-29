@@ -63,7 +63,7 @@ export class PdfFile {
       return new PdfFile(await task.promise);
     } catch (error) {
       if (stopped) return null;
-      console.warn("Planhaus: can not read this PDF.", error);
+      console.warn("Exo Floor Planner: can not read this PDF.", error);
       throw new ImportError("error_damaged");
     }
   }
@@ -87,7 +87,7 @@ export class PdfFile {
     try {
       await page.render({ canvas, viewport, background: "#ffffff" }).promise;
     } catch (error) {
-      console.warn("Planhaus: can not draw this page.", error);
+      console.warn("Exo Floor Planner: can not draw this page.", error);
       throw new ImportError("error_damaged");
     } finally {
       page.cleanup();

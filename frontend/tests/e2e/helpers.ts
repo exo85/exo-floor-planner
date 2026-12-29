@@ -43,9 +43,11 @@ export async function middleOf(locator: Locator): Promise<{ x: number; y: number
 export const savedPlan = (page: Page): Promise<Plan> =>
   page.evaluate(async () => {
     const { backend } = window.demo.home;
-    const plans = (await backend.handle({ type: "planhaus/plan/list" })) as { id: string }[];
+    const plans = (await backend.handle({ type: "exo_floor_planner/plan/list" })) as {
+      id: string;
+    }[];
     return backend.handle({
-      type: "planhaus/plan/export",
+      type: "exo_floor_planner/plan/export",
       plan_id: plans[plans.length - 1]!.id,
     }) as Promise<never>;
   });
@@ -59,7 +61,7 @@ export class Editor {
   }
 
   get canvas(): Locator {
-    return this.page.locator("planhaus-editor-canvas");
+    return this.page.locator("exo-floor-planner-editor-canvas");
   }
 
   async start(query = ""): Promise<string[]> {
@@ -74,7 +76,7 @@ export class Editor {
   }
 
   button(name: string | RegExp): Locator {
-    return this.page.locator("planhaus-editor").getByRole("button", { name, exact: true });
+    return this.page.locator("exo-floor-planner-editor").getByRole("button", { name, exact: true });
   }
 
   /** Screen position of a plan point in metres. */

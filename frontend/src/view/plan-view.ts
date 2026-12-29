@@ -30,7 +30,7 @@ const LABEL_SIZE = 12;
  *
  * @fires room-selected with `{ roomId: string | null }`
  */
-export abstract class PlanhausPlanView extends LitElement {
+export abstract class ExoPlanView extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
   @property({ attribute: false }) floor?: Floor;
   @property({ attribute: false }) selectedRoom: string | null = null;

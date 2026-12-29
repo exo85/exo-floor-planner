@@ -8,7 +8,7 @@ import { icon } from "./icons.ts";
  * A window on top of the editor. Open as long as it is in the page.
  * @fires dialog-closed when the user closes it
  */
-export class PlanhausDialog extends LitElement {
+export class ExoDialog extends LitElement {
   @property() heading = "";
 
   protected override firstUpdated(): void {

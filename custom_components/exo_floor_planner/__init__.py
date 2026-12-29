@@ -1,4 +1,4 @@
-"""Planhaus: a 2D and 3D floor plan for Home Assistant."""
+"""Exo Floor Planner: a 2D and 3D floor plan for Home Assistant."""
 
 from dataclasses import dataclass
 
@@ -16,7 +16,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 @dataclass(slots=True)
-class PlanhausData:
+class ExoData:
     """What a loaded config entry keeps in memory."""
 
     entrypoints: assets.Entrypoints
@@ -24,7 +24,7 @@ class PlanhausData:
     images: images.ImageStore
 
 
-type PlanhausConfigEntry = ConfigEntry[PlanhausData]
+type ExoConfigEntry = ConfigEntry[ExoData]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -37,8 +37,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: PlanhausConfigEntry) -> bool:
-    """Set up Planhaus."""
+async def async_setup_entry(hass: HomeAssistant, entry: ExoConfigEntry) -> bool:
+    """Set up Exo Floor Planner."""
     entrypoints = await hass.async_add_executor_job(assets.load_entrypoints)
     if entrypoints is None:
         raise ConfigEntryError(
@@ -46,21 +46,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: PlanhausConfigEntry) -> 
         )
     plans = PlanStore(hass)
     await plans.async_load()
-    entry.runtime_data = PlanhausData(
+    entry.runtime_data = ExoData(
         entrypoints=entrypoints, plans=plans, images=images.image_store(hass)
     )
     await assets.async_add_frontend(hass, entrypoints)
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: PlanhausConfigEntry) -> bool:
-    """Unload Planhaus."""
+async def async_unload_entry(hass: HomeAssistant, entry: ExoConfigEntry) -> bool:
+    """Unload Exo Floor Planner."""
     await assets.async_remove_frontend(hass, entry.runtime_data.entrypoints)
     if entry.disabled_by is not None:
         await assets.async_remove_dashboard_resource(hass)
     return True
 
 
-async def async_remove_entry(hass: HomeAssistant, entry: PlanhausConfigEntry) -> None:
-    """Remove Planhaus. The plans and pictures stay, for when it is added again."""
+async def async_remove_entry(hass: HomeAssistant, entry: ExoConfigEntry) -> None:
+    """Clean up. The plans and pictures stay, for when it is added again."""
     await assets.async_remove_dashboard_resource(hass)

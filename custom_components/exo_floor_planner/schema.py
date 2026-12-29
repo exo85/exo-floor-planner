@@ -366,8 +366,8 @@ def parse_plan(data: Any) -> Json:
             [
                 Problem(
                     "schema",
-                    f"is {version}, but this Planhaus only knows up to"
-                    f" {SCHEMA_VERSION}. Update Planhaus first",
+                    f"is {version}, but this Exo Floor Planner only knows up to"
+                    f" {SCHEMA_VERSION}. Update Exo Floor Planner first",
                 )
             ]
         )

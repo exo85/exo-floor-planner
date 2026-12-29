@@ -1,4 +1,4 @@
-# Planhaus
+# Exo Floor Planner
 
 Draw your home once, inside Home Assistant. See the same plan live in **2D** or in **3D**, and switch with one button. No Blender, no Sweet Home 3D, no YAML.
 
@@ -24,27 +24,27 @@ You need Home Assistant 2026.3 or newer.
 
 ### Home Assistant 2026.11 and newer: Marketplace
 
-[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=exo85&repository=planhaus&category=integration)
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=exo85&repository=exo-floor-planner&category=integration)
 
-1. Press the button above. Or go to **Settings > Marketplace**, choose **Add from link**, and paste `https://github.com/exo85/planhaus`. Home Assistant may ask you to connect GitHub first.
-2. Install Planhaus.
+1. Press the button above. Or go to **Settings > Marketplace**, choose **Add from link**, and paste `https://github.com/exo85/exo-floor-planner`. Home Assistant may ask you to connect GitHub first.
+2. Install Exo Floor Planner.
 
 ### Home Assistant 2026.3 to 2026.10: HACS
 
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=exo85&repository=planhaus&category=integration)
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=exo85&repository=exo-floor-planner&category=integration)
 
-1. Press the button above. Or open **HACS**, choose **Custom repositories** in the menu, and add `https://github.com/exo85/planhaus` with the type **Integration**.
-2. Download Planhaus and restart Home Assistant.
+1. Press the button above. Or open **HACS**, choose **Custom repositories** in the menu, and add `https://github.com/exo85/exo-floor-planner` with the type **Integration**.
+2. Download Exo Floor Planner and restart Home Assistant.
 
 <!-- ha-marketplace:exclude-end -->
 
 ## Quick start
 
-1. Go to **Settings > Devices & services > Add integration** and choose **Planhaus**. There is nothing to fill in.
-2. Open **Planhaus** in the sidebar. Choose **Start drawing**, or **Import a floor plan** if you have a PDF, a DXF file or a picture.
+1. Go to **Settings > Devices & services > Add integration** and choose **Exo Floor Planner**. There is nothing to fill in.
+2. Open **Exo Floor Planner** in the sidebar. Choose **Start drawing**, or **Import a floor plan** if you have a PDF, a DXF file or a picture.
 3. Draw your rooms, then add doors, windows and furniture. For an imported plan: check the size, look at the marked places, and press **Use this plan**.
 4. Choose **Devices** and place your lamps, sensors and other devices. Then press **Save**.
-5. Edit a dashboard, add the card **Planhaus**, and press **3D**.
+5. Edit a dashboard, add the card **Exo Floor Planner**, and press **3D**.
 
 | The editor, with a live 3D view                                   | An imported DXF file, before it is saved                                                                     |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -66,7 +66,7 @@ Only administrators can change a plan. Everybody who can see the dashboard can u
 The form in the dashboard editor has all of them. As text:
 
 ```yaml
-type: custom:planhaus-card
+type: custom:exo-floor-planner-card
 plan: 0123456789abcdef # which plan, when there are several
 floor: floor1 # the floor that is shown first
 rooms: [r1, r2] # only these rooms of that floor
@@ -84,7 +84,7 @@ kiosk: false # only the plan, without buttons
 ## Privacy
 
 - Your plan is stored in your Home Assistant, and nowhere else. Backups of Home Assistant include it.
-- Planhaus sends nothing to anybody: no account, no cloud, no statistics, no files from other servers.
+- Exo Floor Planner sends nothing to anybody: no account, no cloud, no statistics, no files from other servers.
 - PDF and DXF files are read in your browser. Only the plan that you save goes to your Home Assistant, or the picture if you choose to draw on top of one.
 - Pictures of a plan can only be opened by people who are logged in, or with a link that Home Assistant signs and that ends after a while.
 - Please do not post your real floor plan in an issue. Everybody can read it.
@@ -123,7 +123,7 @@ This opens a demo page with an invented house and a fake Home Assistant. [CLAUDE
 
 ## Credits
 
-Planhaus is written from scratch. These projects showed what a floor plan in Home Assistant can be:
+Exo Floor Planner is written from scratch. These projects showed what a floor plan in Home Assistant can be:
 [ha-floorplan](https://github.com/ExperienceLovelace/ha-floorplan),
 [floor3d-card](https://github.com/adizanni/floor3d-card),
 [Easy Floorplan](https://github.com/irori-org/easy-floorplan),
@@ -138,4 +138,4 @@ It was built with AI help: Claude Code wrote the code, and a person decided what
 
 [MIT](LICENSE). Software of others in the built files is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Planhaus is not part of Home Assistant and not made by its developers.
+Exo Floor Planner is not part of Home Assistant and not made by its developers.

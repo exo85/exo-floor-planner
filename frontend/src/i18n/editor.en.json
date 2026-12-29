@@ -219,7 +219,7 @@
   "picture.title": "Picture to trace",
   "picture.import_title": "Import a floor plan",
   "picture.add": "Import floor plan",
-  "picture.add_help": "A PDF or DXF file: Planhaus finds walls, doors, windows and rooms, and you check them. Or a picture (PNG, JPEG, WebP) to draw on top of. You can also drop the file on the plan. The file stays in your browser.",
+  "picture.add_help": "A PDF or DXF file: Exo Floor Planner finds walls, doors, windows and rooms, and you check them. Or a picture (PNG, JPEG, WebP) to draw on top of. You can also drop the file on the plan. The file stays in your browser.",
   "picture.replace": "Import another file",
   "picture.remove": "Remove",
   "picture.show": "Show the picture",
@@ -280,7 +280,7 @@
   "versions.none": "There are no earlier versions yet.",
 
   "import.title": "This file can not be used",
-  "import.not_json": "It is not a Planhaus plan. Choose a file that was exported from Planhaus.",
+  "import.not_json": "This is not a plan from Exo Floor Planner. Choose a file that was exported there.",
   "import.done": "Imported as a new plan.",
 
   "wizard.title": "Import {name}",
@@ -419,7 +419,7 @@
   "start.text": "Draw it once, and see it live on every phone and tablet.",
   "start.draw": "Start drawing",
   "start.import_plan": "Import a floor plan (PDF, DXF or picture)",
-  "start.import": "Import a Planhaus file",
+  "start.import": "Import a file from Exo Floor Planner",
 
   "keys.title": "Keyboard shortcuts",
   "keys.tools": "Tools",

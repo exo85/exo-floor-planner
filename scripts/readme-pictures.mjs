@@ -32,7 +32,7 @@ async function open(query, [width, height], theme = "light") {
 /** The best quality, also on a computer without a graphics chip. */
 async function show3d(page) {
   await page.getByRole("button", { name: /^Show (in 3D|it in 3D as well)$/ }).click();
-  const view = page.locator("planhaus-view-3d");
+  const view = page.locator("exo-floor-planner-view-3d");
   await view.locator("canvas").waitFor();
   await view.evaluate((v) => {
     v.scene.quality = 0;
@@ -83,7 +83,7 @@ const PICTURES = {
   async editor() {
     const page = await open("page=panel", [1280, 760]);
     await page.getByRole("button", { name: "Edit" }).click();
-    await page.locator("planhaus-editor-canvas").waitFor();
+    await page.locator("exo-floor-planner-editor-canvas").waitFor();
     await show3d(page);
     await save(page, "editor");
   },

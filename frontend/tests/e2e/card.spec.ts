@@ -63,9 +63,11 @@ test("a lock opens its dialog, and asks first when a tap is set to toggle", asyn
   // Somebody chose "toggle" for the lock.
   await page.evaluate(async () => {
     const { backend } = window.demo.home;
-    const [summary] = (await backend.handle({ type: "planhaus/plan/list" })) as { id: string }[];
+    const [summary] = (await backend.handle({ type: "exo_floor_planner/plan/list" })) as {
+      id: string;
+    }[];
     const text = JSON.stringify(
-      await backend.handle({ type: "planhaus/plan/export", plan_id: summary!.id }),
+      await backend.handle({ type: "exo_floor_planner/plan/export", plan_id: summary!.id }),
     );
     const plan = JSON.parse(text) as {
       floors: { devices: { entity_id: string; tap_action: unknown }[] }[];
@@ -73,7 +75,7 @@ test("a lock opens its dialog, and asks first when a tap is set to toggle", asyn
     const lock = plan.floors[0]!.devices.find((d) => d.entity_id === "lock.front_door_lock")!;
     lock.tap_action = { action: "toggle" };
     await backend.handle({
-      type: "planhaus/plan/save",
+      type: "exo_floor_planner/plan/save",
       plan_id: summary!.id,
       base_revision: 1,
       plan,
@@ -128,7 +130,7 @@ test("the wheel zooms where the mouse is, and a double click shows everything ag
   const after = await middleOf(lamp);
   expect(Math.hypot(after.x - x, after.y - y)).toBeLessThan(2);
 
-  const { x: hallX, y: hallY } = await middleOf(page.locator("planhaus-view-2d"));
+  const { x: hallX, y: hallY } = await middleOf(page.locator("exo-floor-planner-view-2d"));
   await page.mouse.dblclick(hallX, hallY + 5);
   await expect(world).toHaveAttribute("transform", before!);
 });
@@ -159,8 +161,8 @@ test("an idle plan does nothing", async ({ page }) => {
       return original(callback);
     };
     let changes = 0;
-    const root = document.querySelector("planhaus-card")!.shadowRoot!;
-    const view = root.querySelector("planhaus-view-2d")!.shadowRoot!;
+    const root = document.querySelector("exo-floor-planner-card")!.shadowRoot!;
+    const view = root.querySelector("exo-floor-planner-view-2d")!.shadowRoot!;
     const observer = new MutationObserver((list) => (changes += list.length));
     observer.observe(view, { subtree: true, childList: true, attributes: true });
     // Something else in the house changes all the time.
@@ -224,7 +226,9 @@ test("the demo page remembers what was drawn, until it is told to start over", a
   await expect(page.getByRole("button", { name: "Start drawing" })).toBeVisible();
 });
 
-test("a plan that the demo saved in an older format still opens", async ({ page }) => {
+test("a plan that the demo saved in an older format and under the old name still opens", async ({
+  page,
+}) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Draw your own" }).click();
   await page.evaluate(() => {
@@ -253,6 +257,7 @@ test("a plan that the demo saved in an older format still opens", async ({ page 
     };
     const version = { revision: 3, updated_at: new Date().toISOString(), updated_by: null, plan };
     const record = { id: "plan1", current: version, history: [{ ...version, revision: 2 }] };
+    // The project was called Planhaus then.
     localStorage.setItem("planhaus-demo-own", JSON.stringify([record]));
   });
   await page.reload();

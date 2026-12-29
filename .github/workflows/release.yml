@@ -37,5 +37,5 @@ jobs:
         # A version like 1.2.0-beta.1 becomes a pre-release.
         run: |
           case "$GITHUB_REF_NAME" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
-          gh release create "$GITHUB_REF_NAME" planhaus.zip --verify-tag "$kind" \
-            --title "Planhaus ${GITHUB_REF_NAME#v}" --notes-file release-notes.md
+          gh release create "$GITHUB_REF_NAME" exo_floor_planner.zip --verify-tag "$kind" \
+            --title "Exo Floor Planner ${GITHUB_REF_NAME#v}" --notes-file release-notes.md
