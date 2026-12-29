@@ -1,0 +1,50 @@
+# A throwaway Home Assistant to try Planhaus. It never touches your real system.
+#
+#   docker compose up        start on http://localhost:8123, user "demo", password "demo"
+#   docker compose down -v   stop and forget everything
+#
+# "build" makes the frontend, so you do not need Node on your computer.
+name: planhaus-test
+
+services:
+  build:
+    image: node:22-alpine
+    working_dir: /src
+    volumes:
+      - .:/src
+      - node_modules:/src/node_modules
+    command: sh -c "npm ci --no-audit --no-fund && npm run build"
+
+  homeassistant:
+    image: homeassistant/home-assistant:${HA_VERSION:-stable}
+    depends_on:
+      build:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${HA_PORT:-8123}:8123"
+    environment:
+      TZ: Europe/Amsterdam
+    volumes:
+      - config:/config
+      - ./docker/config/configuration.yaml:/config/configuration.yaml:ro
+      - ./custom_components/planhaus:/config/custom_components/planhaus:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8123/manifest.json"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+
+  setup:
+    image: node:22-alpine
+    depends_on:
+      homeassistant:
+        condition: service_healthy
+    environment:
+      HA_URL: http://homeassistant:8123
+    volumes:
+      - .:/src:ro
+    command: node /src/docker/setup.mjs
+
+volumes:
+  config:
+  node_modules:

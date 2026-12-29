@@ -1,0 +1,364 @@
+# Test system for Planhaus. Every name here is invented.
+default_config:
+
+homeassistant:
+  name: Demo house
+  latitude: 52.3731
+  longitude: 4.8922
+  elevation: 2
+  unit_system: metric
+  time_zone: Europe/Amsterdam
+
+logger:
+  default: warning
+  logs:
+    custom_components.planhaus: debug
+
+# Media players, cameras and more from Home Assistant's own demo.
+demo:
+
+input_boolean:
+  demo_front_door:
+    name: "Front door (control)"
+  demo_terrace_door:
+    name: "Terrace door (control)"
+  demo_kitchen_window:
+    name: "Kitchen window (control)"
+  demo_bedroom_window:
+    name: "Bedroom window (control)"
+  demo_bathroom_window:
+    name: "Bathroom window (control)"
+  demo_hall_motion:
+    name: "Hall motion (control)"
+  demo_landing_motion:
+    name: "Landing motion (control)"
+  demo_utility_leak:
+    name: "Utility room leak (control)"
+  demo_attic_smoke:
+    name: "Attic smoke (control)"
+  demo_heating:
+    name: "Heating (control)"
+
+template:
+  - light:
+      - name: Living room ceiling
+        unique_id: living_room_ceiling
+        turn_on: []
+        turn_off: []
+        set_level: []
+      - name: Living room floor lamp
+        unique_id: living_room_floor_lamp
+        turn_on: []
+        turn_off: []
+        set_level: []
+        set_temperature: []
+        set_hs: []
+      - name: Living room TV strip
+        unique_id: living_room_tv_strip
+        turn_on: []
+        turn_off: []
+        set_level: []
+        set_temperature: []
+        set_hs: []
+      - name: Kitchen ceiling
+        unique_id: kitchen_ceiling
+        turn_on: []
+        turn_off: []
+        set_level: []
+      - name: Kitchen counter
+        unique_id: kitchen_counter
+        turn_on: []
+        turn_off: []
+        set_level: []
+        set_temperature: []
+      - name: Hall ceiling
+        unique_id: hall_ceiling
+        turn_on: []
+        turn_off: []
+        set_level: []
+      - name: Study desk lamp
+        unique_id: study_desk_lamp
+        turn_on: []
+        turn_off: []
+        set_level: []
+        set_temperature: []
+      - name: Toilet light
+        unique_id: toilet_light
+        turn_on: []
+        turn_off: []
+        set_level: []
+      - name: Utility room light
+        unique_id: utility_room_light
+        turn_on: []
+        turn_off: []
+        set_level: []
+      - name: Garage light
+        unique_id: garage_light
+        turn_on: []
+        turn_off: []
+        set_level: []
+      - name: Bedroom ceiling
+        unique_id: bedroom_ceiling
+        turn_on: []
+        turn_off: []
+        set_level: []
+        set_temperature: []
+      - name: Bedside lamp
+        unique_id: bedside_lamp
+        turn_on: []
+        turn_off: []
+        set_level: []
+        set_temperature: []
+      - name: Bathroom mirror
+        unique_id: bathroom_mirror
+        turn_on: []
+        turn_off: []
+        set_level: []
+        set_temperature: []
+      - name: Blue room ceiling
+        unique_id: blue_room_ceiling
+        turn_on: []
+        turn_off: []
+        set_level: []
+        set_temperature: []
+        set_hs: []
+      - name: Green room ceiling
+        unique_id: green_room_ceiling
+        turn_on: []
+        turn_off: []
+        set_level: []
+        set_temperature: []
+        set_hs: []
+      - name: Landing light
+        unique_id: landing_light
+        turn_on: []
+        turn_off: []
+        set_level: []
+      - name: Studio ceiling
+        unique_id: studio_ceiling
+        turn_on: []
+        turn_off: []
+        set_level: []
+        set_temperature: []
+      - name: Studio desk lamp
+        unique_id: studio_desk_lamp
+        turn_on: []
+        turn_off: []
+        set_level: []
+        set_temperature: []
+      - name: Cinema strip
+        unique_id: cinema_strip
+        turn_on: []
+        turn_off: []
+        set_level: []
+        set_temperature: []
+        set_hs: []
+      - name: Storage light
+        unique_id: storage_light
+        turn_on: []
+        turn_off: []
+        set_level: []
+  - switch:
+      - name: Coffee machine
+        unique_id: coffee_machine
+        turn_on: []
+        turn_off: []
+      - name: Washing machine
+        unique_id: washing_machine
+        turn_on: []
+        turn_off: []
+      - name: Server rack
+        unique_id: server_rack
+        turn_on: []
+        turn_off: []
+  - fan:
+      - name: Bathroom fan
+        unique_id: bathroom_fan
+        turn_on: []
+        turn_off: []
+        set_percentage: []
+  - cover:
+      - name: Living room blind left
+        unique_id: living_room_blind_left
+        device_class: shutter
+        open_cover: []
+        close_cover: []
+        stop_cover: []
+        set_cover_position: []
+      - name: Living room blind right
+        unique_id: living_room_blind_right
+        device_class: shutter
+        open_cover: []
+        close_cover: []
+        stop_cover: []
+        set_cover_position: []
+      - name: Bedroom blind
+        unique_id: bedroom_blind
+        device_class: shutter
+        open_cover: []
+        close_cover: []
+        stop_cover: []
+        set_cover_position: []
+      - name: Garage door
+        unique_id: garage_door
+        device_class: garage
+        open_cover: []
+        close_cover: []
+        stop_cover: []
+        set_cover_position: []
+  - lock:
+      - name: Front door lock
+        unique_id: front_door_lock
+        lock: []
+        unlock: []
+  - vacuum:
+      - name: Robot vacuum
+        unique_id: robot_vacuum
+        start: []
+        stop: []
+        pause: []
+        return_to_base: []
+  - binary_sensor:
+      - name: Front door
+        unique_id: front_door
+        device_class: door
+        state: "{{ is_state('input_boolean.demo_front_door', 'on') }}"
+      - name: Terrace door
+        unique_id: terrace_door
+        device_class: door
+        state: "{{ is_state('input_boolean.demo_terrace_door', 'on') }}"
+      - name: Kitchen window
+        unique_id: kitchen_window
+        device_class: window
+        state: "{{ is_state('input_boolean.demo_kitchen_window', 'on') }}"
+      - name: Bedroom window
+        unique_id: bedroom_window
+        device_class: window
+        state: "{{ is_state('input_boolean.demo_bedroom_window', 'on') }}"
+      - name: Bathroom window
+        unique_id: bathroom_window
+        device_class: window
+        state: "{{ is_state('input_boolean.demo_bathroom_window', 'on') }}"
+      - name: Hall motion
+        unique_id: hall_motion
+        device_class: motion
+        state: "{{ is_state('input_boolean.demo_hall_motion', 'on') }}"
+      - name: Landing motion
+        unique_id: landing_motion
+        device_class: motion
+        state: "{{ is_state('input_boolean.demo_landing_motion', 'on') }}"
+      - name: Utility room leak
+        unique_id: utility_leak
+        device_class: moisture
+        state: "{{ is_state('input_boolean.demo_utility_leak', 'on') }}"
+      - name: Attic smoke
+        unique_id: attic_smoke
+        device_class: smoke
+        state: "{{ is_state('input_boolean.demo_attic_smoke', 'on') }}"
+  - sensor:
+      - name: Living room temperature
+        unique_id: living_room_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        state: "21.4"
+      - name: Living room humidity
+        unique_id: living_room_humidity
+        device_class: humidity
+        state_class: measurement
+        unit_of_measurement: "%"
+        state: "46"
+      - name: Living room CO2
+        unique_id: living_room_co2
+        device_class: carbon_dioxide
+        state_class: measurement
+        unit_of_measurement: "ppm"
+        state: "812"
+      - name: Bedroom temperature
+        unique_id: bedroom_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        state: "18.9"
+      - name: Bedroom humidity
+        unique_id: bedroom_humidity
+        device_class: humidity
+        state_class: measurement
+        unit_of_measurement: "%"
+        state: "52"
+      - name: Bathroom temperature
+        unique_id: bathroom_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        state: "22.8"
+      - name: Bathroom humidity
+        unique_id: bathroom_humidity
+        device_class: humidity
+        state_class: measurement
+        unit_of_measurement: "%"
+        state: "67"
+      - name: Study temperature
+        unique_id: study_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        state: "20.7"
+      - name: Study CO2
+        unique_id: study_co2
+        device_class: carbon_dioxide
+        state_class: measurement
+        unit_of_measurement: "ppm"
+        state: "1240"
+      - name: Studio temperature
+        unique_id: studio_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        state: "19.6"
+      - name: Garage temperature
+        unique_id: garage_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        state: "11.2"
+
+climate:
+  - platform: generic_thermostat
+    name: Living room thermostat
+    unique_id: living_room_thermostat
+    heater: input_boolean.demo_heating
+    target_sensor: sensor.living_room_temperature
+    target_temp: 21
+    min_temp: 5
+    max_temp: 28
+    initial_hvac_mode: "heat"
+  - platform: generic_thermostat
+    name: Bathroom thermostat
+    unique_id: bathroom_thermostat
+    heater: input_boolean.demo_heating
+    target_sensor: sensor.bathroom_temperature
+    target_temp: 23
+    min_temp: 5
+    max_temp: 28
+    initial_hvac_mode: "heat"
+
+scene:
+  - name: Movie night
+    entities:
+      light.living_room_ceiling: "off"
+      light.living_room_tv_strip: "on"
+
+script:
+  good_night:
+    alias: Good night
+    sequence:
+      - action: light.turn_off
+        target:
+          entity_id: all
+
+person:
+  - name: Robin
+    id: robin
+  - name: Kim
+    id: kim

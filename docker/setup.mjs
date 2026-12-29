@@ -1,0 +1,98 @@
+/**
+ * Prepares the test Home Assistant: user, floors, areas, Planhaus and a dashboard.
+ * Safe to run again: it only adds what is missing.
+ */
+import { connect } from "./ha-client.mjs";
+
+const url = process.env.HA_URL ?? "http://localhost:8123";
+const ha = await connect(url);
+
+const FLOORS = { ground: "Ground floor", first: "First floor", attic: "Attic" };
+const AREAS = {
+  "Living room": ["ground", ["living_room", "terrace", "robot_vacuum"]],
+  Kitchen: ["ground", ["kitchen", "coffee"]],
+  Hall: ["ground", ["hall", "front_door"]],
+  Study: ["ground", ["study"]],
+  Toilet: ["ground", ["toilet"]],
+  "Utility room": ["ground", ["utility", "washing"]],
+  Garage: ["ground", ["garage"]],
+  Bedroom: ["first", ["bedroom", "bedside"]],
+  Bathroom: ["first", ["bathroom"]],
+  "Blue room": ["first", ["blue_room"]],
+  "Green room": ["first", ["green_room"]],
+  Landing: ["first", ["landing"]],
+  Studio: ["attic", ["studio", "attic"]],
+  Cinema: ["attic", ["cinema"]],
+  Storage: ["attic", ["storage", "server"]],
+};
+
+const floors = await ha.ws({ type: "config/floor_registry/list" });
+const floorIds = {};
+for (const [level, [key, name]] of Object.entries(FLOORS).entries()) {
+  const floor =
+    floors.find((f) => f.name === name) ??
+    (await ha.ws({ type: "config/floor_registry/create", name, level }));
+  floorIds[key] = floor.floor_id;
+}
+
+const areas = await ha.ws({ type: "config/area_registry/list" });
+const entities = await ha.ws({ type: "config/entity_registry/list" });
+for (const [name, [floor, prefixes]] of Object.entries(AREAS)) {
+  const known = areas.find((a) => a.name.toLowerCase() === name.toLowerCase());
+  const { area_id } = known
+    ? await ha.ws({
+        type: "config/area_registry/update",
+        area_id: known.area_id,
+        floor_id: floorIds[floor],
+      })
+    : await ha.ws({ type: "config/area_registry/create", name, floor_id: floorIds[floor] });
+  for (const entity of entities) {
+    const object = entity.entity_id.split(".")[1];
+    const ours = entity.platform === "template" || entity.platform === "generic_thermostat";
+    if (ours && entity.area_id !== area_id && prefixes.some((p) => object.startsWith(p))) {
+      await ha.ws({
+        type: "config/entity_registry/update",
+        entity_id: entity.entity_id,
+        area_id,
+      });
+    }
+  }
+}
+
+const entries = await ha.ws({ type: "config_entries/get", domain: "planhaus" });
+if (!entries.length) {
+  const flow = await ha.post("/api/config/config_entries/flow", { handler: "planhaus" });
+  await ha.post(`/api/config/config_entries/flow/${flow.flow_id}`, {});
+}
+
+const dashboards = await ha.ws({ type: "lovelace/dashboards/list" });
+if (!dashboards.some((d) => d.url_path === "plan-demo")) {
+  await ha.ws({
+    type: "lovelace/dashboards/create",
+    url_path: "plan-demo",
+    title: "Plan demo",
+    icon: "mdi:home-floor-g",
+    show_in_sidebar: true,
+    require_admin: false,
+    mode: "storage",
+  });
+  await ha.ws({
+    type: "lovelace/config/save",
+    url_path: "plan-demo",
+    config: {
+      views: [
+        {
+          title: "Home",
+          type: "sections",
+          max_columns: 2,
+          sections: [{ type: "grid", column_span: 2, cards: [{ type: "custom:planhaus-card" }] }],
+        },
+      ],
+    },
+  });
+}
+
+const [entry] = await ha.ws({ type: "config_entries/get", domain: "planhaus" });
+ha.close();
+console.log(`Planhaus: ${entry.state}. Open ${url} and log in with demo / demo.`);
+if (entry.state !== "loaded") process.exit(1);
