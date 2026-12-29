@@ -9,6 +9,7 @@ import { fireEvent } from "../data/actions.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { toApiError } from "../data/plan-client.ts";
 import { PlanController } from "../data/plan-controller.ts";
+import type { PlanhausEditor } from "../editor/planhaus-editor.ts";
 import { t } from "../i18n/editor.ts";
 import { t as text } from "../i18n/index.ts";
 import { icon, iconPath } from "../ui/icons.ts";
@@ -25,6 +26,8 @@ export class PlanhausPanel extends LitElement {
   @state() private roomId: string | null = null;
   @state() private editing = false;
   @state() private problem: string | null = null;
+  /** Chosen on the start page. The editor reads it as soon as it is there. */
+  @state() private fileToImport: File | null = null;
 
   private latest?: HomeAssistant;
   private readonly planner = new PlanController(this);
@@ -96,6 +99,25 @@ export class PlanhausPanel extends LitElement {
         elevation: Math.round((Math.min(0, lowest) + i) * height * 1000) / 1000,
       })),
     };
+  }
+
+  /** Starts with a file instead of an empty page. */
+  private async startWithFile(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    await this.create(this.newPlan());
+    if (!this.editing) return;
+    this.fileToImport = file;
+  }
+
+  protected override updated(): void {
+    const editor = this.renderRoot.querySelector<PlanhausEditor>("planhaus-editor");
+    if (!editor || !this.fileToImport) return;
+    const file = this.fileToImport;
+    this.fileToImport = null;
+    void editor.updateComplete.then(() => editor.importFile(file));
   }
 
   private async create(plan: unknown): Promise<void> {
@@ -264,6 +286,14 @@ export class PlanhausPanel extends LitElement {
       <button type="button" class="main" @click=${() => this.create(this.newPlan())}>
         ${t("start.draw")}
       </button>
+      <label class="file">
+        ${t("start.import_plan")}
+        <input
+          type="file"
+          accept="application/pdf,image/png,image/jpeg,image/webp,.pdf,.dxf,.dwg"
+          @change=${this.startWithFile}
+        />
+      </label>
       <label class="file">
         ${t("start.import")}
         <input type="file" accept="application/json,.json" @change=${this.importFile} />

@@ -3,9 +3,11 @@ import { iconButtons, planColors } from "../ui/theme.ts";
 import { catalogStyles } from "./catalog.ts";
 import { fieldStyles } from "./fields.ts";
 import { inspectorStyles } from "./inspector.ts";
+import { reviewStyles } from "./review.ts";
 
 const layout = css`
   :host {
+    position: relative;
     display: block;
     height: 100%;
     color: var(--ph-text);
@@ -119,6 +121,13 @@ const layout = css`
     position: absolute;
     inset: 0;
   }
+  /* Lies over the whole editor until the user has chosen what to import. */
+  planhaus-import {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: var(--ph-surface);
+  }
   .hint,
   .busy,
   .message {
@@ -153,6 +162,9 @@ const layout = css`
     gap: 12px;
     background: var(--ph-surface);
     box-shadow: 0 2px 16px rgba(0, 0, 0, 0.3);
+  }
+  .busy .button {
+    pointer-events: auto;
   }
   .message {
     bottom: 64px;
@@ -388,5 +400,6 @@ export const editorStyles: CSSResultGroup = [
   fieldStyles,
   inspectorStyles,
   catalogStyles,
+  reviewStyles,
   layout,
 ];

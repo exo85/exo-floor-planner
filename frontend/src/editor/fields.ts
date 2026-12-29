@@ -267,6 +267,12 @@ export const fieldStyles = css`
     background: var(--ph-accent);
     color: var(--text-primary-color, #fff);
   }
+  @media (hover: hover) {
+    .button.main:hover:not([disabled]) {
+      background: var(--ph-accent);
+      filter: brightness(1.1);
+    }
+  }
   .button.danger {
     color: var(--ph-error);
   }

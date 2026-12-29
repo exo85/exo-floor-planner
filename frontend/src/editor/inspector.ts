@@ -14,6 +14,7 @@ import { FLOOR_COLORS } from "../core/colors.ts";
 import { domainOf } from "../core/device-state.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
 import { middle, normalizeDegrees } from "../core/geometry/vec.ts";
+import { isEmptyFloor, lineUp, moveFloor } from "../core/import/place.ts";
 import {
   OPENING_DEFAULTS,
   addDevice,
@@ -63,6 +64,14 @@ export interface InspectorHost {
     area: string | null;
     filter: (entityId: string) => boolean;
   }): Promise<string | null>;
+  /** The next two taps divide the room. */
+  divideRoom(roomId: string): void;
+  mergeSelectedRooms(): void;
+  findRooms(): void;
+  /** Dragging moves the whole floor. */
+  moveFloor(): void;
+  /** Opens the list of files. */
+  chooseImport(): void;
 }
 
 /** Changes a field. Typing in the same field again and again is one undo step. */
@@ -96,6 +105,13 @@ export function renderInspector(host: InspectorHost): TemplateResult {
   if (selection.length === 0) return renderFloorSettings(host);
   if (!single) {
     return html`<h2>${t("item.many", { count: selection.length })}</h2>
+      ${
+        selection.every((r) => r.kind === "room")
+          ? html`<div class="buttons">
+              ${button(t("rooms.merge"), () => host.mergeSelectedRooms())}
+            </div>`
+          : nothing
+      }
       ${renderItemButtons(host, true)}`;
   }
   switch (single.kind) {
@@ -135,7 +151,8 @@ const renderItemButtons = ({ state }: InspectorHost, canCopy: boolean): Template
 // ---------------------------------------------------------------------------------------
 // Floor and plan
 
-function renderFloorSettings({ state, hass }: InspectorHost): TemplateResult {
+function renderFloorSettings(host: InspectorHost): TemplateResult {
+  const { state, hass } = host;
   const { floor, plan } = state;
   const index = plan.floors.findIndex((f) => f.id === floor.id);
   const change = (patch: Partial<typeof floor>, merge: string): void =>
@@ -170,7 +187,20 @@ function renderFloorSettings({ state, hass }: InspectorHost): TemplateResult {
     });
     if (ok) state.commit(removeFloor(state.plan, floor.id), { select: [] });
   };
+  const lineUpWithBelow = (): void => {
+    const by = state.floorBelow && lineUp(state.committedFloor, state.floorBelow);
+    if (by) state.commitFloor(moveFloor(state.committedFloor, by));
+  };
+  const hasBelow = Boolean(state.floorBelow?.walls.length);
   return html`
+    ${
+      isEmptyFloor(floor)
+        ? html`<p class="help">${t("floor.empty_text")}</p>
+            <div class="buttons">
+              ${button(t("picture.add"), () => host.chooseImport(), { icon: "picture" })}
+            </div>`
+        : nothing
+    }
     <h2>${t("floor.title")}</h2>
     ${textField({
       label: t("floor.name"),
@@ -208,6 +238,15 @@ function renderFloorSettings({ state, hass }: InspectorHost): TemplateResult {
             value: state.showBelow,
             change: (showBelow) => state.set({ showBelow }),
           })
+        : nothing
+    }
+    ${
+      floor.walls.length > 0
+        ? html`<div class="buttons">
+            ${button(t("rooms.find"), () => host.findRooms())}
+            ${hasBelow ? button(t("floor.line_up"), lineUpWithBelow) : nothing}
+            ${plan.floors.length > 1 ? button(t("floor.move_all"), () => host.moveFloor()) : nothing}
+          </div>`
         : nothing
     }
     ${
@@ -334,7 +373,9 @@ function renderRoom(host: InspectorHost, room: Room): TemplateResult {
         )}
       </div>
     </div>
-    ${renderRoomDevices(host, room)} ${renderItemButtons(host, true)}
+    ${renderRoomDevices(host, room)}
+    <div class="buttons">${button(t("room.divide"), () => host.divideRoom(room.id))}</div>
+    ${renderItemButtons(host, true)}
   `;
 }
 

@@ -12,11 +12,23 @@ import type { EditorState } from "./editor-state.ts";
 import type { LoadedPicture } from "./pictures.ts";
 import type { Pointer, Tool } from "./tools/tool.ts";
 
+export interface Mark {
+  readonly at: Point;
+  /** Leaves space for the name of the room. */
+  readonly below: boolean;
+}
+
 /** The 2D view with handles, a grid and the picture to trace. */
 export class PlanhausEditorCanvas extends PlanhausView2d {
   @property({ attribute: false }) editor!: EditorState;
   @property({ attribute: false }) tool!: Tool;
   @property({ attribute: false }) picture: LoadedPicture | null = null;
+  /** The lines of an import lie on top of what was found, to compare both. */
+  @property({ type: Boolean }) pictureOnTop = false;
+  /** What has to fit on the screen, when that is not everything. */
+  @property({ attribute: false }) focusOn: Bounds | null = null;
+  /** Numbered places to look at, for the review of an import. */
+  @property({ attribute: false }) marks: readonly Mark[] = [];
 
   protected override get editing(): boolean {
     return true;
@@ -60,6 +72,7 @@ export class PlanhausEditorCanvas extends PlanhausView2d {
 
   /** The picture belongs to what has to fit on the screen. */
   override get bounds(): Bounds | null {
+    if (this.focusOn) return this.focusOn;
     const plan = super.bounds;
     const { picture } = this;
     if (!picture || !this.editor.showPicture) return plan;
@@ -136,6 +149,11 @@ export class PlanhausEditorCanvas extends PlanhausView2d {
     return toPlan(this.view, this.size, this.local(event));
   }
 
+  /** Brings a place to the middle, close enough to see it well. */
+  show(at: Point): void {
+    this.flyTo({ ...this.view, center: at, zoom: Math.max(this.view.zoom, 80) });
+  }
+
   /** The plan point in the middle of the screen. */
   get middle(): Point {
     return this.view.center;
@@ -145,8 +163,7 @@ export class PlanhausEditorCanvas extends PlanhausView2d {
   // Rendering
 
   protected override renderBelow(): unknown {
-    const { editor, picture, view } = this;
-    const { background } = editor.floor;
+    const { editor, view } = this;
     const fine = view.zoom > 70 ? 0.1 : view.zoom > 28 ? 0.5 : 0;
     const width = 1 / view.zoom;
     const below = editor.showBelow ? editor.floorBelow : null;
@@ -158,13 +175,7 @@ export class PlanhausEditorCanvas extends PlanhausView2d {
         </pattern>
       </defs>
       <rect class="grid" x="-1000" y="-1000" width="2000" height="2000" fill="url(#grid)" />
-      ${
-        picture && editor.showPicture
-          ? svg`<image class="picture" href=${picture.url} width=${picture.width}
-              height=${picture.height} preserveAspectRatio="none" opacity=${background.opacity}
-              transform="translate(${background.x} ${background.y}) rotate(${background.rotation}) scale(${background.scale})" />`
-          : nothing
-      }
+      ${this.pictureOnTop ? nothing : this.renderPicture()}
       ${
         below
           ? svg`<path class="below" d=${floorGeometry(below)
@@ -174,18 +185,40 @@ export class PlanhausEditorCanvas extends PlanhausView2d {
       }`;
   }
 
+  private renderPicture(): unknown {
+    const { editor, picture } = this;
+    if (!picture || !editor.showPicture) return nothing;
+    const { x, y, rotation, scale, opacity } = editor.floor.background;
+    return svg`<image class="picture" href=${picture.url} width=${picture.width}
+      height=${picture.height} preserveAspectRatio="none" opacity=${opacity}
+      transform="translate(${x} ${y}) rotate(${rotation}) scale(${scale})" />`;
+  }
+
   protected override renderAbove(): unknown {
     const { view, size, tool } = this;
     return html`<svg class="overlay" aria-hidden="true">
-      <g transform=${svgTransform(view, size)}>${tool.drawInPlan?.(this.dark)}</g>
+      <g transform=${svgTransform(view, size)}>
+        ${this.pictureOnTop ? this.renderPicture() : nothing} ${tool.drawInPlan?.(this.dark)}
+      </g>
       ${tool.draw?.({ zoom: view.zoom, to: (p) => toScreen(view, size, p) })}
+      ${this.marks.map(({ at, below }, i) => {
+        const [x, y] = toScreen(view, size, at);
+        return svg`<g class="mark" transform="translate(${x} ${below ? y + 26 : y})">
+          <circle r="13" /><text text-anchor="middle" dominant-baseline="central">${i + 1}</text>
+        </g>`;
+      })}
     </svg>`;
   }
 
   override render(): TemplateResult | typeof nothing {
     this.classList.toggle(
       "tracing",
-      Boolean(this.picture && this.editor.showPicture && this.editor.floor.background.opacity > 0),
+      Boolean(
+        this.picture &&
+        !this.pictureOnTop &&
+        this.editor.showPicture &&
+        this.editor.floor.background.opacity > 0,
+      ),
     );
     return super.render();
   }
@@ -304,6 +337,29 @@ export class PlanhausEditorCanvas extends PlanhausView2d {
       }
       .overlay .ghost {
         opacity: 0.75;
+      }
+      .overlay .part {
+        fill: none;
+        stroke: var(--ph-text-2);
+        stroke-width: 1.5;
+        stroke-dasharray: 5 4;
+      }
+      .overlay .part.chosen {
+        fill: var(--ph-accent);
+        fill-opacity: 0.05;
+        stroke: var(--ph-accent);
+        stroke-width: 2.5;
+        stroke-dasharray: none;
+      }
+      .overlay .mark circle {
+        fill: #c2185b;
+        stroke: #fff;
+        stroke-width: 2;
+      }
+      .overlay .mark text {
+        fill: #fff;
+        font-size: 13px;
+        font-weight: 600;
       }
       .overlay .measure {
         font-size: 12px;

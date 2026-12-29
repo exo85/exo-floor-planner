@@ -11,6 +11,7 @@ import {
   type ItemRef,
 } from "../core/ops.ts";
 import { parsePlan, type PlanProblem } from "../core/schema.ts";
+import { mergeRooms, roomsFromWalls } from "../core/rooms.ts";
 import { normalizeFloor } from "../core/topology.ts";
 import {
   OPENING_TYPES,
@@ -28,16 +29,21 @@ import {
   type PlanVersion,
 } from "../data/plan-client.ts";
 import { t, type EditorTextKey } from "../i18n/editor.ts";
-import { ImportError, MAX_FILE_MB, fileKind } from "../import/files.ts";
+import type { Check } from "../core/import/review.ts";
+import { ImportError, MAX_FILE_MB, fileKind, type FileKind } from "../import/files.ts";
 import type { PdfFile } from "../import/pdf.ts";
-import { preparePicture, type PreparedPicture } from "../import/picture.ts";
+import { canvasToPicture, preparePicture, type PreparedPicture } from "../import/picture.ts";
+import { DrawingReader } from "../import/reader.ts";
+import { renderDrawing } from "../import/render-drawing.ts";
 import { choose, confirm } from "../ui/confirm.ts";
 import type { PlanhausEditorCanvas } from "./canvas.ts";
 import { renderCatalog } from "./catalog.ts";
 import { readDraft, removeDraft, writeDraft } from "./drafts.ts";
 import { EditorState } from "./editor-state.ts";
 import { button, checkField, numberField, parseNumber } from "./fields.ts";
+import { distanceForm } from "./forms.ts";
 import { icon } from "./icons.ts";
+import type { ImportChoice, ImportSource } from "./import-wizard.ts";
 import {
   deleteSelection,
   duplicateSelection,
@@ -48,8 +54,10 @@ import {
   type InspectorHost,
 } from "./inspector.ts";
 import { loadPicture, uploadPicture, type LoadedPicture } from "./pictures.ts";
+import { Review, type ReviewHost } from "./review.ts";
 import { editorStyles } from "./styles.ts";
 import { OpeningTool, RoomTool, WallTool } from "./tools/draw-tools.ts";
+import { DivideTool, MoveFloorTool } from "./tools/import-tools.ts";
 import { DeviceTool, FurnitureTool, PictureTool, ScaleTool } from "./tools/place-tools.ts";
 import { SelectTool } from "./tools/select-tool.ts";
 import { TOOLS, touchOnly, type Tool, type ToolHost, type ToolId } from "./tools/tool.ts";
@@ -93,7 +101,7 @@ const KEY_TOOLS: Readonly<Record<string, ToolId>> = {
  * @fires editor-closed when the user is done
  * @fires plan-chosen with `{ id: string | null }` to go to another plan
  */
-export class PlanhausEditor extends LitElement implements ToolHost, InspectorHost {
+export class PlanhausEditor extends LitElement implements ToolHost, InspectorHost, ReviewHost {
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) client!: PlanClient;
   /** The newest saved version. */
@@ -112,6 +120,11 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
   @state() private message: { text: string; bad: boolean } | null = null;
   @state() private menuOpen = false;
   @state() private settingsOpen = false;
+  /** A file that was read. The user chooses what to take from it. */
+  @state() private source: (ImportSource & { readonly pdf: PdfFile | null; page: number }) | null =
+    null;
+  /** Found floors that are not in the plan yet. `state` belongs to it as long as it is there. */
+  @state() private review: Review | null = null;
 
   state!: EditorState;
   tool!: Tool;
@@ -120,6 +133,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
   private revision = 0;
   private planId = "";
   private stopListening: (() => void) | null = null;
+  private reader: DrawingReader | null = null;
   private draftTimer: ReturnType<typeof setTimeout> | undefined;
   private messageTimer: ReturnType<typeof setTimeout> | undefined;
   private resizeObserver?: ResizeObserver;
@@ -144,6 +158,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
     window.removeEventListener("beforeunload", this.onBeforeUnload);
     this.resizeObserver?.disconnect();
     clearTimeout(this.messageTimer);
+    this.closeSource();
     // Leaving the page keeps the work in this browser.
     this.keepDraft();
   }
@@ -155,19 +170,33 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
       this.start(this.loaded.plan, this.loaded.revision, this.firstFloor ?? undefined);
       void this.offerDraft();
       void this.updateComplete.then(() => this.canvas?.fit(false));
-    } else if (this.loaded.revision > this.revision && !this.state.dirty && !this.saving) {
+    } else if (
+      this.loaded.revision > this.revision &&
+      !this.state.dirty &&
+      !this.saving &&
+      !this.review
+    ) {
       // Somebody else saved, and nothing of ours can get lost.
       this.start(this.loaded.plan, this.loaded.revision, this.state.floorId);
     }
   }
 
   private start(plan: Plan, revision: number, floorId?: string, saved?: Plan): void {
-    this.stopListening?.();
     this.revision = revision;
-    this.state = new EditorState(plan, { saved, floorId });
-    this.stopListening = this.state.subscribe(() => this.onStateChanged());
+    this.edit(new EditorState(plan, { saved, floorId }));
+  }
+
+  private edit(state: EditorState): void {
+    this.stopListening?.();
+    this.state = state;
+    this.stopListening = state.subscribe(() => this.onStateChanged());
     this.useTool(new SelectTool(this), "select");
     this.updatePicture();
+  }
+
+  /** What gets saved. During the check of an import, that is not what is on the screen. */
+  private get main(): EditorState {
+    return this.review?.main ?? this.state;
   }
 
   private onStateChanged(): void {
@@ -180,9 +209,9 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
 
   private keepDraft(): void {
     clearTimeout(this.draftTimer);
-    if (this.state.dirty) {
+    if (this.main.dirty) {
       writeDraft(this.planId, {
-        plan: this.state.plan,
+        plan: this.main.plan,
         revision: this.revision,
         time: Date.now(),
       });
@@ -212,7 +241,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
 
   private readonly onBeforeUnload = (event: BeforeUnloadEvent): void => {
     this.keepDraft();
-    if (this.state.dirty) event.preventDefault();
+    if (this.main.dirty || this.review) event.preventDefault();
   };
 
   // -------------------------------------------------------------------------------------
@@ -240,7 +269,13 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
     this.requestUpdate();
   }
 
+  /** One import after the other. */
+  private get tools(): readonly ToolId[] {
+    return this.review ? TOOLS.filter((id) => id !== "picture") : TOOLS;
+  }
+
   private chooseTool(id: ToolId): void {
+    if (!this.tools.includes(id)) return;
     this.settingsOpen = false;
     switch (id) {
       case "room":
@@ -324,7 +359,8 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
     const path = event.composedPath();
     const target = path[0] as HTMLElement;
     // Only while the editor has the focus, or nothing has it. Dialogs work on their own.
-    if (this.dialog || (target !== document.body && !path.includes(this))) return;
+    if (this.dialog || this.source) return;
+    if (target !== document.body && !path.includes(this)) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName ?? "");
     const command = event.ctrlKey || event.metaKey;
     if (typing && !(command && event.key.toLowerCase() === "s")) {
@@ -470,7 +506,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
 
   /** Returns whether everything is saved now. */
   async save(): Promise<boolean> {
-    if (this.saving) return false;
+    if (this.saving || this.review) return false;
     this.state.preview(null);
     const { state } = this;
     const { plan } = state;
@@ -670,6 +706,12 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
 
   private updatePicture(): void {
     const { image_id } = this.state.floor.background;
+    const local = image_id && this.review?.picture(image_id);
+    if (local) {
+      this.picture = local;
+      this.pictureFailed = false;
+      return;
+    }
     if (!image_id) {
       this.picture = null;
       this.pictureFailed = false;
@@ -699,7 +741,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = "";
-    if (file) void this.addPicture(file);
+    if (file) void this.importFile(file);
   };
 
   private readonly onDrop = (event: DragEvent): void => {
@@ -707,51 +749,39 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
     if (!file) return;
     event.preventDefault();
     if (file.name.toLowerCase().endsWith(".json")) void this.importPlan(file);
-    else void this.addPicture(file);
+    else void this.importFile(file);
   };
 
-  async addPicture(file: File): Promise<void> {
-    if (this.busy) return;
+  /** A floor plan in any format: a drawing to read, or a picture to draw on top of. */
+  async importFile(file: File): Promise<void> {
+    if (this.busy || this.source || this.review) return;
     this.busy = t("picture.busy", { name: file.name });
     try {
-      const prepared = await this.readPicture(file);
-      if (!prepared) return;
-      this.busy = t("picture.upload");
-      const uploaded = await uploadPicture(this.hass, prepared.blob).catch((error: unknown) => {
-        this.say(t("picture.error_upload", { message: toApiError(error).message }), true);
-        return null;
-      });
-      if (!uploaded) return;
-      this.placePicture(uploaded.image_id, uploaded.width, uploaded.height);
+      if (file.size > MAX_FILE_MB * 1024 * 1024) throw new ImportError("error_large");
+      const kind = await fileKind(file);
+      if (kind === "pdf") await this.openPdf(file);
+      else if (kind === "dxf") await this.openDxf(file);
+      else await this.addPicture(await readPicture(file, kind));
     } catch (error) {
       const key = error instanceof ImportError ? error.key : "error_damaged";
-      this.say(t(`picture.${key}`, { max: MAX_FILE_MB }), true);
+      if (!(error instanceof ImportError)) console.warn("Planhaus: import failed.", error);
+      if (key !== "error_cancelled") this.say(t(`picture.${key}`, { max: MAX_FILE_MB }), true);
+      this.closeSource();
     } finally {
       this.busy = null;
     }
   }
 
-  private async readPicture(file: File): Promise<PreparedPicture | null> {
-    if (file.size > MAX_FILE_MB * 1024 * 1024) throw new ImportError("error_large");
-    const kind = await fileKind(file);
-    switch (kind) {
-      case "png":
-        return preparePicture(file, false);
-      case "jpeg":
-      case "webp":
-        return preparePicture(file, true);
-      case "pdf":
-        return this.readPdf(file);
-      case "dxf":
-        throw new ImportError("error_dxf");
-      case "dwg":
-        throw new ImportError("error_dwg");
-      case "unknown":
-        throw new ImportError("error_type");
-    }
+  private async openDxf(file: File): Promise<void> {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    this.reader = new DrawingReader();
+    const analysis = await this.reader.ask("dxf", bytes, (done) => {
+      this.busy = `${t("picture.busy", { name: file.name })} ${Math.round(done * 100)} %`;
+    });
+    this.source = { name: file.name, reader: this.reader, analysis, pdf: null, page: 1 };
   }
 
-  private async readPdf(file: File): Promise<PreparedPicture | null> {
+  private async openPdf(file: File): Promise<void> {
     // pdf.js is large. It is only loaded now.
     const { PdfFile } = await import("../import/pdf.ts");
     const pdf = await PdfFile.open(
@@ -761,12 +791,51 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
           this.dialog = { kind: "password", wrong, done: resolve };
         }),
     );
-    if (!pdf) return null;
+    if (!pdf) return;
+    let keep = false;
     try {
       const page = pdf.pages > 1 ? await this.choosePage(pdf) : 1;
-      return page === null ? null : await pdf.picture(page);
+      if (page === null) return;
+      const lines = await pdf.lines(page);
+      this.reader = new DrawingReader();
+      const analysis = await this.reader.ask("pdf", lines);
+      if (lines.images > 0 && analysis.parts.length === 0) {
+        this.closeSource();
+        const use = await choose({
+          title: t("picture.scan_title"),
+          text: t("picture.scan_text"),
+          choices: [{ value: "use", label: t("picture.scan_use"), style: "main" }],
+        });
+        if (use) await this.addPicture(await pdf.picture(page));
+        return;
+      }
+      if (lines.shapes.length === 0) throw new ImportError("error_empty");
+      this.source = { name: file.name, reader: this.reader, analysis, pdf, page };
+      keep = true;
     } finally {
-      pdf.close();
+      if (!keep) pdf.close();
+    }
+  }
+
+  /** Forgets the file. Nothing of it stays in memory. */
+  private readonly closeSource = (): void => {
+    this.reader?.close();
+    this.reader = null;
+    this.source?.pdf?.close();
+    this.source = null;
+  };
+
+  private async addPicture(
+    picture: PreparedPicture | null,
+    metresPerPixel: number | null = null,
+  ): Promise<void> {
+    if (!picture) return;
+    this.busy = t("picture.upload");
+    try {
+      const { image_id, width, height } = await uploadPicture(this.hass, picture.blob);
+      this.placePicture(image_id, width, height, metresPerPixel);
+    } catch (error) {
+      this.say(t("picture.error_upload", { message: toApiError(error).message }), true);
     }
   }
 
@@ -793,14 +862,22 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
     });
   }
 
-  /** Puts a new picture in the middle, about as large as a house, and asks for the scale. */
-  private placePicture(image_id: string, width: number, height: number): void {
+  /**
+   * Puts a new picture in the middle. When nobody knows its scale, it gets about as large as a
+   * house, and the user is asked.
+   */
+  private placePicture(
+    image_id: string,
+    width: number,
+    height: number,
+    metresPerPixel: number | null,
+  ): void {
     const floor = this.state.committedFloor;
     const box = boundsOf(floor.rooms.flatMap((r) => r.points));
     const center: Point = box
       ? [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2]
       : (this.canvas?.middle ?? [0, 0]);
-    const scale = 14 / Math.max(width, height);
+    const scale = metresPerPixel ?? 14 / Math.max(width, height);
     this.setBackground({
       image_id,
       scale,
@@ -810,7 +887,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
       opacity: 0.6,
     });
     this.state.set({ showPicture: true });
-    this.startScale();
+    if (metresPerPixel === null) this.startScale();
     void this.updateComplete.then(() => this.canvas?.fit());
   }
 
@@ -842,6 +919,148 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
   }
 
   // -------------------------------------------------------------------------------------
+  // Import: from what the user chose to the check, and into the plan
+
+  private async onImportChosen({ detail: choice }: CustomEvent<ImportChoice>): Promise<void> {
+    const { source } = this;
+    if (!source || this.busy) return;
+    this.busy = t("picture.busy", { name: source.name });
+    try {
+      if (choice.kind === "trace") {
+        const { picture, scale } = await this.traceable(choice);
+        this.closeSource();
+        await this.addPicture(picture, choice.sizeIsRight ? scale : null);
+        return;
+      }
+      const review = await Review.begin(choice, this.state, this.hass);
+      this.closeSource();
+      this.review = review;
+      this.edit(review.state);
+      this.settingsOpen = true;
+      void this.updateComplete.then(() => this.canvas?.fit(false));
+    } catch (error) {
+      console.warn("Planhaus: import failed.", error);
+      this.say(t("error.general", { message: toApiError(error).message }), true);
+    } finally {
+      this.busy = null;
+    }
+  }
+
+  /** A page of a PDF looks best as it is. Everything else is drawn from its lines. */
+  private async traceable(
+    choice: ImportChoice,
+  ): Promise<{ picture: PreparedPicture; scale: number }> {
+    const { drawing, metresPerUnit: k, roles, turn } = choice;
+    const { pdf, page } = this.source!;
+    if (pdf && turn === 0) {
+      const picture = await pdf.picture(page);
+      return { picture, scale: ((await pdf.width(page)) * k) / picture.width };
+    }
+    const { maxX, maxY } = drawing.bounds;
+    const { canvas, metresPerPixel } = renderDrawing(drawing, {
+      view: { minX: 0, minY: 0, maxX: maxX * k, maxY: maxY * k },
+      place: ([x, y]) => [x * k, y * k],
+      metresPerUnit: k,
+      roles,
+      look: "paper",
+    });
+    return { picture: await canvasToPicture(canvas, false), scale: metresPerPixel };
+  }
+
+  private endReview(): void {
+    const { review } = this;
+    if (!review) return;
+    this.review = null;
+    review.close();
+    this.settingsOpen = false;
+    this.edit(review.main);
+  }
+
+  private async stopReview(): Promise<void> {
+    if (await Review.mayStop()) this.endReview();
+  }
+
+  /** The whole import is one step that can be undone. */
+  private async acceptReview(): Promise<void> {
+    const { review } = this;
+    if (!review || this.busy) return;
+    const count = review.openCount;
+    if (count > 0) {
+      const ok = await confirm({
+        title: t("review.open_title"),
+        text: t("review.open_text", { count }),
+        confirm: t("review.open_yes"),
+      });
+      if (!ok) return;
+    }
+    this.busy = t("picture.upload");
+    try {
+      const plan = await review.finish();
+      const { floorId } = review.state;
+      if (review.newPlan) {
+        const summary = await this.client.create(plan);
+        // Unsaved work on the other plan waits as a draft.
+        this.keepDraft();
+        this.endReview();
+        this.openPlan(summary.id);
+        this.say(t("import.done"));
+      } else {
+        this.endReview();
+        this.state.commit(plan, { select: [], floorId });
+        this.say(t("review.done"));
+      }
+      void this.updateComplete.then(() => this.canvas?.fit(false));
+    } catch (error) {
+      this.say(t("error.general", { message: toApiError(error).message }), true);
+    } finally {
+      this.busy = null;
+    }
+  }
+
+  showCheck(check: Check): void {
+    this.useTool(new SelectTool(this), "select");
+    this.canvas?.show(check.at);
+    // A room without a name: its field is what is needed now.
+    if (check.ref && check.kind !== "names") this.state.select([check.ref]);
+  }
+
+  divideRoom(roomId: string): void {
+    this.useTool(
+      new DivideTool(this, roomId, (floor, newId) => {
+        this.useTool(new SelectTool(this), "select");
+        const named = this.review?.nameParts(floor, [roomId, newId]) ?? floor;
+        this.state.commitFloor(named, {
+          select: this.review ? [] : [{ kind: "room", id: newId }],
+        });
+      }),
+      "select",
+    );
+  }
+
+  mergeSelectedRooms(): void {
+    const { state } = this;
+    const merged = mergeRooms(
+      state.committedFloor,
+      state.selection.map((r) => r.id),
+    );
+    if (merged) state.commitFloor(merged);
+    else this.say(t("rooms.merge_failed"), true);
+  }
+
+  findRooms(): void {
+    const { state } = this;
+    const { floor, added } = roomsFromWalls(state.committedFloor);
+    if (floor !== state.committedFloor) state.commitFloor(this.review?.name(floor) ?? floor);
+    this.say(added.length ? t("rooms.found", { count: added.length }) : t("rooms.none_found"));
+  }
+
+  moveFloor(): void {
+    this.state.select([]);
+    this.state.set({ showBelow: true });
+    this.useTool(new MoveFloorTool(this), "select");
+  }
+
+  // -------------------------------------------------------------------------------------
   // Rendering
 
   override render(): TemplateResult {
@@ -850,7 +1069,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
     return html`<div class=${compact ? "editor compact" : "editor"}>
         ${this.renderHeader()}
         <nav class="tools" aria-label=${t("editor.tools")}>
-          ${TOOLS.map(
+          ${this.tools.map(
             (id) =>
               html`<button
                 type="button"
@@ -872,13 +1091,22 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
             .floor=${state.floor}
             .tool=${this.tool}
             .picture=${this.picture}
+            .pictureOnTop=${this.review !== null}
+            .marks=${this.review?.marks ?? []}
             .dark=${this.dark}
           ></planhaus-editor-canvas>
           ${this.renderFloors()}
           <p class="hint">${this.tool.hint}</p>
           ${
             this.busy
-              ? html`<p class="busy" role="status"><span class="spinner"></span>${this.busy}</p>`
+              ? html`<div class="busy" role="status">
+                  <span class="spinner"></span>${this.busy}
+                  ${
+                    this.reader && !this.source
+                      ? button(t("picture.cancel"), this.closeSource)
+                      : nothing
+                  }
+                </div>`
               : nothing
           }
           ${
@@ -909,6 +1137,20 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
             : nothing
         }
       </div>
+      ${
+        this.source
+          ? html`<planhaus-import
+              .hass=${this.hass}
+              .source=${this.source}
+              .plan=${state.plan}
+              .firstFloor=${state.floorId}
+              .dark=${this.dark}
+              .compact=${compact}
+              @import-closed=${this.closeSource}
+              @import-chosen=${this.onImportChosen}
+            ></planhaus-import>`
+          : nothing
+      }
       ${this.renderDialog()}
       <input
         id="picture-file"
@@ -935,6 +1177,10 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
     this.pointerAt = event.pointerType === "mouse" ? (this.canvas?.planPoint(event) ?? null) : null;
   }
 
+  chooseImport(): void {
+    this.openFile("picture-file");
+  }
+
   private openFile(id: "picture-file" | "plan-file"): void {
     this.renderRoot.querySelector<HTMLInputElement>(`#${id}`)?.click();
   }
@@ -958,26 +1204,47 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
       >
         ${icon(name)}
       </button>`;
+    const { review } = this;
     return html`<header>
-      ${iconButton("close", t("editor.close"), () => void this.close())}
-      <h1>${state.plan.name}</h1>
+      ${
+        review
+          ? iconButton("close", t("review.cancel"), () => void this.stopReview())
+          : iconButton("close", t("editor.close"), () => void this.close())
+      }
+      <h1>${review ? t("review.title") : state.plan.name}</h1>
       ${iconButton("undo", t("editor.undo"), () => state.undo(), { disabled: !state.canUndo })}
       ${iconButton("redo", t("editor.redo"), () => state.redo(), { disabled: !state.canRedo })}
-      ${iconButton("snap", t("editor.snap"), () => state.set({ snapping: !state.snapping }), {
-        pressed: state.snapping,
-      })}
-      <div class="menu-anchor">
+      ${
+        review && this.compact
+          ? nothing
+          : iconButton("snap", t("editor.snap"), () => state.set({ snapping: !state.snapping }), {
+              pressed: state.snapping,
+            })
+      }
+      <div class="menu-anchor" ?hidden=${review !== null}>
         ${iconButton("more", t("editor.more"), () => {
           this.menuOpen = !this.menuOpen;
         })}
         ${this.menuOpen ? this.renderMenu() : nothing}
       </div>
-      ${button(
-        this.saving ? t("editor.saving") : t(state.dirty ? "editor.save" : "editor.saved"),
-        () => void this.save(),
-        { look: "main", disabled: this.saving || !state.dirty },
-      )}
+      ${
+        review
+          ? button(t("review.accept"), () => void this.acceptReview(), {
+              look: "main",
+              disabled: this.busy !== null,
+            })
+          : this.renderSave()
+      }
     </header>`;
+  }
+
+  private renderSave(): TemplateResult {
+    const { state } = this;
+    return button(
+      this.saving ? t("editor.saving") : t(state.dirty ? "editor.save" : "editor.saved"),
+      () => void this.save(),
+      { look: "main", disabled: this.saving || !state.dirty },
+    );
   }
 
   private renderMenu(): TemplateResult {
@@ -1096,7 +1363,9 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
       case "wall":
         return selected ?? (compact ? null : renderInspector(this));
       case "select":
-        return selected ?? (compact && !this.settingsOpen ? null : renderInspector(this));
+        if (selected) return selected;
+        if (compact && !this.settingsOpen) return null;
+        return this.review?.render(this) ?? renderInspector(this);
     }
   }
 
@@ -1126,7 +1395,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
     const add = (label: string, look = ""): TemplateResult =>
       button(label, () => this.openFile("picture-file"), { icon: "picture", look });
     if (!background.image_id) {
-      return html`<h2>${t("picture.title")}</h2>
+      return html`<h2>${t("picture.import_title")}</h2>
         <p class="help">${t("picture.add_help")}</p>
         <div class="buttons">${add(t("picture.add"), "main")}</div>`;
     }
@@ -1204,31 +1473,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
       case "scale":
         return frame(
           t("picture.scale_title"),
-          html`<form
-            @submit=${(event: SubmitEvent) => {
-              event.preventDefault();
-              const form = new FormData(event.target as HTMLFormElement);
-              this.applyScale(dialog.a, dialog.b, String(form.get("distance")));
-            }}
-          >
-            <p class="help">${t("picture.scale_text")}</p>
-            <label class="field">
-              <span class="with-unit">
-                <input
-                  name="distance"
-                  type="text"
-                  inputmode="decimal"
-                  autocomplete="off"
-                  autofocus
-                  aria-label=${t("picture.scale_text")}
-                />
-                <span class="unit">m</span>
-              </span>
-            </label>
-            <div class="buttons end">
-              <button type="submit" class="button main">${t("picture.scale_apply")}</button>
-            </div>
-          </form>`,
+          distanceForm((value) => this.applyScale(dialog.a, dialog.b, value)),
         );
       case "pages":
         return frame(
@@ -1342,4 +1587,18 @@ function renderShortcuts(): TemplateResult {
         </div>`,
     )}
   </dl>`;
+}
+
+async function readPicture(file: File, kind: FileKind): Promise<PreparedPicture> {
+  switch (kind) {
+    case "png":
+      return preparePicture(file, false);
+    case "jpeg":
+    case "webp":
+      return preparePicture(file, true);
+    case "dwg":
+      throw new ImportError("error_dwg");
+    default:
+      throw new ImportError("error_type");
+  }
 }

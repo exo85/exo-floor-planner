@@ -199,26 +199,25 @@ test.describe("pictures", () => {
   const add = (page: Page, name: string): Promise<void> =>
     page.locator("#picture-file").setInputFiles(sample(name));
 
-  test("trace a PDF page with the right scale", async ({ page }) => {
+  test("trace a scan with the right scale", async ({ page }) => {
     const editor = new Editor(page);
     const errors = await editor.start("plan=none");
-    await editor.tool("Picture");
-    await add(page, "three-pages.pdf");
-    // Page 2 is the ground floor.
-    await expect(page.getByText("This PDF has 3 pages.")).toBeVisible();
-    await page.getByRole("button", { name: "Page 2" }).click();
+    await editor.tool("Import");
+    await add(page, "scan.pdf");
+    await expect(page.getByText("This page is a scan or a photo")).toBeVisible();
+    await page.getByRole("button", { name: "Use as a picture to trace" }).click();
     await expect(page.locator("image.picture")).toHaveCount(1, { timeout: 10_000 });
 
-    // The outer walls are 10 m apart. On the page they are at 50 mm and 150 mm of 297 mm.
+    // The house is 9.3 m wide. On the page, that is from 57 mm to 243 mm of 420 mm.
     const ends = await page.locator("image.picture").evaluate((image) => {
       const box = image.getBoundingClientRect();
-      const at = (mm: number): number => box.left + (box.width * mm) / 297;
-      return { y: box.top + (box.height * 60) / 210, left: at(50), right: at(150) };
+      const at = (mm: number): number => box.left + (box.width * mm) / 420;
+      return { y: box.top + (box.height * 80) / 297, left: at(57), right: at(243) };
     });
     await page.mouse.click(ends.left, ends.y);
     await page.waitForTimeout(340);
     await page.mouse.click(ends.right, ends.y);
-    await page.getByLabel("Type the real distance").fill("10");
+    await page.getByLabel("Type the real distance").fill("9,3");
     await page.keyboard.press("Enter");
 
     // Now the plan is as large as the real home: draw the outline over the picture.
@@ -227,52 +226,62 @@ test.describe("pictures", () => {
       const box = image.getBoundingClientRect();
       return { x: box.left, y: box.top, w: box.width, h: box.height };
     });
+    const at = (x: number, y: number): [number, number] => [
+      after.x + (after.w * x) / 420,
+      after.y + (after.h * y) / 297,
+    ];
     await editor.tool("Room");
-    await page.mouse.move(after.x + (after.w * 50) / 297, after.y + (after.h * 30) / 210);
+    await page.mouse.move(...at(60, 47));
     await page.mouse.down();
-    await page.mouse.move(after.x + (after.w * 150) / 297, after.y + (after.h * 100) / 210, {
-      steps: 5,
-    });
+    await page.mouse.move(...at(240, 219), { steps: 5 });
     await page.mouse.up();
     const plan = await editor.save();
     const xs = plan.floors[0]!.rooms[0]!.points.map((p) => p[0]);
     const ys = plan.floors[0]!.rooms[0]!.points.map((p) => p[1]);
-    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(10, 0);
-    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(7, 0);
-    // 1:100 on a page of 297 mm: the whole picture is 29.7 m wide, 4096 pixels.
-    expect(plan.floors[0]!.background.scale * 4096).toBeCloseTo(29.7, 0);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(9, 0);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(8.6, 0);
+    // 1:50 on a page of 420 mm: the whole picture is 21 m wide, 4096 pixels.
+    expect(plan.floors[0]!.background.scale * 4096).toBeCloseTo(21, 0);
     expect(errors).toEqual([]);
   });
 
   test("a PDF with a password asks for it, also after a mistake", async ({ page }) => {
     const editor = new Editor(page);
     await editor.start("plan=none");
-    await editor.tool("Picture");
+    await editor.tool("Import");
     await add(page, "password.pdf");
     await page.getByLabel("Password", { exact: true }).fill("wrong");
     await page.keyboard.press("Enter");
     await expect(page.getByText("That is not the right password.")).toBeVisible();
     await page.getByLabel("Password", { exact: true }).fill("open sesame");
     await page.keyboard.press("Enter");
-    await expect(page.locator("image.picture")).toHaveCount(1, { timeout: 10_000 });
+    await expect(page.getByText("This home is 9.30 × 8.90 m.")).toBeVisible();
   });
 
   test("files that can not be used get a clear message", async ({ page }) => {
     const editor = new Editor(page);
     await editor.start("plan=none");
-    await editor.tool("Picture");
-    await add(page, "damaged.pdf");
-    await expect(page.getByText("This file is damaged or not complete.")).toBeVisible();
+    await editor.tool("Import");
+    for (const [name, message] of [
+      ["damaged.pdf", "This file is damaged or not complete."],
+      ["empty.dxf", "There are no lines in this file."],
+      ["damaged.dxf", "This file is damaged or not complete."],
+      ["binary.dxf", "This is a binary DXF file."],
+    ] as const) {
+      await add(page, name);
+      await expect(page.getByText(message), name).toBeVisible();
+    }
     const file = (name: string, text: string): Promise<void> =>
       page
         .locator("#picture-file")
         .setInputFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from(text) });
     await file("plan.dwg", "AC1032 and more");
     await expect(page.getByText("DWG files can not be read.")).toBeVisible();
-    await file("plan.dxf", "  0\nSECTION\n  2\nHEADER\n");
-    await expect(page.getByText("comes with the next version")).toBeVisible();
     await file("plan.svg", "<svg onload='alert(1)'/>");
-    await expect(page.getByText("Choose a PNG, JPEG, WebP or PDF file.")).toBeVisible();
+    await expect(page.getByText("Choose a PDF, DXF, PNG, JPEG or WebP file.")).toBeVisible();
+    // Nothing is stuck: a good file still works.
+    await add(page, "flat-mm.dxf");
+    await expect(page.getByText("This home is 9.30 × 8.90 m.")).toBeVisible();
   });
 });
 

@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { connect } from "../../../docker/ha-client.mjs";
 import type { Plan } from "../../src/core/types.ts";
 
-const sample = new URL("../../../tests/fixtures/import/flat.pdf", import.meta.url).pathname;
+const sample = (name: string): string =>
+  new URL(`../../../tests/fixtures/import/${name}`, import.meta.url).pathname;
 const url = process.env["HA_URL"] ?? "http://localhost:8123";
 
 async function login(page: Page, path: string): Promise<void> {
@@ -78,7 +79,7 @@ test("the card has a useful size in every kind of dashboard", async ({ page }) =
   }
 });
 
-test("trace a PDF page, draw a room and save it", async ({ page }) => {
+test("import a DXF as a new floor, keep the drawing, and save", async ({ page }) => {
   test.slow();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -89,44 +90,31 @@ test("trace a PDF page, draw a room and save it", async ({ page }) => {
 
   await login(page, "/planhaus");
   await page.getByRole("button", { name: "Edit" }).click();
-  await page.getByRole("button", { name: "Add a floor" }).click();
-  await page.getByRole("button", { name: "Empty floor" }).click();
-  await expect(page.getByLabel("Name").first()).toHaveValue("Floor 4");
+  await page.locator("nav.tools").getByRole("button", { name: "Import" }).click();
+  // The worker, and for the PDF also pdf.js, come from Home Assistant.
+  await page.locator("#picture-file").setInputFiles(sample("flat.pdf"));
+  await expect(page.getByText("The scale 1:50 is written on the page.")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel the import" }).click();
+  await page.locator("#picture-file").setInputFiles(sample("flat-blocks.dxf"));
+  await expect(page.getByText("This home is 9.30 × 8.90 m.")).toBeVisible();
+  await page.getByRole("button", { name: "Yes, it is right" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Keep the drawing as a picture under the plan").check();
+  await page.getByRole("button", { name: "Use this plan" }).click();
 
   // Uploaded with a login, and shown with a signed address.
-  await page.locator("nav.tools").getByRole("button", { name: "Picture" }).click();
-  await page.locator("#picture-file").setInputFiles(sample);
   const picture = page.locator("image.picture");
-  await expect(picture).toHaveCount(1, { timeout: 20_000 });
-  expect(await picture.getAttribute("href")).toContain("authSig=");
-  await page.waitForTimeout(500);
-  const box = (await picture.boundingBox())!;
-  const at = (x: number, y: number): [number, number] => [
-    box.x + (box.width * x) / 297,
-    box.y + (box.height * y) / 210,
-  ];
-  await page.mouse.click(...at(50, 60));
-  await page.waitForTimeout(340);
-  await page.mouse.click(...at(150, 60));
-  await page.getByLabel("Type the real distance").fill("10");
-  await page.keyboard.press("Enter");
-
-  await page.locator("nav.tools").getByRole("button", { name: "Room" }).click();
-  const canvas = (await page.locator("planhaus-editor-canvas").boundingBox())!;
-  const [x, y] = [canvas.x + canvas.width / 3, canvas.y + canvas.height / 3];
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + 100, y + 60, { steps: 4 });
-  await page.mouse.move(x + 200, y + 150, { steps: 4 });
-  await page.mouse.up();
-  await page.getByLabel("Area in Home Assistant").selectOption({ label: "Cinema" });
+  await expect(picture).toHaveAttribute("href", /authSig=/, { timeout: 20_000 });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
 
   const saved = await ha.ws<Saved>({ type: "planhaus/plan/get", plan_id: before!.id });
   expect(saved.revision).toBe(before!.revision + 1);
   const floor = saved.plan.floors.find((f) => f.name === "Floor 4")!;
-  expect(floor.rooms[0]).toMatchObject({ name: "Cinema", area_id: "cinema" });
+  expect(floor.rooms).toHaveLength(6);
+  expect(floor.openings).toHaveLength(13);
+  // Rooms with the name of an area are linked to it.
+  expect(floor.rooms.find((r) => r.name === "Kitchen")!.area_id).toBe("kitchen");
   expect(floor.background.image_id).toMatch(/^[0-9a-f]{32}$/);
   expect(errors).toEqual([]);
 
