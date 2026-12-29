@@ -799,6 +799,30 @@ test("the name of a room is dragged to where one wants it, and can go back", asy
   expect(errors).toEqual([]);
 });
 
+test("a chair below the name of a room can still be selected", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  const living = editor.canvas.locator("[data-room]", { hasText: "Living room" });
+  const chair = await editor.at(4.6, 3.7);
+  const selected = editor.canvas.getByRole("button", { name: /^Delete: / });
+  // The name goes exactly onto the armchair.
+  const from = await middleOf(living);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 12, from.y + 12, { steps: 2 });
+  await page.mouse.move(chair.x, chair.y, { steps: 3 });
+  await page.mouse.up();
+  await expect(selected).toHaveAccessibleName("Delete: Living room");
+  expect(Math.abs((await middleOf(living)).x - chair.x)).toBeLessThan(2);
+
+  // Its room is selected, so the next tap goes through the name.
+  await editor.tap(4.6, 3.7);
+  await expect(selected).toHaveAccessibleName("Delete: Armchair");
+  await editor.tap(4.6, 3.7);
+  await expect(selected).toHaveAccessibleName("Delete: Living room");
+  expect(errors).toEqual([]);
+});
+
 test("floors can be copied, renamed and deleted", async ({ page }) => {
   const editor = new Editor(page);
   await editor.start("plan=none");

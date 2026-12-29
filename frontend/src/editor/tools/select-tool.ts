@@ -85,6 +85,8 @@ export class SelectTool implements Tool {
   private active: Drag | null = null;
   private guides: readonly SnapGuide[] = [];
   private readonly host: ToolHost;
+  /** Whether the room of the name under the pointer was selected before this press. */
+  private nameWasSelected = false;
   /** Set by the last drawing, because handles have a size in pixels. */
   private zoom = 50;
 
@@ -204,9 +206,9 @@ export class SelectTool implements Tool {
   }
 
   /** Names lie on everything but devices. */
-  private hit(p: Pointer): ItemRef | null {
+  private hit(p: Pointer, through = false): ItemRef | null {
     const ref = hitTest(this.host.state.floor, p.at, p.tolerance, { deviceRadius: 18 / this.zoom });
-    return p.name && ref?.kind !== "device" ? p.name.ref : ref;
+    return p.name && !through && ref?.kind !== "device" ? p.name.ref : ref;
   }
 
   // ---------------------------------------------------------------------------------------
@@ -214,7 +216,8 @@ export class SelectTool implements Tool {
 
   tap(p: Pointer): void {
     const { state } = this.host;
-    const ref = this.hit(p);
+    // A name can cover a chair completely. The second tap goes through it.
+    const ref = this.hit(p, this.nameWasSelected && !p.more);
     if (!ref) {
       if (!p.more) state.select([]);
     } else if (p.more) state.toggle(ref);
@@ -233,6 +236,7 @@ export class SelectTool implements Tool {
   down(p: Pointer): boolean {
     const { state } = this.host;
     const base = state.committedFloor;
+    this.nameWasSelected = p.name !== undefined && state.isSelected(p.name.ref);
     const grip = this.gripAt(p);
     // On a name, only a handle that one really touches wins.
     if (grip && !(p.name && distance(grip.at, p.at) * this.zoom > HANDLE)) {
