@@ -7,8 +7,19 @@
     "perf": "error"
   },
   "rules": {
-    "eqeqeq": ["error", "always", { "null": "ignore" }],
-    "no-console": ["error", { "allow": ["warn", "error"] }],
+    "eqeqeq": [
+      "error",
+      "always",
+      {
+        "null": "ignore"
+      }
+    ],
+    "no-console": [
+      "error",
+      {
+        "allow": ["warn", "error"]
+      }
+    ],
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "off",
     "no-await-in-loop": "off",
@@ -31,7 +42,8 @@
           }
         ]
       }
-    ]
+    ],
+    "unicorn/require-post-message-target-origin": "off"
   },
   "ignorePatterns": ["custom_components/planhaus/frontend", "dist", "docker/data", "local"],
   "overrides": [
@@ -64,7 +76,9 @@
     },
     {
       "files": ["scripts/**", "docker/**", "frontend/tests/**"],
-      "rules": { "no-console": "off" }
+      "rules": {
+        "no-console": "off"
+      }
     }
   ]
 }

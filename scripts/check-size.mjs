@@ -12,11 +12,14 @@ const entries = JSON.parse(readFileSync(join(root, "entrypoints.json"), "utf8"))
 const chunk = (name) =>
   `chunks/${readdirSync(join(root, "chunks")).find((file) => file.startsWith(`${name}-`))}`;
 
+const worker = `assets/${readdirSync(join(root, "assets")).find((f) => f.startsWith("worker-"))}`;
+
 const LIMITS = [
   { name: "Card with 2D view", file: entries.planhaus, limit: 350 },
   { name: "Sidebar page", file: entries.panel, limit: 350 },
   { name: "Editor", file: chunk("editor"), limit: 600, later: true },
   { name: "PDF import", file: chunk("pdf"), limit: 1200, later: true },
+  { name: "Import worker", file: worker, limit: 150, later: true },
 ];
 const later = new Set(LIMITS.filter((l) => l.later).map((l) => l.file));
 

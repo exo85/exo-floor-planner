@@ -20,11 +20,22 @@ export async function fileKind(file: File): Promise<FileKind> {
   return extension === "dwg" || extension === "dxf" ? extension : "unknown";
 }
 
+export type ImportErrorKey =
+  | "error_type"
+  | "error_dwg"
+  | "error_large"
+  | "error_damaged"
+  | "error_binary_dxf"
+  | "error_empty"
+  | "error_too_many"
+  | "error_timeout"
+  | "error_cancelled";
+
 /** A message for the user. `key` is a text of the editor. */
 export class ImportError extends Error {
-  readonly key: "error_type" | "error_dxf" | "error_dwg" | "error_large" | "error_damaged";
+  readonly key: ImportErrorKey;
 
-  constructor(key: ImportError["key"]) {
+  constructor(key: ImportErrorKey) {
     super(key);
     this.key = key;
   }

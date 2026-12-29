@@ -4,11 +4,13 @@
  */
 import {
   GlobalWorkerOptions,
+  OPS,
   PasswordResponses,
   getDocument,
   type PDFDocumentProxy,
 } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { ImportError } from "./files.ts";
+import { readPdfPage } from "./pdf-drawing.ts";
 import { MAX_SIDE, canvasToPicture, type PreparedPicture } from "./picture.ts";
 
 const folder = new URL(PDFJS_FOLDER, import.meta.url).href;
@@ -16,6 +18,9 @@ GlobalWorkerOptions.workerSrc = `${folder}pdf.worker.js`;
 
 /** Asks for the password. `wrong` is true after a mistake. Returns null to stop. */
 export type AskPassword = (wrong: boolean) => Promise<string | null>;
+
+/** `size` is the page in points. */
+export type PdfLines = Awaited<ReturnType<typeof readPdfPage>>;
 
 export class PdfFile {
   private readonly document: PDFDocumentProxy;
@@ -88,6 +93,21 @@ export class PdfFile {
       page.cleanup();
     }
     return canvas;
+  }
+
+  /** The lines and texts of a page. A scan has none, only an image. */
+  async lines(number: number): Promise<PdfLines> {
+    const page = await this.document.getPage(number);
+    try {
+      return await readPdfPage(page, OPS);
+    } finally {
+      page.cleanup();
+    }
+  }
+
+  /** Width of a page in points. */
+  async width(number: number): Promise<number> {
+    return (await this.document.getPage(number)).getViewport({ scale: 1 }).width;
   }
 
   /** The page as a picture to trace. */
