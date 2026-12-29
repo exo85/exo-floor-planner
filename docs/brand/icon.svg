@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f7f86" />
+      <stop offset="1" stop-color="#173f5c" />
+    </linearGradient>
+    <radialGradient id="lamp" gradientUnits="userSpaceOnUse" cx="92" cy="96" r="76">
+      <stop offset="0" stop-color="#ffd98a" />
+      <stop offset="0.55" stop-color="#ffc35a" stop-opacity="0.55" />
+      <stop offset="1" stop-color="#ffc35a" stop-opacity="0" />
+    </radialGradient>
+    <clipPath id="room"><path d="M52 52H140V140H52Z" /></clipPath>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#bg)" />
+  <rect x="52" y="52" width="88" height="88" fill="url(#lamp)" clip-path="url(#room)" />
+  <g fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M172 204H204V52H52V204H120" />
+    <path d="M140 52V84" />
+    <path d="M140 124V140H52" />
+    <path d="M172 140H204" />
+  </g>
+  <path d="M120 204A52 52 0 0 1 172 152" fill="none" stroke="#fff" stroke-opacity="0.65" stroke-width="7" stroke-linecap="round" />
+  <path d="M172 204V152" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" />
+  <circle cx="92" cy="96" r="12" fill="#fff" />
+</svg>
