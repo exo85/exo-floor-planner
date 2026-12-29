@@ -1,4 +1,5 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
+import { area } from "../../src/core/geometry/polygon.ts";
 import { Editor, middleOf, open, sample, savedPlan } from "./helpers.ts";
 
 /** Three rooms that share walls: two next to each other, and one below both. */
@@ -148,6 +149,56 @@ test("furniture snaps to the wall, turns, and is copied and deleted with keys", 
   await page.keyboard.press("Delete");
   [floor] = (await editor.save()).floors;
   expect(floor!.furniture).toHaveLength(2);
+});
+
+/**
+ * An open room with thick walls and a short one that ends in it, zoomed in as people do for
+ * exact work.
+ */
+async function drawOpenRoom(editor: Editor): Promise<void> {
+  await editor.tool("Room");
+  await editor.drag(0, 0, 9, 6);
+  await editor.tool("Select");
+  await editor.tap(-1, 3);
+  await editor.page.getByLabel("Outer walls").fill("30");
+  await editor.page.getByLabel("Outer walls").press("Enter");
+  await editor.tool("Wall");
+  // Where people see it: from the inner side of the outer wall. Its middle is 15 cm further.
+  await editor.drag(5, 0.15, 5, 2.5);
+  await editor.tool("Select");
+  await editor.canvas.evaluate((element) => {
+    const canvas = element as unknown as { view: object; requestUpdate(): void };
+    canvas.view = { ...canvas.view, center: [4.5, 3.4], zoom: 105 };
+    canvas.requestUpdate();
+  });
+}
+
+test("a room is divided by two taps that are not exact", async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 });
+  const editor = new Editor(page);
+  const errors = await editor.start("plan=none");
+  await drawOpenRoom(editor);
+  await editor.tap(2, 4);
+  await page.getByLabel("Name").first().fill("Living");
+  await editor.button("Divide this room").click();
+  // On the side of the short wall, above its end.
+  await editor.tap(5.05, 2.1);
+  await expect(page.getByText("Now tap where it ends.")).toBeVisible();
+  const line = editor.canvas.locator(".overlay .scale-line");
+  const at = await editor.at(5.04, 5);
+  await page.mouse.move(at.x, at.y);
+  // Along the short wall, and on to the outer wall.
+  await expect(line).toHaveCount(2);
+  await editor.tap(5.04, 5.84);
+  await expect(page.getByRole("heading", { name: "Room", exact: true })).toBeVisible();
+  await page.getByLabel("Name").first().fill("Hall");
+  const [floor] = (await editor.save()).floors;
+  const size = (name: string): number => area(floor!.rooms.find((r) => r.name === name)!.points);
+  expect(size("Living")).toBeCloseTo(30, 5);
+  expect(size("Hall")).toBeCloseTo(24, 5);
+  // Only the short wall is between them.
+  expect(floor!.walls.filter((w) => w.a[0] === 5 && w.b[0] === 5)).toHaveLength(1);
+  expect(errors).toEqual([]);
 });
 
 test("a door flips, moves along the wall and gets its sensor", async ({ page }) => {

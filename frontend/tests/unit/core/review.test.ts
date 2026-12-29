@@ -10,7 +10,7 @@ import {
 } from "../../../src/core/import/place.ts";
 import { closeGap, nameRooms, openChecks, renameParts } from "../../../src/core/import/review.ts";
 import { addRoom, addWall, emptyFloor, emptyPlan } from "../../../src/core/ops.ts";
-import { divideRoom } from "../../../src/core/rooms.ts";
+import { divideRoom } from "../../../src/core/divide.ts";
 import type { Floor, Point } from "../../../src/core/types.ts";
 import { sampleHome } from "../../../../scripts/samples/home.ts";
 

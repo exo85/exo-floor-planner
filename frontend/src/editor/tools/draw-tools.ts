@@ -37,6 +37,8 @@ export class RoomTool implements Tool {
   protected points: Point[] = [];
   /** Corners that are needed for a shape. */
   protected readonly least: number = 3;
+  /** A lawn ends at the outside of a wall, a room in its middle. */
+  protected readonly joinsWalls: boolean = true;
   private start: SnapResult | null = null;
   private next: SnapResult | null = null;
 
@@ -72,6 +74,7 @@ export class RoomTool implements Tool {
       snapOptions(state, p, {
         anchor: this.points[this.points.length - 1] ?? null,
         extra: this.points,
+        thick: this.joinsWalls,
       }),
     );
   }
@@ -181,6 +184,7 @@ const PATH_WIDTH = 1.2;
 export class GroundTool extends RoomTool {
   readonly kind: GroundKind;
   protected override readonly least: number;
+  protected override readonly joinsWalls = false;
 
   constructor(host: ToolHost, kind: GroundKind) {
     super(host);
@@ -238,7 +242,8 @@ export class WallTool implements Tool {
 
   private snap(p: Pointer): SnapResult {
     const { state } = this.host;
-    return snapPoint(state.committedFloor, p.at, snapOptions(state, p, { anchor: this.from }));
+    const options = snapOptions(state, p, { anchor: this.from, thick: true });
+    return snapPoint(state.committedFloor, p.at, options);
   }
 
   down(p: Pointer): boolean {

@@ -1,15 +1,7 @@
-/** Rooms: finds them from the walls, divides them and puts them together. */
+/** Rooms: finds them from the walls, and puts them together. Dividing them is in `divide.ts`. */
 import type { Floor, Point, Room, Wall } from "./types.ts";
-import {
-  area,
-  edges,
-  isSimplePolygon,
-  labelPoint,
-  pointInPolygon,
-  signedArea,
-  withoutRepeats,
-} from "./geometry/polygon.ts";
-import { distanceToSegment, pointKey, roundPoint, samePoint } from "./geometry/vec.ts";
+import { area, edges, labelPoint, pointInPolygon, signedArea } from "./geometry/polygon.ts";
+import { distanceToSegment, pointKey, samePoint } from "./geometry/vec.ts";
 import { idMaker } from "./ids.ts";
 import { edgeKey, mergeStraightWalls, normalizeFloor } from "./topology.ts";
 
@@ -125,7 +117,7 @@ export function roomsFromWalls(floor: Floor): { floor: Floor; added: string[] } 
   };
 }
 
-const newRoom = (id: string, points: readonly Point[], name = ""): Room => ({
+export const newRoom = (id: string, points: readonly Point[], name = ""): Room => ({
   id,
   name,
   area_id: null,
@@ -140,98 +132,6 @@ const sameOutline = (a: readonly Point[], b: readonly Point[]): boolean => {
   const keys = new Set(b.map(pointKey));
   return a.length === b.length && a.every((p) => keys.has(pointKey(p)));
 };
-
-/**
- * Divides a room along a line, without a wall. For open spaces such as a kitchen that is
- * open to the living room. The line can start at the free end of a wall in the room: it then
- * follows this wall to the edge.
- */
-export function divideRoom(
-  floor: Floor,
-  roomId: string,
-  from: Point,
-  to: Point,
-): { floor: Floor; id: string } | null {
-  const room = floor.rooms.find((r) => r.id === roomId);
-  if (!room) return null;
-  const start = wayToEdge(floor, room, from, to);
-  const end = wayToEdge(floor, room, to, from);
-  if (!start || !end) return null;
-  const path = withoutRepeats([...start.reverse(), ...end]);
-  const first = path[0]!;
-  const last = path[path.length - 1]!;
-  if (path.length < 2 || samePoint(first, last)) return null;
-
-  const outline = withCorner(withCorner(room.points, first), last);
-  const i = outline.findIndex((p) => samePoint(p, first));
-  const j = outline.findIndex((p) => samePoint(p, last));
-  if (i < 0 || j < 0) return null;
-  /** Along the edge from one corner to another. */
-  const along = (p: number, q: number): Point[] => {
-    const points: Point[] = [];
-    for (let k = p; k !== q; k = (k + 1) % outline.length) points.push(outline[k]!);
-    return points;
-  };
-  const inner = path.slice(1, -1);
-  const one = [...along(i, j), last, ...[...inner].reverse()];
-  const two = [...along(j, i), first, ...inner];
-  const total = area(room.points);
-  const valid = (points: readonly Point[]): boolean =>
-    points.length >= 3 && area(points) > 0.2 && isSimplePolygon(points);
-  if (!valid(one) || !valid(two)) return null;
-  // A line that leaves the room makes one part larger than the room.
-  if (Math.abs(area(one) + area(two) - total) > total * 0.001 + 1e-6) return null;
-
-  const keepsOne = pointInPolygon(labelPoint(room.points), one);
-  const id = idMaker("r", floor.rooms)();
-  return {
-    id,
-    floor: normalizeFloor({
-      ...floor,
-      rooms: [
-        ...floor.rooms.map((r) => (r === room ? { ...room, points: keepsOne ? one : two } : r)),
-        { ...newRoom(id, keepsOne ? two : one), floor_material: room.floor_material },
-      ],
-    }),
-  };
-}
-
-/** From a point to the edge of the room. Follows walls when the point is in the middle. */
-function wayToEdge(floor: Floor, room: Room, point: Point, other: Point): Point[] | null {
-  const onEdge = (p: Point): boolean =>
-    [...edges(room.points)].some(([a, b]) => distanceToSegment(p, a, b) < 0.004);
-  if (onEdge(point)) return [point];
-  // Breadth first, so the shortest way in corners wins.
-  const ways: Point[][] = [[point]];
-  const seen = new Set([pointKey(point)]);
-  while (ways.length) {
-    const way = ways.shift()!;
-    const at = way[way.length - 1]!;
-    for (const wall of floor.walls) {
-      const next = samePoint(wall.a, at) ? wall.b : samePoint(wall.b, at) ? wall.a : null;
-      if (!next || seen.has(pointKey(next)) || samePoint(next, other)) continue;
-      seen.add(pointKey(next));
-      if (onEdge(next)) return [...way, next];
-      ways.push([...way, next]);
-    }
-  }
-  return null;
-}
-
-/** The same outline with one more corner on its edge. */
-function withCorner(points: readonly Point[], corner: Point): readonly Point[] {
-  if (points.some((p) => samePoint(p, corner))) return points;
-  const result: Point[] = [];
-  let found = false;
-  for (const [a, b] of edges(points)) {
-    result.push(a);
-    if (!found && distanceToSegment(corner, a, b) < 0.004) {
-      result.push(roundPoint(corner));
-      found = true;
-    }
-  }
-  return result;
-}
 
 /**
  * Makes one room out of several that touch. Walls between them go away. Returns null when

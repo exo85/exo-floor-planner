@@ -2,7 +2,8 @@ import { describe, expect, test } from "vitest";
 import { area } from "../../../src/core/geometry/polygon.ts";
 import { floorGeometry } from "../../../src/core/floor-geometry.ts";
 import { addRoom, addWall, deleteItems, emptyFloor } from "../../../src/core/ops.ts";
-import { divideRoom, findFaces, mergeRooms, roomsFromWalls } from "../../../src/core/rooms.ts";
+import { divideRoom } from "../../../src/core/divide.ts";
+import { findFaces, mergeRooms, roomsFromWalls } from "../../../src/core/rooms.ts";
 import type { Floor, Point } from "../../../src/core/types.ts";
 
 const box = (x0: number, y0: number, x1: number, y1: number): Point[] => [
@@ -87,10 +88,10 @@ describe("dividing a room", () => {
       ],
     });
     const { id } = floor.rooms[0]!;
-    // Outside of the room, along an edge, and from the middle of nowhere.
+    // Out of the room and in again, along an edge, and two taps at the same place.
     expect(divideRoom(floor, id, [6, 1], [1, 6])).toBeNull();
     expect(divideRoom(floor, id, [1, 0], [5, 0])).toBeNull();
-    expect(divideRoom(floor, id, [1, 1], [1, 6])).toBeNull();
+    expect(divideRoom(floor, id, [1, 1], [1, 1.01])).toBeNull();
     expect(divideRoom(floor, id, [2, 2], [0, 2])).not.toBeNull();
   });
 });

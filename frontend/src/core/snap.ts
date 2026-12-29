@@ -1,5 +1,5 @@
 /** Helps to draw straight and connected: snaps a point to what is near it. */
-import type { Floor, Point } from "./types.ts";
+import type { Floor, Point, Wall } from "./types.ts";
 import { closestOnSegment, distance, normalizeDegrees, roundPoint, sub } from "./geometry/vec.ts";
 import { floorGeometry } from "./floor-geometry.ts";
 
@@ -14,6 +14,11 @@ export interface SnapOptions {
   readonly extra?: readonly Point[];
   /** Corners that are being moved and must not catch themselves. */
   readonly ignore?: (p: Point) => boolean;
+  /**
+   * For new walls: they connect with what they touch on the screen. People see how thick a wall
+   * is, but not the line in its middle.
+   */
+  readonly thick?: boolean;
 }
 
 export interface SnapGuide {
@@ -32,6 +37,11 @@ export interface SnapResult {
 
 export function snapPoint(floor: Floor, raw: Point, options: SnapOptions): SnapResult {
   const { tolerance, grid, anchor, extra = [], ignore = () => false } = options;
+  /** How far from the middle of a wall a point can be. `k` is 1 for its side. */
+  const reach = ({ thickness }: Wall, k: number): number =>
+    options.thick && tolerance > 0
+      ? Math.max(tolerance, (thickness / 2) * k + tolerance / 2)
+      : tolerance;
 
   // 1. Corners are the strongest: rooms that touch must share them exactly.
   const corners: Point[] = [...extra];
@@ -39,28 +49,32 @@ export function snapPoint(floor: Floor, raw: Point, options: SnapOptions): SnapR
   for (const room of floor.rooms) corners.push(...room.points);
   for (const ground of floor.grounds) corners.push(...ground.points);
   let corner: Point | null = null;
-  let best = tolerance;
-  for (const p of corners) {
+  let best = Infinity;
+  const look = (p: Point, limit: number): void => {
     const d = distance(p, raw);
-    if (d <= best && !ignore(p)) {
+    if (d <= limit && d <= best && !ignore(p)) {
       best = d;
       corner = p;
     }
-  }
+  };
+  for (const p of corners) look(p, tolerance);
+  // Where two walls meet, people see the corner of their sides.
+  for (const wall of floor.walls)
+    for (const p of [wall.a, wall.b]) look(p, reach(wall, Math.SQRT2));
   if (corner) return { point: corner, kind: "corner", fixed: [true, true], guides: [] };
 
   // 2. Line up with the anchor and with other corners, separately for x and y.
   const align = (axis: 0 | 1): { value: number; from: Point } | null => {
     let found: { value: number; from: Point; score: number } | null = null;
-    const look = (p: Point, bonus: number): void => {
+    const compare = (p: Point, bonus: number): void => {
       const off = Math.abs(p[axis] - raw[axis]);
       if (off > tolerance * bonus) return;
       // Prefer what is nearly in line, then what is close by.
       const score = off / bonus + distance(p, raw) * 0.001;
       if (!found || score < found.score) found = { value: p[axis], from: p, score };
     };
-    if (anchor) look(anchor, 1.5);
-    for (const p of corners) if (!ignore(p)) look(p, 0.75);
+    if (anchor) compare(anchor, 1.5);
+    for (const p of corners) if (!ignore(p)) compare(p, 0.75);
     return found;
   };
   const x = align(0);
@@ -68,12 +82,13 @@ export function snapPoint(floor: Floor, raw: Point, options: SnapOptions): SnapR
 
   // 3. On a wall. Together with a line-up, the point slides along the wall to the crossing.
   let wallHit: { point: Point; a: Point; b: Point } | null = null;
-  best = tolerance;
-  for (const { a, b } of floor.walls) {
+  best = Infinity;
+  for (const wall of floor.walls) {
+    const { a, b } = wall;
     if (ignore(a) || ignore(b)) continue;
     const p = closestOnSegment(raw, a, b);
     const d = distance(p, raw);
-    if (d <= best) {
+    if (d <= reach(wall, 1) && d <= best) {
       best = d;
       wallHit = { point: p, a, b };
     }

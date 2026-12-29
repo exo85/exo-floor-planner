@@ -43,6 +43,22 @@ describe("snapPoint", () => {
     expect(snapPoint(f, [2.34, 2.27], options)).toMatchObject({ point: [2.3, 2.3], kind: "grid" });
   });
 
+  test("a new wall connects with what it touches on the screen", () => {
+    const thick = floor({
+      walls: [wall("w1", [0, 0], [6, 0], 0.4), wall("w2", [6, 0], [6, 4], 0.4)],
+    });
+    const near = { tolerance: 0.1, grid: 0.05 };
+    // The side that people see is 20 cm away from the middle of the wall.
+    expect(snapPoint(thick, [3, 0.2], near).kind).not.toBe("wall");
+    const drawing = { ...near, thick: true };
+    expect(snapPoint(thick, [3, 0.24], drawing)).toMatchObject({ point: [3, 0], kind: "wall" });
+    expect(snapPoint(thick, [5.8, 0.2], drawing)).toMatchObject({ point: [6, 0], kind: "corner" });
+    expect(snapPoint(thick, [3, 0.3], drawing).kind).not.toBe("wall");
+    // Without snapping, a point stays where it is.
+    const off = { tolerance: 0, grid: 0, thick: true };
+    expect(snapPoint(thick, [3.01, 0.2], off).point).toEqual([3.01, 0.2]);
+  });
+
   test("a moving corner does not catch itself", () => {
     const result = snapPoint(f, [5.95, 0.4], {
       ...options,

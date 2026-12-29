@@ -111,7 +111,8 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 - **PDF files have no layers.** Lines that look the same count as one layer, and the import tries which
   of them make closed rooms with names.
 - **An open room with several names is not divided automatically.** Nobody can know where the kitchen ends.
-  The review lists it, and two taps divide it.
+  The review lists it, and two taps divide it. The taps do not have to be exact, because people tap on what they see:
+  the line goes on to the next wall, and starts at the end of a wall that is near (`core/divide.ts`).
 - **Unsaved work is kept in the browser** until it is saved or thrown away, because Home Assistant
   lets a user leave a page without asking.
 - **Custom pages have no height in Home Assistant** (`height: 100%` is nothing). The page uses the

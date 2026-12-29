@@ -2,10 +2,10 @@ import { nothing, svg } from "lit";
 import { moveFloor, snapToFloor } from "../../core/import/place.ts";
 import type { Bounds } from "../../core/geometry/polygon.ts";
 import { pointInPolygon } from "../../core/geometry/polygon.ts";
-import { sub } from "../../core/geometry/vec.ts";
-import { divideRoom } from "../../core/rooms.ts";
+import { distance, sub } from "../../core/geometry/vec.ts";
+import { divideRoom, dividingCorners, dividingLine } from "../../core/divide.ts";
 import { snapPoint } from "../../core/snap.ts";
-import type { Floor, Point } from "../../core/types.ts";
+import type { Floor, Point, Room } from "../../core/types.ts";
 import { t } from "../../i18n/editor.ts";
 import { handle, line, measure, outline } from "./draw.ts";
 import {
@@ -122,7 +122,10 @@ export class CropTool implements Tool {
   }
 }
 
-/** Two taps divide a room without a wall, for example a kitchen that is open to the hall. */
+/**
+ * Two taps divide a room without a wall, for example a kitchen that is open to the hall. They
+ * do not have to be exact: see `dividingLine`.
+ */
 export class DivideTool implements Tool {
   readonly cursor = "crosshair";
   private readonly host: ToolHost;
@@ -143,13 +146,23 @@ export class DivideTool implements Tool {
     return t(this.from ? "hint.divide_second" : "hint.divide_first");
   }
 
+  private get room(): Room | undefined {
+    return this.host.state.committedFloor.rooms.find((r) => r.id === this.roomId);
+  }
+
   private snap(p: Pointer): Point {
     const { state } = this.host;
-    return snapPoint(
-      state.committedFloor,
-      p.at,
-      snapOptions(state, p, { anchor: this.from, tolerance: Math.max(p.tolerance, 0.12) }),
-    ).point;
+    const { committedFloor: floor } = state;
+    const options = snapOptions(state, p, { anchor: this.from, thick: true });
+    if (options.tolerance > 0 && this.room) {
+      // Most lines begin at the end of a wall, so it catches from further away.
+      const reach = Math.max(options.tolerance * 2, 0.2);
+      const [corner] = dividingCorners(floor, this.room)
+        .filter((q) => distance(p.at, q) <= reach)
+        .sort((q, r) => distance(p.at, q) - distance(p.at, r));
+      if (corner) return corner;
+    }
+    return snapPoint(floor, p.at, options).point;
   }
 
   hover(p: Pointer | null): void {
@@ -183,10 +196,20 @@ export class DivideTool implements Tool {
     return busy;
   }
 
+  /** The line as it will be, up to the walls. Dashed as long as it does not divide the room. */
+  private drawLine(screen: Screen, from: Point, next: Point): Drawing {
+    const path = this.room && dividingLine(this.host.state.committedFloor, this.room, from, next);
+    if (!path) return line(screen, from, next, "guide");
+    return svg`${path.slice(1).map((p, i) => {
+      const before = path[i]!;
+      return svg`${line(screen, before, p, "scale-line")}${measure(screen, before, p)}`;
+    })}`;
+  }
+
   draw(screen: Screen): Drawing {
     const { from, next } = this;
     return svg`
-      ${from && next ? svg`${line(screen, from, next, "scale-line")}${measure(screen, from, next)}` : nothing}
+      ${from && next ? this.drawLine(screen, from, next) : nothing}
       ${from ? handle(screen, from, "corner", 5) : nothing}
       ${next ? handle(screen, next, "aim corner", 6) : nothing}`;
   }
