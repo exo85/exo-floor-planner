@@ -8,6 +8,7 @@ import logging
 import secrets
 from typing import Any, Final, TypedDict
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
@@ -112,6 +113,17 @@ class PlanStore:
         return record
 
     @callback
+    def async_current(self) -> dict[str, dict[str, Any]]:
+        """Return all plans as they are now, with their id and name.
+
+        Also those that can not be shown: a newer version may be able to.
+        """
+        return {
+            record["id"]: {**self._summary(record), "plan": record["current"]["plan"]}
+            for record in self._records.values()
+        }
+
+    @callback
     def async_get(self, plan_id: str, revision: int | None = None) -> Version:
         """Return a plan, or an older version of it."""
         record = self._record(plan_id)
@@ -135,8 +147,20 @@ class PlanStore:
 
     async def async_create(self, data: Any, user: str | None) -> Summary:
         """Store a new plan."""
+        return await self._async_add(secrets.token_hex(8), data, user)
+
+    async def async_put(self, plan_id: str, data: Any, user: str | None) -> Summary:
+        """Store a plan from a backup under its old id, so that cards still find it.
+
+        A plan that is there gets a new version. The one from before stays in its list
+        of earlier versions.
+        """
+        if (record := self._records.get(plan_id)) is None:
+            return await self._async_add(plan_id, data, user)
+        return await self.async_save(plan_id, record["current"]["revision"], data, user)
+
+    async def _async_add(self, plan_id: str, data: Any, user: str | None) -> Summary:
         plan = parse_plan(data)
-        plan_id = secrets.token_hex(8)
         record: Record = {
             "id": plan_id,
             "current": _version(1, user, plan),
@@ -210,6 +234,15 @@ class PlanStore:
         summary = self._summary(record)
         async_dispatcher_send(self._hass, SIGNAL_CHANGED, record["id"], summary)
         return summary
+
+
+@callback
+def async_loaded_plans(hass: HomeAssistant) -> PlanStore | None:
+    """Return the plans, or None when the integration is not running."""
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.state is ConfigEntryState.LOADED:
+            return entry.runtime_data.plans
+    return None
 
 
 def _version(revision: int, user: str | None, plan: dict[str, Any]) -> Version:

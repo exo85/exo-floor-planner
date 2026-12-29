@@ -65,8 +65,11 @@ class ImageStore:
                 return path, content_type
         return None
 
-    def add(self, file: IO[bytes]) -> dict[str, Any]:
-        """Check a picture by its content, not by its name, and store it."""
+    def add(self, file: IO[bytes], image_id: str | None = None) -> dict[str, Any]:
+        """Check a picture by its content, not by its name, and store it.
+
+        Pictures from a backup bring their id, because plans refer to it.
+        """
         file.seek(0, 2)
         if file.tell() > MAX_BYTES:
             raise ImageTooLargeError
@@ -91,7 +94,10 @@ class ImageStore:
                 "This is not a PNG, JPEG or WebP picture, or it is damaged"
             ) from err
 
-        image_id = secrets.token_hex(16)
+        if image_id is None:
+            image_id = secrets.token_hex(16)
+        elif not _ID.fullmatch(image_id):
+            raise ImageRejectedError("The picture has a wrong name")
         self._folder.mkdir(parents=True, exist_ok=True)
         file.seek(0)
         (self._folder / f"{image_id}.{extension}").write_bytes(file.read())

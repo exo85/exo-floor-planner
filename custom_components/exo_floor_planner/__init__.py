@@ -8,7 +8,7 @@ from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from . import assets, images, websocket
+from . import assets, backup, images, websocket
 from .const import DOMAIN
 from .storage import PlanStore
 
@@ -34,6 +34,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     store = images.image_store(hass)
     hass.http.register_view(images.ImageUploadView(hass, store))
     hass.http.register_view(images.ImageView(hass, store))
+    hass.http.register_view(backup.BackupView(hass, store))
+    hass.http.register_view(backup.BackupRestoreView(hass, store))
     return True
 
 

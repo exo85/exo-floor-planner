@@ -6,7 +6,6 @@ from typing import Any
 
 from homeassistant.components import websocket_api
 from homeassistant.components.websocket_api import ActiveConnection
-from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 import voluptuous as vol
@@ -18,19 +17,13 @@ from .storage import (
     PlanStore,
     RevisionConflictError,
     Summary,
+    async_loaded_plans,
 )
 
 type Message = dict[str, Any]
 type Handler = Callable[
     [HomeAssistant, ActiveConnection, Message, PlanStore], Awaitable[Any]
 ]
-
-
-def _store(hass: HomeAssistant) -> PlanStore | None:
-    for entry in hass.config_entries.async_entries(DOMAIN):
-        if entry.state is ConfigEntryState.LOADED:
-            return entry.runtime_data.plans
-    return None
 
 
 def _with_store(
@@ -42,7 +35,7 @@ def _with_store(
     async def wrapper(
         hass: HomeAssistant, connection: ActiveConnection, msg: Message
     ) -> None:
-        if (plans := _store(hass)) is None:
+        if (plans := async_loaded_plans(hass)) is None:
             connection.send_error(
                 msg["id"], "not_loaded", "Exo Floor Planner is not running"
             )
@@ -210,7 +203,7 @@ def ws_subscribe(
     The browser subscribes again after a lost connection, and then also gets the
     changes that it missed.
     """
-    if (plans := _store(hass)) is None:
+    if (plans := async_loaded_plans(hass)) is None:
         connection.send_error(
             msg["id"], "not_loaded", "Exo Floor Planner is not running"
         )

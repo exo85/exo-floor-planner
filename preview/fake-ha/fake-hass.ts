@@ -5,6 +5,8 @@ import type {
   EntityRegistryEntry,
   HomeAssistant,
 } from "../../frontend/src/data/hass.ts";
+import { BACKUP_PATH } from "../../frontend/src/data/backup.ts";
+import { IMAGE_PATH } from "../../frontend/src/editor/pictures.ts";
 import { AREAS, FLOORS } from "./entities.ts";
 import { FakeBackend } from "./fake-backend.ts";
 
@@ -62,10 +64,12 @@ export class FakeHome {
       callWS: ws,
       callService: (domain, service, data = {}, target = {}) =>
         this.service(domain, service, data, target.entity_id),
-      fetchWithAuth: (path, init) =>
-        path === "/api/exo_floor_planner/images" && init?.body instanceof FormData
+      fetchWithAuth: (path, init) => {
+        if (!(init?.body instanceof FormData)) return fetch(path, init);
+        return path === IMAGE_PATH
           ? backend.upload(init.body)
-          : fetch(path, init),
+          : backend.backup(path.slice(BACKUP_PATH.length + 1), init.body);
+      },
       formatEntityState: (state, value = state.state) => {
         const unit = state.attributes["unit_of_measurement"];
         if (typeof unit === "string") return `${value} ${unit}`;

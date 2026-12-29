@@ -1,5 +1,6 @@
 /** Loads background pictures. They need a login, so the browser gets a signed address. */
 import type { HomeAssistant } from "../data/hass.ts";
+import { sendForm } from "../data/send-form.ts";
 
 export const IMAGE_PATH = "/api/exo_floor_planner/images";
 
@@ -41,17 +42,8 @@ export interface UploadedPicture {
   readonly height: number;
 }
 
-export async function uploadPicture(hass: HomeAssistant, file: Blob): Promise<UploadedPicture> {
+export function uploadPicture(hass: HomeAssistant, file: Blob): Promise<UploadedPicture> {
   const form = new FormData();
   form.append("file", file, "plan");
-  const response = await hass.fetchWithAuth(IMAGE_PATH, { method: "POST", body: form });
-  if (response.ok) return (await response.json()) as UploadedPicture;
-  let message = `${response.status}`;
-  try {
-    const answer = (await response.json()) as { message?: string };
-    message = answer.message ?? message;
-  } catch {
-    // No text in the answer, for example from a proxy.
-  }
-  throw new Error(message);
+  return sendForm(hass, IMAGE_PATH, form);
 }

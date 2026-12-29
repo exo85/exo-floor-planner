@@ -24,6 +24,7 @@ import {
   type Plan,
   type Point,
 } from "../core/types.ts";
+import { isBackup } from "../data/backup.ts";
 import { areaOf } from "../data/entities.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import {
@@ -68,6 +69,7 @@ import { SelectTool } from "./tools/select-tool.ts";
 import { TOOLS, touchOnly, type Tool, type ToolHost, type ToolId } from "./tools/tool.ts";
 
 type Dialog =
+  | { readonly kind: "backup"; readonly file: File | null }
   | {
       readonly kind: "entity";
       readonly title: string;
@@ -678,6 +680,10 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   }
 
   async importPlan(file: File): Promise<void> {
+    if (await isBackup(file)) {
+      this.dialog = { kind: "backup", file };
+      return;
+    }
     let data: unknown;
     try {
       data = JSON.parse(await file.text());
@@ -698,6 +704,18 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     } catch (error) {
       this.say(t("error.general", { message: toApiError(error).message }), true);
     }
+  }
+
+  private onRestored({ ids, missingPictures }: { ids: string[]; missingPictures: number }): void {
+    this.dialog = null;
+    this.say(
+      missingPictures > 0
+        ? t("backup.done_missing", { count: missingPictures })
+        : t("backup.done", { count: ids.length }),
+      missingPictures > 0,
+    );
+    // The plan that is open changes by itself.
+    if (ids[0] && !ids.includes(this.planId)) this.openPlan(ids[0]);
   }
 
   private async showVersions(): Promise<void> {
@@ -808,7 +826,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     const file = event.dataTransfer?.files[0];
     if (!file) return;
     event.preventDefault();
-    if (file.name.toLowerCase().endsWith(".json")) void this.importPlan(file);
+    if (/\.(json|zip)$/i.test(file.name)) void this.importPlan(file);
     else void this.importFile(file);
   };
 
@@ -1238,7 +1256,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
         id="plan-file"
         type="file"
         hidden
-        accept="application/json,.json"
+        accept="application/json,application/zip,.json,.zip"
         @change=${(event: Event) => {
           const input = event.target as HTMLInputElement;
           const file = input.files?.[0];
@@ -1356,6 +1374,9 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
         ${entry("menu.versions", () => void this.showVersions())}
         ${entry("menu.export", () => this.exportPlan())}
         ${entry("menu.import", () => this.openFile("plan-file"))}
+        ${entry("menu.backup", () => {
+          this.dialog = { kind: "backup", file: null };
+        })}
         ${entry("menu.shortcuts", () => {
           this.dialog = { kind: "shortcuts" };
         })}
@@ -1563,6 +1584,16 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
         <div class="dialog">${content}</div>
       </exo-floor-planner-dialog>`;
     switch (dialog.kind) {
+      case "backup":
+        return html`<exo-floor-planner-backup
+          .hass=${this.hass}
+          .file=${dialog.file}
+          .count=${this.client.state.status === "ready" ? this.client.state.plans.length : 1}
+          .mayRestore=${() => this.mayLeave()}
+          @dialog-closed=${this.closeDialog}
+          @backup-restored=${(event: CustomEvent<{ ids: string[]; missingPictures: number }>) =>
+            this.onRestored(event.detail)}
+        ></exo-floor-planner-backup>`;
       case "entity":
         return frame(
           dialog.title,

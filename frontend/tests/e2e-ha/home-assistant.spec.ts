@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { connect } from "../../../docker/ha-client.mjs";
 import type { Plan } from "../../src/core/types.ts";
@@ -298,5 +299,52 @@ test("a room lists its devices, and turns off its lights", async ({ page }) => {
   await expect.poll(() => stateOf("light.kitchen_ceiling")).toBe("off");
   await expect.poll(() => stateOf("light.kitchen_counter")).toBe("off");
   await expect(panel.getByRole("button", { name: "All lights off" })).toBeDisabled();
+  ha.close();
+});
+
+test("a backup is downloaded, and brings back the plan from before", async ({ page }) => {
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  type Loaded = { id: string; revision: number; plan: Plan };
+  const [{ id }] = await ha.ws<[{ id: string }]>({ type: "exo_floor_planner/plan/list" });
+  const load = (): Promise<Loaded> =>
+    ha.ws<Loaded>({ type: "exo_floor_planner/plan/get", plan_id: id });
+  const before = await load();
+
+  await login(page, "/exo-floor-planner");
+  await page.getByRole("button", { name: "Edit" }).click();
+  const openDialog = async (): Promise<void> => {
+    await page.locator("exo-floor-planner-editor").getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Backup of all plans" }).click();
+  };
+  await openDialog();
+  const started = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download a backup" }).click();
+  const file = await started;
+  expect(file.suggestedFilename()).toMatch(/^exo-floor-planner-\d{4}-\d\d-\d\d\.zip$/);
+  const buffer = await readFile(await file.path());
+  await page.locator("exo-floor-planner-backup").getByRole("button", { name: "Hide" }).click();
+
+  await ha.ws({
+    type: "exo_floor_planner/plan/save",
+    plan_id: id,
+    base_revision: before.revision,
+    plan: { ...before.plan, name: "Changed house" },
+  });
+  const title = page.locator("exo-floor-planner-editor").getByRole("heading", { level: 1 });
+  await expect(title).toHaveText("Changed house");
+
+  await openDialog();
+  const dialog = page.locator("exo-floor-planner-backup");
+  await dialog
+    .locator("input[type=file]")
+    .setInputFiles({ name: "backup.zip", mimeType: "application/zip", buffer });
+  await expect(dialog.getByText("Replaces “Changed house”")).toBeVisible();
+  await dialog.getByRole("button", { name: "Restore" }).click();
+  await expect(title).toHaveText(before.plan.name);
+  const after = await load();
+  expect(after.plan).toEqual(before.plan);
+  expect(after.revision).toBe(before.revision + 2);
+  expect(errors).toEqual([]);
   ha.close();
 });

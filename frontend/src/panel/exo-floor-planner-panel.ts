@@ -6,6 +6,7 @@ import { parsePlan } from "../core/schema.ts";
 import { statesChanged } from "../core/device-state.ts";
 import type { Floor, Plan } from "../core/types.ts";
 import { fireEvent } from "../data/actions.ts";
+import { isBackup } from "../data/backup.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { toApiError } from "../data/plan-client.ts";
 import { PlanController } from "../data/plan-controller.ts";
@@ -30,6 +31,8 @@ export class ExoPanel extends LitElement {
   @state() private problem: string | null = null;
   /** Chosen on the start page. The editor reads it as soon as it is there. */
   @state() private fileToImport: File | null = null;
+  /** A backup that was chosen on the start page. */
+  @state() private backup: File | null = null;
 
   private latest?: HomeAssistant;
   private readonly planner = new PlanController(this);
@@ -145,6 +148,11 @@ export class ExoPanel extends LitElement {
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
+    if (await isBackup(file)) {
+      await import("../editor/index.ts");
+      this.backup = file;
+      return;
+    }
     try {
       const data: unknown = JSON.parse(await file.text());
       const result = parsePlan(data);
@@ -325,9 +333,29 @@ export class ExoPanel extends LitElement {
       </label>
       <label class="file">
         ${t("start.import")}
-        <input type="file" accept="application/json,.json" @change=${this.importFile} />
+        <input
+          type="file"
+          accept="application/json,application/zip,.json,.zip"
+          @change=${this.importFile}
+        />
       </label>
       ${this.problem ? html`<p class="problem" role="alert">${this.problem}</p>` : nothing}
+      ${
+        this.backup
+          ? html`<exo-floor-planner-backup
+              .hass=${this.shown}
+              .file=${this.backup}
+              @dialog-closed=${() => {
+                this.backup = null;
+              }}
+              @backup-restored=${(event: CustomEvent<{ ids: string[] }>) => {
+                this.backup = null;
+                this.planId = event.detail.ids[0];
+                this.floorId = null;
+              }}
+            ></exo-floor-planner-backup>`
+          : nothing
+      }
     </div>`;
   }
 

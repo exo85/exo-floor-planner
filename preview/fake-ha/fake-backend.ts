@@ -1,7 +1,9 @@
 /** Does in the browser what the Exo Floor Planner integration does in Home Assistant. */
 import { parsePlan } from "../../frontend/src/core/schema.ts";
 import type { Plan } from "../../frontend/src/core/types.ts";
+import { BACKUP_PATH } from "../../frontend/src/data/backup.ts";
 import type { PlanSummary } from "../../frontend/src/data/plan-client.ts";
+import { checkBackup, makeBackup, restoreBackup, type BackupHome } from "./fake-backup.ts";
 
 interface Version {
   revision: number;
@@ -21,7 +23,7 @@ const fail = (code: string, message: string): never => {
   throw Object.assign(new Error(message), { code });
 };
 
-export class FakeBackend {
+export class FakeBackend implements BackupHome {
   isAdmin = true;
   readonly images = new Map<string, string>();
   private readonly records = new Map<string, Record_>();
@@ -112,6 +114,9 @@ export class FakeBackend {
 
   /** Copies in and out, like a real connection. */
   async handle(message: Message): Promise<unknown> {
+    if (message.type === "auth/sign_path" && message["path"] === BACKUP_PATH) {
+      return { path: URL.createObjectURL(await makeBackup(this)) };
+    }
     const answer = this.run(JSON.parse(JSON.stringify(message)) as Message);
     return answer === undefined ? undefined : (JSON.parse(JSON.stringify(answer)) as unknown);
   }
@@ -172,6 +177,36 @@ export class FakeBackend {
       }
       default:
         return fail("unknown_command", "Unknown command.");
+    }
+  }
+
+  current(): { summary: PlanSummary; plan: Plan }[] {
+    return [...this.records.values()].map((r) => ({
+      summary: this.summary(r),
+      plan: r.current.plan,
+    }));
+  }
+
+  put(id: string, plan: Plan): PlanSummary {
+    const record = this.records.get(id);
+    if (record) {
+      record.history = [record.current, ...record.history].slice(0, 10);
+      record.current = this.version(record.current.revision + 1, plan, "Demo");
+    } else this.records.set(id, { id, current: this.version(1, plan, "Demo"), history: [] });
+    return this.changed(id);
+  }
+
+  async backup(action: string, form: FormData): Promise<Response> {
+    if (!this.isAdmin) return new Response("401: Unauthorized", { status: 401 });
+    try {
+      const file = form.get("file") as File;
+      return Response.json(
+        action === "check"
+          ? await checkBackup(this, file)
+          : await restoreBackup(this, file, JSON.parse(String(form.get("plans"))) as string[]),
+      );
+    } catch (error) {
+      return Response.json({ message: (error as Error).message }, { status: 400 });
     }
   }
 
