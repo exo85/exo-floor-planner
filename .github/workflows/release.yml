@@ -1,0 +1,41 @@
+name: Release
+
+# Push a tag like v0.1.0 to publish that version. The Marketplace offers published releases,
+# not tags.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Publish
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Compare the versions and pack
+        run: npm run pack -- "$GITHUB_REF_NAME"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # A version like 1.2.0-beta.1 becomes a pre-release.
+        run: |
+          case "$GITHUB_REF_NAME" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
+          gh release create "$GITHUB_REF_NAME" planhaus.zip --verify-tag "$kind" \
+            --title "Planhaus ${GITHUB_REF_NAME#v}" --notes-file release-notes.md

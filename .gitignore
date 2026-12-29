@@ -14,6 +14,7 @@ dist/
 # Built frontend (made by CI and the release workflow, shipped in planhaus.zip)
 custom_components/planhaus/frontend/
 planhaus.zip
+release-notes.md
 
 # Tests
 test-results/

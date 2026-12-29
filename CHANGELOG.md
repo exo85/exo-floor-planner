@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
+
+The first version. It needs Home Assistant 2026.3 or newer.
 
 - **Live 2D plan** as a dashboard card and as a page in the sidebar. Lamps glow in their colour and
   stop at walls, doors, windows and blinds follow their entities, sensors show their value.

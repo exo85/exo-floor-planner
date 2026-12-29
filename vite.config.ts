@@ -61,6 +61,39 @@ function pdfjsAssets(): Plugin {
   };
 }
 
+/** The zip that people install has code of others in it, so their licences go with it. */
+function licences(): Plugin {
+  const packages = [
+    "lit",
+    "lit-html",
+    "lit-element",
+    "@lit/reactive-element",
+    "@mdi/js",
+    "three",
+    "pdfjs-dist",
+  ];
+  return {
+    name: "planhaus-licences",
+    generateBundle() {
+      const parts = packages.map((name) => {
+        const folder = resolve(root, "node_modules", name);
+        const about = JSON.parse(readFileSync(resolve(folder, "package.json"), "utf8")) as {
+          version: string;
+          license: string;
+        };
+        const text = readFileSync(resolve(folder, "LICENSE"), "utf8").trim();
+        return `${name} ${about.version} (${about.license})\n\n${text}`;
+      });
+      const own = readFileSync(resolve(root, "LICENSE"), "utf8").trim();
+      this.emitFile({
+        type: "asset",
+        fileName: "LICENSES.txt",
+        source: `${[`Planhaus ${version} (MIT)\n\n${own}`, ...parts].join(`\n\n${"-".repeat(80)}\n\n`)}\n`,
+      });
+    },
+  };
+}
+
 /** Tells Python which hashed file belongs to which entry. */
 function entrypoints(): Plugin {
   return {
@@ -107,7 +140,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
     base: "./",
     define,
     publicDir: false,
-    plugins: [entrypoints(), pdfjsAssets()],
+    plugins: [entrypoints(), pdfjsAssets(), licences()],
     build: {
       target,
       outDir: resolve(root, "custom_components/planhaus/frontend"),
