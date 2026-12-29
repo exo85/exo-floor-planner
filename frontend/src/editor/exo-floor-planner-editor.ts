@@ -94,6 +94,9 @@ type Dialog =
   | { readonly kind: "problems"; readonly problems: readonly PlanProblem[] }
   | { readonly kind: "shortcuts" };
 
+/** Tools with a list in the panel, as long as nothing is selected. */
+type ListId = "furniture" | "device";
+
 const KEY_TOOLS: Readonly<Record<string, ToolId>> = {
   v: "select",
   r: "room",
@@ -152,6 +155,15 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   private messageTimer: ReturnType<typeof setTimeout> | undefined;
   private resizeObserver?: ResizeObserver;
   private pointerAt: Point | null = null;
+  /**
+   * A list makes room for the settings of what was just placed. It comes back as it was: with
+   * the search word, and at the same place.
+   */
+  private readonly lists: Record<ListId, { query: string; top: number }> = {
+    furniture: { query: "", top: 0 },
+    device: { query: "", top: 0 },
+  };
+  private shownList: ListId | null = null;
 
   // -------------------------------------------------------------------------------------
   // Life cycle
@@ -178,7 +190,22 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (!changed.has("loaded")) return;
+    if (changed.has("loaded")) this.takeLoaded();
+    const { shownList } = this;
+    // Last moment to ask: the next content of the panel can be shorter.
+    if (shownList && shownList !== this.list) {
+      this.lists[shownList].top = this.aside?.scrollTop ?? 0;
+    }
+  }
+
+  protected override updated(): void {
+    const { list, shownList } = this;
+    if (list === shownList) return;
+    this.shownList = list;
+    void this.scrollPanel(list ? this.lists[list].top : 0);
+  }
+
+  private takeLoaded(): void {
     if (this.planId !== this.loaded.id) {
       this.planId = this.loaded.id;
       this.start(this.loaded.plan, this.loaded.revision, this.firstFloor ?? undefined);
@@ -280,6 +307,32 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     this.preview = "off";
     this.say(t("editor.no_3d"), true);
   };
+
+  // -------------------------------------------------------------------------------------
+  // Panel
+
+  private get aside(): HTMLElement | null {
+    return this.renderRoot.querySelector("aside");
+  }
+
+  /** The list in the panel, if it shows one. */
+  private get list(): ListId | null {
+    const { toolId, state } = this;
+    const hasList = toolId === "furniture" || toolId === "device";
+    return hasList && state.selection.length === 0 ? toolId : null;
+  }
+
+  private async scrollPanel(top: number): Promise<void> {
+    // A list that is new has no height yet.
+    await this.aside?.querySelector<LitElement>(".list")?.updateComplete;
+    this.aside?.scrollTo({ top });
+  }
+
+  private search(list: ListId, query: string): void {
+    this.lists[list].query = query;
+    // The best matches are at the top.
+    this.aside?.scrollTo({ top: 0 });
+  }
 
   // -------------------------------------------------------------------------------------
   // Tools
@@ -1246,7 +1299,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
         </main>
         ${
           panel
-            ? html`<aside aria-label=${t("editor.panel")}>
+            ? html`<aside class=${this.list ? "with-list" : ""} aria-label=${t("editor.panel")}>
                 ${
                   compact
                     ? html`<button
@@ -1485,8 +1538,12 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
         return (
           selected ??
           html`<exo-floor-planner-catalog
+            class="list"
             .chosen=${this.tool instanceof FurnitureTool ? this.tool.type : null}
             .dark=${this.dark}
+            .query=${this.lists.furniture.query}
+            @query-changed=${(event: CustomEvent<{ query: string }>) =>
+              this.search("furniture", event.detail.query)}
             @piece-picked=${(event: CustomEvent<{ type: string }>) =>
               this.chooseFurniture(event.detail.type)}
           ></exo-floor-planner-catalog>`
@@ -1495,8 +1552,12 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
         return (
           selected ??
           html`<exo-floor-planner-entity-list
+            class="list"
             .hass=${this.hass}
             .placed=${this.placedEntities}
+            .query=${this.lists.device.query}
+            @query-changed=${(event: CustomEvent<{ query: string }>) =>
+              this.search("device", event.detail.query)}
             @entity-picked=${(event: CustomEvent<{ entityId: string }>) =>
               this.chooseDevice(event.detail.entityId)}
           ></exo-floor-planner-entity-list>`
@@ -1632,6 +1693,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
         return frame(
           dialog.title,
           html`<exo-floor-planner-entity-list
+            autofocus
             .hass=${this.hass}
             .filter=${dialog.filter}
             .firstArea=${dialog.area}

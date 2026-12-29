@@ -3,6 +3,7 @@ import {
   mdiArrowUp,
   mdiCheck,
   mdiClose,
+  mdiCloseCircle,
   mdiCogOutline,
   mdiContentCopy,
   mdiCursorDefaultOutline,
@@ -34,6 +35,7 @@ import { iconPath } from "../ui/icons.ts";
 const ICONS = {
   addFloor: mdiLayersPlus,
   check: mdiCheck,
+  clear: mdiCloseCircle,
   close: mdiClose,
   copy: mdiContentCopy,
   delete: mdiDelete,

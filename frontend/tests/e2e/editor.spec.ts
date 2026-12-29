@@ -210,7 +210,10 @@ test("a door flips, moves along the wall and gets its sensor", async ({ page }) 
   await editor.tap(2, 4.1);
   await page.getByRole("button", { name: "Other hinge side" }).click();
   await page.getByText("Open/closed sensor").locator("..").getByRole("button").click();
-  await page.getByPlaceholder("Search devices").fill("front");
+  // The cursor is in the search field already.
+  await expect(page.getByPlaceholder("Search devices")).toBeFocused();
+  await page.keyboard.type("front");
+  await expect(page.getByPlaceholder("Search devices")).toHaveValue("front");
   await page.getByRole("button", { name: /Front door/ }).click();
   await expect(page.getByText("Open/closed sensor").locator("..")).toContainText("Front door");
   await editor.tool("Select");
@@ -484,6 +487,56 @@ test("furniture is found by other words, and gets two colours", async ({ page })
   expect(errors).toEqual([]);
 });
 
+test("a search word stays in the lists until it is deleted, or the editor is closed", async ({
+  page,
+}) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  const devices = page.getByPlaceholder("Search devices");
+  const furniture = page.getByPlaceholder("Search furniture");
+  const rows = page.locator("exo-floor-planner-entity-list .option");
+  await editor.tool("Devices");
+  const all = await rows.count();
+  await devices.fill("kitchen");
+  const kitchen = await rows.count();
+  expect(kitchen).toBeLessThan(all);
+  // Its room is on the plan, so it is placed right away. Its settings take the place of the list.
+  await rows.filter({ hasText: "Kitchen window" }).click();
+  await expect(page.getByRole("heading", { name: "Kitchen window" })).toBeVisible();
+  await editor.tool("Devices");
+  await expect(devices).toHaveValue("kitchen");
+  await expect(rows).toHaveCount(kitchen);
+
+  // Each list has its own word.
+  await editor.tool("Furniture");
+  await expect(furniture).toHaveValue("");
+  await furniture.fill("sofa");
+  await editor.button("Small sofa").click();
+  await editor.tap(2, 2);
+  await expect(page.getByRole("heading", { name: "Small sofa" })).toBeVisible();
+  await editor.tool("Furniture");
+  await expect(furniture).toHaveValue("sofa");
+  await editor.tool("Devices");
+  await expect(devices).toHaveValue("kitchen");
+
+  await page.getByRole("button", { name: "Delete the search word" }).click();
+  await expect(devices).toHaveValue("");
+  await expect(devices).toBeFocused();
+  await expect(rows).toHaveCount(all);
+  await editor.tool("Furniture");
+  await editor.tool("Devices");
+  await expect(devices).toHaveValue("");
+
+  await devices.fill("hall");
+  await editor.save();
+  await editor.button("Close the editor").click();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await editor.tool("Devices");
+  await expect(devices).toHaveValue("");
+  await expect(rows).toHaveCount(all);
+  expect(errors).toEqual([]);
+});
+
 test("floors can be copied, renamed and deleted", async ({ page }) => {
   const editor = new Editor(page);
   await editor.start("plan=none");
@@ -752,6 +805,31 @@ test("several things are selected, moved and deleted together", async ({ page })
 test.describe("on a phone", () => {
   const { defaultBrowserType: _type, ...phone } = devices["Pixel 7"];
   test.use(phone);
+
+  test("a list comes back where it was, and settings start at their top", async ({ page }) => {
+    const editor = new Editor(page);
+    const errors = await editor.start();
+    const panel = page.locator("exo-floor-planner-editor aside");
+    const top = (): Promise<number> => panel.evaluate((element) => Math.round(element.scrollTop));
+    await editor.tool("Devices");
+    await page.getByPlaceholder("Search devices").fill("kitchen");
+    const last = page.locator("exo-floor-planner-entity-list .option").last();
+    await last.scrollIntoViewIfNeeded();
+    const before = await top();
+    expect(before).toBeGreaterThan(50);
+    await last.click();
+    await expect(page.getByRole("heading", { name: "Kitchen window" })).toBeInViewport();
+    expect(await top()).toBe(0);
+    await editor.tool("Devices");
+    await expect(last).toBeInViewport();
+    expect(await top()).toBe(before);
+    // The cross of the word is next to the one that hides the panel, not under it.
+    await page.getByRole("button", { name: "Delete the search word" }).click();
+    await expect(page.getByPlaceholder("Search devices")).toHaveValue("");
+    await expect(panel).toBeVisible();
+    expect(await top()).toBe(0);
+    expect(errors).toEqual([]);
+  });
 
   /** Moves one or more fingers from place to place, in screen pixels. */
   async function fingers(page: Page, path: [number, number][][]): Promise<void> {

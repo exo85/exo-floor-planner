@@ -295,6 +295,11 @@ const layout = css`
     float: inline-end;
     background: var(--ph-surface);
   }
+  /* The search field of a list is next to the button. */
+  .compact .with-list .hide {
+    top: 8px;
+    margin: 12px 0 0 4px;
+  }
 
   .menu-anchor {
     position: relative;

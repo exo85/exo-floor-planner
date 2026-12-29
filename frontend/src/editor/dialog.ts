@@ -5,7 +5,8 @@ import { iconButtons, planColors } from "../ui/theme.ts";
 import { icon } from "./icons.ts";
 
 /**
- * A window on top of the editor. Open as long as it is in the page.
+ * A window on top of the editor. Open as long as it is in the page. The cursor goes to what has
+ * the attribute `autofocus`.
  * @fires dialog-closed when the user closes it
  */
 export class ExoDialog extends LitElement {
@@ -13,6 +14,14 @@ export class ExoDialog extends LitElement {
 
   protected override firstUpdated(): void {
     this.renderRoot.querySelector("dialog")!.showModal();
+    void this.focusFirst();
+  }
+
+  /** The browser does this as well, but only for what is drawn already. A list is not. */
+  private async focusFirst(): Promise<void> {
+    const first = this.querySelector<HTMLElement & Partial<LitElement>>("[autofocus]");
+    await first?.updateComplete;
+    first?.focus();
   }
 
   private onClose(): void {

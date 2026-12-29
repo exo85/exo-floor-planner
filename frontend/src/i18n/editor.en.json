@@ -586,6 +586,7 @@
   "action.perform-action": "Perform an action",
   "action.page": "Address of the page",
   "action.name": "Name of the action",
+  "search.clear": "Delete the search word",
   "device.search": "Search devices",
   "device.no_area": "Without an area",
   "device.none_found": "Nothing found.",

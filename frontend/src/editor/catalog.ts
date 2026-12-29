@@ -10,8 +10,9 @@ import {
 } from "../core/furniture.ts";
 import { pictureOf, type Picture } from "../core/furniture/picture.ts";
 import { t } from "../i18n/editor.ts";
-import { planColors } from "../ui/theme.ts";
+import { iconButtons, planColors } from "../ui/theme.ts";
 import { pieceName, pieceWords } from "./inspector.ts";
+import { searchField, searchStyles } from "./search-field.ts";
 
 const pictures = new Map<string, Picture>();
 /** The list closes when a piece is placed, and opens again for the next one. */
@@ -39,12 +40,14 @@ function preview({ type, w, d, h, parts }: FurnitureType, dark: boolean): Templa
 /**
  * All furniture, by group or by a search word.
  * @fires piece-picked with `{ type: string }`
+ * @fires query-changed with `{ query: string }`
  */
 export class ExoCatalog extends LitElement {
   @property({ attribute: false }) chosen: string | null = null;
   @property({ type: Boolean, reflect: true }) dark = false;
+  /** What is searched for. */
+  @property({ attribute: false }) query = "";
 
-  @state() private query = "";
   @state() private group = lastGroup;
 
   private get found(): readonly FurnitureType[] {
@@ -59,15 +62,14 @@ export class ExoCatalog extends LitElement {
   override render(): TemplateResult {
     const { found, query } = this;
     return html`
-      <input
-        type="search"
-        placeholder=${t("furniture.search")}
-        aria-label=${t("furniture.search")}
-        .value=${query}
-        @input=${(event: Event) => {
-          this.query = (event.target as HTMLInputElement).value;
-        }}
-      />
+      ${searchField({
+        label: t("furniture.search"),
+        value: query,
+        change: (value) => {
+          this.query = value;
+          this.dispatchEvent(new CustomEvent("query-changed", { detail: { query: value } }));
+        },
+      })}
       ${
         query.trim()
           ? nothing
@@ -110,28 +112,11 @@ export class ExoCatalog extends LitElement {
 
   static override styles = [
     planColors,
+    iconButtons,
+    searchStyles,
     css`
       :host {
         display: block;
-      }
-      input {
-        position: sticky;
-        top: 0;
-        z-index: 1;
-        box-sizing: border-box;
-        width: 100%;
-        height: 44px;
-        padding: 0 12px;
-        border: 1px solid var(--ph-line);
-        border-radius: 12px;
-        background: var(--ph-surface);
-        color: inherit;
-        font: inherit;
-        font-size: 16px;
-      }
-      input:focus {
-        outline: 2px solid var(--ph-accent);
-        outline-offset: -1px;
       }
       button {
         color: inherit;
@@ -201,13 +186,13 @@ export class ExoCatalog extends LitElement {
       .pieces span {
         margin: auto 0;
       }
-      svg {
+      .pieces svg {
         width: 62px;
         height: 62px;
         stroke-width: 0.5;
         stroke-linejoin: round;
       }
-      svg path {
+      .pieces path {
         vector-effect: non-scaling-stroke;
       }
       p {

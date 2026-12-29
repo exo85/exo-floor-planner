@@ -1,18 +1,20 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
-import { property, state } from "lit/decorators.js";
+import { property } from "lit/decorators.js";
 import { areaName, placeableEntities, type EntityOption } from "../data/entities.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { stateText } from "../data/names.ts";
 import { t } from "../i18n/editor.ts";
 import { entityIconPath, iconPath } from "../ui/icons.ts";
-import { planColors } from "../ui/theme.ts";
+import { iconButtons, planColors } from "../ui/theme.ts";
 import { icon } from "./icons.ts";
+import { searchField, searchStyles } from "./search-field.ts";
 
 const MAX_SHOWN = 120;
 
 /**
  * Devices by area, with a search field.
  * @fires entity-picked with `{ entityId: string }`
+ * @fires query-changed with `{ query: string }`
  */
 export class ExoEntityList extends LitElement {
   @property({ attribute: false }) hass!: HomeAssistant;
@@ -22,8 +24,9 @@ export class ExoEntityList extends LitElement {
   @property({ attribute: false }) firstArea: string | null = null;
   /** Already on the plan. */
   @property({ attribute: false }) placed: ReadonlySet<string> = new Set();
+  /** What is searched for. */
+  @property({ attribute: false }) query = "";
 
-  @state() private query = "";
   private options: EntityOption[] | null = null;
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
@@ -32,6 +35,11 @@ export class ExoEntityList extends LitElement {
     if (!this.options || (before && before.entities !== this.hass.entities)) {
       this.options = placeableEntities(this.hass);
     }
+  }
+
+  /** The cursor goes to the search field, ready for typing. */
+  override focus(): void {
+    this.renderRoot.querySelector("input")?.focus();
   }
 
   private get found(): EntityOption[] {
@@ -60,15 +68,14 @@ export class ExoEntityList extends LitElement {
     );
     let left = MAX_SHOWN;
     return html`
-      <input
-        type="search"
-        placeholder=${t("device.search")}
-        aria-label=${t("device.search")}
-        .value=${this.query}
-        @input=${(event: Event) => {
-          this.query = (event.target as HTMLInputElement).value;
-        }}
-      />
+      ${searchField({
+        label: t("device.search"),
+        value: this.query,
+        change: (query) => {
+          this.query = query;
+          this.dispatchEvent(new CustomEvent("query-changed", { detail: { query } }));
+        },
+      })}
       ${found.length === 0 ? html`<p>${t("device.none_found")}</p>` : nothing}
       ${sorted.map(([areaId, options]) => {
         const shown = options.slice(0, Math.max(0, left));
@@ -91,6 +98,7 @@ export class ExoEntityList extends LitElement {
     const placed = this.placed.has(option.id);
     return html`<button
       type="button"
+      class="option"
       @click=${() =>
         this.dispatchEvent(new CustomEvent("entity-picked", { detail: { entityId: option.id } }))}
     >
@@ -106,28 +114,11 @@ export class ExoEntityList extends LitElement {
 
   static override styles = [
     planColors,
+    iconButtons,
+    searchStyles,
     css`
       :host {
         display: block;
-      }
-      input {
-        position: sticky;
-        top: 0;
-        z-index: 1;
-        box-sizing: border-box;
-        width: 100%;
-        height: 44px;
-        padding: 0 12px;
-        border: 1px solid var(--ph-line);
-        border-radius: 12px;
-        background: var(--ph-surface);
-        color: inherit;
-        font: inherit;
-        font-size: 16px;
-      }
-      input:focus {
-        outline: 2px solid var(--ph-accent);
-        outline-offset: -1px;
       }
       h3 {
         margin: 16px 0 4px;
@@ -138,7 +129,7 @@ export class ExoEntityList extends LitElement {
       p {
         color: var(--ph-text-2);
       }
-      button {
+      .option {
         display: flex;
         align-items: center;
         gap: 12px;
@@ -153,14 +144,10 @@ export class ExoEntityList extends LitElement {
         text-align: start;
         cursor: pointer;
       }
-      button:hover {
+      .option:hover {
         background: var(--ph-line);
       }
-      button:focus-visible {
-        outline: 2px solid var(--ph-accent);
-        outline-offset: -2px;
-      }
-      svg {
+      .option svg {
         flex: none;
         width: 22px;
         height: 22px;
@@ -188,7 +175,7 @@ export class ExoEntityList extends LitElement {
         font-size: 12px;
         color: var(--ph-text-2);
       }
-      .placed svg {
+      .option .placed svg {
         fill: #43a047;
       }
     `,
