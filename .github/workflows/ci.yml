@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run size
+      - run: npx playwright install --with-deps chromium-headless-shell
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-demo
+          path: test-results
+      - name: Pack the integration
+        run: cd custom_components/planhaus && zip -qr ../../planhaus.zip . -x '*__pycache__*'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: planhaus
+          path: planhaus.zip
+          retention-days: 14
+
+  python:
+    name: Python (Home Assistant ${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: current
+            requirements: requirements_test.txt
+          - name: "2026.3"
+            requirements: requirements_test_min.txt
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.14"
+          activate-environment: true
+          enable-cache: true
+          cache-dependency-glob: requirements_*.txt
+      - run: uv pip install -r ${{ matrix.requirements }}
+      - if: matrix.name == 'current'
+        run: ruff check . && ruff format --check .
+      - run: pytest -q
+
+  home-assistant:
+    name: Real Home Assistant
+    needs: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run ha
+      - run: npx playwright install --with-deps chromium-headless-shell
+      - run: npm run e2e:ha
+      - if: failure()
+        run: docker compose logs homeassistant
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-ha
+          path: test-results
+
+  hassfest:
+    name: hassfest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: home-assistant/actions/hassfest@master
+
+  marketplace:
+    name: Marketplace rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
