@@ -1,0 +1,181 @@
+import { describe, expect, test } from "vitest";
+import {
+  coverPosition,
+  defaultTap,
+  deviceState,
+  entitiesOf,
+  isRisky,
+  kelvinToRgb,
+  lightPasses,
+  lightState,
+  needsConfirmation,
+  openingState,
+  statesChanged,
+  type States,
+} from "../../../src/core/device-state.ts";
+import type { EntityState } from "../../../src/core/entity-state.ts";
+import type { Device } from "../../../src/core/types.ts";
+import { door, floor } from "./helpers.ts";
+
+const state = (
+  entity_id: string,
+  value: string,
+  attributes: Record<string, unknown> = {},
+): EntityState => ({ entity_id, state: value, attributes });
+
+const states = (...list: EntityState[]): States =>
+  Object.fromEntries(list.map((s) => [s.entity_id, s]));
+
+const device = (entity_id: string): Device => ({
+  id: "d1",
+  entity_id,
+  x: 0,
+  y: 0,
+  z: 1,
+  display: "auto",
+  label: null,
+  tap_action: null,
+  hold_action: null,
+});
+
+describe("problems are never shown as off", () => {
+  test.each([
+    ["missing", states()],
+    ["unavailable", states(state("light.a", "unavailable"))],
+    ["unknown", states(state("light.a", "unknown"))],
+  ] as const)("%s", (problem, s) => {
+    expect(deviceState(device("light.a"), s)).toMatchObject({
+      problem,
+      active: false,
+      light: null,
+    });
+  });
+
+  test("a scene that was never used is fine", () => {
+    expect(deviceState(device("scene.a"), states(state("scene.a", "unknown"))).problem).toBeNull();
+  });
+
+  test("a door with a broken sensor is not closed", () => {
+    const o = { ...door("o", "w", 1), contact_entity: "binary_sensor.d" };
+    expect(openingState(o, states(state("binary_sensor.d", "unavailable")))).toMatchObject({
+      open: null,
+      problem: "unavailable",
+    });
+  });
+});
+
+describe("lights", () => {
+  test("uses the colour of the lamp and its brightness", () => {
+    const s = state("light.a", "on", { rgb_color: [255, 0, 0], color_mode: "hs", brightness: 51 });
+    expect(lightState(s)).toEqual({ on: true, color: [255, 0, 0], brightness: 0.2 });
+  });
+
+  test("uses the colour temperature in white mode", () => {
+    const s = state("light.a", "on", {
+      rgb_color: [255, 0, 0],
+      color_mode: "color_temp",
+      color_temp_kelvin: 6500,
+    });
+    expect(lightState(s).color).toEqual(kelvinToRgb(6500));
+  });
+
+  test("a simple lamp is warm white and fully on", () => {
+    expect(lightState(state("light.a", "on"))).toMatchObject({ brightness: 1 });
+  });
+
+  test("bad attributes do not break anything", () => {
+    const s = state("light.a", "on", { rgb_color: ["x", null], brightness: "much" });
+    expect(lightState(s)).toEqual(lightState(state("light.a", "on")));
+  });
+
+  test("warm light is more orange than cold light", () => {
+    expect(kelvinToRgb(2200)[2]).toBeLessThan(kelvinToRgb(4500)[2]);
+    expect(kelvinToRgb(100)).toEqual(kelvinToRgb(1800));
+    expect(kelvinToRgb(99999)).toEqual(kelvinToRgb(12000));
+  });
+});
+
+describe("doors and covers", () => {
+  test("reads the position, or the state when there is none", () => {
+    expect(coverPosition(state("cover.a", "open", { current_position: 40 }))).toBe(0.4);
+    expect(coverPosition(state("cover.a", "open"))).toBe(1);
+    expect(coverPosition(state("cover.a", "closed"))).toBe(0);
+  });
+
+  test("a cover on a window is a blind, a cover on a garage door is the door", () => {
+    const s = states(state("cover.a", "open", { current_position: 25 }));
+    const o = { ...door("o", "w", 1), cover_entity: "cover.a" };
+    expect(openingState({ ...o, type: "window" }, s)).toMatchObject({ open: null, shade: 0.25 });
+    expect(openingState({ ...o, type: "garage_door" }, s)).toMatchObject({
+      open: 0.25,
+      shade: null,
+    });
+  });
+
+  test("light passes an open door, but not a closed one or a window", () => {
+    const o = { ...door("o", "w", 1), contact_entity: "binary_sensor.d" };
+    expect(lightPasses(o, states(state("binary_sensor.d", "on")))).toBe(true);
+    expect(lightPasses(o, states(state("binary_sensor.d", "off")))).toBe(false);
+    expect(lightPasses({ ...o, type: "window" }, states(state("binary_sensor.d", "on")))).toBe(
+      false,
+    );
+    expect(lightPasses({ ...door("o", "w", 1), type: "opening" }, states())).toBe(true);
+  });
+});
+
+describe("actions", () => {
+  test("only lights, switches and fans toggle with a tap", () => {
+    expect(["light.a", "switch.a", "fan.a"].map(defaultTap)).toEqual([
+      "toggle",
+      "toggle",
+      "toggle",
+    ]);
+    expect(["lock.a", "cover.a", "climate.a", "scene.a"].map(defaultTap)).toEqual(
+      Array(4).fill("more-info"),
+    );
+  });
+
+  test("locks, garage doors, gates and alarms always ask", () => {
+    const s = states(
+      state("cover.garage", "closed", { device_class: "garage" }),
+      state("cover.blind", "closed", { device_class: "shutter" }),
+    );
+    expect(isRisky("lock.a", s)).toBe(true);
+    expect(isRisky("alarm_control_panel.a", s)).toBe(true);
+    expect(isRisky("cover.garage", s)).toBe(true);
+    expect(isRisky("cover.blind", s)).toBe(false);
+    expect(needsConfirmation(device("lock.a"), { action: "toggle" }, s)).toBe(true);
+    expect(needsConfirmation(device("lock.a"), { action: "more-info" }, s)).toBe(false);
+  });
+
+  test("a lamp that opens the garage door asks too", () => {
+    const s = states(state("cover.garage", "closed", { device_class: "garage" }));
+    const action = {
+      action: "perform-action",
+      perform_action: "homeassistant.toggle",
+      target: { entity_id: ["light.b", "cover.garage"] },
+    } as const;
+    expect(needsConfirmation(device("light.a"), action, s)).toBe(true);
+    expect(
+      needsConfirmation(
+        device("light.a"),
+        { action: "perform-action", perform_action: "lock.unlock" },
+        s,
+      ),
+    ).toBe(true);
+  });
+});
+
+test("only entities on this floor cause an update", () => {
+  const f = floor({
+    devices: [device("light.a")],
+    openings: [{ ...door("o", "w", 1), contact_entity: "binary_sensor.d" }],
+  });
+  const ids = entitiesOf(f);
+  const before = states(state("light.a", "on"), state("sensor.other", "1"));
+  expect(
+    statesChanged(before, { ...before, "sensor.other": state("sensor.other", "2") }, ids),
+  ).toBe(false);
+  expect(statesChanged(before, { ...before, "light.a": state("light.a", "off") }, ids)).toBe(true);
+  expect(ids).toBe(entitiesOf(f));
+});

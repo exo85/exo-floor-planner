@@ -5,3 +5,4 @@ local/
 package-lock.json
 test-results/
 playwright-report/
+tests/fixtures/plans/valid/demo-house.json

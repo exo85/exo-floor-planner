@@ -2,7 +2,7 @@
  * The parts of Home Assistant's `hass` object that Planhaus uses.
  * See https://contributors.home-assistant.io/frontend/reference/hass-object/
  */
-import type { EntityState } from "../core/states.ts";
+import type { EntityState } from "../core/entity-state.ts";
 
 export interface EntityRegistryEntry {
   entity_id: string;

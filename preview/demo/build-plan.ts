@@ -1,0 +1,367 @@
+/**
+ * The invented three-floor demo house, built with the same functions as the editor.
+ * Used by the demo page, the test Home Assistant, the tests and the screenshots.
+ */
+import { snapFurnitureToWall, nearestWall } from "../../frontend/src/core/snap.ts";
+import {
+  addDevice,
+  addFloor,
+  addFurniture,
+  addOpening,
+  addRoom,
+  emptyPlan,
+  updateFloor,
+  updateItem,
+} from "../../frontend/src/core/ops.ts";
+import { labelPoint } from "../../frontend/src/core/geometry/polygon.ts";
+import type {
+  Device,
+  Floor,
+  FloorMaterial,
+  Furniture,
+  Opening,
+  OpeningType,
+  Plan,
+  Point,
+} from "../../frontend/src/core/types.ts";
+
+const OUTER = 0.3;
+
+class FloorBuilder {
+  floor: Floor;
+
+  constructor(floor: Floor) {
+    this.floor = floor;
+  }
+
+  room(name: string, area_id: string, floor_material: FloorMaterial, points: Point[]): this {
+    const { floor, id } = addRoom(this.floor, points, { name, area_id });
+    this.floor = updateItem(floor, { kind: "room", id }, { floor_material });
+    return this;
+  }
+
+  /** Makes the walls on the outline of the house thicker. */
+  outerWalls(): this {
+    const uses = (a: Point, b: Point): number =>
+      this.floor.rooms.filter((r) =>
+        [a, b].every((p) => r.points.some((q) => q[0] === p[0] && q[1] === p[1])),
+      ).length;
+    this.floor = {
+      ...this.floor,
+      walls: this.floor.walls.map((w) => (uses(w.a, w.b) < 2 ? { ...w, thickness: OUTER } : w)),
+    };
+    return this;
+  }
+
+  opening(type: OpeningType, at: Point, options: Partial<Opening> = {}): this {
+    const wall = nearestWall(this.floor, at, 0.05);
+    if (!wall) throw new Error(`No wall at ${at.join(", ")}`);
+    const { floor, id } = addOpening(this.floor, wall.wallId, wall.offset, type)!;
+    this.floor = updateItem(floor, { kind: "opening", id }, options);
+    return this;
+  }
+
+  /** Pieces that belong against a wall are put there, like in the editor. */
+  put(type: string, at: Point, options: Partial<Furniture> & { free?: boolean } = {}): this {
+    const { free, ...patch } = options;
+    const { floor, id } = addFurniture(this.floor, type, at, options.rotation ?? 0);
+    this.floor = updateItem(floor, { kind: "furniture", id }, patch);
+    const piece = this.floor.furniture.find((f) => f.id === id)!;
+    const snapped = free ? null : snapFurnitureToWall(this.floor, at, piece, 0.45);
+    if (snapped && options.rotation === undefined) {
+      const [x, y] = snapped.point;
+      this.floor = updateItem(
+        this.floor,
+        { kind: "furniture", id },
+        { x, y, rotation: snapped.rotation },
+      );
+    }
+    return this;
+  }
+
+  device(entity: string, at: Point | string, options: Partial<Device> = {}): this {
+    const point: Point =
+      typeof at === "string" ? labelPoint(this.floor.rooms.find((r) => r.name === at)!.points) : at;
+    const { floor, id } = addDevice(this.floor, entity, point);
+    this.floor = updateItem(floor, { kind: "device", id }, options);
+    return this;
+  }
+}
+
+function groundFloor(empty: Floor): Floor {
+  return new FloorBuilder({ ...empty, name: "Ground floor", ha_floor_id: "ground_floor" })
+    .room("Living room", "living_room", "wood", [
+      [0, 0],
+      [6, 0],
+      [6, 5.2],
+      [0, 5.2],
+    ])
+    .room("Kitchen", "kitchen", "tile", [
+      [6, 0],
+      [11, 0],
+      [11, 4.2],
+      [6, 4.2],
+    ])
+    .room("Hall", "hall", "stone", [
+      [3.6, 5.2],
+      [6, 5.2],
+      [6, 4.2],
+      [8.6, 4.2],
+      [8.6, 8.4],
+      [3.6, 8.4],
+    ])
+    .room("Study", "study", "dark_wood", [
+      [0, 5.2],
+      [3.6, 5.2],
+      [3.6, 8.4],
+      [0, 8.4],
+    ])
+    .room("Toilet", "toilet", "tile", [
+      [8.6, 4.2],
+      [11, 4.2],
+      [11, 6],
+      [8.6, 6],
+    ])
+    .room("Utility room", "utility_room", "tile", [
+      [8.6, 6],
+      [11, 6],
+      [11, 8.4],
+      [8.6, 8.4],
+    ])
+    .room("Garage", "garage", "concrete", [
+      [11, 2.4],
+      [14.8, 2.4],
+      [14.8, 8.4],
+      [11, 8.4],
+    ])
+    .outerWalls()
+    .opening("opening", [6, 2.1], { width: 1.8 })
+    .opening("sliding_door", [3, 0], { width: 2.4, contact_entity: "binary_sensor.terrace_door" })
+    .opening("window", [0, 1.4], { cover_entity: "cover.living_room_blind_left" })
+    .opening("window", [0, 3.8], { cover_entity: "cover.living_room_blind_right" })
+    .opening("door", [5.2, 5.2], { hinge: "right" })
+    .opening("door", [3.6, 5.9])
+    .opening("window", [0, 6.8], { width: 1.4 })
+    .opening("window", [1.8, 8.4], { width: 1.4 })
+    .opening("door", [7.2, 8.4], {
+      width: 1,
+      contact_entity: "binary_sensor.front_door",
+      lock_entity: "lock.front_door_lock",
+    })
+    .opening("door", [8.6, 5.1], { width: 0.8 })
+    .opening("door", [8.6, 6.8], { width: 0.8, hinge: "right" })
+    .opening("door", [11, 7.6], { width: 0.85, swing: "out" })
+    .opening("door", [7.9, 4.2], { swing: "out" })
+    .opening("window", [11, 1.2], { contact_entity: "binary_sensor.kitchen_window" })
+    .opening("window", [8.7, 0], { width: 1.8 })
+    .opening("garage_door", [12.9, 8.4], { width: 2.6, cover_entity: "cover.garage_door" })
+    .put("rug", [2.3, 3.55], { w: 2.8, d: 1.9, color: "#8fa3a8" })
+    .put("corner_sofa", [2.3, 2.2], { free: true, color: "#6d7f8b" })
+    .put("coffee_table", [2.1, 3.6])
+    .put("tv", [2.2, 4.9], { w: 1.8, entity: "media_player.living_room" })
+    .put("armchair", [4.6, 3.7], { rotation: 90, color: "#c2855a" })
+    .put("bookshelf", [0.8, 0.4], { w: 1.1 })
+    .put("plant", [5.5, 0.55])
+    .put("plant", [0.55, 4.7], { w: 0.4, d: 0.4, h: 0.9 })
+    .put("kitchen_counter", [7.2, 0.5], { w: 1.8 })
+    .put("kitchen_sink", [8.6, 0.5])
+    .put("stove", [9.4, 0.5])
+    .put("kitchen_counter", [9.95, 0.5], { w: 0.5 })
+    .put("fridge", [10.5, 0.5])
+    .put("dining_table", [8.6, 2.5])
+    .put("chair", [8.1, 1.85])
+    .put("chair", [9.1, 1.85])
+    .put("chair", [8.1, 3.15], { rotation: 180 })
+    .put("chair", [9.1, 3.15], { rotation: 180 })
+    .put("stairs", [4.95, 7.7], { rotation: 90, d: 2.4 })
+    .put("desk", [0.5, 6.8])
+    .put("office_chair", [1.15, 6.8], { rotation: 90 })
+    .put("bookshelf", [1.6, 5.45], { w: 1.6 })
+    .put("toilet", [10.6, 5.1])
+    .put("washbasin", [9.9, 4.5], { w: 0.5, d: 0.4 })
+    .put("washing_machine", [9.6, 6.4])
+    .put("washing_machine", [10.3, 6.4])
+    .put("car", [12.9, 5.6], { rotation: 0, color: "#7c93a6" })
+    .put("bookshelf", [13.2, 2.75], { w: 2 })
+    .device("light.living_room_ceiling", [2.6, 2.9])
+    .device("light.living_room_floor_lamp", [5.45, 4.65], { z: 1.5 })
+    .device("light.living_room_tv_strip", [0.9, 4.95], { z: 0.6 })
+    .device("sensor.living_room_temperature", [4.6, 1.3])
+    .device("climate.living_room_thermostat", [5.6, 3.4])
+    .device("vacuum.robot_vacuum", [5.55, 1.2])
+    .device("media_player.living_room", [2.9, 4.8])
+    .device("light.kitchen_ceiling", [8.6, 2.5])
+    .device("light.kitchen_counter", [7.2, 0.75], { z: 1.6 })
+    .device("switch.coffee_machine", [6.65, 0.75])
+    .device("light.hall_ceiling", [7.2, 6.2])
+    .device("lock.front_door_lock", [6.4, 8])
+    .device("binary_sensor.hall_motion", [6.4, 4.75])
+    .device("light.study_desk_lamp", [0.7, 7.5], { z: 1.1 })
+    .device("sensor.study_co2", [2.3, 7])
+    .device("light.toilet_light", [9.5, 5.3])
+    .device("light.utility_room_light", [9.7, 7.3])
+    .device("switch.washing_machine", [10.3, 6.5])
+    .device("binary_sensor.utility_room_leak", [9.1, 8])
+    .device("light.garage_light", [12.9, 3.7])
+    .device("sensor.garage_temperature", [14.1, 7.5])
+    .device("camera.demo_camera", [14.3, 2.9]).floor;
+}
+
+function firstFloor(empty: Floor): Floor {
+  return new FloorBuilder({ ...empty, name: "First floor", ha_floor_id: "first_floor" })
+    .room("Bedroom", "bedroom", "carpet", [
+      [0, 0],
+      [5, 0],
+      [5, 4.4],
+      [0, 4.4],
+    ])
+    .room("Bathroom", "bathroom", "tile", [
+      [5, 0],
+      [8, 0],
+      [8, 3.2],
+      [5, 3.2],
+    ])
+    .room("Blue room", "blue_room", "wood", [
+      [8, 0],
+      [11, 0],
+      [11, 4.4],
+      [8, 4.4],
+    ])
+    .room("Green room", "green_room", "wood", [
+      [8, 4.4],
+      [11, 4.4],
+      [11, 8.4],
+      [8, 8.4],
+    ])
+    .room("Guest room", "guest_room", "carpet", [
+      [0, 4.4],
+      [3.6, 4.4],
+      [3.6, 8.4],
+      [0, 8.4],
+    ])
+    .room("Landing", "landing", "wood", [
+      [3.6, 4.4],
+      [5, 4.4],
+      [5, 3.2],
+      [8, 3.2],
+      [8, 8.4],
+      [3.6, 8.4],
+    ])
+    .outerWalls()
+    .opening("window", [2.5, 0], {
+      width: 1.8,
+      contact_entity: "binary_sensor.bedroom_window",
+      cover_entity: "cover.bedroom_blind",
+    })
+    .opening("window", [6.5, 0], {
+      width: 0.9,
+      height: 0.8,
+      sill: 1.3,
+      contact_entity: "binary_sensor.bathroom_window",
+    })
+    .opening("window", [9.4, 0])
+    .opening("window", [11, 6.4], { width: 1.5 })
+    .opening("window", [0, 6.6], { width: 1.5 })
+    .opening("window", [7, 8.4], { width: 1.2 })
+    .opening("door", [4.3, 4.4], { width: 0.85, swing: "out" })
+    .opening("door", [6.6, 3.2], { width: 0.85, swing: "out" })
+    .opening("door", [8, 3.8], { width: 0.85, hinge: "right", swing: "out" })
+    .opening("door", [8, 5.6], { width: 0.85, swing: "out" })
+    .opening("door", [3.6, 5.4], { width: 0.85 })
+    .put("rug", [1.9, 2.2], { w: 2.6, d: 2.6, color: "#b9a58c" })
+    .put("double_bed", [1.2, 2.2], { color: "#6f87a0" })
+    .put("nightstand", [0.4, 1])
+    .put("nightstand", [0.4, 3.4])
+    .put("wardrobe", [4.6, 1.6], { w: 2.2, color: "#d9d2c5" })
+    .put("bathtub", [5.45, 1.1])
+    .put("washbasin", [6.6, 0.4], { w: 0.9, color: "#a98a68" })
+    .put("shower", [7.45, 0.65], { rotation: 0 })
+    .put("toilet", [7.55, 2.4])
+    .put("single_bed", [10.3, 1.2], { color: "#5b8dc9" })
+    .put("desk", [8.45, 1.4])
+    .put("office_chair", [9.05, 1.4], { rotation: 90, color: "#5b8dc9" })
+    .put("wardrobe", [10.1, 4], { w: 1.3, color: "#dfe5ea" })
+    .put("single_bed", [10.3, 7.2], { color: "#6fae7c" })
+    .put("desk", [9.6, 4.8])
+    .put("office_chair", [9.6, 5.4], { rotation: 180, color: "#6fae7c" })
+    .put("wardrobe", [8.4, 7.5], { w: 1.4, color: "#dfe5ea" })
+    .put("double_bed", [1.4, 5.5], { color: "#c08a7a" })
+    .put("sideboard", [1.8, 8.05])
+    .put("stairs", [4.95, 7.7], { rotation: 90, d: 2.4 })
+    .put("plant", [7.5, 7.9])
+    .device("light.bedroom_ceiling", [2.9, 2.2])
+    .device("light.bedside_lamp", [0.45, 3.4], { z: 0.8 })
+    .device("sensor.bedroom_temperature", [3.6, 0.8])
+    .device("binary_sensor.bedroom_window", [1.2, 0.5])
+    .device("light.bathroom_mirror", [6.6, 0.9], { z: 1.9 })
+    .device("fan.bathroom_fan", [7.4, 1.6])
+    .device("climate.bathroom_thermostat", [5.6, 2.6])
+    .device("light.blue_room_ceiling", [9.4, 2.4])
+    .device("light.green_room_ceiling", [9.5, 6.3])
+    .device("light.landing_light", [6.2, 5.4])
+    .device("binary_sensor.landing_motion", [7.3, 4.3])
+    .device("light.guest_room_lamp", [2.8, 6.8], { z: 1.4 }).floor;
+}
+
+function attic(empty: Floor): Floor {
+  return new FloorBuilder({ ...empty, name: "Attic", ha_floor_id: "attic" })
+    .room("Studio", "studio", "wood", [
+      [0, 0],
+      [6.4, 0],
+      [6.4, 8.4],
+      [0, 8.4],
+    ])
+    .room("Cinema", "cinema", "carpet", [
+      [6.4, 0],
+      [11, 0],
+      [11, 4.8],
+      [6.4, 4.8],
+    ])
+    .room("Storage", "storage", "concrete", [
+      [6.4, 4.8],
+      [11, 4.8],
+      [11, 8.4],
+      [6.4, 8.4],
+    ])
+    .outerWalls()
+    .opening("window", [0, 2.2], { width: 1.6 })
+    .opening("window", [0, 6], { width: 1.6 })
+    .opening("window", [3.2, 0], { width: 2 })
+    .opening("window", [11, 6.6], { width: 0.8, height: 0.8, sill: 1.3 })
+    .opening("door", [6.4, 4.1], { swing: "out" })
+    .opening("door", [6.4, 6.4], { swing: "out" })
+    .put("rug", [2.2, 5.6], { w: 2.8, d: 2, color: "#a3563f" })
+    .put("desk", [0.5, 2.2], { w: 1.8, d: 0.8 })
+    .put("office_chair", [1.25, 2.2], { rotation: 90 })
+    .put("bookshelf", [5.2, 0.4], { w: 1.8 })
+    .put("bookshelf", [1.2, 0.4], { w: 1.4 })
+    .put("sofa", [2.2, 6.4], { rotation: 180, free: true, color: "#54707a" })
+    .put("coffee_table", [2.2, 5.2])
+    .put("armchair", [4, 5], { rotation: 45, color: "#d0a04f" })
+    .put("plant", [0.6, 7.9])
+    .put("stairs", [4.95, 7.7], { rotation: 90, d: 2.4 })
+    .put("sofa", [10.3, 2.4], { w: 2.8, color: "#7b4b54" })
+    .put("rug", [8.8, 2.4], { w: 1.8, d: 2.8, color: "#5e5566" })
+    .put("tv", [6.75, 1.9], { w: 2.4 })
+    .put("bookshelf", [8.6, 8.1], { w: 2.4 })
+    .put("sideboard", [9.4, 5.1])
+    .device("light.studio_ceiling", [3.2, 3.6])
+    .device("light.studio_desk_lamp", [0.65, 1.5], { z: 1.1 })
+    .device("sensor.studio_temperature", [4.8, 2])
+    .device("light.cinema_strip", [6.95, 3.4], { z: 0.5 })
+    .device("light.storage_light", [8.6, 6.6])
+    .device("switch.server_rack", [10.2, 5.4])
+    .device("binary_sensor.attic_smoke", [3.2, 5]).floor;
+}
+
+export function buildDemoPlan(): Plan {
+  let plan = emptyPlan("Demo house", "Ground floor");
+  for (const name of ["First floor", "Attic"]) {
+    ({ plan } = addFloor(plan, name, { above: plan.floors[plan.floors.length - 1]!.id }));
+  }
+  const builders = [groundFloor, firstFloor, attic];
+  plan.floors.forEach(({ id }, i) => {
+    plan = updateFloor(plan, id, builders[i]!);
+  });
+  return { ...plan, north: 20 };
+}

@@ -1,0 +1,9 @@
+{
+  "problems": ["floors"],
+  "plan": {
+    "schema": 1,
+    "name": "Home",
+    "north": 0,
+    "floors": []
+  }
+}

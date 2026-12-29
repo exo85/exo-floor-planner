@@ -1,0 +1,589 @@
+/**
+ * All changes that the editor makes to a plan. Every function returns a new object and
+ * leaves the old one alone, so undo only has to remember the old plan.
+ */
+import {
+  EMPTY_BACKGROUND,
+  SCHEMA_VERSION,
+  type Device,
+  type Floor,
+  type Furniture,
+  type Opening,
+  type OpeningType,
+  type Plan,
+  type Point,
+  type Room,
+  type Wall,
+} from "./types.ts";
+import { edges, pointInPolygon, withoutRepeats } from "./geometry/polygon.ts";
+import {
+  add,
+  distance,
+  lerp,
+  pointKey,
+  project,
+  roundMm,
+  roundPoint,
+  samePoint,
+  sub,
+} from "./geometry/vec.ts";
+import { furnitureType } from "./furniture.ts";
+import { idMaker } from "./ids.ts";
+import { edgeKey, fitOpening, mergeStraightWalls, normalizeFloor, wallLength } from "./topology.ts";
+
+export const ITEM_KINDS = ["room", "wall", "opening", "furniture", "device"] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
+/** Points to one thing on a floor. */
+export interface ItemRef {
+  readonly kind: ItemKind;
+  readonly id: string;
+}
+
+export const sameRef = (a: ItemRef, b: ItemRef): boolean => a.kind === b.kind && a.id === b.id;
+
+export const DEFAULT_WALL_THICKNESS = 0.12;
+/** Between the ceiling of a floor and the floor above it. */
+export const SLAB = 0.3;
+
+export const OPENING_DEFAULTS: Readonly<
+  Record<OpeningType, { width: number; height: number; sill: number }>
+> = {
+  door: { width: 0.9, height: 2.05, sill: 0 },
+  sliding_door: { width: 1.8, height: 2.1, sill: 0 },
+  window: { width: 1.2, height: 1.3, sill: 0.9 },
+  garage_door: { width: 2.5, height: 2.1, sill: 0 },
+  opening: { width: 1.2, height: 2.1, sill: 0 },
+};
+
+// ---------------------------------------------------------------------------------------
+// Plans and floors
+
+export function emptyFloor(id: string, name: string): Floor {
+  return {
+    id,
+    name,
+    ha_floor_id: null,
+    elevation: 0,
+    height: 2.5,
+    background: EMPTY_BACKGROUND,
+    rooms: [],
+    walls: [],
+    openings: [],
+    furniture: [],
+    devices: [],
+  };
+}
+
+export const emptyPlan = (name: string, floorName: string): Plan => ({
+  schema: SCHEMA_VERSION,
+  name,
+  north: 0,
+  floors: [emptyFloor("floor1", floorName)],
+});
+
+export const findFloor = (plan: Plan, id: string): Floor | undefined =>
+  plan.floors.find((f) => f.id === id);
+
+export function updateFloor(plan: Plan, id: string, change: (floor: Floor) => Floor): Plan {
+  let changed = false;
+  const floors = plan.floors.map((floor) => {
+    if (floor.id !== id) return floor;
+    const next = change(floor);
+    changed ||= next !== floor;
+    return next;
+  });
+  return changed ? { ...plan, floors } : plan;
+}
+
+/** Floors are listed from the bottom to the top. Puts each one on top of the one below. */
+function restack(floors: readonly Floor[]): Floor[] {
+  let elevation = Math.min(...floors.map((f) => f.elevation));
+  return floors.map((floor) => {
+    const next = floor.elevation === elevation ? floor : { ...floor, elevation };
+    elevation = roundMm(elevation + floor.height + SLAB);
+    return next;
+  });
+}
+
+/** Adds an empty floor above the given one, or a copy of it. */
+export function addFloor(
+  plan: Plan,
+  name: string,
+  options: { above?: string; copyFrom?: string } = {},
+): { plan: Plan; id: string } {
+  const id = idMaker("floor", plan.floors)();
+  const source = options.copyFrom ? findFloor(plan, options.copyFrom) : undefined;
+  const floor: Floor = source
+    ? {
+        ...source,
+        id,
+        name,
+        ha_floor_id: null,
+        background: EMPTY_BACKGROUND,
+        // The shape is the same, but the things in it are not the same things.
+        rooms: source.rooms.map((r) => ({ ...r, area_id: null })),
+        openings: source.openings.map((o) => ({
+          ...o,
+          contact_entity: null,
+          cover_entity: null,
+          lock_entity: null,
+        })),
+        furniture: source.furniture.map((f) => ({ ...f, entity: null })),
+        devices: [],
+      }
+    : emptyFloor(id, name);
+  const at = plan.floors.findIndex((f) => f.id === (options.above ?? options.copyFrom));
+  const floors = [...plan.floors];
+  floors.splice(at < 0 ? floors.length : at + 1, 0, floor);
+  return { plan: { ...plan, floors: restack(floors) }, id };
+}
+
+export function removeFloor(plan: Plan, id: string): Plan {
+  if (plan.floors.length < 2) return plan;
+  return { ...plan, floors: restack(plan.floors.filter((f) => f.id !== id)) };
+}
+
+/** Moves a floor up (1) or down (-1). */
+export function reorderFloor(plan: Plan, id: string, by: 1 | -1): Plan {
+  const from = plan.floors.findIndex((f) => f.id === id);
+  const to = from + by;
+  if (from < 0 || to < 0 || to >= plan.floors.length) return plan;
+  const floors = [...plan.floors];
+  const [floor] = floors.splice(from, 1);
+  floors.splice(to, 0, floor!);
+  return { ...plan, floors: restack(floors) };
+}
+
+export function setFloorHeight(plan: Plan, id: string, height: number): Plan {
+  const next = updateFloor(plan, id, (f) => ({ ...f, height }));
+  return { ...next, floors: restack(next.floors) };
+}
+
+// ---------------------------------------------------------------------------------------
+// Rooms and walls
+
+/** Adds a room and the walls around it. Existing walls are shared, not doubled. */
+export function addRoom(
+  floor: Floor,
+  points: readonly Point[],
+  options: { name?: string; area_id?: string | null; thickness?: number } = {},
+): { floor: Floor; id: string } {
+  const id = idMaker("r", floor.rooms)();
+  const outline = withoutRepeats(points.map(roundPoint));
+  const newWall = idMaker("w", floor.walls);
+  const room: Room = {
+    id,
+    name: options.name ?? "",
+    area_id: options.area_id ?? null,
+    points: outline,
+    floor_material: "wood",
+    wall_color: null,
+  };
+  const walls = [...edges(outline)].map(([a, b]): Wall => ({
+    id: newWall(),
+    a,
+    b,
+    thickness: options.thickness ?? DEFAULT_WALL_THICKNESS,
+    height: null,
+  }));
+  // Existing walls come first, so they win where a new wall lies on top of them.
+  return {
+    id,
+    floor: normalizeFloor({
+      ...floor,
+      rooms: [...floor.rooms, room],
+      walls: [...floor.walls, ...walls],
+    }),
+  };
+}
+
+export function addWall(floor: Floor, a: Point, b: Point, thickness?: number): Floor {
+  const wall: Wall = {
+    id: idMaker("w", floor.walls)(),
+    a: roundPoint(a),
+    b: roundPoint(b),
+    thickness: thickness ?? DEFAULT_WALL_THICKNESS,
+    height: null,
+  };
+  return normalizeFloor({ ...floor, walls: [...floor.walls, wall] });
+}
+
+/** Adds a corner in the middle of a wall, so it can be pulled out. */
+export function splitWall(floor: Floor, wallId: string, at: Point): Floor {
+  const wall = floor.walls.find((w) => w.id === wallId);
+  if (!wall) return floor;
+  const t = project(at, wall.a, wall.b);
+  const point = roundPoint(lerp(wall.a, wall.b, Math.min(0.99, Math.max(0.01, t))));
+  // A second wall that ends here makes normalizeFloor split this one, and the room edges.
+  const next = {
+    ...floor,
+    walls: [
+      ...floor.walls.map((w) => (w === wall ? { ...wall, b: point } : w)),
+      { ...wall, id: idMaker("w", floor.walls)(), a: point },
+    ],
+    openings: floor.openings.map((o) => {
+      const split = distance(wall.a, point);
+      if (o.wall_id !== wall.id || o.offset <= split) return o;
+      return { ...o, wall_id: idMaker("w", floor.walls)(), offset: roundMm(o.offset - split) };
+    }),
+  };
+  return normalizeFloor(next);
+}
+
+export type CornerMoves = ReadonlyMap<string, Point>;
+
+/**
+ * Moves corners. Everything that shares a corner moves with it: both rooms, and all walls
+ * that end there. Doors and windows keep their distance to the end that did not move.
+ * Call `normalizeFloor` when the move is finished.
+ */
+export function moveCorners(floor: Floor, moves: CornerMoves): Floor {
+  if (moves.size === 0) return floor;
+  const to = (p: Point): Point => moves.get(pointKey(p)) ?? p;
+  const before = new Map(floor.walls.map((w) => [w.id, w]));
+  const walls = floor.walls.map((wall) => {
+    const a = to(wall.a);
+    const b = to(wall.b);
+    return a === wall.a && b === wall.b ? wall : { ...wall, a, b };
+  });
+  const after = new Map(walls.map((w) => [w.id, w]));
+  return {
+    ...floor,
+    rooms: floor.rooms.map((room) =>
+      room.points.some((p) => moves.has(pointKey(p)))
+        ? { ...room, points: room.points.map(to) }
+        : room,
+    ),
+    walls,
+    openings: floor.openings.map((o) => {
+      const old = before.get(o.wall_id);
+      const now = after.get(o.wall_id);
+      if (!old || !now || old === now) return o;
+      const oldLength = wallLength(old);
+      const length = wallLength(now);
+      const aMoved = !samePoint(old.a, now.a);
+      const bMoved = !samePoint(old.b, now.b);
+      let offset = o.offset;
+      if (aMoved && !bMoved) offset = length - (oldLength - o.offset);
+      else if (aMoved && bMoved) offset = (o.offset / oldLength) * length;
+      return fitOpening({ ...o, offset: roundMm(offset) }, now);
+    }),
+  };
+}
+
+/** The corners that belong to the selected rooms and walls. */
+export function cornersOf(floor: Floor, refs: readonly ItemRef[]): Point[] {
+  const corners = new Map<string, Point>();
+  for (const { kind, id } of refs) {
+    if (kind === "room") {
+      for (const p of floor.rooms.find((r) => r.id === id)?.points ?? []) {
+        corners.set(pointKey(p), p);
+      }
+    } else if (kind === "wall") {
+      const wall = floor.walls.find((w) => w.id === id);
+      if (wall) for (const p of [wall.a, wall.b]) corners.set(pointKey(p), p);
+    }
+  }
+  return [...corners.values()];
+}
+
+/** Moves the selected things. Furniture and devices in a moved room come along. */
+export function moveItems(floor: Floor, refs: readonly ItemRef[], by: Point): Floor {
+  const moves = new Map(
+    cornersOf(floor, refs).map((p) => [pointKey(p), roundPoint(add(p, by))] as const),
+  );
+  const rooms = floor.rooms.filter((r) => refs.some((f) => f.kind === "room" && f.id === r.id));
+  const selected = (kind: ItemKind, id: string): boolean =>
+    refs.some((r) => r.kind === kind && r.id === id);
+  const comesAlong = (x: number, y: number): boolean =>
+    rooms.some((r) => pointInPolygon([x, y], r.points));
+  const shift = <T extends { x: number; y: number }>(item: T): T => ({
+    ...item,
+    x: roundMm(item.x + by[0]),
+    y: roundMm(item.y + by[1]),
+  });
+  return {
+    ...moveCorners(floor, moves),
+    furniture: floor.furniture.map((f) =>
+      selected("furniture", f.id) || comesAlong(f.x, f.y) ? shift(f) : f,
+    ),
+    devices: floor.devices.map((d) =>
+      selected("device", d.id) || comesAlong(d.x, d.y) ? shift(d) : d,
+    ),
+  };
+}
+
+// ---------------------------------------------------------------------------------------
+// Openings, furniture and devices
+
+export function addOpening(
+  floor: Floor,
+  wallId: string,
+  offset: number,
+  type: OpeningType,
+): { floor: Floor; id: string } | null {
+  const wall = floor.walls.find((w) => w.id === wallId);
+  if (!wall) return null;
+  const id = idMaker("o", floor.openings)();
+  const opening: Opening = {
+    id,
+    wall_id: wallId,
+    offset: roundMm(offset),
+    type,
+    ...OPENING_DEFAULTS[type],
+    hinge: "left",
+    swing: "in",
+    contact_entity: null,
+    cover_entity: null,
+    lock_entity: null,
+  };
+  return { id, floor: { ...floor, openings: [...floor.openings, fitOpening(opening, wall)] } };
+}
+
+export function addFurniture(
+  floor: Floor,
+  type: string,
+  at: Point,
+  rotation = 0,
+): { floor: Floor; id: string } {
+  const size = furnitureType(type) ?? { w: 1, d: 1, h: 1 };
+  const id = idMaker("f", floor.furniture)();
+  const [x, y] = roundPoint(at);
+  const piece: Furniture = {
+    id,
+    type,
+    x,
+    y,
+    w: size.w,
+    d: size.d,
+    h: size.h,
+    rotation,
+    color: null,
+    entity: null,
+  };
+  return { id, floor: { ...floor, furniture: [...floor.furniture, piece] } };
+}
+
+/** Height above the floor where a device usually hangs or stands. */
+const DEVICE_HEIGHTS: Readonly<Record<string, number>> = {
+  light: 2.3,
+  camera: 2.2,
+  climate: 1.5,
+  cover: 1.5,
+  fan: 2.2,
+  lock: 1.1,
+  vacuum: 0.1,
+};
+
+export function addDevice(floor: Floor, entityId: string, at: Point): { floor: Floor; id: string } {
+  const id = idMaker("d", floor.devices)();
+  const [x, y] = roundPoint(at);
+  const device: Device = {
+    id,
+    entity_id: entityId,
+    x,
+    y,
+    z: DEVICE_HEIGHTS[entityId.split(".")[0]!] ?? 1,
+    display: "auto",
+    label: null,
+    tap_action: null,
+    hold_action: null,
+  };
+  return { id, floor: { ...floor, devices: [...floor.devices, device] } };
+}
+
+export interface ItemTypes {
+  room: Room;
+  wall: Wall;
+  opening: Opening;
+  furniture: Furniture;
+  device: Device;
+}
+
+const LISTS = {
+  room: "rooms",
+  wall: "walls",
+  opening: "openings",
+  furniture: "furniture",
+  device: "devices",
+} as const satisfies Record<ItemKind, keyof Floor>;
+
+export function findItem<K extends ItemKind>(
+  floor: Floor,
+  ref: { readonly kind: K; readonly id: string },
+): ItemTypes[K] | undefined {
+  const items: readonly { readonly id: string }[] = floor[LISTS[ref.kind]];
+  return items.find((item) => item.id === ref.id) as ItemTypes[K] | undefined;
+}
+
+/** Changes fields of one thing, for example from the properties panel. */
+export function updateItem<K extends ItemKind>(
+  floor: Floor,
+  ref: { readonly kind: K; readonly id: string },
+  patch: Partial<ItemTypes[K]>,
+): Floor {
+  const list = LISTS[ref.kind];
+  const items: readonly { readonly id: string }[] = floor[list];
+  return {
+    ...floor,
+    [list]: items.map((item) => {
+      if (item.id !== ref.id) return item;
+      const next = { ...item, ...patch };
+      if (ref.kind !== "opening") return next;
+      const opening = next as unknown as Opening;
+      const wall = floor.walls.find((w) => w.id === opening.wall_id);
+      return wall ? fitOpening(opening, wall) : opening;
+    }),
+  };
+}
+
+// ---------------------------------------------------------------------------------------
+// Delete, copy and paste
+
+/**
+ * Deletes things. Walls that only belonged to a deleted room go with it, walls that another
+ * room uses stay. Deleting only a wall keeps the room: its floor is then open on that side.
+ */
+export function deleteItems(floor: Floor, refs: readonly ItemRef[]): Floor {
+  const ids = (kind: ItemKind): Set<string> =>
+    new Set(refs.filter((r) => r.kind === kind).map((r) => r.id));
+  const goneRooms = ids("room");
+  const goneWalls = ids("wall");
+
+  const rooms = floor.rooms.filter((r) => !goneRooms.has(r.id));
+  const edgesOf = (list: readonly Room[]): Set<string> =>
+    new Set(list.flatMap((r) => [...edges(r.points)].map(([a, b]) => edgeKey(a, b))));
+  const kept = edgesOf(rooms);
+  const lost = edgesOf(floor.rooms.filter((r) => goneRooms.has(r.id)));
+  const walls = floor.walls.filter((w) => {
+    const key = edgeKey(w.a, w.b);
+    return !goneWalls.has(w.id) && !(lost.has(key) && !kept.has(key));
+  });
+  const left = new Set(walls.map((w) => w.id));
+
+  const places = floor.walls.flatMap((w) => (left.has(w.id) ? [] : [w.a, w.b]));
+  const openings = ids("opening");
+  const furniture = ids("furniture");
+  const devices = ids("device");
+  return mergeStraightWalls(
+    {
+      ...floor,
+      rooms,
+      walls,
+      openings: floor.openings.filter((o) => !openings.has(o.id) && left.has(o.wall_id)),
+      furniture: floor.furniture.filter((f) => !furniture.has(f.id)),
+      devices: floor.devices.filter((d) => !devices.has(d.id)),
+    },
+    places,
+  );
+}
+
+export interface Clipboard {
+  readonly rooms: readonly Room[];
+  readonly walls: readonly Wall[];
+  readonly openings: readonly Opening[];
+  readonly furniture: readonly Furniture[];
+  readonly devices: readonly Device[];
+  /** Middle of everything, so a paste can put it under the pointer. */
+  readonly center: Point;
+}
+
+export function copyItems(floor: Floor, refs: readonly ItemRef[]): Clipboard | null {
+  const has = (kind: ItemKind, id: string): boolean =>
+    refs.some((r) => r.kind === kind && r.id === id);
+  const rooms = floor.rooms.filter((r) => has("room", r.id));
+  const roomEdges = new Set(
+    rooms.flatMap((r) => [...edges(r.points)].map(([a, b]) => edgeKey(a, b))),
+  );
+  const walls = floor.walls.filter((w) => has("wall", w.id) || roomEdges.has(edgeKey(w.a, w.b)));
+  const wallIds = new Set(walls.map((w) => w.id));
+  const inside = (x: number, y: number): boolean =>
+    rooms.some((r) => pointInPolygon([x, y], r.points));
+  const furniture = floor.furniture.filter((f) => has("furniture", f.id) || inside(f.x, f.y));
+  const devices = floor.devices.filter((d) => has("device", d.id) || inside(d.x, d.y));
+  const points: Point[] = [
+    ...walls.flatMap((w) => [w.a, w.b]),
+    ...rooms.flatMap((r) => r.points),
+    ...[...furniture, ...devices].map((i): Point => [i.x, i.y]),
+  ];
+  if (points.length === 0) return null;
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  return {
+    rooms,
+    walls,
+    openings: floor.openings.filter((o) => wallIds.has(o.wall_id)),
+    furniture,
+    devices,
+    center: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2],
+  };
+}
+
+export function pasteItems(
+  floor: Floor,
+  clip: Clipboard,
+  at: Point,
+): { floor: Floor; refs: ItemRef[] } {
+  const by = sub(at, clip.center);
+  const move = (p: Point): Point => roundPoint(add(p, by));
+  const refs: ItemRef[] = [];
+  const renew = <T extends { id: string }>(
+    kind: ItemKind,
+    prefix: string,
+    items: readonly T[],
+    taken: readonly { id: string }[],
+  ): Map<string, string> => {
+    const next = idMaker(prefix, taken);
+    return new Map(
+      items.map((item) => {
+        const id = next();
+        refs.push({ kind, id });
+        return [item.id, id];
+      }),
+    );
+  };
+  const rooms = renew("room", "r", clip.rooms, floor.rooms);
+  const walls = renew("wall", "w", clip.walls, floor.walls);
+  const openings = renew("opening", "o", clip.openings, floor.openings);
+  const furniture = renew("furniture", "f", clip.furniture, floor.furniture);
+  const devices = renew("device", "d", clip.devices, floor.devices);
+  const placed = <T extends { x: number; y: number }>(item: T): T => {
+    const [x, y] = move([item.x, item.y]);
+    return { ...item, x, y };
+  };
+  const next = normalizeFloor({
+    ...floor,
+    rooms: [
+      ...floor.rooms,
+      ...clip.rooms.map((r) => ({ ...r, id: rooms.get(r.id)!, points: r.points.map(move) })),
+    ],
+    walls: [
+      ...floor.walls,
+      ...clip.walls.map((w) => ({ ...w, id: walls.get(w.id)!, a: move(w.a), b: move(w.b) })),
+    ],
+    openings: [
+      ...floor.openings,
+      ...clip.openings.map((o) => ({
+        ...o,
+        id: openings.get(o.id)!,
+        wall_id: walls.get(o.wall_id)!,
+      })),
+    ],
+    furniture: [
+      ...floor.furniture,
+      ...clip.furniture.map((f) => placed({ ...f, id: furniture.get(f.id)! })),
+    ],
+    devices: [
+      ...floor.devices,
+      ...clip.devices.map((d) => placed({ ...d, id: devices.get(d.id)! })),
+    ],
+  });
+  // When rooms were pasted, select the rooms and not every single wall and door.
+  const main = refs.filter((r) =>
+    clip.rooms.length > 0
+      ? r.kind === "room"
+      : r.kind !== "opening" && (r.kind !== "wall" || next.walls.some((w) => w.id === r.id)),
+  );
+  return { floor: next, refs: main };
+}

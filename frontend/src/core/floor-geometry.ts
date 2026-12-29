@@ -1,0 +1,187 @@
+/**
+ * Everything the renderers need to know about a floor, worked out once per floor version.
+ * Plans are never changed in place, so the floor object itself is the cache key.
+ */
+import type { Floor, Opening, Point, Room } from "./types.ts";
+import {
+  area,
+  boundsOf,
+  edges,
+  insetPolygon,
+  labelPoint,
+  pointInPolygon,
+  type Bounds,
+} from "./geometry/polygon.ts";
+import type { Segment } from "./geometry/light.ts";
+import {
+  openingSpan,
+  pointOnWall,
+  wallGeometry,
+  wallPieces,
+  wallSlice,
+  type WallGeometry,
+  type WallPiece,
+} from "./geometry/walls.ts";
+import { add, scale } from "./geometry/vec.ts";
+import { edgeKey } from "./topology.ts";
+
+export interface RoomGeometry {
+  readonly room: Room;
+  /** The visible floor, between the walls. */
+  readonly inner: readonly Point[];
+  /** Square metres of the visible floor. */
+  readonly area: number;
+  readonly label: Point;
+  readonly bounds: Bounds;
+}
+
+export interface OpeningGeometry {
+  readonly opening: Opening;
+  readonly wall: WallGeometry;
+  readonly from: number;
+  readonly to: number;
+  readonly center: Point;
+  /** The hole in the wall, seen from above. */
+  readonly outline: readonly Point[];
+  /** Where a door turns, and where its other side is when it is closed. */
+  readonly hinge: Point;
+  readonly latch: Point;
+  /** Direction in which a door opens. */
+  readonly swing: Point;
+}
+
+export interface FloorGeometry {
+  readonly floor: Floor;
+  readonly bounds: Bounds | null;
+  readonly rooms: readonly RoomGeometry[];
+  readonly walls: readonly (WallGeometry & {
+    readonly height: number;
+    readonly pieces: readonly WallPiece[];
+  })[];
+  readonly joints: readonly (readonly Point[])[];
+  readonly openings: readonly OpeningGeometry[];
+}
+
+const cache = new WeakMap<Floor, FloorGeometry>();
+
+export function floorGeometry(floor: Floor): FloorGeometry {
+  let geometry = cache.get(floor);
+  if (!geometry) {
+    geometry = calculate(floor);
+    cache.set(floor, geometry);
+  }
+  return geometry;
+}
+
+function calculate(floor: Floor): FloorGeometry {
+  const { walls, joints } = wallGeometry(floor.walls);
+  const byId = new Map(walls.map((w) => [w.wall.id, w]));
+  const byEdge = new Map(walls.map((w) => [edgeKey(w.wall.a, w.wall.b), w]));
+
+  const openingsOf = new Map<string, Opening[]>();
+  for (const opening of floor.openings) {
+    const list = openingsOf.get(opening.wall_id);
+    if (list) list.push(opening);
+    else openingsOf.set(opening.wall_id, [opening]);
+  }
+
+  const rooms = floor.rooms.map((room): RoomGeometry => {
+    const insets = [...edges(room.points)].map(
+      ([a, b]) => (byEdge.get(edgeKey(a, b))?.wall.thickness ?? 0) / 2,
+    );
+    const inner = insetPolygon(room.points, insets);
+    return {
+      room,
+      inner,
+      area: area(inner),
+      label: labelPoint(inner),
+      bounds: boundsOf(room.points)!,
+    };
+  });
+
+  const openings: OpeningGeometry[] = [];
+  for (const opening of floor.openings) {
+    const wall = byId.get(opening.wall_id);
+    if (wall) openings.push(openingGeometry(opening, wall));
+  }
+
+  return {
+    floor,
+    rooms,
+    joints,
+    openings,
+    bounds: boundsOf([
+      ...walls.flatMap((w) => w.outline),
+      ...floor.rooms.flatMap((room) => room.points),
+      ...floor.furniture.map((f): Point => [f.x, f.y]),
+      ...floor.devices.map((d): Point => [d.x, d.y]),
+    ]),
+    walls: walls.map((w) => {
+      const height = w.wall.height ?? floor.height;
+      return { ...w, height, pieces: wallPieces(w, openingsOf.get(w.wall.id) ?? [], height) };
+    }),
+  };
+}
+
+export function openingGeometry(opening: Opening, wall: WallGeometry): OpeningGeometry {
+  const { from, to } = openingSpan(wall, opening);
+  const atA = opening.hinge === "left";
+  return {
+    opening,
+    wall,
+    from,
+    to,
+    center: pointOnWall(wall, (from + to) / 2),
+    outline: wallSlice(wall, from, to),
+    hinge: pointOnWall(wall, atA ? from : to),
+    latch: pointOnWall(wall, atA ? to : from),
+    swing: opening.swing === "in" ? wall.normal : scale(wall.normal, -1),
+  };
+}
+
+/** The room at a point, or null. The smallest one wins when rooms overlap. */
+export function roomAt(geometry: FloorGeometry, point: Point): RoomGeometry | null {
+  let best: RoomGeometry | null = null;
+  for (const room of geometry.rooms) {
+    if (pointInPolygon(point, room.room.points) && (!best || room.area < best.area)) best = room;
+  }
+  return best;
+}
+
+/**
+ * The parts of the walls that stop light, seen from above.
+ * `isOpen` tells whether light passes through an opening right now.
+ */
+export function lightBlockers(
+  geometry: FloorGeometry,
+  isOpen: (opening: Opening) => boolean,
+): Segment[] {
+  const gaps = new Map<string, { from: number; to: number }[]>();
+  for (const { opening, from, to } of geometry.openings) {
+    if (!isOpen(opening)) continue;
+    const list = gaps.get(opening.wall_id);
+    if (list) list.push({ from, to });
+    else gaps.set(opening.wall_id, [{ from, to }]);
+  }
+  const segments: Segment[] = [];
+  for (const wall of geometry.walls) {
+    let done = 0;
+    for (const { from, to } of (gaps.get(wall.wall.id) ?? []).sort((p, q) => p.from - q.from)) {
+      if (from > done) segments.push([pointOnWall(wall, done), pointOnWall(wall, from)]);
+      done = Math.max(done, to);
+    }
+    if (done < wall.length) segments.push([pointOnWall(wall, done), wall.wall.b]);
+  }
+  return segments;
+}
+
+/** The end of a door leaf that is open by `fraction` (0 closed, 1 fully open). */
+export function doorLeafEnd(g: OpeningGeometry, fraction: number): Point {
+  const width = g.to - g.from;
+  const closed = scale(g.wall.direction, g.opening.hinge === "left" ? 1 : -1);
+  const angle = (fraction * Math.PI) / 2;
+  return add(
+    g.hinge,
+    add(scale(closed, Math.cos(angle) * width), scale(g.swing, Math.sin(angle) * width)),
+  );
+}

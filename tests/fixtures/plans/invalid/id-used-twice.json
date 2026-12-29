@@ -1,0 +1,70 @@
+{
+  "problems": ["floors[0].walls[1].id"],
+  "plan": {
+    "schema": 1,
+    "name": "Home",
+    "north": 0,
+    "floors": [
+      {
+        "id": "ground",
+        "name": "Ground floor",
+        "rooms": [
+          {
+            "id": "r1",
+            "name": "Living room",
+            "area_id": null,
+            "points": [
+              [0, 0],
+              [5, 0],
+              [5, 4],
+              [0, 4]
+            ],
+            "floor_material": "wood",
+            "wall_color": null
+          }
+        ],
+        "walls": [
+          {
+            "id": "w1",
+            "a": [0, 0],
+            "b": [5, 0],
+            "thickness": 0.12,
+            "height": null
+          },
+          {
+            "id": "w1",
+            "a": [0, 0],
+            "b": [0, 4]
+          }
+        ],
+        "openings": [
+          {
+            "id": "o1",
+            "wall_id": "w1",
+            "offset": 2.5,
+            "type": "door"
+          }
+        ],
+        "furniture": [
+          {
+            "id": "f1",
+            "type": "sofa",
+            "x": 2,
+            "y": 3,
+            "w": 2,
+            "d": 0.9,
+            "h": 0.8
+          }
+        ],
+        "devices": [
+          {
+            "id": "d1",
+            "entity_id": "light.example",
+            "x": 2.5,
+            "y": 2
+          }
+        ]
+      }
+    ]
+  }
+}

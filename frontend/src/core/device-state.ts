@@ -1,0 +1,293 @@
+/**
+ * Turns Home Assistant states into what the plan shows. Both views use this, so a lamp has
+ * the same colour in 2D and in 3D.
+ */
+import type { EntityState } from "./entity-state.ts";
+import type { ActionType, Device, DeviceAction, Floor, Opening } from "./types.ts";
+
+export type States = Readonly<Record<string, EntityState | undefined>>;
+export type Rgb = readonly [r: number, g: number, b: number];
+
+/** `missing`: the entity does not exist (any more). */
+export type Problem = "missing" | "unavailable" | "unknown";
+
+export const domainOf = (entityId: string): string => entityId.split(".", 1)[0]!;
+
+export function problemOf(state: EntityState | undefined): Problem | null {
+  if (!state) return "missing";
+  if (state.state === "unavailable") return "unavailable";
+  if (state.state === "unknown") return "unknown";
+  return null;
+}
+
+/** Scenes, scripts and buttons are "unknown" until they are used once. That is fine. */
+const UNKNOWN_IS_FINE = new Set(["scene", "script", "button", "input_button", "event"]);
+
+const NOT_ACTIVE: Readonly<Record<string, readonly string[]>> = {
+  cover: ["closed"],
+  valve: ["closed"],
+  lock: ["locked"],
+  climate: ["off"],
+  water_heater: ["off"],
+  humidifier: ["off"],
+  media_player: ["off", "standby", "idle", "paused"],
+  vacuum: ["docked", "idle", "paused", "charging"],
+  lawn_mower: ["docked", "paused"],
+  camera: ["idle"],
+  alarm_control_panel: ["disarmed"],
+  person: ["not_home"],
+  device_tracker: ["not_home"],
+};
+/** Domains that show a value or can be started, but are never "on". */
+const NEVER_ACTIVE = new Set([
+  "sensor",
+  "scene",
+  "button",
+  "input_button",
+  "number",
+  "input_number",
+  "select",
+  "input_select",
+  "weather",
+  "camera",
+  "event",
+]);
+
+export function isActive(state: EntityState | undefined): boolean {
+  if (!state || problemOf(state)) return false;
+  const domain = domainOf(state.entity_id);
+  if (NEVER_ACTIVE.has(domain)) return false;
+  const quiet = NOT_ACTIVE[domain];
+  return quiet ? !quiet.includes(state.state) : state.state === "on";
+}
+
+// ---------------------------------------------------------------------------------------
+// Light
+
+/** Colour of white light by temperature. Values in between are mixed. */
+const WHITES: readonly (readonly [kelvin: number, rgb: Rgb])[] = [
+  [1800, [255, 126, 0]],
+  [2200, [255, 147, 44]],
+  [2700, [255, 169, 87]],
+  [3000, [255, 180, 107]],
+  [3500, [255, 196, 137]],
+  [4000, [255, 209, 163]],
+  [5000, [255, 228, 206]],
+  [6500, [255, 249, 253]],
+  [8000, [227, 233, 255]],
+  [12000, [195, 209, 255]],
+];
+
+export function kelvinToRgb(kelvin: number): Rgb {
+  const first = WHITES[0]!;
+  if (kelvin <= first[0]) return first[1];
+  for (let i = 1; i < WHITES.length; i++) {
+    const [high, to] = WHITES[i]!;
+    if (kelvin > high) continue;
+    const [low, from] = WHITES[i - 1]!;
+    const t = (kelvin - low) / (high - low);
+    return [0, 1, 2].map((c) => Math.round(from[c]! + (to[c]! - from[c]!) * t)) as unknown as Rgb;
+  }
+  return WHITES[WHITES.length - 1]![1];
+}
+
+const DEFAULT_LIGHT = kelvinToRgb(2700);
+
+const isRgb = (v: unknown): v is Rgb =>
+  Array.isArray(v) && v.length === 3 && v.every((c) => typeof c === "number" && Number.isFinite(c));
+
+const finite = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) ? v : null;
+
+export interface LightState {
+  readonly on: boolean;
+  readonly color: Rgb;
+  /** 0 to 1 */
+  readonly brightness: number;
+}
+
+export function lightState(state: EntityState | undefined): LightState {
+  if (!state || state.state !== "on") return { on: false, color: DEFAULT_LIGHT, brightness: 0 };
+  const { rgb_color, color_temp_kelvin, color_mode, brightness } = state.attributes;
+  const kelvin = finite(color_temp_kelvin);
+  let color: Rgb = DEFAULT_LIGHT;
+  if (kelvin !== null && (color_mode === "color_temp" || !isRgb(rgb_color))) {
+    color = kelvinToRgb(kelvin);
+  } else if (isRgb(rgb_color)) {
+    color = rgb_color;
+  }
+  const level = finite(brightness);
+  return {
+    on: true,
+    color,
+    brightness: level === null ? 1 : Math.min(1, Math.max(0, level / 255)),
+  };
+}
+
+// ---------------------------------------------------------------------------------------
+// Doors, windows, blinds
+
+export interface OpeningState {
+  /** 0 closed, 1 open, null when nothing tells us. */
+  readonly open: number | null;
+  /** How much a blind lets through: 0 down, 1 up, null without a blind. */
+  readonly shade: number | null;
+  readonly locked: boolean | null;
+  readonly problem: Problem | null;
+}
+
+/** 0 closed, 1 open. */
+export function coverPosition(state: EntityState | undefined): number | null {
+  if (!state || problemOf(state)) return null;
+  const position = finite(state.attributes["current_position"]);
+  if (position !== null) return Math.min(1, Math.max(0, position / 100));
+  if (state.state === "open" || state.state === "closing") return 1;
+  if (state.state === "closed" || state.state === "opening") return 0;
+  return null;
+}
+
+/** Contact sensors are "on" when open. Locks and covers can also be used as a contact. */
+function contactOpen(state: EntityState | undefined): number | null {
+  if (!state || problemOf(state)) return null;
+  if (domainOf(state.entity_id) === "cover") return coverPosition(state);
+  if (state.state === "on" || state.state === "open") return 1;
+  if (state.state === "off" || state.state === "closed") return 0;
+  return null;
+}
+
+/** In a garage door or sliding door the cover *is* the door. Elsewhere it is a blind. */
+export const coverIsDoor = (opening: Opening): boolean =>
+  opening.type === "garage_door" || opening.type === "sliding_door";
+
+export function openingState(opening: Opening, states: States): OpeningState {
+  const { contact_entity, cover_entity, lock_entity } = opening;
+  const contact = contact_entity ? states[contact_entity] : undefined;
+  const cover = cover_entity ? states[cover_entity] : undefined;
+  const lock = lock_entity ? states[lock_entity] : undefined;
+
+  let open = contact_entity ? contactOpen(contact) : null;
+  let shade: number | null = null;
+  if (cover_entity) {
+    const position = coverPosition(cover);
+    if (coverIsDoor(opening)) open = position ?? open;
+    else shade = position;
+  }
+  const used: [string | null, EntityState | undefined][] = [
+    [contact_entity, contact],
+    [cover_entity, cover],
+    [lock_entity, lock],
+  ];
+  return {
+    open,
+    shade,
+    locked: lock && !problemOf(lock) ? lock.state === "locked" : null,
+    problem: used.reduce<Problem | null>((p, [id, s]) => p ?? (id ? problemOf(s) : null), null),
+  };
+}
+
+/** Lamps shine through holes, and through doors that a sensor reports as open. */
+export const lightPasses = (opening: Opening, states: States): boolean =>
+  opening.type === "opening" ||
+  (opening.type !== "window" && (openingState(opening, states).open ?? 0) > 0.3);
+
+// ---------------------------------------------------------------------------------------
+// Devices
+
+export interface DeviceState {
+  readonly domain: string;
+  readonly active: boolean;
+  readonly problem: Problem | null;
+  /** Set for lights that are on. */
+  readonly light: LightState | null;
+  /** Something is wrong and a person should look: smoke, water, gas, an open safety device. */
+  readonly alert: boolean;
+  /** Shows its value as text instead of an icon. */
+  readonly asLabel: boolean;
+}
+
+const ALERT_CLASSES = new Set(["smoke", "gas", "carbon_monoxide", "moisture", "safety", "problem"]);
+
+export function deviceState(device: Device, states: States): DeviceState {
+  const state = states[device.entity_id];
+  const domain = domainOf(device.entity_id);
+  const found = problemOf(state);
+  const problem = found === "unknown" && UNKNOWN_IS_FINE.has(domain) ? null : found;
+  const active = isActive(state);
+  const deviceClass = String(state?.attributes["device_class"] ?? "");
+  return {
+    domain,
+    active,
+    problem,
+    light: domain === "light" && active ? lightState(state) : null,
+    alert:
+      (domain === "binary_sensor" && active && ALERT_CLASSES.has(deviceClass)) ||
+      (domain === "alarm_control_panel" && state?.state === "triggered"),
+    asLabel:
+      device.display === "label" ||
+      (device.display === "auto" && (domain === "sensor" || domain === "climate")),
+  };
+}
+
+// ---------------------------------------------------------------------------------------
+// Actions
+
+const TOGGLED_BY_TAP = new Set(["light", "switch", "fan", "input_boolean"]);
+const RISKY_COVERS = new Set(["garage", "gate", "door"]);
+
+/** What a tap does when the user did not choose something else. */
+export const defaultTap = (entityId: string): ActionType =>
+  TOGGLED_BY_TAP.has(domainOf(entityId)) ? "toggle" : "more-info";
+
+/**
+ * Locks, garage doors, gates and alarms: they always ask first, and "all off" skips them.
+ */
+export function isRisky(entityId: string, states: States): boolean {
+  const domain = domainOf(entityId);
+  if (domain === "lock" || domain === "alarm_control_panel") return true;
+  return (
+    domain === "cover" && RISKY_COVERS.has(String(states[entityId]?.attributes["device_class"]))
+  );
+}
+
+/** All entities that an action can reach, as far as the plan knows them. */
+export function actionTargets(device: Device, action: DeviceAction): string[] {
+  if (action.action === "toggle") return [device.entity_id];
+  if (action.action !== "perform-action") return [];
+  const ids = [action.target?.["entity_id"], action.data?.["entity_id"]].flat();
+  return ids.filter((id): id is string => typeof id === "string");
+}
+
+/** An action needs a question first when it can open or disarm something. */
+export function needsConfirmation(device: Device, action: DeviceAction, states: States): boolean {
+  if (actionTargets(device, action).some((id) => isRisky(id, states))) return true;
+  const domain = action.action === "perform-action" ? domainOf(action.perform_action ?? "") : "";
+  return domain === "lock" || domain === "alarm_control_panel";
+}
+
+// ---------------------------------------------------------------------------------------
+// Which entities matter
+
+const floorEntities = new WeakMap<Floor, ReadonlySet<string>>();
+
+/** Every entity that can change how a floor looks. */
+export function entitiesOf(floor: Floor): ReadonlySet<string> {
+  let ids = floorEntities.get(floor);
+  if (!ids) {
+    const found = new Set<string>();
+    for (const d of floor.devices) found.add(d.entity_id);
+    for (const f of floor.furniture) if (f.entity) found.add(f.entity);
+    for (const o of floor.openings) {
+      for (const id of [o.contact_entity, o.cover_entity, o.lock_entity]) if (id) found.add(id);
+    }
+    ids = found;
+    floorEntities.set(floor, ids);
+  }
+  return ids;
+}
+
+/** `hass` changes many times per second. This tells whether anything here really changed. */
+export function statesChanged(before: States, now: States, ids: ReadonlySet<string>): boolean {
+  if (before === now) return false;
+  for (const id of ids) if (before[id] !== now[id]) return true;
+  return false;
+}

@@ -1,0 +1,145 @@
+/**
+ * The plan format. See docs/PLAN_FORMAT.md.
+ * Units are metres and degrees. `x` goes right, `y` goes down the plan, `z` is height.
+ */
+
+/** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
+export const SCHEMA_VERSION = 1;
+
+export type Point = readonly [x: number, y: number];
+
+export const FLOOR_MATERIALS = [
+  "wood",
+  "dark_wood",
+  "tile",
+  "stone",
+  "carpet",
+  "concrete",
+  "grass",
+  "none",
+] as const;
+export type FloorMaterial = (typeof FLOOR_MATERIALS)[number];
+
+export const OPENING_TYPES = ["door", "window", "sliding_door", "garage_door", "opening"] as const;
+export type OpeningType = (typeof OPENING_TYPES)[number];
+
+export const DEVICE_DISPLAYS = ["auto", "icon", "label", "hidden"] as const;
+export type DeviceDisplay = (typeof DEVICE_DISPLAYS)[number];
+
+export const ACTIONS = ["toggle", "more-info", "none", "navigate", "perform-action"] as const;
+export type ActionType = (typeof ACTIONS)[number];
+
+/** What happens on tap or hold. `null` in the plan means: the default for this device. */
+export interface DeviceAction {
+  readonly action: ActionType;
+  readonly navigation_path?: string;
+  readonly perform_action?: string;
+  readonly data?: Readonly<Record<string, unknown>>;
+  readonly target?: Readonly<Record<string, unknown>>;
+}
+
+/** A picture to trace. `scale` is metres per picture pixel, `x`/`y` the top left corner. */
+export interface Background {
+  readonly image_id: string | null;
+  readonly scale: number;
+  readonly x: number;
+  readonly y: number;
+  readonly rotation: number;
+  readonly opacity: number;
+}
+
+/** Corners lie on the centre lines of the walls. */
+export interface Room {
+  readonly id: string;
+  readonly name: string;
+  readonly area_id: string | null;
+  readonly points: readonly Point[];
+  readonly floor_material: FloorMaterial;
+  readonly wall_color: string | null;
+}
+
+/** `height: null` means: as high as the floor. */
+export interface Wall {
+  readonly id: string;
+  readonly a: Point;
+  readonly b: Point;
+  readonly thickness: number;
+  readonly height: number | null;
+}
+
+/**
+ * A hole in a wall. `offset` is the distance from the wall's end `a` to the middle of the
+ * opening. Looking from `a` to `b`: `hinge: "left"` is the side of `a`, and `swing: "in"`
+ * opens towards the right hand side.
+ */
+export interface Opening {
+  readonly id: string;
+  readonly wall_id: string;
+  readonly offset: number;
+  readonly type: OpeningType;
+  readonly width: number;
+  readonly height: number;
+  readonly sill: number;
+  readonly hinge: "left" | "right";
+  readonly swing: "in" | "out";
+  readonly contact_entity: string | null;
+  readonly cover_entity: string | null;
+  readonly lock_entity: string | null;
+}
+
+/** `x`/`y` is the middle, `w` the width, `d` the depth, `h` the height. */
+export interface Furniture {
+  readonly id: string;
+  readonly type: string;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly d: number;
+  readonly h: number;
+  readonly rotation: number;
+  readonly color: string | null;
+  readonly entity: string | null;
+}
+
+export interface Device {
+  readonly id: string;
+  readonly entity_id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly display: DeviceDisplay;
+  readonly label: string | null;
+  readonly tap_action: DeviceAction | null;
+  readonly hold_action: DeviceAction | null;
+}
+
+export interface Floor {
+  readonly id: string;
+  readonly name: string;
+  readonly ha_floor_id: string | null;
+  readonly elevation: number;
+  readonly height: number;
+  readonly background: Background;
+  readonly rooms: readonly Room[];
+  readonly walls: readonly Wall[];
+  readonly openings: readonly Opening[];
+  readonly furniture: readonly Furniture[];
+  readonly devices: readonly Device[];
+}
+
+/** `north` is the direction of north in degrees, clockwise from the top of the plan. */
+export interface Plan {
+  readonly schema: number;
+  readonly name: string;
+  readonly north: number;
+  readonly floors: readonly Floor[];
+}
+
+export const EMPTY_BACKGROUND: Background = {
+  image_id: null,
+  scale: 0.01,
+  x: 0,
+  y: 0,
+  rotation: 0,
+  opacity: 0.5,
+};
