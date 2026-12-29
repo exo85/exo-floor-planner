@@ -45,8 +45,11 @@ You need Home Assistant 2026.3 or newer.
 
 [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=exo85&repository=exo-floor-planner&category=integration)
 
-1. Press the button above. Or go to **Settings > Marketplace**, choose **Add from link**, and paste `https://github.com/exo85/exo-floor-planner`. Home Assistant may ask you to connect GitHub first.
-2. Install Exo Floor Planner.
+1. Press the button above. Or go to **Settings > Marketplace**, choose **Add from link**, and paste `https://github.com/exo85/exo-floor-planner`. The first time, Home Assistant asks you to connect GitHub.
+2. Choose **Add**, and then **Install**.
+3. If Home Assistant asks for a restart, restart it.
+
+This also works if you installed it by hand before. Your plans stay, and from then on you find new versions under **Settings > Updates**.
 
 ### Home Assistant 2026.3 to 2026.10: HACS
 

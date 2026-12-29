@@ -124,8 +124,9 @@ jobs:
 
   marketplace:
     name: Marketplace rules
-    # The action can only look at public repositories.
-    if: ${{ !github.event.repository.private }}
+    # The action can only look at public repositories. A missing description or topic on
+    # GitHub must not hold back the file of a release, so it is only checked on `main`.
+    if: ${{ !github.event.repository.private && github.workflow != 'Release' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
