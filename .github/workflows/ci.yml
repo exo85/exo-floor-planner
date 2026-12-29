@@ -83,12 +83,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
-      - run: npm run ha
+      - name: Start the test system the way the README says
+        run: docker compose up --detach && docker compose wait setup
       - run: npx playwright install --with-deps chromium-headless-shell
       - run: npm run e2e:ha
       - if: failure()
-        run: docker compose logs homeassistant
+        run: docker compose logs
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
