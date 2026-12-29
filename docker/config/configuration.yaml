@@ -129,6 +129,11 @@ template:
         set_level: []
         set_temperature: []
         set_hs: []
+      - name: Guest room lamp
+        unique_id: guest_room_lamp
+        turn_on: []
+        turn_off: []
+        set_level: []
       - name: Landing light
         unique_id: landing_light
         turn_on: []

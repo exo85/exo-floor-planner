@@ -23,8 +23,10 @@ export async function connect(url, { username = "demo", password = "demo" } = {}
       )
     ).access_token;
 
-  const steps = await (await fetch(`${url}/api/onboarding`)).json();
-  const open = (name) => Array.isArray(steps) && steps.some((s) => s.step === name && !s.done);
+  // This address disappears after the first restart, when everything is set up.
+  const response = await fetch(`${url}/api/onboarding`);
+  const steps = response.ok ? await response.json() : [];
+  const open = (name) => steps.some((s) => s.step === name && !s.done);
 
   let token;
   if (open("user")) {
@@ -80,15 +82,21 @@ export async function connect(url, { username = "demo", password = "demo" } = {}
     });
   });
 
+  const ws = (message) =>
+    new Promise((resolve, reject) => {
+      const id = nextId++;
+      waiting.set(id, { resolve, reject });
+      socket.send(JSON.stringify({ id, ...message }));
+    });
+  // The web server answers before all integrations are ready.
+  for (let i = 0; i < 120 && (await ws({ type: "get_config" })).state !== "RUNNING"; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+
   return {
     token,
     post: (path, body) => post(path, body, token),
-    ws: (message) =>
-      new Promise((resolve, reject) => {
-        const id = nextId++;
-        waiting.set(id, { resolve, reject });
-        socket.send(JSON.stringify({ id, ...message }));
-      }),
+    ws,
     close: () => socket.close(),
   };
 }

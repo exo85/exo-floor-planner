@@ -2,6 +2,7 @@
  * Prepares the test Home Assistant: user, floors, areas, Planhaus and a dashboard.
  * Safe to run again: it only adds what is missing.
  */
+import { readFile } from "node:fs/promises";
 import { connect } from "./ha-client.mjs";
 
 const url = process.env.HA_URL ?? "http://localhost:8123";
@@ -20,6 +21,7 @@ const AREAS = {
   Bathroom: ["first", ["bathroom"]],
   "Blue room": ["first", ["blue_room"]],
   "Green room": ["first", ["green_room"]],
+  "Guest room": ["first", ["guest_room"]],
   Landing: ["first", ["landing"]],
   Studio: ["attic", ["studio", "attic"]],
   Cinema: ["attic", ["cinema"]],
@@ -63,6 +65,12 @@ const entries = await ha.ws({ type: "config_entries/get", domain: "planhaus" });
 if (!entries.length) {
   const flow = await ha.post("/api/config/config_entries/flow", { handler: "planhaus" });
   await ha.post(`/api/config/config_entries/flow/${flow.flow_id}`, {});
+}
+
+const plans = await ha.ws({ type: "planhaus/plan/list" });
+if (!plans.length) {
+  const file = new URL("../tests/fixtures/plans/valid/demo-house.json", import.meta.url);
+  await ha.ws({ type: "planhaus/plan/import", data: JSON.parse(await readFile(file, "utf8")) });
 }
 
 const dashboards = await ha.ws({ type: "lovelace/dashboards/list" });

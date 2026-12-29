@@ -66,7 +66,7 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 
 |        | Build                                                                                   | Done when                                                                                            | Status      |
 | ------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------- |
-| **M0** | Repo, tooling, CI, demo page with fake `hass`, Docker test setup                        | CI is green and the integration loads in the test Home Assistant                                     | in progress |
+| **M0** | Repo, tooling, CI, demo page with fake `hass`, Docker test setup                        | CI is green and the integration loads in the test Home Assistant                                     | done |
 | **M1** | Plan format, geometry core, storage, websocket API                                      | Demo plan saves and reloads; core and Python tests pass                                              |             |
 | **M2** | 2D view with live states and control                                                    | A light toggled in the plan changes in Home Assistant, and the other way round                       |             |
 | **M3** | 2D editor                                                                               | Trace a picture or a PDF page, draw 3 rooms with doors, place lights and save. **Stop for feedback** |             |
