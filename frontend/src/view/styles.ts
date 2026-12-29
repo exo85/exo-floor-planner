@@ -109,6 +109,13 @@ export const markerStyles = css`
     height: calc(var(--marker) * 0.58);
     fill: currentColor;
   }
+  .device img {
+    width: calc(var(--marker) - 4px);
+    height: calc(var(--marker) - 4px);
+    border-radius: 50%;
+    object-fit: cover;
+    pointer-events: none;
+  }
   .device ha-state-icon {
     display: flex;
     color: inherit;

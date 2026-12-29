@@ -56,6 +56,13 @@ export function renderDeviceMarker(
 function renderIcon(hass: HomeAssistant, device: Device, states: States): TemplateResult {
   const state = states[device.entity_id];
   if (!state) return html`${iconPath(ICONS.missing)}`;
+  const picture = state.attributes["entity_picture"];
+  if (state.entity_id.startsWith("person.") && typeof picture === "string") {
+    // Only from Home Assistant itself. Nothing is loaded from the internet.
+    if (/^\/(?!\/)/.test(picture)) {
+      return html`<img src=${hass.hassUrl?.(picture) ?? picture} alt="" draggable="false" />`;
+    }
+  }
   // Home Assistant's own element also knows icons that the user chose.
   return customElements.get("ha-state-icon")
     ? html`<ha-state-icon .hass=${hass} .stateObj=${state}></ha-state-icon>`

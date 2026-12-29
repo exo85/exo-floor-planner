@@ -6,6 +6,19 @@ const sample = (name: string): string =>
   new URL(`../../../tests/fixtures/import/${name}`, import.meta.url).pathname;
 const url = process.env["HA_URL"] ?? "http://localhost:8123";
 
+// On a first visit, Home Assistant loads the page again as soon as its service worker is
+// ready, at any moment. That is not what these tests are about.
+test.use({ serviceWorkers: "block" });
+
+/** Errors in the page. Without its service worker, Home Assistant itself has one. */
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", ({ message }) => {
+    if (!message.includes("(reading 'addEventListener')")) errors.push(message);
+  });
+  return errors;
+}
+
 async function login(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await page.locator('input[name="username"]').fill("demo");
@@ -81,8 +94,7 @@ test("the card has a useful size in every kind of dashboard", async ({ page }) =
 
 test("import a DXF as a new floor, keep the drawing, and save", async ({ page }) => {
   test.slow();
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors = watchErrors(page);
   const ha = await connect(url);
   type Summary = { id: string; revision: number };
   type Saved = { revision: number; plan: Plan };
@@ -172,8 +184,7 @@ test("the card is live: a lamp changes in both directions", async ({ page }) => 
 
 test("the same plan in 3D, live, with the sun of Home Assistant", async ({ page }) => {
   test.slow();
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors = watchErrors(page);
   const ha = await connect(url);
   const service = (name: string): Promise<unknown> =>
     ha.ws({
@@ -216,5 +227,55 @@ test("the same plan in 3D, live, with the sun of Home Assistant", async ({ page 
   await page.getByRole("button", { name: "Show in 2D" }).click();
   await expect(page.locator("planhaus-view-2d")).toBeVisible();
   expect(errors).toEqual([]);
+  ha.close();
+});
+
+test("the form of the card works in the dashboard editor", async ({ page }) => {
+  test.slow();
+  await login(page, "/plan-demo/0");
+  await expect(page.locator("planhaus-card planhaus-view-2d")).toBeVisible();
+  await page.goto("/plan-demo/0?edit=1");
+  const card = page.locator("hui-card-edit-mode").first();
+  await expect(card.locator("planhaus-view-2d")).toBeVisible();
+  const box = (await card.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 200);
+  await page.waitForTimeout(500);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const form = page.locator("planhaus-card-editor");
+  await form.getByRole("combobox", { name: /First floor to show/ }).selectOption("First floor");
+  await form.getByRole("button", { name: "Bathroom" }).click();
+  await form.getByLabel("Names of rooms").uncheck();
+  // The preview next to the form follows.
+  const preview = page.locator("hui-card planhaus-card").last();
+  await expect(preview.locator("[data-device]")).toHaveCount(3);
+  await expect(preview.locator("[data-room]")).toHaveCount(0);
+  // Home Assistant shows the same settings as text.
+  await page.getByRole("button", { name: "Show code editor" }).click();
+  await expect(page.locator("hui-dialog-edit-card")).toContainText("show_room_names: false");
+  // Leave the test system as it was.
+  await page.getByRole("button", { name: "Cancel" }).click();
+});
+
+test("a room lists its devices, and turns off its lights", async ({ page }) => {
+  const ha = await connect(url);
+  const stateOf = async (id: string): Promise<string | undefined> => {
+    const states = await ha.ws<{ entity_id: string; state: string }[]>({ type: "get_states" });
+    return states.find((s) => s.entity_id === id)?.state;
+  };
+  await ha.ws({
+    type: "call_service",
+    domain: "light",
+    service: "turn_on",
+    target: { entity_id: ["light.kitchen_ceiling", "light.kitchen_counter"] },
+  });
+  await login(page, "/plan-demo/0");
+  await page.locator("planhaus-card [data-room]", { hasText: "Kitchen" }).focus();
+  await page.keyboard.press("Enter");
+  const panel = page.locator("planhaus-room-panel");
+  await expect(panel.locator('[data-entity="light.kitchen_counter"]')).toContainText("Counter");
+  await panel.getByRole("button", { name: "All lights off" }).click();
+  await expect.poll(() => stateOf("light.kitchen_ceiling")).toBe("off");
+  await expect.poll(() => stateOf("light.kitchen_counter")).toBe("off");
+  await expect(panel.getByRole("button", { name: "All lights off" })).toBeDisabled();
   ha.close();
 });

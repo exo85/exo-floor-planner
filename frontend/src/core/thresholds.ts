@@ -13,7 +13,8 @@ export const THRESHOLD_COLORS = [BLUE, GREEN, YELLOW, ORANGE, RED] as const;
 const list = (...pairs: readonly (readonly [from: number, color: string])[]): Threshold[] =>
   pairs.map(([from, color]) => ({ from, color }));
 
-const FAR_BELOW = -1000;
+/** Colder than any home. */
+const FAR_BELOW = -50;
 const CELSIUS = list([FAR_BELOW, BLUE], [18, GREEN], [25, ORANGE], [29, RED]);
 
 /** For rooms, by the device class of the sensor. Other sensors have no colours. */

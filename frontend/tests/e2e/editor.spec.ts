@@ -171,6 +171,37 @@ test("a door flips, moves along the wall and gets its sensor", async ({ page }) 
   expect(x).toBeCloseTo(3.5, 1);
 });
 
+test("a sensor gets its own colours, and a room a wall colour", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("");
+  const before = await savedPlan(page);
+  const floor = before.floors[0]!;
+  const sensor = floor.devices.find((d) => d.entity_id === "sensor.garage_temperature")!;
+  await editor.tap(sensor.x, sensor.y);
+  const colors = page.getByLabel("Colours for the value");
+  await expect(colors).toHaveValue("usual");
+  await colors.selectOption("My own");
+  // Starts with the usual ones.
+  const rows = page.locator(".thresholds > div");
+  await expect(rows).toHaveCount(4);
+  await rows.last().getByRole("button", { name: "Remove this colour" }).click();
+  await rows.last().getByLabel(/From/).fill("12,5");
+  await rows.last().getByLabel(/From/).press("Enter");
+  const garage = floor.rooms.find((r) => r.name === "Garage")!;
+  const [x, y] = garage.points[0]!;
+  await editor.tap(x + 0.4, y + 0.4);
+  await page
+    .getByRole("group", { name: "Wall colour (in 3D)" })
+    .getByRole("button", { name: "#cfdfe8" })
+    .click();
+  const saved = (await editor.save()).floors[0]!;
+  const { thresholds } = saved.devices.find((d) => d.id === sensor.id)!;
+  // From the lowest to the highest, also after typing.
+  expect(thresholds!.map((v) => v.from)).toEqual([-50, 12.5, 18]);
+  expect(saved.rooms.find((r) => r.id === garage.id)!.wall_color).toBe("#cfdfe8");
+  expect(errors).toEqual([]);
+});
+
 test("floors can be copied, renamed and deleted", async ({ page }) => {
   const editor = new Editor(page);
   await editor.start("plan=none");

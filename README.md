@@ -19,12 +19,20 @@ Then open <http://localhost:8123> and log in with `demo` / `demo`.
 
 ## Options of the card
 
+The form in the dashboard editor has all of them. As text:
+
 ```yaml
 type: custom:planhaus-card
-plan: my_plan # optional, the first plan otherwise
-floor: floor1 # optional, the floor that is shown first
-view: auto # 2d, 3d or auto. auto shows 3D, but not on weak devices. Standard: 2d
+plan: 0123456789abcdef # which plan, when there are several
+floor: floor1 # the floor that is shown first
+rooms: [r1, r2] # only these rooms of that floor
+view: auto # 2d (standard), 3d, or auto: 3D, but 2D on weak devices
+camera: { azimuth: -30, polar: 50 } # where to look from in 3D, in degrees
 show_view_toggle: true # the button that switches between 2D and 3D
+show_room_names: true
+show_devices: true
+show_room_panel: true # tapping a room opens its devices
+kiosk: false # only the plan, without buttons
 ```
 
 ## Work on it

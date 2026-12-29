@@ -64,17 +64,17 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 
 ## Milestones
 
-|        | Build                                                                                   | Done when                                                                                            | Status |
-| ------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------ |
-| **M0** | Repo, tooling, CI, demo page with fake `hass`, Docker test setup                        | CI is green and the integration loads in the test Home Assistant                                     | done   |
-| **M1** | Plan format, geometry core, storage, websocket API                                      | Demo plan saves and reloads; core and Python tests pass                                              | done   |
-| **M2** | 2D view with live states and control                                                    | A light toggled in the plan changes in Home Assistant, and the other way round                       | done   |
-| **M3** | 2D editor                                                                               | Trace a picture or a PDF page, draw 3 rooms with doors, place lights and save. **Stop for feedback** | done   |
-| **M4** | PDF and DXF import with review screen                                                   | All sample files import or fail with a clear message, and one real plan works. **Stop for feedback** | done   |
-| **M5** | 3D view and the 2D/3D switch                                                            | The same plan shows in both views, live, and idle rendering stops                                    | done   |
-| **M6** | Room panel, all device types, card editor, polish                                       | Everything for v0.1 is ticked, or listed honestly as missing. **Stop for feedback**                  |        |
-| **M7** | README, release workflow, privacy scan, go public after an explicit yes, release v0.1.0 | Installable with Marketplace > Add from link                                                         |        |
-| **M8** | v0.2 features, one at a time                                                            | Each ships in its own small release                                                                  |        |
+|        | Build                                                                                   | Done when                                                                                            | Status               |
+| ------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------- |
+| **M0** | Repo, tooling, CI, demo page with fake `hass`, Docker test setup                        | CI is green and the integration loads in the test Home Assistant                                     | done                 |
+| **M1** | Plan format, geometry core, storage, websocket API                                      | Demo plan saves and reloads; core and Python tests pass                                              | done                 |
+| **M2** | 2D view with live states and control                                                    | A light toggled in the plan changes in Home Assistant, and the other way round                       | done                 |
+| **M3** | 2D editor                                                                               | Trace a picture or a PDF page, draw 3 rooms with doors, place lights and save. **Stop for feedback** | done                 |
+| **M4** | PDF and DXF import with review screen                                                   | All sample files import or fail with a clear message, and one real plan works. **Stop for feedback** | done                 |
+| **M5** | 3D view and the 2D/3D switch                                                            | The same plan shows in both views, live, and idle rendering stops                                    | done                 |
+| **M6** | Room panel, all device types, card editor, polish                                       | Everything for v0.1 is ticked, or listed honestly as missing. **Stop for feedback**                  | waiting for feedback |
+| **M7** | README, release workflow, privacy scan, go public after an explicit yes, release v0.1.0 | Installable with Marketplace > Add from link                                                         |                      |
+| **M8** | v0.2 features, one at a time                                                            | Each ships in its own small release                                                                  |                      |
 
 ## Decisions taken along the way
 
@@ -117,6 +117,28 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 - **2D stays the standard.** A card shows 3D with `view: 3d` or `view: auto`, or when somebody presses the
   button. That choice is remembered on the device.
 - **A door without a sensor** stands open inside the home, as on a paper plan, and is closed when it leads outside.
+
+- **Version 2 of the plan format** only adds `thresholds`. It is a new version so that a browser page that
+  is still open from before an update can not save the plan and lose them.
+- **The list of a room** shows what is on the plan in this room, and from its area only what one can control.
+  An area often has a hundred sensors. Everything that has no small control opens the dialog of Home Assistant.
+- **Two taps show everything**, so a single tap on a room waits a third of a second. Lamps react at once.
+- **The form of the card is our own**, not `ha-form`, because floors and rooms are only known after asking the
+  server, and `ha-form` is not a public part of Home Assistant.
+
+## What v0.1 can do
+
+Everything under "Must have for v0.1" is there. Where it differs from the first idea:
+
+| Wish                                             | What it is now                                                                                                                                                                  |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 8 real lights in 3D for the most important lamps | A picture of the lamp light for each floor: any number of lamps, and light stops at walls                                                                                       |
+| Kiosk mode                                       | Hides all buttons and goes back to the start after two minutes. Full screen and dimming at night come with v0.2 as planned                                                      |
+| Small controls for all devices                   | Lamps, switches, fans, blinds, valves, thermostats, locks, players, vacuums, mowers, scenes and scripts. Cameras, alarms, persons and sensors open the dialog of Home Assistant |
+| Camera position on the card                      | Direction and tilt. How close the camera is always fits the screen                                                                                                              |
+
+Not tested, because there was no way to: a real old wall tablet, the app of Home Assistant on a phone, and
+3D on a real graphics chip.
 
 ## How the 3D view works
 

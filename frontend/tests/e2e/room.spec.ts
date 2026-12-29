@@ -148,6 +148,40 @@ test("values have colours", async ({ page }) => {
   await expect.poll(() => dot("Garage temperature")).not.toBe(cold);
 });
 
+test("a person is shown with the picture from Home Assistant, but never from elsewhere", async ({
+  page,
+}) => {
+  await open(page);
+  const lock = page.locator('[data-device][title^="Front door lock"]');
+  await expect(lock).toBeVisible();
+  // Turns the marker of the lock into a person, the quickest way to get one.
+  const show = (picture: string): Promise<void> =>
+    page.evaluate((p) => {
+      const { home } = window.demo;
+      home.set("person.demo", "home", { friendly_name: "Demo person", entity_picture: p });
+      const view = document
+        .querySelector("planhaus-card")!
+        .shadowRoot!.querySelector("planhaus-view-2d")! as unknown as {
+        floor: { devices: { entity_id: string }[] };
+        hass: unknown;
+      };
+      view.floor = {
+        ...view.floor,
+        devices: view.floor.devices.map((d) =>
+          /^(lock|person)\./.test(d.entity_id) ? { ...d, entity_id: "person.demo" } : d,
+        ),
+      };
+      view.hass = home.hass;
+    }, picture);
+  const person = page.locator('[data-device][title^="Demo person"]');
+  await show("/picture-of-somebody.png");
+  await expect(person.locator("img")).toHaveAttribute("src", "/picture-of-somebody.png");
+  for (const outside of ["https://example.com/a.png", "//example.com/a.png"]) {
+    await show(outside);
+    await expect(person.locator("img")).toHaveCount(0);
+  }
+});
+
 const configure = (page: Page, config: object): Promise<void> =>
   page.evaluate((c) => {
     const card = document.querySelector("planhaus-card") as unknown as {
