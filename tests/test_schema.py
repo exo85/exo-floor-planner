@@ -139,7 +139,7 @@ def test_version_4_stays_as_it_is() -> None:
 
 
 def test_version_5_looks_as_before() -> None:
-    """What hangs on a wall stays there. Its height is now the one of the piece itself."""
+    """What hangs on a wall stays there. Its height is the one of the piece itself."""
     old = json.loads((PLANS / "valid" / "version-5.json").read_text())
     plan = parse_plan(old)
     hung = {

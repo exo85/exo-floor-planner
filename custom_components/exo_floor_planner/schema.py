@@ -412,9 +412,9 @@ _plan = _object(
     }
 )
 
-# Before version 6, the height of these pieces was the one of their upper edge, and there
-# was no `z`. Their own height is `a + b * width + c * height`. Keep in step with HUNG in
-# frontend/src/core/schema.ts.
+# Before version 6, the height of these pieces was the one of their upper edge, and
+# there was no `z`. Their own height is `a + b * width + c * height`. Keep in step with
+# HUNG in frontend/src/core/schema.ts.
 _HUNG: Final[dict[str, tuple[float, float, float]]] = {
     "air_conditioner": (0.3, 0, 0),
     "bath_mirror": (0.7, 0, 0),
@@ -436,7 +436,7 @@ _HUNG: Final[dict[str, tuple[float, float, float]]] = {
 
 
 def _hang(piece: Json) -> Json:
-    """Keep a piece where it was. What is wrong stays wrong, for the check to find it."""
+    """Keep a piece where it was. What is wrong stays wrong, for the check to find."""
     kind, width, top = piece.get("type"), piece.get("w"), piece.get("h")
     own = _HUNG.get(kind) if isinstance(kind, str) else None
     if own is None or not all(
