@@ -21,5 +21,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["frontend/src", "frontend/tests", "preview", "*.config.ts"]
+  "include": ["frontend/src", "frontend/tests", "preview", "scripts/brand", "*.config.ts"]
 }

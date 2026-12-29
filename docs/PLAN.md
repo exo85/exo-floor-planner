@@ -85,6 +85,8 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
   card loads at the same moment and was sometimes lost, until the page was loaded again. `ui/define.ts`
   registers it a second time. CI runs all tests in the newest and in the oldest supported version.
 - **No `categories` in the manifest.** They are optional, and none of them is about floor plans or dashboards.
+- **Icon and banner** are the exo logo as a small house: the letters are the walls. `npm run brand` builds it with
+  three.js and draws it with soft light (`scripts/brand/`), so nothing in it comes from somebody else.
 - **The name.** Until shortly before the first release the project was called Planhaus. Old commits have that
   name, and the demo page still finds plans that were saved under it.
 - **The built frontend is not committed.** CI and the release workflow build it. The

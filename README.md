@@ -1,5 +1,7 @@
 # Exo Floor Planner
 
+![The exo logo as a small house: its letters are the walls, with furniture and lamps in the rooms](docs/images/banner.webp)
+
 Draw your home once, inside Home Assistant. See the same plan live in **2D** or in **3D**, and switch with one button. No Blender, no Sweet Home 3D, no YAML.
 
 | 2D                                                                                      | 3D                                                                          |

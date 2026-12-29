@@ -45,6 +45,8 @@ const needed = [
   "__init__.py",
   "translations/en.json",
   "brand/icon.png",
+  "brand/logo.png",
+  "brand/dark_logo.png",
   "frontend/LICENSES.txt",
   ...entries.map((file) => `frontend/${file}`),
 ];

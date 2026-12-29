@@ -21,6 +21,7 @@
     "size": "node scripts/check-size.mjs",
     "demo-plan": "node scripts/make-demo-plan.ts",
     "pictures": "node scripts/readme-pictures.mjs",
+    "brand": "node scripts/make-brand.mjs",
     "pack": "node scripts/pack.mjs",
     "samples": "node scripts/make-samples.ts",
     "e2e": "playwright test --project=demo",

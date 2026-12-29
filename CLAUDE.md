@@ -36,6 +36,7 @@ npm run build          # build into custom_components/exo_floor_planner/frontend
 npm run size           # check bundle size limits
 npm run pack           # pack the built integration into exo_floor_planner.zip and check it
 npm run pictures       # README pictures from the demo house (needs npm run dev)
+npm run brand          # icon, logos and banner from the exo logo (add "-- quick" to try something)
 npm run e2e            # Playwright tests against the demo page
 npm run ha             # test Home Assistant in Docker on http://localhost:8123 (demo / demo)
 npm run e2e:ha         # Playwright tests against that Home Assistant
