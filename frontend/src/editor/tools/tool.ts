@@ -38,6 +38,8 @@ export type Drawing = SVGTemplateResult | typeof nothing;
 /** What the editor does with fingers, the mouse and keys. Only one is active. */
 export interface Tool {
   readonly cursor?: string;
+  /** What is selected can be deleted on the plan now. Not while something is dragged. */
+  readonly rests?: boolean;
   /** One line of help. */
   readonly hint: string;
   /** Return true to drag something. Otherwise the plan moves. */

@@ -51,11 +51,13 @@ import { distanceForm } from "./forms.ts";
 import { icon } from "./icons.ts";
 import type { ImportChoice, ImportSource } from "./import-wizard.ts";
 import {
+  deleteLabel,
   deleteSelection,
   duplicateSelection,
   flipHinge,
   flipSwing,
   renderInspector,
+  selectionName,
   turnSelection,
   type InspectorHost,
 } from "./inspector.ts";
@@ -126,7 +128,8 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   @state() private dialog: Dialog | null = null;
   @state() private saving = false;
   @state() private busy: string | null = null;
-  @state() private message: { text: string; bad: boolean } | null = null;
+  /** With `undo`, a button brings back what was there before. It is the plan of that moment. */
+  @state() private message: { text: string; bad: boolean; undo?: Plan } | null = null;
   @state() private menuOpen = false;
   @state() private settingsOpen = false;
   /** The 3D view next to the plan. `loading` until its code is there. */
@@ -211,6 +214,8 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   }
 
   private onStateChanged(): void {
+    // After another change, "Undo" would undo that one.
+    if (this.message?.undo && this.message.undo !== this.state.plan) this.message = null;
     this.updatePicture();
     this.requestUpdate();
     this.redraw();
@@ -555,16 +560,25 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   // -------------------------------------------------------------------------------------
   // Saving
 
-  private say(text: string, bad = false): void {
-    this.message = { text, bad };
+  private say(text: string, bad = false, undo?: Plan): void {
+    this.message = undo ? { text, bad, undo } : { text, bad };
     clearTimeout(this.messageTimer);
     this.messageTimer = setTimeout(
       () => {
         this.message = null;
       },
-      bad ? 9000 : 2500,
+      bad ? 9000 : undo ? 6000 : 2500,
     );
   }
+
+  /** The button on the plan is easy to hit, so its message has an "Undo". */
+  private readonly deleteSelected = (): void => {
+    const { state } = this;
+    const name = selectionName(this);
+    deleteSelection(state);
+    this.say(t("editor.deleted", { name }), false, state.plan);
+    this.canvas?.focusPlan();
+  };
 
   /** Returns whether everything is saved now. */
   async save(): Promise<boolean> {
@@ -1173,6 +1187,8 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
             .pictureOnTop=${this.review !== null}
             .marks=${this.review?.marks ?? []}
             .dark=${this.dark}
+            .deleteLabel=${state.selection.length > 0 ? deleteLabel(this) : ""}
+            @delete-selected=${this.deleteSelected}
           ></exo-floor-planner-editor-canvas>
           ${
             this.preview === "on"
@@ -1206,6 +1222,19 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
             this.message
               ? html`<p class=${this.message.bad ? "message bad" : "message"} role="status">
                   ${this.message.text}
+                  ${
+                    this.message.undo
+                      ? html`<button
+                          type="button"
+                          @click=${() => {
+                            this.message = null;
+                            state.undo();
+                          }}
+                        >
+                          ${t("editor.undo")}
+                        </button>`
+                      : nothing
+                  }
                 </p>`
               : nothing
           }

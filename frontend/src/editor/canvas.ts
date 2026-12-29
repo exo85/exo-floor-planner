@@ -1,14 +1,18 @@
 import { css, html, nothing, svg, type PropertyValues, type TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
+import { styleMap } from "lit/directives/style-map.js";
 import type { States } from "../core/device-state.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
 import { boundsOf, type Bounds } from "../core/geometry/polygon.ts";
 import { rotate } from "../core/geometry/vec.ts";
+import { outlineOf } from "../core/hit-test.ts";
 import type { Device, Point } from "../core/types.ts";
 import { svgTransform, toPlan, toScreen } from "../core/view.ts";
 import { pathOf } from "../view2d/layers.ts";
 import { ExoView2d } from "../view2d/exo-floor-planner-view-2d.ts";
+import { buttonPlace } from "./button-place.ts";
 import type { EditorState } from "./editor-state.ts";
+import { icon } from "./icons.ts";
 import type { LoadedPicture } from "./pictures.ts";
 import type { Pointer, Tool } from "./tools/tool.ts";
 
@@ -18,7 +22,16 @@ export interface Mark {
   readonly below: boolean;
 }
 
-/** The 2D view with handles, a grid and the picture to trace. */
+/** Large enough for a finger. */
+const DELETE_SIZE = 44;
+const DEVICE_SIZE = 40;
+/** The help above the plan, and the floors below it. */
+const BARS = { top: 52, bottom: 64 } as const;
+
+/**
+ * The 2D view with handles, a grid and the picture to trace.
+ * @fires delete-selected when somebody uses the button next to what is selected
+ */
 export class ExoEditorCanvas extends ExoView2d {
   @property({ attribute: false }) editor!: EditorState;
   @property({ attribute: false }) tool!: Tool;
@@ -27,6 +40,8 @@ export class ExoEditorCanvas extends ExoView2d {
   @property({ type: Boolean }) pictureOnTop = false;
   /** What has to fit on the screen, when that is not everything. */
   @property({ attribute: false }) focusOn: Bounds | null = null;
+  /** Says what the delete button on the plan deletes. */
+  @property({ attribute: false }) deleteLabel = "";
   /** Numbered places to look at, for the review of an import. */
   @property({ attribute: false }) marks: readonly Mark[] = [];
 
@@ -154,6 +169,11 @@ export class ExoEditorCanvas extends ExoView2d {
     this.flyTo({ ...this.view, center: at, zoom: Math.max(this.view.zoom, 80) });
   }
 
+  /** For the keyboard, after a button on the plan is gone. */
+  focusPlan(): void {
+    this.stage?.focus({ preventScroll: true });
+  }
+
   /** The plan point in the middle of the screen. */
   get middle(): Point {
     return this.view.center;
@@ -197,17 +217,52 @@ export class ExoEditorCanvas extends ExoView2d {
   protected override renderAbove(): unknown {
     const { view, size, tool } = this;
     return html`<svg class="overlay" aria-hidden="true">
-      <g transform=${svgTransform(view, size)}>
-        ${this.pictureOnTop ? this.renderPicture() : nothing} ${tool.drawInPlan?.(this.dark)}
-      </g>
-      ${tool.draw?.({ zoom: view.zoom, to: (p) => toScreen(view, size, p) })}
-      ${this.marks.map(({ at, below }, i) => {
-        const [x, y] = toScreen(view, size, at);
-        return svg`<g class="mark" transform="translate(${x} ${below ? y + 26 : y})">
+        <g transform=${svgTransform(view, size)}>
+          ${this.pictureOnTop ? this.renderPicture() : nothing} ${tool.drawInPlan?.(this.dark)}
+        </g>
+        ${tool.draw?.({ zoom: view.zoom, to: (p) => toScreen(view, size, p) })}
+        ${this.marks.map(({ at, below }, i) => {
+          const [x, y] = toScreen(view, size, at);
+          return svg`<g class="mark" transform="translate(${x} ${below ? y + 26 : y})">
           <circle r="13" /><text text-anchor="middle" dominant-baseline="central">${i + 1}</text>
         </g>`;
-      })}
-    </svg>`;
+        })}</svg
+      >${this.renderDelete()}`;
+  }
+
+  /** A button next to what is selected, so that nobody has to look for it at the side. */
+  private renderDelete(): TemplateResult | typeof nothing {
+    const { editor, view, size } = this;
+    if (!this.tool.rests || editor.selection.length === 0) return nothing;
+    const boxes = editor.selection.flatMap((ref) => {
+      const points = outlineOf(editor.floor, ref).map((p) => toScreen(view, size, p));
+      const more = ref.kind === "device" ? DEVICE_SIZE / 2 : 0;
+      return points.flatMap(([x, y]): Point[] => [
+        [x - more, y - more],
+        [x + more, y + more],
+      ]);
+    });
+    const box = boundsOf(boxes);
+    const area = {
+      minX: 4,
+      minY: BARS.top,
+      maxX: size.width - 4,
+      maxY: size.height - BARS.bottom,
+    };
+    const at = box && buttonPlace(box, area, DELETE_SIZE / 2);
+    if (!at) return nothing;
+    const stop = (event: Event): void => event.stopPropagation();
+    return html`<button
+      type="button"
+      class="delete"
+      title=${this.deleteLabel}
+      aria-label=${this.deleteLabel}
+      style=${styleMap({ left: `${at[0]}px`, top: `${at[1]}px` })}
+      @pointerdown=${stop}
+      @click=${() => this.dispatchEvent(new CustomEvent("delete-selected"))}
+    >
+      ${icon("delete")}
+    </button>`;
   }
 
   override render(): TemplateResult | typeof nothing {
@@ -263,6 +318,42 @@ export class ExoEditorCanvas extends ExoView2d {
       }
       .room-name {
         pointer-events: none;
+      }
+
+      .delete {
+        position: absolute;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        margin: -22px 0 0 -22px;
+        padding: 0;
+        border: none;
+        background: none;
+        color: #fff;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .delete::before {
+        content: "";
+        position: absolute;
+        inset: 4px;
+        border-radius: 50%;
+        background: var(--ph-error);
+        box-shadow:
+          0 0 0 2px var(--ph-surface),
+          0 2px 8px rgba(0, 0, 0, 0.4);
+      }
+      .delete:focus-visible {
+        outline: 2px solid var(--ph-accent);
+        outline-offset: 2px;
+        border-radius: 50%;
+      }
+      .delete svg {
+        position: relative;
+        width: 20px;
+        height: 20px;
+        fill: currentColor;
       }
 
       .overlay {

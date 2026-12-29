@@ -1,8 +1,8 @@
 import { nothing, svg } from "lit";
 import { shiftWall, snapMove, wallNormal, wallRun } from "../../core/arrange.ts";
 import { floorGeometry, type OpeningGeometry } from "../../core/floor-geometry.ts";
-import { hitTest, itemsInside, toLocal } from "../../core/hit-test.ts";
-import { edges, rectangle } from "../../core/geometry/polygon.ts";
+import { hitTest, itemsInside, outlineOf, toLocal } from "../../core/hit-test.ts";
+import { edges } from "../../core/geometry/polygon.ts";
 import {
   add,
   distance,
@@ -73,6 +73,11 @@ export class SelectTool implements Tool {
 
   constructor(host: ToolHost) {
     this.host = host;
+  }
+
+  /** Nothing is being dragged. */
+  get rests(): boolean {
+    return this.active === null;
   }
 
   get hint(): string {
@@ -478,34 +483,10 @@ export class SelectTool implements Tool {
   }
 
   private drawSelected(screen: Screen, ref: ItemRef): Drawing {
-    const { floor } = this.host.state;
-    const geometry = floorGeometry(floor);
-    switch (ref.kind) {
-      case "room": {
-        const g = geometry.rooms.find((r) => r.room.id === ref.id);
-        return g ? outline(screen, g.inner, "selected") : nothing;
-      }
-      case "wall": {
-        const g = geometry.walls.find((w) => w.wall.id === ref.id);
-        return g ? outline(screen, g.outline, "selected") : nothing;
-      }
-      case "ground": {
-        const ground = findItem(floor, { kind: "ground", id: ref.id });
-        return ground ? outline(screen, ground.points, "selected") : nothing;
-      }
-      case "opening": {
-        const g = this.openingGeometry(floor, ref.id);
-        return g ? outline(screen, g.outline, "selected") : nothing;
-      }
-      case "furniture": {
-        const f = findItem(floor, { kind: "furniture", id: ref.id });
-        return f
-          ? outline(screen, rectangle([f.x, f.y], f.w, f.d, f.rotation), "selected")
-          : nothing;
-      }
-      case "device":
-        return nothing;
-    }
+    // Devices have a ring around their button.
+    if (ref.kind === "device") return nothing;
+    const points = outlineOf(this.host.state.floor, ref);
+    return points.length > 0 ? outline(screen, points, "selected") : nothing;
   }
 
   /** Lengths of what is selected. For rooms: between the walls. */

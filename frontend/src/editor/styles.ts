@@ -207,6 +207,18 @@ const layout = css`
     color: #fff;
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
   }
+  .message button {
+    margin: -8px -10px -8px 6px;
+    min-height: 44px;
+    padding: 0 10px;
+    border: none;
+    background: none;
+    color: #8fd8f0;
+    font: inherit;
+    font-weight: 600;
+    pointer-events: auto;
+    cursor: pointer;
+  }
   .message.bad {
     background: var(--ph-error);
   }

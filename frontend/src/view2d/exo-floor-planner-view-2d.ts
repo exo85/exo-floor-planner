@@ -97,6 +97,8 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
       this.updateFit();
       if (this.touched) this.applyView();
       else this.fit(false);
+      // Handles are drawn in pixels, so they move as well when the plan does not.
+      this.viewChanged();
     });
     this.resizeObserver.observe(stage);
   }
@@ -198,7 +200,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
     this.placeMarkers();
   }
 
-  /** After moving, zooming and turning. */
+  /** After moving, zooming and turning, and in another size. */
   protected viewChanged(): void {
     // For the editor.
   }

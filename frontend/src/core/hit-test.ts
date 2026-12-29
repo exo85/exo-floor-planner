@@ -1,6 +1,7 @@
 /** Finds what is under a finger or the mouse in the editor. */
 import type { Floor, Furniture, Point } from "./types.ts";
 import { floorGeometry, groundAt, roomAt } from "./floor-geometry.ts";
+import { rectangle } from "./geometry/polygon.ts";
 import { distance, distanceToSegment, rotate, sub } from "./geometry/vec.ts";
 import type { ItemRef } from "./ops.ts";
 
@@ -64,6 +65,29 @@ export function hitTest(
   if (room) return { kind: "room", id: room.room.id };
   const ground = groundAt(geometry, at);
   return ground ? { kind: "ground", id: ground.ground.id } : null;
+}
+
+/** The shape of a thing on the plan. A device is only a point. */
+export function outlineOf(floor: Floor, { kind, id }: ItemRef): readonly Point[] {
+  const geometry = floorGeometry(floor);
+  switch (kind) {
+    case "room":
+      return geometry.rooms.find((r) => r.room.id === id)?.inner ?? [];
+    case "wall":
+      return geometry.walls.find((w) => w.wall.id === id)?.outline ?? [];
+    case "opening":
+      return geometry.openings.find((o) => o.opening.id === id)?.outline ?? [];
+    case "ground":
+      return floor.grounds.find((g) => g.id === id)?.points ?? [];
+    case "furniture": {
+      const f = floor.furniture.find((i) => i.id === id);
+      return f ? rectangle([f.x, f.y], f.w, f.d, f.rotation) : [];
+    }
+    case "device": {
+      const d = floor.devices.find((i) => i.id === id);
+      return d ? [[d.x, d.y]] : [];
+    }
+  }
 }
 
 /** Everything inside a rectangle, for selecting many things at once. */

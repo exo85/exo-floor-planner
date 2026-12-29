@@ -108,6 +108,37 @@ export function deleteSelection(state: EditorState): void {
   state.commitFloor(deleteItems(state.committedFloor, state.selection), { select: [] });
 }
 
+/** What is selected, in words. */
+export function selectionName({ state, hass }: InspectorHost): string {
+  const { selection, floor } = state;
+  if (selection.length > 1) return t("item.count", { count: selection.length });
+  const [ref] = selection;
+  if (!ref) return "";
+  switch (ref.kind) {
+    case "room":
+      return findItem(floor, { kind: "room", id: ref.id })?.name || t("room.title");
+    case "wall":
+      return t("wall.title");
+    case "opening": {
+      const opening = findItem(floor, { kind: "opening", id: ref.id });
+      return opening ? t(`type.${opening.type}`) : "";
+    }
+    case "ground":
+      return findItem(floor, { kind: "ground", id: ref.id })?.name || t("ground.title");
+    case "furniture": {
+      const piece = findItem(floor, { kind: "furniture", id: ref.id });
+      return piece ? pieceName(piece.type) : "";
+    }
+    case "device": {
+      const device = findItem(floor, { kind: "device", id: ref.id });
+      return device ? device.label || entityName(hass, device.entity_id) : "";
+    }
+  }
+}
+
+export const deleteLabel = (host: InspectorHost): string =>
+  t("editor.delete_name", { name: selectionName(host) });
+
 export function duplicateSelection(state: EditorState): void {
   const clip = copyItems(state.committedFloor, state.selection);
   if (!clip) return;

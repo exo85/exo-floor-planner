@@ -1,5 +1,5 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
-import { Editor, open, sample, savedPlan } from "./helpers.ts";
+import { Editor, middleOf, open, sample, savedPlan } from "./helpers.ts";
 
 /** Three rooms that share walls: two next to each other, and one below both. */
 async function drawThreeRooms(editor: Editor): Promise<void> {
@@ -233,6 +233,63 @@ test("a room gets a floor, a wall finish and any colour, and all rooms can follo
   expect(room.floor_color).not.toBe("#aa0055");
   expect(saved.rooms.every((r) => r.wall_material === "metro")).toBe(true);
   expect(new Set(saved.rooms.map((r) => r.floor_material)).size).toBeGreaterThan(2);
+  expect(errors).toEqual([]);
+});
+
+test("what is selected can be deleted right on the plan, and brought back", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  const remove = editor.canvas.getByRole("button", { name: /^Delete: / });
+  const count = async (kind: "devices" | "furniture"): Promise<number> =>
+    page.evaluate((what) => {
+      const panel = document.querySelector("exo-floor-planner-panel")!;
+      const element = panel.shadowRoot!.querySelector("exo-floor-planner-editor") as unknown as {
+        state: { floor: Record<string, unknown[]> };
+      };
+      return element.state.floor[what]!.length;
+    }, kind);
+  await expect(remove).toHaveCount(0);
+
+  // A lamp: the button stands next to it, not on it.
+  await editor.tap(8.6, 2.5);
+  await expect(remove).toHaveAccessibleName("Delete: Kitchen ceiling");
+  const lamp = await editor.at(8.6, 2.5);
+  const box = (await remove.boundingBox())!;
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  expect(Math.hypot(box.x + 22 - lamp.x, box.y + 22 - lamp.y)).toBeGreaterThan(36);
+  const before = await count("devices");
+  await remove.click();
+  expect(await count("devices")).toBe(before - 1);
+  await expect(remove).toHaveCount(0);
+  const message = page.getByRole("status").filter({ hasText: "Deleted: Kitchen ceiling" });
+  await message.getByRole("button", { name: "Undo" }).click();
+  expect(await count("devices")).toBe(before);
+  await expect(message).toHaveCount(0);
+
+  // It is away while somebody drags, and follows the piece.
+  await editor.tap(18.8, 0.4);
+  await expect(remove).toHaveAccessibleName("Delete: Trampoline");
+  const start = (await remove.boundingBox())!;
+  const from = await editor.at(18.8, 0.4);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 60, from.y + 10, { steps: 4 });
+  await expect(remove).toHaveCount(0);
+  await page.mouse.up();
+  const end = (await remove.boundingBox())!;
+  expect(end.x - start.x).toBeGreaterThan(40);
+
+  // With the keyboard, and several things at once.
+  await page.keyboard.press("Control+a");
+  await expect(remove).toHaveAccessibleName(/^Delete: \d+ things$/);
+  await editor.tap(4.6, 3.7);
+  await remove.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Deleted: Armchair")).toBeVisible();
+  // After another change, the message does not offer to undo that one.
+  await editor.tap(2.1, 3.6);
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("Deleted: Armchair")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -622,6 +679,42 @@ test.describe("on a phone", () => {
     }
     await send("touchEnd", []);
   }
+
+  test("the delete button stays next to the lamp when the panel makes the plan smaller", async ({
+    page,
+  }) => {
+    const editor = new Editor(page);
+    await editor.start();
+    const lamp = async (): Promise<{ x: number; y: number }> =>
+      middleOf(editor.canvas.locator('[data-device][aria-label^="Kitchen ceiling"]'));
+    // The layout for phones comes right after the first one.
+    await expect.poll(async () => (await editor.canvas.boundingBox())!.height).toBeGreaterThan(600);
+    // Close enough that nothing else is under the finger.
+    await editor.canvas.evaluate((element) => {
+      const canvas = element as unknown as { view: object; setView(view: object): void };
+      canvas.setView({ ...canvas.view, center: [7, 3.4], zoom: 42 });
+    });
+    const { height } = (await editor.canvas.boundingBox())!;
+    const { x, y } = await lamp();
+    await page.touchscreen.tap(x, y);
+    const remove = editor.canvas.getByRole("button", { name: "Delete: Kitchen ceiling" });
+    await expect(remove).toBeVisible();
+    // The properties come from below, and take a part of the plan.
+    await expect
+      .poll(async () => (await editor.canvas.boundingBox())!.height)
+      .toBeLessThan(height - 50);
+    const gap = async (): Promise<number> => {
+      const [a, b] = [await lamp(), await middleOf(remove)];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    await expect.poll(gap).toBeLessThan(70);
+    await remove.tap();
+    await expect(remove).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).last().tap();
+    await expect(editor.canvas.locator('[data-device][aria-label^="Kitchen ceiling"]')).toHaveCount(
+      1,
+    );
+  });
 
   test("one finger draws, two fingers move the plan", async ({ page }) => {
     const editor = new Editor(page);
