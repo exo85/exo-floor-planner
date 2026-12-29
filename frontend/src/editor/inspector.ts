@@ -75,6 +75,7 @@ import {
 } from "./finish-fields.ts";
 import { button, checkField, linkField, numberField, selectField, textField } from "./fields.ts";
 import { icon } from "./icons.ts";
+import type { Look } from "./tools/room-tools.ts";
 
 export interface InspectorHost {
   readonly state: EditorState;
@@ -88,6 +89,13 @@ export interface InspectorHost {
   /** The next two taps divide the room. */
   divideRoom(roomId: string): void;
   mergeSelectedRooms(): void;
+  /** The next taps give other rooms the floor and the walls of this one. */
+  copyLook(room: Room): void;
+  /** The next taps add rooms to the selection. */
+  selectRooms(): void;
+  readonly choosesRooms: boolean;
+  /** Back to the normal tool. */
+  done(): void;
   findRooms(): void;
   /** Dragging moves the whole floor. */
   moveFloor(): void;
@@ -156,14 +164,8 @@ export function renderInspector(host: InspectorHost): TemplateResult {
   const { selection, floor, single } = state;
   if (selection.length === 0) return renderFloorSettings(host);
   if (!single) {
+    if (selection.every((r) => r.kind === "room")) return renderRooms(host);
     return html`<h2>${t("item.many", { count: selection.length })}</h2>
-      ${
-        selection.every((r) => r.kind === "room")
-          ? html`<div class="buttons">
-              ${button(t("rooms.merge"), () => host.mergeSelectedRooms())}
-            </div>`
-          : nothing
-      }
       ${renderItemButtons(host, true)}`;
   }
   switch (single.kind) {
@@ -478,31 +480,12 @@ function renderRoom(host: InspectorHost, room: Room): TemplateResult {
         : nothing
     }
     <p class="help">${t("room.surface")}: ${space.toFixed(1)} m²</p>
-    <h3>${t("room.look")}</h3>
-    ${floorField(room.floor_material, room.floor_color, (floor_material) =>
-      // Another floor starts with its usual colour.
-      set(host, "room", room.id, { floor_material, floor_color: null }),
-    )}
-    ${colorField({
-      label: t("room.floor_color"),
-      value: room.floor_color,
-      standard: floorFinish(room.floor_material, null).base,
-      used: usedColors(state.plan),
-      change: (floor_color) => set(host, "room", room.id, { floor_color }),
-    })}
-    ${wallField(t("room.walls"), room.wall_material, room.wall_color, (wall_material) =>
-      set(host, "room", room.id, { wall_material, wall_color: null }),
-    )}
-    ${colorField({
-      label: t("room.wall_color"),
-      value: room.wall_color,
-      standard: wallFinish(room.wall_material, null).base,
-      used: usedColors(state.plan),
-      change: (wall_color) => set(host, "room", room.id, { wall_color }),
-    })}
+    ${renderLook(host, [room], (patch) => set(host, "room", room.id, patch))}
     ${
       floor.rooms.length > 1
         ? html`<div class="buttons">
+            ${button(t("room.copy_look"), () => host.copyLook(room), { icon: "copy" })}
+            ${button(t("rooms.select_more"), () => host.selectRooms(), { icon: "plus" })}
             ${button(t("room.floor_everywhere"), () => {
               const { floor_material, floor_color } = room;
               state.commitFloor({
@@ -528,6 +511,74 @@ function renderRoom(host: InspectorHost, room: Room): TemplateResult {
     <div class="buttons">${button(t("room.divide"), () => host.divideRoom(room.id))}</div>
     ${renderItemButtons(host, true)}
   `;
+}
+
+/** Floor and walls of one room, or of several. Where these differ, a field says so. */
+function renderLook(
+  { state }: InspectorHost,
+  rooms: readonly Room[],
+  change: (patch: Partial<Look>) => void,
+): TemplateResult {
+  const [first] = rooms;
+  /** Undefined when not all of them have the same. */
+  const common = <K extends keyof Look>(key: K): Look[K] | undefined =>
+    rooms.every((r) => r[key] === first![key]) ? first![key] : undefined;
+  const floor = common("floor_material");
+  const floorColor = common("floor_color");
+  const wall = common("wall_material");
+  const wallColor = common("wall_color");
+  const used = usedColors(state.plan);
+  return html`
+    <h3>${t("room.look")}</h3>
+    ${floorField(floor ?? null, floorColor ?? null, (floor_material) =>
+      // Another floor starts with its usual colour.
+      change({ floor_material, floor_color: null }),
+    )}
+    ${colorField({
+      label: t("room.floor_color"),
+      value: floorColor ?? null,
+      mixed: floorColor === undefined,
+      standard: floorFinish(floor ?? first!.floor_material, null).base,
+      used,
+      change: (floor_color) => change({ floor_color }),
+    })}
+    ${wallField(t("room.walls"), wall ?? null, wallColor ?? null, (wall_material) =>
+      change({ wall_material, wall_color: null }),
+    )}
+    ${colorField({
+      label: t("room.wall_color"),
+      value: wallColor ?? null,
+      mixed: wallColor === undefined,
+      standard: wallFinish(wall ?? first!.wall_material, null).base,
+      used,
+      change: (wall_color) => change({ wall_color }),
+    })}
+  `;
+}
+
+/** What several rooms have in common can be changed in one go. */
+function renderRooms(host: InspectorHost): TemplateResult {
+  const { state } = host;
+  const rooms = state.floor.rooms.filter((r) => state.isSelected({ kind: "room", id: r.id }));
+  const change = (patch: Partial<Look>): void => {
+    let floor = state.committedFloor;
+    for (const { id } of rooms) floor = updateItem(floor, { kind: "room", id }, patch);
+    state.commitFloor(floor, {
+      merge: `rooms.${rooms.map((r) => r.id).join()}.${Object.keys(patch).join()}`,
+    });
+  };
+  return html`<h2>${t("rooms.title", { count: rooms.length })}</h2>
+    <p class="help">${rooms.map((r) => r.name || t("room.title")).join(", ")}</p>
+    <div class="buttons">
+      ${
+        host.choosesRooms
+          ? button(t("editor.done"), () => host.done(), { look: "main" })
+          : button(t("rooms.select_more"), () => host.selectRooms(), { icon: "plus" })
+      }
+    </div>
+    ${renderLook(host, rooms, change)}
+    <div class="buttons">${button(t("rooms.merge"), () => host.mergeSelectedRooms())}</div>
+    ${renderItemButtons(host, true)}`;
 }
 
 /** Where people type a name, they also find out that they can move it. */

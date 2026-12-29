@@ -24,6 +24,7 @@ import {
   type OpeningType,
   type Plan,
   type Point,
+  type Room,
 } from "../core/types.ts";
 import { isBackup } from "../data/backup.ts";
 import { SEARCH_ALL, type DeviceSearch } from "../data/device-search.ts";
@@ -69,6 +70,7 @@ import { editorStyles } from "./styles.ts";
 import { GroundTool, OpeningTool, RoomTool, WallTool } from "./tools/draw-tools.ts";
 import { DivideTool, MoveFloorTool } from "./tools/import-tools.ts";
 import { DeviceTool, FurnitureTool, PictureTool, ScaleTool } from "./tools/place-tools.ts";
+import { LookTool, SelectRoomsTool } from "./tools/room-tools.ts";
 import { SelectTool } from "./tools/select-tool.ts";
 import { TOOLS, touchOnly, type Tool, type ToolHost, type ToolId } from "./tools/tool.ts";
 
@@ -539,7 +541,9 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     switch (key) {
       case "escape":
         if (this.menuOpen) this.menuOpen = false;
-        else if (!this.tool.cancel?.() && this.toolId !== "select") this.chooseTool("select");
+        else if (!this.tool.cancel?.() && !(this.toolId === "select" && this.tool.rests)) {
+          this.chooseTool("select");
+        }
         return true;
       case "delete":
       case "backspace":
@@ -1182,6 +1186,22 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     );
   }
 
+  copyLook(room: Room): void {
+    this.state.select([]);
+    this.useTool(new LookTool(this, room), "select");
+  }
+
+  selectRooms(): void {
+    const rooms = this.state.selection.filter((r) => r.kind === "room");
+    // The old tool takes its selection along.
+    this.useTool(new SelectRoomsTool(this), "select");
+    this.state.select(rooms);
+  }
+
+  get choosesRooms(): boolean {
+    return this.tool instanceof SelectRoomsTool;
+  }
+
   mergeSelectedRooms(): void {
     const { state } = this;
     const merged = mergeRooms(
@@ -1522,7 +1542,8 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
 
   /** Null when there is nothing to show. On a phone, the plan then gets all the space. */
   private renderPanel(): TemplateResult | null {
-    const { state, toolId, compact } = this;
+    const { state, tool, toolId, compact } = this;
+    if (tool instanceof LookTool) return this.renderCopyLook(tool);
     const selected = state.selection.length > 0 ? renderInspector(this) : null;
     switch (toolId) {
       case "opening":
@@ -1573,6 +1594,22 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
         if (compact && !this.settingsOpen) return null;
         return this.review?.render(this) ?? renderInspector(this);
     }
+  }
+
+  private renderCopyLook(tool: LookTool): TemplateResult {
+    const take = (part: "floor" | "walls", label: string): TemplateResult =>
+      checkField({
+        label,
+        value: tool[part],
+        change: (value) => {
+          tool[part] = value;
+          this.redraw();
+        },
+      });
+    return html`<h2>${t("look.title")}</h2>
+      <p class="help">${t("look.help", { name: tool.name })}</p>
+      ${take("floor", t("look.floor"))} ${take("walls", t("look.walls"))}
+      <div class="buttons">${button(t("editor.done"), () => this.done(), { look: "main" })}</div>`;
   }
 
   private get placedEntities(): ReadonlySet<string> {

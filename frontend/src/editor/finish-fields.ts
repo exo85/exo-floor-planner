@@ -48,6 +48,9 @@ const PALETTE = [
   "#3a4048",
 ] as const;
 
+/** Two halves, for things that have different colours. */
+const MIXED = "linear-gradient(135deg, #f2f2f0 50%, #8b9098 50%)";
+
 const HEX = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i;
 const fullHex = (text: string): string | null => {
   const found = HEX.exec(text.trim())?.[1]?.toLowerCase();
@@ -66,6 +69,8 @@ export class ExoColorPicker extends LitElement {
   /** Shown while nothing was chosen. */
   @property({ attribute: false }) standard = "#ffffff";
   @property({ attribute: false }) standardLabel = "";
+  /** For several things that do not have the same colour. */
+  @property({ type: Boolean }) mixed = false;
   /** Colours of this plan. */
   @property({ attribute: false }) used: readonly string[] = [];
 
@@ -101,7 +106,7 @@ export class ExoColorPicker extends LitElement {
     ></button>`;
 
   override render(): TemplateResult {
-    const { value, label, open, used } = this;
+    const { value, label, mixed, open, used } = this;
     const others = used.filter((c) => !(PALETTE as readonly string[]).includes(c)).slice(0, 8);
     return html`<div class="field" role="group" aria-label=${label}>
       <span>${label}</span>
@@ -114,11 +119,11 @@ export class ExoColorPicker extends LitElement {
             this.open = !open;
           }}
         >
-          <i style=${`background:${value ?? this.standard}`}></i>
-          ${value ?? this.standardLabel}
+          <i style=${`background:${mixed ? MIXED : (value ?? this.standard)}`}></i>
+          ${mixed ? t("rooms.different") : (value ?? this.standardLabel)}
         </button>
         ${
-          value === null
+          value === null && !mixed
             ? nothing
             : html`<button type="button" class="plain" @click=${() => this.pick(null)}>
                 ${t("color.reset")}
@@ -332,6 +337,7 @@ export const colorField = (options: {
   standard: string;
   standardLabel?: string;
   used: readonly string[];
+  mixed?: boolean;
   change: (color: string | null) => void;
 }): TemplateResult =>
   html`<exo-floor-planner-color
@@ -340,6 +346,7 @@ export const colorField = (options: {
     .standard=${options.standard}
     .standardLabel=${options.standardLabel ?? t("furniture.default_color")}
     .used=${options.used}
+    .mixed=${options.mixed ?? false}
     @color-picked=${(event: CustomEvent<{ color: string | null }>) =>
       options.change(event.detail.color)}
   ></exo-floor-planner-color>`;
@@ -366,17 +373,21 @@ function sample(finish: Finish, kind: "floor" | "wall"): TemplateResult {
 
 function materialField<T extends string>(options: {
   label: string;
-  value: T;
+  /** Null for several things that are different. */
+  value: T | null;
   kind: "floor" | "wall";
   choices: readonly { value: T; label: string; finish: Finish | null }[];
   change: (value: T) => void;
 }): TemplateResult {
   const { label, value, kind, choices, change } = options;
   const now = choices.find((c) => c.value === value);
+  const text = value === null ? t("rooms.different") : (now?.label ?? "");
   return html`<details class="materials">
-    <summary aria-label=${`${label}: ${now?.label ?? ""}`}>
-      <i>${now?.finish ? sample(now.finish, kind) : nothing}</i>
-      <span><small>${label}</small>${now?.label}</span>
+    <summary aria-label=${`${label}: ${text}`}>
+      <i style=${value === null ? `background:${MIXED}` : nothing}
+        >${now?.finish ? sample(now.finish, kind) : nothing}</i
+      >
+      <span><small>${label}</small>${text}</span>
     </summary>
     <div role="radiogroup" aria-label=${label}>
       ${choices.map(
@@ -395,7 +406,7 @@ function materialField<T extends string>(options: {
 }
 
 export const floorField = (
-  value: FloorMaterial,
+  value: FloorMaterial | null,
   color: string | null,
   change: (value: FloorMaterial) => void,
   label = t("room.floor"),
@@ -436,7 +447,7 @@ export const groundKinds = (
 
 export const wallField = (
   label: string,
-  value: WallMaterial,
+  value: WallMaterial | null,
   color: string | null,
   change: (value: WallMaterial) => void,
 ): TemplateResult =>

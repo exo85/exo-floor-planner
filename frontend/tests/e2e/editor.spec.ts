@@ -678,6 +678,85 @@ test("the list of devices is filtered by area, by kind and by what is missing", 
   expect(errors).toEqual([]);
 });
 
+test("floor and walls are copied to the rooms one taps, also on another floor", async ({
+  page,
+}) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  const look = (plan: Plan, name: string): (string | null)[] => {
+    const r = plan.floors.flatMap((f) => f.rooms).find((x) => x.name === name)!;
+    return [r.floor_material, r.floor_color, r.wall_material, r.wall_color];
+  };
+  const before = await savedPlan(page);
+  const kitchen = look(before, "Kitchen");
+  await editor.tap(6.5, 2);
+  await expect(page.getByLabel("Name").first()).toHaveValue("Kitchen");
+  await editor.button("Copy to other rooms").click();
+  await expect(page.getByText("Tap the rooms that should look like Kitchen.")).toBeVisible();
+  // On the hall, and then only the floor of the garage. A car is in the way.
+  await editor.tap(6.5, 5.6);
+  await page.getByLabel("Walls and their colour").uncheck();
+  await editor.tap(12.9, 5.5);
+  await page.locator(".floors .floor", { hasText: "First floor" }).click();
+  await page.getByLabel("Walls and their colour").check();
+  await editor.tap(2, 2);
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Tap the rooms that should look like Kitchen.")).toHaveCount(0);
+
+  const after = await editor.save();
+  expect(look(after, "Hall")).toEqual(kitchen);
+  expect(look(after, "Garage")).toEqual([
+    ...kitchen.slice(0, 2),
+    ...look(before, "Garage").slice(2),
+  ]);
+  const upstairs = after.floors[1]!.rooms.filter(
+    (r) => look(after, r.name).join() === kitchen.join(),
+  );
+  expect(upstairs).toHaveLength(1);
+  // Everything else about them is as it was.
+  const rest = (plan: Plan) =>
+    plan.floors.flatMap((f) => f.rooms.map((r) => [r.id, r.name, r.area_id, r.points]));
+  expect(rest(after)).toEqual(rest(before));
+  expect(errors).toEqual([]);
+});
+
+test("several rooms are selected, and get the same floor and walls in one go", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  await editor.tap(6.5, 2);
+  await editor.button("Select more rooms").click();
+  await editor.tap(6.5, 5.6);
+  await editor.tap(12.9, 5.5);
+  await expect(page.getByRole("heading", { name: "3 rooms" })).toBeVisible();
+  await expect(page.getByText("Kitchen, Hall, Garage")).toBeVisible();
+  // Another tap takes one out again.
+  await editor.tap(12.9, 5.5);
+  await expect(page.getByRole("heading", { name: "2 rooms" })).toBeVisible();
+  await editor.button("Done").click();
+  await expect(page.getByRole("heading", { name: "2 rooms" })).toBeVisible();
+
+  const floor = page.locator("summary", { hasText: "Floor covering" });
+  await expect(floor).toContainText("Different");
+  await floor.click();
+  await page.getByRole("radio", { name: "Dark wood" }).first().click();
+  await expect(floor).toContainText("Dark wood");
+  const wall = page.getByRole("group", { name: "Wall colour" });
+  await wall.getByRole("button").first().click();
+  await wall.getByRole("button", { name: "#35677a" }).click();
+  const rooms = async (): Promise<Record<string, (string | null)[]>> =>
+    Object.fromEntries(
+      (await editor.save()).floors[0]!.rooms.map((r) => [r.name, [r.floor_material, r.wall_color]]),
+    );
+  const changed = await rooms();
+  expect(changed["Kitchen"]).toEqual(["dark_wood", "#35677a"]);
+  expect(changed["Hall"]).toEqual(["dark_wood", "#35677a"]);
+  expect(changed["Garage"]).toEqual(["concrete", null]);
+  // One step back for all of them.
+  await page.getByRole("button", { name: "Undo" }).click();
+  expect((await rooms())["Hall"]).toEqual(["dark_wood", null]);
+  expect(errors).toEqual([]);
+});
+
 test("the name of a room is dragged to where one wants it, and can go back", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start();
