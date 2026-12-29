@@ -391,6 +391,16 @@ export class ExoEditorCanvas extends ExoView2d {
       .overlay .stem {
         stroke-width: 1.5;
       }
+      .overlay .opens {
+        fill: none;
+        stroke: var(--ph-accent);
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .overlay .opens .arc {
+        stroke-width: 1.5;
+      }
       .overlay .guide {
         stroke: #e91e63;
         stroke-width: 1;

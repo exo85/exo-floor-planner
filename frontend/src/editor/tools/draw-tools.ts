@@ -15,7 +15,7 @@ import { floorGeometry } from "../../core/floor-geometry.ts";
 import { nearestWall, snapPoint, type SnapResult } from "../../core/snap.ts";
 import type { Opening, OpeningType, Point } from "../../core/types.ts";
 import { t } from "../../i18n/editor.ts";
-import { guides, handle, line, measure, outline } from "./draw.ts";
+import { guides, handle, line, measure, opensTo, outline } from "./draw.ts";
 import {
   snapOptions,
   touchOnly,
@@ -373,21 +373,30 @@ export class OpeningTool implements Tool {
     return true;
   }
 
+  /** What was just placed. Its settings are open, so people have to see what they change. */
+  private drawPlaced(screen: Screen): Drawing {
+    const { committedFloor, single } = this.host.state;
+    if (single?.kind !== "opening") return nothing;
+    const g = floorGeometry(committedFloor).openings.find((o) => o.opening.id === single.id);
+    if (!g) return nothing;
+    return svg`${outline(screen, g.outline, "selected")}
+      ${g.opening.type === "door" ? nothing : opensTo(screen, g)}`;
+  }
+
   draw(screen: Screen): Drawing {
     const { ghost } = this;
-    if (!ghost) return nothing;
+    if (!ghost) return this.drawPlaced(screen);
     const { committedFloor } = this.host.state;
     const g = floorGeometry({ ...committedFloor, openings: [ghost] }).openings[0];
     if (!g) return nothing;
     const { a, b } = g.wall.wall;
-    const swings = this.type === "door" || this.type === "garage_door";
     const tip: Point = [g.center[0] + g.swing[0] * 0.45, g.center[1] + g.swing[1] * 0.45];
     const at = (offset: number): Point => [
       a[0] + g.wall.direction[0] * offset,
       a[1] + g.wall.direction[1] * offset,
     ];
-    return svg`${outline(screen, g.outline, "draft")}
-      ${swings ? line(screen, g.center, tip, "draft-line") : nothing}
+    return svg`${this.drawPlaced(screen)}${outline(screen, g.outline, "draft")}
+      ${this.type === "garage_door" ? line(screen, g.center, tip, "draft-line") : opensTo(screen, g)}
       ${measure(screen, a, at(g.from), 18)}${measure(screen, at(g.to), b, 18)}`;
   }
 }

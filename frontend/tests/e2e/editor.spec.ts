@@ -226,6 +226,62 @@ test("a door flips, moves along the wall and gets its sensor", async ({ page }) 
   expect(x).toBeCloseTo(3.5, 1);
 });
 
+test("a window shows where its hinges are, and a sliding door where it slides", async ({
+  page,
+}) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("plan=none");
+  await editor.tool("Room");
+  await editor.drag(0, 0, 6, 4);
+  await editor.tool("Doors");
+  await page.getByRole("radio", { name: "Window" }).click();
+  await editor.tap(1.5, 0.2);
+  const sign = editor.canvas.locator(".opens path").last();
+  /** Where the line starts and ends, in metres: at the hinges, and at the open sash. */
+  const drawn = async (): Promise<number[][]> => {
+    const d = (await sign.getAttribute("d"))!;
+    const [zero, one] = await Promise.all([editor.at(0, 0), editor.at(1, 1)]);
+    const box = (await editor.canvas.boundingBox())!;
+    return [...d.matchAll(/[ML]([-\d.]+)[ ,]([-\d.]+)/g)].map(([, x, y]) => [
+      Math.round(((box.x + Number(x) - zero.x) / (one.x - zero.x)) * 10) / 10,
+      Math.round(((box.y + Number(y) - zero.y) / (one.y - zero.y)) * 10) / 10,
+    ]);
+  };
+  // 1.2 metres wide, and it opens to the side where the tap was.
+  expect(await drawn()).toEqual([
+    [0.9, 0],
+    [0.9, 1.2],
+  ]);
+  await page.getByRole("button", { name: "Other hinge side" }).click();
+  expect(await drawn()).toEqual([
+    [2.1, 0],
+    [2.1, 1.2],
+  ]);
+  await page.getByRole("button", { name: "Open to the other side" }).click();
+  expect(await drawn()).toEqual([
+    [2.1, 0],
+    [2.1, -1.2],
+  ]);
+  // The same when it is selected later, and nothing when something else is.
+  await editor.tool("Select");
+  await editor.tap(4, 2);
+  await expect(sign).toHaveCount(0);
+  await editor.tap(1.5, 0);
+  expect((await drawn())[1]).toEqual([2.1, -1.2]);
+
+  await page.getByLabel("Type").selectOption("Sliding door");
+  const [from, , to] = await drawn();
+  await page.getByRole("button", { name: "Other hinge side" }).click();
+  const [from2, , to2] = await drawn();
+  expect(Math.sign(to![0]! - from![0]!)).toBe(-Math.sign(to2![0]! - from2![0]!));
+  // The plan itself shows it for doors.
+  await page.getByLabel("Type").selectOption("Door");
+  await expect(sign).toHaveCount(0);
+  const [saved] = (await editor.save()).floors[0]!.openings;
+  expect(saved).toMatchObject({ type: "door", hinge: "left", swing: "out" });
+  expect(errors).toEqual([]);
+});
+
 test("a sensor gets its own colours, and a room a wall colour", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start("");

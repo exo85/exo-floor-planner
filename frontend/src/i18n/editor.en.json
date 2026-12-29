@@ -41,7 +41,7 @@
   "hint.wall": "Drag a wall, or tap from corner to corner.",
   "hint.wall_next": "Tap the next corner. Escape or a double tap ends the wall.",
   "hint.wall_next_touch": "Tap the next corner. A double tap ends the wall.",
-  "hint.opening": "Tap a wall. A door opens to the side where you tap.",
+  "hint.opening": "Tap a wall. Doors and windows open to the side where you tap.",
   "hint.furniture": "Tap to put it down. T turns it. Hold Shift to place several.",
   "hint.device": "Tap the place of this device.",
   "hint.scale_first": "Tap one end of something with a known length, for example an outer wall.",

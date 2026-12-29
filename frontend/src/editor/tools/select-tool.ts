@@ -33,7 +33,7 @@ import { nearestWall, snapFurnitureToWall, snapPoint, type SnapGuide } from "../
 import { edgeKey, normalizeFloor } from "../../core/topology.ts";
 import type { Floor, Point } from "../../core/types.ts";
 import { t } from "../../i18n/editor.ts";
-import { guides, handle, line, measure, outline } from "./draw.ts";
+import { guides, handle, line, measure, opensTo, outline } from "./draw.ts";
 import {
   snapOptions,
   touchOnly,
@@ -525,8 +525,13 @@ export class SelectTool implements Tool {
   private drawSelected(screen: Screen, ref: ItemRef): Drawing {
     // Devices have a ring around their button.
     if (ref.kind === "device") return nothing;
-    const points = outlineOf(this.host.state.floor, ref);
-    return points.length > 0 ? outline(screen, points, "selected") : nothing;
+    const { floor } = this.host.state;
+    const points = outlineOf(floor, ref);
+    if (points.length === 0) return nothing;
+    // The plan shows this for doors anyway.
+    const g = ref.kind === "opening" ? this.openingGeometry(floor, ref.id) : undefined;
+    return svg`${outline(screen, points, "selected")}
+      ${g && g.opening.type !== "door" ? opensTo(screen, g) : nothing}`;
   }
 
   /** Lengths of what is selected. For rooms: between the walls. */
