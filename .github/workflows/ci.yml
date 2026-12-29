@@ -105,6 +105,8 @@ jobs:
 
   marketplace:
     name: Marketplace rules
+    # The action can only look at public repositories.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
