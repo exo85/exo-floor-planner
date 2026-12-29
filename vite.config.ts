@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync, readdirSync } from "node:fs";
+import { basename, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
 const root = import.meta.dirname;
@@ -9,6 +9,57 @@ const { version } = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8
 
 /** Oldest browsers we build for. Old wall tablets with an updated WebView are fine. */
 const target = ["chrome90", "edge90", "firefox90", "safari15"];
+
+const pdfjs = resolve(root, "node_modules/pdfjs-dist");
+const pdfjsFolder = `pdfjs-${
+  (JSON.parse(readFileSync(resolve(pdfjs, "package.json"), "utf8")) as { version: string }).version
+}`;
+
+/**
+ * Everything that pdf.js loads while it reads a file: its worker, character maps, fonts and
+ * image decoders. Without the script engine (quickjs), because we never run scripts.
+ */
+function pdfjsFiles(): Map<string, string> {
+  const files = new Map([["pdf.worker.js", resolve(pdfjs, "legacy/build/pdf.worker.min.mjs")]]);
+  for (const folder of ["cmaps", "standard_fonts", "wasm", "iccs"]) {
+    for (const name of readdirSync(resolve(pdfjs, folder))) {
+      if (!/quickjs/i.test(name)) files.set(`${folder}/${name}`, resolve(pdfjs, folder, name));
+    }
+  }
+  files.set("LICENSE", resolve(pdfjs, "LICENSE"));
+  return files;
+}
+
+/** Puts the files of pdf.js next to ours, so nothing comes from the internet. */
+function pdfjsAssets(): Plugin {
+  return {
+    name: "planhaus-pdfjs",
+    configureServer(server) {
+      const files = pdfjsFiles();
+      server.middlewares.use(`/${pdfjsFolder}`, (request, response, next) => {
+        const file = files.get((request.url ?? "").replace(/^\/|\?.*$/g, ""));
+        if (!file) {
+          next();
+          return;
+        }
+        response.setHeader(
+          "Content-Type",
+          basename(file).endsWith("js") ? "text/javascript" : "application/octet-stream",
+        );
+        response.end(readFileSync(file));
+      });
+    },
+    generateBundle() {
+      for (const [name, file] of pdfjsFiles()) {
+        this.emitFile({
+          type: "asset",
+          fileName: `${pdfjsFolder}/${name}`,
+          source: readFileSync(file),
+        });
+      }
+    },
+  };
+}
 
 /** Tells Python which hashed file belongs to which entry. */
 function entrypoints(): Plugin {
@@ -28,8 +79,13 @@ function entrypoints(): Plugin {
   };
 }
 
-export default defineConfig(({ mode, command }) => {
-  const define = { PLANHAUS_VERSION: JSON.stringify(version) };
+export default defineConfig(({ mode, command, isPreview }) => {
+  // Built scripts are one folder deep (chunks/ or assets/). The dev server uses the root.
+  const dev = command === "serve" && !isPreview;
+  const define = {
+    PLANHAUS_VERSION: JSON.stringify(version),
+    PDFJS_FOLDER: JSON.stringify(dev ? `/${pdfjsFolder}/` : `../${pdfjsFolder}/`),
+  };
 
   // The demo page: `npm run dev`, or a static build for the browser tests.
   if (command === "serve" || mode === "preview") {
@@ -37,6 +93,9 @@ export default defineConfig(({ mode, command }) => {
       root: resolve(root, "preview"),
       base: "./",
       define,
+      plugins: [pdfjsAssets()],
+      // Known from the start, so the page does not reload when the editor opens.
+      optimizeDeps: { include: ["@mdi/js", "pdfjs-dist/legacy/build/pdf.mjs"] },
       server: { port: 5173, fs: { allow: [root] } },
       preview: { port: 4173 },
       build: { outDir: resolve(root, "dist/preview"), emptyOutDir: true, target },
@@ -48,7 +107,7 @@ export default defineConfig(({ mode, command }) => {
     base: "./",
     define,
     publicDir: false,
-    plugins: [entrypoints()],
+    plugins: [entrypoints(), pdfjsAssets()],
     build: {
       target,
       outDir: resolve(root, "custom_components/planhaus/frontend"),

@@ -1,0 +1,852 @@
+/** The properties of what is selected, or of the floor when nothing is. */
+import { css, html, nothing, svg, type TemplateResult } from "lit";
+import { freeSpot, resizeRoom, resizeWall, roomSize, wallRun } from "../core/arrange.ts";
+import { FLOOR_COLORS } from "../core/colors.ts";
+import { domainOf } from "../core/device-state.ts";
+import { floorGeometry } from "../core/floor-geometry.ts";
+import { middle, normalizeDegrees } from "../core/geometry/vec.ts";
+import {
+  OPENING_DEFAULTS,
+  addDevice,
+  copyItems,
+  deleteItems,
+  findItem,
+  pasteItems,
+  removeFloor,
+  reorderFloor,
+  setFloorHeight,
+  splitWall,
+  updateFloor,
+  updateItem,
+  type ItemKind,
+  type ItemTypes,
+} from "../core/ops.ts";
+import { normalizeFloor, wallLength } from "../core/topology.ts";
+import {
+  ACTIONS,
+  DEVICE_DISPLAYS,
+  FLOOR_MATERIALS,
+  OPENING_TYPES,
+  type ActionType,
+  type Device,
+  type DeviceAction,
+  type Furniture,
+  type Opening,
+  type Room,
+  type Wall,
+} from "../core/types.ts";
+import { areaName, placeableEntities } from "../data/entities.ts";
+import type { HomeAssistant } from "../data/hass.ts";
+import { deviceName, entityName } from "../data/names.ts";
+import { t, type EditorTextKey } from "../i18n/editor.ts";
+import { confirm } from "../ui/confirm.ts";
+import { entityIconPath, iconPath } from "../ui/icons.ts";
+import type { EditorState } from "./editor-state.ts";
+import { button, checkField, linkField, numberField, selectField, textField } from "./fields.ts";
+import { icon } from "./icons.ts";
+
+export interface InspectorHost {
+  readonly state: EditorState;
+  readonly hass: HomeAssistant;
+  /** Opens a list of entities. Returns null when nothing was chosen. */
+  pickEntity(options: {
+    title: string;
+    area: string | null;
+    filter: (entityId: string) => boolean;
+  }): Promise<string | null>;
+}
+
+/** Changes a field. Typing in the same field again and again is one undo step. */
+function set<K extends ItemKind>(
+  { state }: InspectorHost,
+  kind: K,
+  id: string,
+  patch: Partial<ItemTypes[K]>,
+): void {
+  state.commitFloor(updateItem(state.committedFloor, { kind, id }, patch), {
+    merge: `${kind}.${id}.${Object.keys(patch).join()}`,
+  });
+}
+
+export function deleteSelection(state: EditorState): void {
+  if (state.selection.length === 0) return;
+  state.commitFloor(deleteItems(state.committedFloor, state.selection), { select: [] });
+}
+
+export function duplicateSelection(state: EditorState): void {
+  const clip = copyItems(state.committedFloor, state.selection);
+  if (!clip) return;
+  const at = [clip.center[0] + 0.5, clip.center[1] + 0.5] as const;
+  const { floor, refs } = pasteItems(state.committedFloor, clip, at);
+  state.commitFloor(floor, { select: refs });
+}
+
+export function renderInspector(host: InspectorHost): TemplateResult {
+  const { state } = host;
+  const { selection, floor, single } = state;
+  if (selection.length === 0) return renderFloorSettings(host);
+  if (!single) {
+    return html`<h2>${t("item.many", { count: selection.length })}</h2>
+      ${renderItemButtons(host, true)}`;
+  }
+  switch (single.kind) {
+    case "room": {
+      const room = findItem(floor, { kind: "room", id: single.id });
+      return room ? renderRoom(host, room) : html``;
+    }
+    case "wall": {
+      const wall = findItem(floor, { kind: "wall", id: single.id });
+      return wall ? renderWall(host, wall) : html``;
+    }
+    case "opening": {
+      const opening = findItem(floor, { kind: "opening", id: single.id });
+      return opening ? renderOpening(host, opening) : html``;
+    }
+    case "furniture": {
+      const piece = findItem(floor, { kind: "furniture", id: single.id });
+      return piece ? renderFurniture(host, piece) : html``;
+    }
+    case "device": {
+      const device = findItem(floor, { kind: "device", id: single.id });
+      return device ? renderDevice(host, device) : html``;
+    }
+  }
+}
+
+const renderItemButtons = ({ state }: InspectorHost, canCopy: boolean): TemplateResult =>
+  html`<div class="buttons">
+    ${
+      canCopy
+        ? button(t("item.duplicate"), () => duplicateSelection(state), { icon: "copy" })
+        : nothing
+    }
+    ${button(t("item.delete"), () => deleteSelection(state), { icon: "delete", look: "danger" })}
+  </div>`;
+
+// ---------------------------------------------------------------------------------------
+// Floor and plan
+
+function renderFloorSettings({ state, hass }: InspectorHost): TemplateResult {
+  const { floor, plan } = state;
+  const index = plan.floors.findIndex((f) => f.id === floor.id);
+  const change = (patch: Partial<typeof floor>, merge: string): void =>
+    state.commit(
+      updateFloor(plan, floor.id, (f) => ({ ...f, ...patch })),
+      { merge: `floor.${merge}` },
+    );
+  const haFloors = Object.values(hass.floors ?? {}).sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
+  const remove = async (): Promise<void> => {
+    const ok = await confirm({
+      title: t("floor.delete"),
+      text: t("floor.delete_text", { name: floor.name }),
+      confirm: t("item.delete"),
+      danger: true,
+    });
+    if (ok) state.commit(removeFloor(state.plan, floor.id), { select: [] });
+  };
+  return html`
+    <h2>${t("floor.title")}</h2>
+    ${textField({
+      label: t("floor.name"),
+      value: floor.name,
+      change: (name) => change({ name }, "name"),
+    })}
+    ${numberField({
+      label: t("floor.height"),
+      value: floor.height,
+      min: 1,
+      max: 20,
+      change: (height) =>
+        state.commit(setFloorHeight(plan, floor.id, height), { merge: "floor.height" }),
+    })}
+    ${
+      haFloors.length > 0
+        ? selectField({
+            label: t("floor.ha_floor"),
+            value: floor.ha_floor_id ?? "",
+            options: [
+              { value: "", label: t("room.no_area") },
+              ...haFloors.map((f) => ({ value: f.floor_id, label: f.name })),
+            ],
+            change: (id) => change({ ha_floor_id: id || null }, "ha_floor"),
+          })
+        : nothing
+    }
+    ${
+      index > 0
+        ? checkField({
+            label: t("floor.show_below"),
+            value: state.showBelow,
+            change: (showBelow) => state.set({ showBelow }),
+          })
+        : nothing
+    }
+    ${
+      plan.floors.length > 1
+        ? html`<div class="buttons">
+            ${button(t("floor.up"), () => state.commit(reorderFloor(plan, floor.id, 1)), {
+              icon: "up",
+              disabled: index === plan.floors.length - 1,
+            })}
+            ${button(t("floor.down"), () => state.commit(reorderFloor(plan, floor.id, -1)), {
+              icon: "down",
+              disabled: index === 0,
+            })}
+            ${button(t("floor.delete"), () => void remove(), { icon: "delete", look: "danger" })}
+          </div>`
+        : nothing
+    }
+    <h2>${t("plan.title")}</h2>
+    ${textField({
+      label: t("plan.name"),
+      value: plan.name,
+      change: (name) => state.commit({ ...plan, name }, { merge: "plan.name" }),
+    })}
+    ${numberField({
+      label: t("plan.north"),
+      value: plan.north,
+      unit: "°",
+      digits: 0,
+      min: -360,
+      max: 360,
+      change: (north) =>
+        state.commit({ ...plan, north: normalizeDegrees(north) }, { merge: "plan.north" }),
+    })}
+    <p class="help">${t("plan.north_help")}</p>
+    ${selectField({
+      label: t("plan.grid"),
+      value: String(state.grid),
+      options: [0.01, 0.05, 0.1, 0.25, 0.5].map((v) => ({
+        value: String(v),
+        label: `${Math.round(v * 100)} cm`,
+      })),
+      change: (grid) => state.set({ grid: Number(grid) }),
+    })}
+  `;
+}
+
+// ---------------------------------------------------------------------------------------
+// Rooms
+
+function renderRoom(host: InspectorHost, room: Room): TemplateResult {
+  const { state, hass } = host;
+  const { floor } = state;
+  const size = roomSize(floor, room);
+  const space = floorGeometry(floor).rooms.find((r) => r.room.id === room.id)?.area ?? 0;
+  const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
+  const resize = (to: { width?: number; depth?: number }): void => {
+    const now = state.committedFloor;
+    const current = findItem(now, { kind: "room", id: room.id });
+    if (current) state.commitFloor(normalizeFloor(resizeRoom(now, current, to)));
+  };
+  const link = (id: string): void => {
+    const name = id ? areaName(hass, id) : null;
+    set(host, "room", room.id, {
+      area_id: id || null,
+      // A room without a name gets the name of the area.
+      ...(name && !room.name ? { name } : {}),
+    });
+  };
+  return html`
+    <h2>${t("room.title")}</h2>
+    ${
+      areas.length > 0
+        ? selectField({
+            label: t("room.area"),
+            value: room.area_id ?? "",
+            options: [
+              { value: "", label: t("room.no_area") },
+              ...areas.map((a) => ({ value: a.area_id, label: a.name })),
+            ],
+            change: link,
+          })
+        : nothing
+    }
+    ${textField({
+      label: t("room.name"),
+      value: room.name,
+      change: (name) => set(host, "room", room.id, { name }),
+    })}
+    ${
+      size
+        ? html`<div class="row">
+            ${numberField({
+              label: t("room.width"),
+              value: size.width,
+              min: 0.2,
+              max: 200,
+              change: (width) => resize({ width }),
+            })}
+            ${numberField({
+              label: t("room.depth"),
+              value: size.depth,
+              min: 0.2,
+              max: 200,
+              change: (depth) => resize({ depth }),
+            })}
+          </div>`
+        : nothing
+    }
+    <p class="help">${t("room.surface")}: ${space.toFixed(1)} m²</p>
+    <div class="field">
+      <span>${t("room.floor")}</span>
+      <div class="swatches" role="radiogroup" aria-label=${t("room.floor")}>
+        ${FLOOR_MATERIALS.map(
+          (material) =>
+            html`<button
+              type="button"
+              role="radio"
+              aria-checked=${material === room.floor_material}
+              aria-label=${t(`material.${material}`)}
+              title=${t(`material.${material}`)}
+              style=${`background:${FLOOR_COLORS[material].light.base}`}
+              @click=${() => set(host, "room", room.id, { floor_material: material })}
+            ></button>`,
+        )}
+      </div>
+    </div>
+    ${renderRoomDevices(host, room)} ${renderItemButtons(host, true)}
+  `;
+}
+
+function renderRoomDevices(host: InspectorHost, room: Room): TemplateResult {
+  const { state, hass } = host;
+  if (!room.area_id) {
+    return html`<h3>${t("room.devices")}</h3>
+      <p class="help">${t("room.link_first")}</p>`;
+  }
+  const placed = new Set(
+    state.plan.floors.flatMap((f) => [
+      ...f.devices.map((d) => d.entity_id),
+      ...f.openings.flatMap((o) => [o.contact_entity, o.cover_entity, o.lock_entity]),
+    ]),
+  );
+  const options = placeableEntities(hass).filter((o) => o.areaId === room.area_id);
+  const open = options.filter((o) => !placed.has(o.id));
+  // The room stays selected, so the next one can be placed right away.
+  const place = (ids: readonly string[]): void => {
+    let floor = state.committedFloor;
+    for (const id of ids) {
+      const spot = freeSpot(floor, room.id);
+      if (spot) ({ floor } = addDevice(floor, id, spot));
+    }
+    state.commitFloor(floor);
+  };
+  return html`
+    <h3>${t("room.devices")}</h3>
+    ${options.length === 0 ? html`<p class="help">${t("room.no_devices")}</p>` : nothing}
+    <ul class="devices">
+      ${options.map((o) => {
+        const done = placed.has(o.id);
+        return html`<li>
+          ${iconPath(entityIconPath(o.id, hass.states[o.id]))}
+          <span>${o.name}</span>
+          ${
+            done
+              ? html`<span class="done" role="img" aria-label=${t("room.placed")}
+                  >${icon("check")}</span
+                >`
+              : html`<button
+                  type="button"
+                  class="icon-button"
+                  aria-label=${t("room.place", { name: o.name })}
+                  title=${t("room.place", { name: o.name })}
+                  @click=${() => place([o.id])}
+                >
+                  ${icon("plus")}
+                </button>`
+          }
+        </li>`;
+      })}
+    </ul>
+    ${
+      open.length > 1
+        ? html`<div class="buttons">
+            ${button(t("room.place_all"), () => place(open.map((o) => o.id)), { icon: "plus" })}
+          </div>`
+        : nothing
+    }
+  `;
+}
+
+// ---------------------------------------------------------------------------------------
+// Walls and openings
+
+function renderWall(host: InspectorHost, wall: Wall): TemplateResult {
+  const { state } = host;
+  const thickenLine = (): void => {
+    let floor = state.committedFloor;
+    for (const { id } of wallRun(floor, wall.id)) {
+      floor = updateItem(floor, { kind: "wall", id }, { thickness: wall.thickness });
+    }
+    state.commitFloor(floor);
+  };
+  return html`
+    <h2>${t("wall.title")}</h2>
+    <div class="row">
+      ${numberField({
+        label: t("wall.length"),
+        value: wallLength(wall),
+        min: 0.05,
+        max: 500,
+        change: (length) => {
+          const now = state.committedFloor;
+          const current = findItem(now, { kind: "wall", id: wall.id });
+          if (current) state.commitFloor(normalizeFloor(resizeWall(now, current, length)));
+        },
+      })}
+      ${numberField({
+        label: t("wall.thickness"),
+        value: wall.thickness * 100,
+        unit: "cm",
+        digits: 1,
+        min: 1,
+        max: 200,
+        change: (cm) => set(host, "wall", wall.id, { thickness: cm / 100 }),
+      })}
+    </div>
+    ${checkField({
+      label: t("wall.full_height"),
+      value: wall.height === null,
+      change: (full) => set(host, "wall", wall.id, { height: full ? null : 1.1 }),
+    })}
+    ${
+      wall.height === null
+        ? nothing
+        : numberField({
+            label: t("wall.height"),
+            value: wall.height,
+            min: 0.05,
+            max: 50,
+            change: (height) => set(host, "wall", wall.id, { height }),
+          })
+    }
+    <div class="buttons">
+      ${
+        wallRun(state.floor, wall.id).length > 1
+          ? button(t("wall.whole_line"), thickenLine)
+          : nothing
+      }
+      ${button(t("wall.add_corner"), () =>
+        state.commitFloor(splitWall(state.committedFloor, wall.id, middle(wall.a, wall.b))),
+      )}
+    </div>
+    ${renderItemButtons(host, false)}
+  `;
+}
+
+const CONTACT_CLASSES = new Set(["door", "window", "opening", "garage_door"]);
+
+function renderOpening(host: InspectorHost, o: Opening): TemplateResult {
+  const { state, hass } = host;
+  const change = (patch: Partial<Opening>): void => set(host, "opening", o.id, patch);
+  const area = roomAreaNear(host, o);
+  const link = (
+    field: "contact_entity" | "cover_entity" | "lock_entity",
+    label: string,
+    filter: (id: string) => boolean,
+  ): TemplateResult => {
+    const id = o[field];
+    return linkField({
+      label,
+      value: id ? entityName(hass, id) : null,
+      placeholder: t("field.choose"),
+      clearLabel: t("field.clear", { name: id ? entityName(hass, id) : "" }),
+      clear: () => change({ [field]: null }),
+      choose: () => {
+        void host.pickEntity({ title: label, area, filter }).then((entity) => {
+          if (entity) change({ [field]: entity });
+          return entity;
+        });
+      },
+    });
+  };
+  const isContact = (id: string): boolean =>
+    domainOf(id) === "binary_sensor" &&
+    CONTACT_CLASSES.has(String(hass.states[id]?.attributes["device_class"]));
+  const swings = o.type === "door" || o.type === "window";
+  const isDrive = o.type === "garage_door" || o.type === "sliding_door";
+  return html`
+    <h2>${t(`type.${o.type}`)}</h2>
+    ${selectField({
+      label: t("door.type"),
+      value: o.type,
+      options: OPENING_TYPES.map((value) => ({ value, label: t(`type.${value}`) })),
+      change: (type) => {
+        const { height, sill } = OPENING_DEFAULTS[type];
+        change({ type, height, sill });
+      },
+    })}
+    <div class="row">
+      ${numberField({
+        label: t("door.width"),
+        value: o.width,
+        min: 0.2,
+        max: 50,
+        change: (width) => change({ width }),
+      })}
+      ${numberField({
+        label: t("door.height"),
+        value: o.height,
+        min: 0.1,
+        max: 20,
+        change: (height) => change({ height }),
+      })}
+    </div>
+    ${
+      o.type === "window" || o.sill > 0
+        ? numberField({
+            label: t("door.sill"),
+            value: o.sill,
+            min: 0,
+            max: 20,
+            change: (sill) => change({ sill }),
+          })
+        : nothing
+    }
+    ${
+      o.type === "opening"
+        ? nothing
+        : html`<div class="buttons">
+            ${
+              swings || o.type === "sliding_door"
+                ? button(t("door.flip_hinge"), () => flipHinge(state), { icon: "flipHinge" })
+                : nothing
+            }
+            ${
+              o.type === "sliding_door"
+                ? nothing
+                : button(t("door.flip_swing"), () => flipSwing(state), { icon: "flipSwing" })
+            }
+          </div>`
+    }
+    ${
+      o.type === "opening"
+        ? nothing
+        : html`
+            ${link("contact_entity", t("door.contact"), isContact)}
+            ${link(
+              "cover_entity",
+              t(isDrive ? "door.cover" : "door.blind"),
+              (id) => domainOf(id) === "cover",
+            )}
+            ${link("lock_entity", t("door.lock"), (id) => domainOf(id) === "lock")}
+          `
+    }
+    ${renderItemButtons(host, false)}
+  `;
+}
+
+/** The area of a room next to an opening, to suggest its sensors first. */
+function roomAreaNear({ state }: InspectorHost, o: Opening): string | null {
+  const { floor } = state;
+  const wall = floor.walls.find((w) => w.id === o.wall_id);
+  if (!wall) return null;
+  const beside = floor.rooms.filter((r) =>
+    [wall.a, wall.b].every((p) => r.points.some((q) => q[0] === p[0] && q[1] === p[1])),
+  );
+  return beside.find((r) => r.area_id)?.area_id ?? null;
+}
+
+export function flipHinge(state: EditorState): void {
+  flip(state, (o) => ({ hinge: o.hinge === "left" ? "right" : "left" }));
+}
+
+export function flipSwing(state: EditorState): void {
+  flip(state, (o) => ({ swing: o.swing === "in" ? "out" : "in" }));
+}
+
+function flip(state: EditorState, change: (o: Opening) => Partial<Opening>): void {
+  let floor = state.committedFloor;
+  for (const { kind, id } of state.selection) {
+    if (kind !== "opening") continue;
+    const o = findItem(floor, { kind, id });
+    if (o) floor = updateItem(floor, { kind, id }, change(o));
+  }
+  state.commitFloor(floor);
+}
+
+// ---------------------------------------------------------------------------------------
+// Furniture
+
+const PIECE_COLORS = [
+  "#6d7f8b",
+  "#5b8dc9",
+  "#6fae7c",
+  "#c2855a",
+  "#a3563f",
+  "#d0a04f",
+  "#7b4b54",
+  "#8a7bb0",
+  "#e4dfd6",
+  "#3f444b",
+];
+
+export function turnSelection(state: EditorState, by: number): void {
+  let floor = state.committedFloor;
+  for (const { kind, id } of state.selection) {
+    if (kind !== "furniture") continue;
+    const f = findItem(floor, { kind, id });
+    if (f) floor = updateItem(floor, { kind, id }, { rotation: normalizeDegrees(f.rotation + by) });
+  }
+  state.commitFloor(floor);
+}
+
+export const pieceName = (type: string): string => t(`piece.${type}` as EditorTextKey);
+
+function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
+  const { state, hass } = host;
+  const change = (patch: Partial<Furniture>): void => set(host, "furniture", f.id, patch);
+  return html`
+    <h2>${pieceName(f.type)}</h2>
+    <div class="row three">
+      ${numberField({
+        label: t("furniture.width"),
+        value: f.w,
+        min: 0.05,
+        max: 50,
+        change: (w) => change({ w }),
+      })}
+      ${numberField({
+        label: t("furniture.depth"),
+        value: f.d,
+        min: 0.05,
+        max: 50,
+        change: (d) => change({ d }),
+      })}
+      ${numberField({
+        label: t("furniture.height"),
+        value: f.h,
+        min: 0.01,
+        max: 20,
+        change: (h) => change({ h }),
+      })}
+    </div>
+    ${numberField({
+      label: t("furniture.rotation"),
+      value: f.rotation,
+      unit: "°",
+      digits: 0,
+      min: -360,
+      max: 360,
+      change: (rotation) => change({ rotation: normalizeDegrees(rotation) }),
+    })}
+    <div class="buttons">
+      ${button(t("furniture.turn"), () => turnSelection(state, 90), { icon: "turn" })}
+    </div>
+    <div class="field">
+      <span>${t("furniture.color")}</span>
+      <div class="swatches">
+        <button
+          type="button"
+          class="standard"
+          aria-pressed=${f.color === null}
+          aria-label=${t("furniture.default_color")}
+          title=${t("furniture.default_color")}
+          @click=${() => change({ color: null })}
+        >
+          ${svg`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L20 4" stroke="currentColor" stroke-width="2" /></svg>`}
+        </button>
+        ${PIECE_COLORS.map(
+          (color) =>
+            html`<button
+              type="button"
+              aria-pressed=${f.color === color}
+              aria-label=${color}
+              style=${`background:${color}`}
+              @click=${() => change({ color })}
+            ></button>`,
+        )}
+        <input
+          type="color"
+          aria-label=${t("furniture.color")}
+          .value=${f.color ?? "#c3cad3"}
+          @change=${(event: Event) => change({ color: (event.target as HTMLInputElement).value })}
+        />
+      </div>
+    </div>
+    ${linkField({
+      label: t("furniture.entity"),
+      value: f.entity ? entityName(hass, f.entity) : null,
+      placeholder: t("field.choose"),
+      clearLabel: t("field.clear", { name: f.entity ? entityName(hass, f.entity) : "" }),
+      clear: () => change({ entity: null }),
+      choose: () => {
+        void host
+          .pickEntity({ title: t("furniture.entity"), area: null, filter: () => true })
+          .then((entity) => {
+            if (entity) change({ entity });
+            return entity;
+          });
+      },
+    })}
+    ${renderItemButtons(host, true)}
+  `;
+}
+
+// ---------------------------------------------------------------------------------------
+// Devices
+
+function renderDevice(host: InspectorHost, d: Device): TemplateResult {
+  const { hass } = host;
+  const change = (patch: Partial<Device>): void => set(host, "device", d.id, patch);
+  const actionField = (label: string, field: "tap_action" | "hold_action"): TemplateResult => {
+    const now = d[field];
+    return html`${selectField<ActionType | "default">({
+      label,
+      value: now?.action ?? "default",
+      options: [
+        { value: "default", label: t("action.default") },
+        ...ACTIONS.map((value) => ({ value, label: t(`action.${value}`) })),
+      ],
+      change: (action) => change({ [field]: action === "default" ? null : { action } }),
+    })}
+    ${now ? renderActionDetails(now, (action) => change({ [field]: action })) : nothing}`;
+  };
+  return html`
+    <h2>${deviceName(hass, d)}</h2>
+    ${linkField({
+      label: t("device.entity"),
+      value: entityName(hass, d.entity_id),
+      placeholder: "",
+      clearLabel: t("item.delete"),
+      clear: () => deleteSelection(host.state),
+      choose: () => {
+        void host
+          .pickEntity({ title: t("device.entity"), area: null, filter: () => true })
+          .then((entity) => {
+            if (entity) change({ entity_id: entity });
+            return entity;
+          });
+      },
+    })}
+    ${textField({
+      label: t("device.label"),
+      value: d.label ?? "",
+      placeholder: entityName(hass, d.entity_id),
+      change: (label) => change({ label: label || null }),
+    })}
+    ${selectField({
+      label: t("device.display"),
+      value: d.display,
+      options: DEVICE_DISPLAYS.filter(
+        (v) => v !== "hidden" || domainOf(d.entity_id) === "light" || d.display === v,
+      ).map((value) => ({ value, label: t(`display.${value}`) })),
+      change: (display) => change({ display }),
+    })}
+    ${numberField({
+      label: t("device.z"),
+      value: d.z,
+      min: 0,
+      max: 20,
+      change: (z) => change({ z }),
+    })}
+    ${actionField(t("device.tap"), "tap_action")} ${actionField(t("device.hold"), "hold_action")}
+    ${renderItemButtons(host, false)}
+  `;
+}
+
+function renderActionDetails(
+  now: DeviceAction,
+  change: (action: DeviceAction) => void,
+): TemplateResult | typeof nothing {
+  if (now.action === "navigate") {
+    return textField({
+      label: t("action.page"),
+      value: now.navigation_path ?? "",
+      placeholder: "/lovelace/0",
+      change: (navigation_path) => change({ ...now, navigation_path }),
+    });
+  }
+  if (now.action === "perform-action") {
+    // Only complete names are stored. The server refuses others.
+    return textField({
+      label: t("action.name"),
+      value: now.perform_action ?? "",
+      placeholder: "light.turn_on",
+      change: (text) => {
+        const name = text.trim();
+        if (/^[a-z0-9_]+\.[a-z0-9_]+$/.test(name)) change({ ...now, perform_action: name });
+      },
+    });
+  }
+  return nothing;
+}
+
+export const inspectorStyles = css`
+  h2 {
+    margin: 4px 0 12px;
+    font-size: 16px;
+    font-weight: 500;
+  }
+  h3 {
+    margin: 16px 0 4px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .help {
+    margin: 0 0 12px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ph-text-2);
+  }
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .swatches button,
+  .swatches input {
+    box-sizing: border-box;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid var(--ph-line);
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .swatches button[aria-checked="true"],
+  .swatches button[aria-pressed="true"] {
+    outline: 2px solid var(--ph-accent);
+    outline-offset: 1px;
+  }
+  .swatches .standard {
+    background: none;
+    color: var(--ph-text-2);
+  }
+  .swatches .standard svg {
+    width: 24px;
+  }
+  .devices {
+    margin: 0 0 8px;
+    padding: 0;
+    list-style: none;
+  }
+  .devices li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+  }
+  .devices li > svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    fill: var(--ph-text-2);
+  }
+  .devices li > span:not(.done) {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .done {
+    display: flex;
+    justify-content: center;
+    width: 44px;
+  }
+  .done svg {
+    width: 20px;
+    fill: #43a047;
+  }
+`;

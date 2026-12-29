@@ -1,0 +1,487 @@
+import { nothing, svg } from "lit";
+import { shiftWall, snapMove, wallNormal, wallRun } from "../../core/arrange.ts";
+import { floorGeometry, type OpeningGeometry } from "../../core/floor-geometry.ts";
+import { hitTest, itemsInside, toLocal } from "../../core/hit-test.ts";
+import { edges, rectangle } from "../../core/geometry/polygon.ts";
+import {
+  add,
+  distance,
+  dot,
+  middle,
+  normalizeDegrees,
+  pointKey,
+  rotate,
+  roundMm,
+  roundPoint,
+  sub,
+} from "../../core/geometry/vec.ts";
+import {
+  cornersOf,
+  findItem,
+  moveCorners,
+  moveItems,
+  sameRef,
+  splitWall,
+  updateItem,
+  type ItemRef,
+} from "../../core/ops.ts";
+import { nearestWall, snapFurnitureToWall, snapPoint, type SnapGuide } from "../../core/snap.ts";
+import { edgeKey, normalizeFloor } from "../../core/topology.ts";
+import type { Floor, Point } from "../../core/types.ts";
+import { t } from "../../i18n/editor.ts";
+import { guides, handle, line, measure, outline } from "./draw.ts";
+import {
+  snapOptions,
+  type Drawing,
+  type Pointer,
+  type Screen,
+  type Tool,
+  type ToolHost,
+} from "./tool.ts";
+
+type Grip =
+  | { readonly kind: "corner"; readonly at: Point }
+  | { readonly kind: "side"; readonly at: Point; readonly wallId: string }
+  | { readonly kind: "turn"; readonly at: Point }
+  | { readonly kind: "size"; readonly at: Point }
+  | { readonly kind: "opening-end"; readonly at: Point; readonly end: "from" | "to" };
+
+type Drag =
+  | { readonly kind: "items"; readonly start: Point; readonly base: Floor }
+  | { readonly kind: "grip"; readonly start: Point; readonly base: Floor; readonly grip: Grip }
+  | { readonly kind: "box"; readonly start: Point; readonly end: Point };
+
+/** How far the handle for turning stands away from a piece, in pixels. */
+const TURN_GAP = 26;
+
+/** Selects, moves, resizes and turns things. */
+export class SelectTool implements Tool {
+  private active: Drag | null = null;
+  private guides: readonly SnapGuide[] = [];
+  private readonly host: ToolHost;
+  /** Set by the last drawing, because handles have a size in pixels. */
+  private zoom = 50;
+
+  constructor(host: ToolHost) {
+    this.host = host;
+  }
+
+  get hint(): string {
+    const { selection } = this.host.state;
+    if (selection.length === 0) return t("hint.select");
+    if (selection.length > 1) return t("hint.selected_many", { count: selection.length });
+    return t(selection[0]!.kind === "wall" ? "hint.selected_wall" : "hint.selected");
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Handles
+
+  private grips(floor: Floor): Grip[] {
+    const { single } = this.host.state;
+    if (!single) return [];
+    switch (single.kind) {
+      case "room": {
+        const room = findItem(floor, { kind: "room", id: single.id });
+        if (!room) return [];
+        const walls = new Map(floor.walls.map((w) => [edgeKey(w.a, w.b), w.id]));
+        const seen = new Set<string>();
+        const sides = [...edges(room.points)].flatMap(([a, b]): Grip[] => {
+          const wallId = walls.get(edgeKey(a, b));
+          if (!wallId) return [];
+          // One handle for a straight side, even when other walls end on it.
+          const run = wallRun(floor, wallId);
+          const key = run
+            .map((w) => w.id)
+            .sort()
+            .join();
+          if (seen.has(key)) return [];
+          seen.add(key);
+          return [{ kind: "side", at: middle(a, b), wallId }];
+        });
+        return [...room.points.map((at): Grip => ({ kind: "corner", at })), ...sides];
+      }
+      case "wall": {
+        const wall = findItem(floor, { kind: "wall", id: single.id });
+        return wall ? [wall.a, wall.b].map((at) => ({ kind: "corner", at })) : [];
+      }
+      case "opening": {
+        const g = this.openingGeometry(floor, single.id);
+        if (!g) return [];
+        const at = (offset: number): Point =>
+          add(g.wall.wall.a, [g.wall.direction[0] * offset, g.wall.direction[1] * offset]);
+        return [
+          { kind: "opening-end", at: at(g.from), end: "from" },
+          { kind: "opening-end", at: at(g.to), end: "to" },
+        ];
+      }
+      case "furniture": {
+        const f = findItem(floor, { kind: "furniture", id: single.id });
+        if (!f) return [];
+        const local = (x: number, y: number): Point => add([f.x, f.y], rotate([x, y], f.rotation));
+        return [
+          { kind: "turn", at: local(0, f.d / 2 + TURN_GAP / this.zoom) },
+          { kind: "size", at: local(f.w / 2, f.d / 2) },
+        ];
+      }
+      case "device":
+        return [];
+    }
+  }
+
+  private openingGeometry(floor: Floor, id: string): OpeningGeometry | undefined {
+    return floorGeometry(floor).openings.find((g) => g.opening.id === id);
+  }
+
+  private gripAt(p: Pointer): Grip | null {
+    let best: Grip | null = null;
+    let reach = p.tolerance * (p.touch ? 1.2 : 1);
+    for (const grip of this.grips(this.host.state.floor)) {
+      // Corners win from sides when both are close.
+      const gap = distance(grip.at, p.at) - (grip.kind === "corner" ? p.tolerance * 0.2 : 0);
+      if (gap <= reach) {
+        reach = gap;
+        best = grip;
+      }
+    }
+    return best;
+  }
+
+  private hit(p: Pointer): ItemRef | null {
+    return hitTest(this.host.state.floor, p.at, p.tolerance, { deviceRadius: 18 / this.zoom });
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Pointer
+
+  tap(p: Pointer): void {
+    const { state } = this.host;
+    const ref = this.hit(p);
+    if (!ref) {
+      if (!p.more) state.select([]);
+    } else if (p.more) state.toggle(ref);
+    else state.select([ref]);
+  }
+
+  /** A double tap on a wall adds a corner there. */
+  doubleTap(p: Pointer): boolean {
+    const { state } = this.host;
+    const ref = this.hit(p);
+    if (ref?.kind !== "wall") return ref !== null;
+    state.commitFloor(splitWall(state.committedFloor, ref.id, p.at));
+    return true;
+  }
+
+  down(p: Pointer): boolean {
+    const { state } = this.host;
+    const base = state.committedFloor;
+    const grip = this.gripAt(p);
+    if (grip) {
+      this.active = { kind: "grip", start: p.at, base, grip };
+      return true;
+    }
+    const ref = this.hit(p);
+    if (p.more && (!ref || ref.kind === "room")) {
+      this.active = { kind: "box", start: p.at, end: p.at };
+      return true;
+    }
+    if (!ref || p.more) return false;
+    const selected = state.selection.some((r) => sameRef(r, ref));
+    // Large things have to be selected first, so that moving the plan does not move a room.
+    // On a touch screen this goes for everything.
+    const small = ref.kind !== "room" && ref.kind !== "wall";
+    if (!selected && (p.touch || !small)) return false;
+    if (!selected) state.select([ref]);
+    this.active = { kind: "items", start: p.at, base };
+    return true;
+  }
+
+  drag(p: Pointer): void {
+    const { state } = this.host;
+    const drag = this.active;
+    if (!drag) return;
+    if (drag.kind === "box") {
+      this.active = { ...drag, end: p.at };
+      this.host.redraw();
+      return;
+    }
+    this.guides = [];
+    const by = sub(p.at, drag.start);
+    state.preview(
+      drag.kind === "grip"
+        ? this.moveGrip(drag.base, drag.grip, p, by)
+        : this.moveSelection(drag.base, p, by),
+    );
+  }
+
+  drop(p: Pointer): void {
+    const { state } = this.host;
+    const drag = this.active;
+    this.drag(p);
+    this.active = null;
+    this.guides = [];
+    if (drag?.kind === "box") {
+      state.select([...state.selection, ...itemsInside(state.floor, drag.start, drag.end)]);
+    } else if (drag) {
+      state.commitFloor(normalizeFloor(state.floor));
+    }
+  }
+
+  cancelDrag(): void {
+    this.active = null;
+    this.guides = [];
+    this.host.state.preview(null);
+  }
+
+  cancel(): boolean {
+    if (this.active) {
+      this.cancelDrag();
+      return true;
+    }
+    if (this.host.state.selection.length === 0) return false;
+    this.host.state.select([]);
+    return true;
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Moving
+
+  private moveSelection(base: Floor, p: Pointer, by: Point): Floor {
+    const { state } = this.host;
+    const { single, selection } = state;
+    if (single) {
+      switch (single.kind) {
+        case "wall":
+          return this.pushWall(base, single.id, p, by);
+        case "opening":
+          return this.slideOpening(base, single.id, p, by);
+        case "furniture": {
+          const f = findItem(base, { kind: "furniture", id: single.id });
+          if (!f) return base;
+          const at = add([f.x, f.y], by);
+          const near =
+            p.alt === state.snapping ? null : snapFurnitureToWall(base, at, f, p.tolerance);
+          if (near) {
+            return updateItem(
+              base,
+              { kind: "furniture", id: f.id },
+              {
+                x: near.point[0],
+                y: near.point[1],
+                rotation: near.rotation,
+              },
+            );
+          }
+          const [x, y] = this.onGrid(at, p);
+          return updateItem(base, { kind: "furniture", id: f.id }, { x, y });
+        }
+        case "device": {
+          const d = findItem(base, { kind: "device", id: single.id });
+          if (!d) return base;
+          const [x, y] = this.onGrid(add([d.x, d.y], by), p);
+          return updateItem(base, { kind: "device", id: d.id }, { x, y });
+        }
+        case "room":
+          break;
+      }
+    }
+    const corners = cornersOf(base, selection);
+    const move = corners.length
+      ? snapMove(base, corners, by, snapOptions(state, p))
+      : { by: this.onGrid(by, p), guides: [] };
+    this.guides = move.guides;
+    return moveItems(base, selection, move.by);
+  }
+
+  private onGrid(p: Point, pointer: Pointer): Point {
+    const { grid } = snapOptions(this.host.state, pointer);
+    return grid > 0
+      ? roundPoint([Math.round(p[0] / grid) * grid, Math.round(p[1] / grid) * grid])
+      : roundPoint(p);
+  }
+
+  /** A wall moves sideways, and takes the rest of its straight line along. */
+  private pushWall(base: Floor, wallId: string, p: Pointer, by: Point): Floor {
+    const run = wallRun(base, wallId);
+    if (run.length === 0) return base;
+    const corners = run.flatMap((w) => [w.a, w.b]);
+    const move = snapMove(base, corners, by, snapOptions(this.host.state, p), wallNormal(run[0]!));
+    this.guides = move.guides;
+    return moveCorners(base, shiftWall(base, wallId, move.by));
+  }
+
+  /** Slides along the wall, or jumps to another wall that is closer to the pointer. */
+  private slideOpening(base: Floor, id: string, p: Pointer, by: Point): Floor {
+    const g = this.openingGeometry(base, id);
+    if (!g) return base;
+    const wall = nearestWall(base, add(g.center, by), Math.max(0.5, p.tolerance * 2));
+    if (!wall) return base;
+    const { grid } = snapOptions(this.host.state, p);
+    const offset = grid > 0 ? Math.round(wall.offset / grid) * grid : wall.offset;
+    return updateItem(base, { kind: "opening", id }, { wall_id: wall.wallId, offset });
+  }
+
+  private moveGrip(base: Floor, grip: Grip, p: Pointer, by: Point): Floor {
+    const { state } = this.host;
+    const { single } = state;
+    switch (grip.kind) {
+      case "corner": {
+        const snapped = snapPoint(
+          base,
+          add(grip.at, by),
+          snapOptions(state, p, { ignore: (q) => pointKey(q) === pointKey(grip.at) }),
+        );
+        this.guides = snapped.guides;
+        return moveCorners(base, new Map([[pointKey(grip.at), snapped.point]]));
+      }
+      case "side":
+        return this.pushWall(base, grip.wallId, p, by);
+      case "opening-end": {
+        const g = single ? this.openingGeometry(base, single.id) : undefined;
+        if (!g) return base;
+        const { grid } = snapOptions(state, p);
+        const raw = dot(sub(p.at, g.wall.wall.a), g.wall.direction);
+        const at = grid > 0 ? Math.round(raw / grid) * grid : raw;
+        const from = grip.end === "from" ? Math.min(at, g.to - 0.2) : g.from;
+        const to = grip.end === "to" ? Math.max(at, g.from + 0.2) : g.to;
+        const a = Math.max(0, from);
+        const b = Math.min(g.wall.length, to);
+        return updateItem(
+          base,
+          { kind: "opening", id: g.opening.id },
+          {
+            width: roundMm(b - a),
+            offset: roundMm((a + b) / 2),
+          },
+        );
+      }
+      case "turn": {
+        const f = single && findItem(base, { kind: "furniture", id: single.id });
+        if (!f) return base;
+        const [x, y] = sub(p.at, [f.x, f.y]);
+        const raw = (Math.atan2(y, x) * 180) / Math.PI - 90;
+        const step = p.alt === state.snapping ? 1 : 15;
+        const rotation = normalizeDegrees(Math.round(raw / step) * step);
+        return updateItem(base, { kind: "furniture", id: f.id }, { rotation });
+      }
+      case "size": {
+        const f = single && findItem(base, { kind: "furniture", id: single.id });
+        if (!f) return base;
+        // The opposite corner stays where it is.
+        const fixed = add([f.x, f.y], rotate([-f.w / 2, -f.d / 2], f.rotation));
+        const [x, y] = toLocal({ x: fixed[0], y: fixed[1], rotation: f.rotation }, p.at);
+        const { grid } = snapOptions(state, p);
+        const size = (v: number): number =>
+          Math.max(0.1, grid > 0 ? Math.round(v / grid) * grid : roundMm(v));
+        const w = roundMm(size(x));
+        const d = roundMm(size(y));
+        const center = roundPoint(add(fixed, rotate([w / 2, d / 2], f.rotation)));
+        return updateItem(
+          base,
+          { kind: "furniture", id: f.id },
+          { w, d, x: center[0], y: center[1] },
+        );
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Drawing
+
+  draw(screen: Screen): Drawing {
+    this.zoom = screen.zoom;
+    const { state } = this.host;
+    const { floor, selection } = state;
+    const drag = this.active;
+    return svg`
+      ${selection.map((ref) => this.drawSelected(screen, ref))}
+      ${guides(screen, this.guides)}
+      ${this.drawMeasures(screen, floor)}
+      ${
+        drag?.kind === "box"
+          ? outline(
+              screen,
+              [drag.start, [drag.end[0], drag.start[1]], drag.end, [drag.start[0], drag.end[1]]],
+              "box",
+            )
+          : nothing
+      }
+      ${this.grips(floor).map((grip) =>
+        grip.kind === "turn"
+          ? svg`${line(screen, this.pieceEdge(floor), grip.at, "stem")}${handle(screen, grip.at, "turn", 8)}`
+          : handle(screen, grip.at, grip.kind, grip.kind === "side" ? 6 : 7),
+      )}`;
+  }
+
+  /** The middle of the front of the selected piece. */
+  private pieceEdge(floor: Floor): Point {
+    const { single } = this.host.state;
+    const f = single && findItem(floor, { kind: "furniture", id: single.id });
+    return f ? add([f.x, f.y], rotate([0, f.d / 2], f.rotation)) : [0, 0];
+  }
+
+  private drawSelected(screen: Screen, ref: ItemRef): Drawing {
+    const { floor } = this.host.state;
+    const geometry = floorGeometry(floor);
+    switch (ref.kind) {
+      case "room": {
+        const g = geometry.rooms.find((r) => r.room.id === ref.id);
+        return g ? outline(screen, g.inner, "selected") : nothing;
+      }
+      case "wall": {
+        const g = geometry.walls.find((w) => w.wall.id === ref.id);
+        return g ? outline(screen, g.outline, "selected") : nothing;
+      }
+      case "opening": {
+        const g = this.openingGeometry(floor, ref.id);
+        return g ? outline(screen, g.outline, "selected") : nothing;
+      }
+      case "furniture": {
+        const f = findItem(floor, { kind: "furniture", id: ref.id });
+        return f
+          ? outline(screen, rectangle([f.x, f.y], f.w, f.d, f.rotation), "selected")
+          : nothing;
+      }
+      case "device":
+        return nothing;
+    }
+  }
+
+  /** Lengths of what is selected. For rooms: between the walls. */
+  private drawMeasures(screen: Screen, floor: Floor): Drawing {
+    const { single } = this.host.state;
+    if (single?.kind === "room") {
+      const g = floorGeometry(floor).rooms.find((r) => r.room.id === single.id);
+      if (!g) return nothing;
+      const inward = g.inner.length > 0 && signed(g.inner) > 0 ? 1 : -1;
+      return svg`${[...edges(straightCorners(g.inner))].map(([a, b]) => measure(screen, a, b, 14 * inward))}`;
+    }
+    if (single?.kind === "wall") {
+      const wall = findItem(floor, { kind: "wall", id: single.id });
+      return wall ? measure(screen, wall.a, wall.b, 18) : nothing;
+    }
+    if (single?.kind === "opening") {
+      const g = this.openingGeometry(floor, single.id);
+      if (!g) return nothing;
+      const { a, b } = g.wall.wall;
+      const at = (offset: number): Point =>
+        add(a, [g.wall.direction[0] * offset, g.wall.direction[1] * offset]);
+      return svg`${measure(screen, a, at(g.from), 18)}${measure(screen, at(g.from), at(g.to), 18)}${measure(screen, at(g.to), b, 18)}`;
+    }
+    return nothing;
+  }
+}
+
+function signed(points: readonly Point[]): number {
+  let sum = 0;
+  for (const [a, b] of edges(points)) sum += a[0] * b[1] - a[1] * b[0];
+  return sum;
+}
+
+/** Without the corners that lie in the middle of a straight side. */
+function straightCorners(points: readonly Point[]): Point[] {
+  return points.filter((p, i) => {
+    const a = sub(p, points[(i + points.length - 1) % points.length]!);
+    const b = sub(points[(i + 1) % points.length]!, p);
+    return Math.abs(a[0] * b[1] - a[1] * b[0]) > 1e-4;
+  });
+}

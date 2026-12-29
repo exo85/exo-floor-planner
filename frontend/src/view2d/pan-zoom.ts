@@ -15,10 +15,16 @@ export interface PanZoomHost {
   readonly bounds: Bounds | null;
   readonly fitZoom: number;
   setView(view: View): void;
-  /** Return true to handle the pointer yourself, for example to drag a sofa. */
+  /**
+   * Return true to handle the pointer yourself, for example to drag a sofa. Then `onDrag`
+   * and `onDrop` follow, or `onDragCancel` when it was only a tap or a second finger came.
+   */
   onDown?(point: Point, event: PointerEvent): boolean;
+  onDrag?(point: Point, event: PointerEvent): void;
+  onDrop?(point: Point, event: PointerEvent): void;
+  onDragCancel?(): void;
   onTap(point: Point, event: PointerEvent): void;
-  onDoubleTap(point: Point): void;
+  onDoubleTap(point: Point, event: PointerEvent): void;
   /** Return true when something happened, so that no tap follows. */
   onHold(point: Point, event: PointerEvent): boolean;
 }
@@ -29,6 +35,8 @@ const MAX_ZOOM = 500;
 
 export class PanZoom {
   private readonly pointers = new Map<number, Point>();
+  /** The pointer that the host drags something with. */
+  private drag: { id: number; point: Point } | null = null;
   private start: Point = [0, 0];
   private moved = false;
   private held = false;
@@ -76,8 +84,20 @@ export class PanZoom {
     // Left button and fingers. The middle button moves the plan as well.
     if (event.pointerType === "mouse" && event.button !== 0 && event.button !== 1) return;
     const point = this.point(event);
+    if (this.drag && this.drag.id !== event.pointerId) {
+      // A second finger: this is a pinch after all.
+      this.host.onDragCancel?.();
+      this.pointers.set(this.drag.id, this.drag.point);
+      this.drag = null;
+    }
     if (this.pointers.size === 0) {
-      if (event.button === 0 && this.host.onDown?.(point, event)) return;
+      if (event.button === 0 && this.host.onDown?.(point, event)) {
+        this.drag = { id: event.pointerId, point };
+        this.start = point;
+        this.moved = false;
+        this.capture(event);
+        return;
+      }
       this.start = point;
       this.moved = event.button === 1;
       this.held = false;
@@ -89,19 +109,34 @@ export class PanZoom {
       this.moved = true;
     }
     this.pointers.set(event.pointerId, point);
+    this.capture(event);
+  };
+
+  private capture(event: PointerEvent): void {
     try {
       this.element.setPointerCapture(event.pointerId);
     } catch {
       // The pointer is already gone. The next event cleans up.
     }
-  };
+  }
+
+  private isFar(point: Point, event: PointerEvent): boolean {
+    const far = Math.hypot(point[0] - this.start[0], point[1] - this.start[1]);
+    return far >= (event.pointerType === "mouse" ? 4 : 9);
+  }
 
   private readonly move = (event: PointerEvent): void => {
+    if (this.drag?.id === event.pointerId) {
+      const point = this.point(event);
+      this.drag.point = point;
+      this.moved ||= this.isFar(point, event);
+      if (this.moved) this.host.onDrag?.(point, event);
+      return;
+    }
     const before = this.pointers.get(event.pointerId);
     if (!before) return;
     const point = this.point(event);
-    const far = Math.hypot(point[0] - this.start[0], point[1] - this.start[1]);
-    if (!this.moved && far < (event.pointerType === "mouse" ? 4 : 9)) return;
+    if (!this.moved && !this.isFar(point, event)) return;
     this.moved = true;
     clearTimeout(this.holdTimer);
     const { host } = this;
@@ -125,17 +160,26 @@ export class PanZoom {
   };
 
   private readonly up = (event: PointerEvent): void => {
-    if (!this.pointers.delete(event.pointerId)) return;
-    clearTimeout(this.holdTimer);
-    if (this.pointers.size > 0 || this.moved || this.held) return;
     const at = this.point(event);
+    if (this.drag?.id === event.pointerId) {
+      this.drag = null;
+      if (this.moved) {
+        this.host.onDrop?.(at, event);
+        return;
+      }
+      this.host.onDragCancel?.();
+    } else {
+      if (!this.pointers.delete(event.pointerId)) return;
+      clearTimeout(this.holdTimer);
+      if (this.pointers.size > 0 || this.moved || this.held) return;
+    }
     const now = event.timeStamp;
     const again =
       now - this.lastTap.time < DOUBLE_TAP_MS &&
       Math.hypot(at[0] - this.lastTap.at[0], at[1] - this.lastTap.at[1]) < 30;
     if (again) {
       this.lastTap = { time: 0, at };
-      this.host.onDoubleTap(at);
+      this.host.onDoubleTap(at, event);
     } else {
       this.lastTap = { time: now, at };
       this.host.onTap(at, event);
@@ -143,6 +187,10 @@ export class PanZoom {
   };
 
   private readonly cancel = (event: PointerEvent): void => {
+    if (this.drag?.id === event.pointerId) {
+      this.drag = null;
+      this.host.onDragCancel?.();
+    }
     this.pointers.delete(event.pointerId);
     clearTimeout(this.holdTimer);
   };

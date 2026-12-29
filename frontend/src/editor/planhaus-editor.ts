@@ -1,0 +1,1350 @@
+import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { property, state } from "lit/decorators.js";
+import { backgroundCenter, freeSpot, rotateBackground, scaleBackground } from "../core/arrange.ts";
+import { boundsOf } from "../core/geometry/polygon.ts";
+import {
+  addDevice,
+  addFloor,
+  copyItems,
+  moveItems,
+  pasteItems,
+  type ItemRef,
+} from "../core/ops.ts";
+import { parsePlan, type PlanProblem } from "../core/schema.ts";
+import { normalizeFloor } from "../core/topology.ts";
+import {
+  OPENING_TYPES,
+  type Background,
+  type OpeningType,
+  type Plan,
+  type Point,
+} from "../core/types.ts";
+import { areaOf } from "../data/entities.ts";
+import type { HomeAssistant } from "../data/hass.ts";
+import {
+  toApiError,
+  type LoadedPlan,
+  type PlanClient,
+  type PlanVersion,
+} from "../data/plan-client.ts";
+import { t, type EditorTextKey } from "../i18n/editor.ts";
+import { ImportError, MAX_FILE_MB, fileKind } from "../import/files.ts";
+import type { PdfFile } from "../import/pdf.ts";
+import { preparePicture, type PreparedPicture } from "../import/picture.ts";
+import { choose, confirm } from "../ui/confirm.ts";
+import type { PlanhausEditorCanvas } from "./canvas.ts";
+import { renderCatalog } from "./catalog.ts";
+import { readDraft, removeDraft, writeDraft } from "./drafts.ts";
+import { EditorState } from "./editor-state.ts";
+import { button, checkField, numberField, parseNumber } from "./fields.ts";
+import { icon } from "./icons.ts";
+import {
+  deleteSelection,
+  duplicateSelection,
+  flipHinge,
+  flipSwing,
+  renderInspector,
+  turnSelection,
+  type InspectorHost,
+} from "./inspector.ts";
+import { loadPicture, uploadPicture, type LoadedPicture } from "./pictures.ts";
+import { editorStyles } from "./styles.ts";
+import { OpeningTool, RoomTool, WallTool } from "./tools/draw-tools.ts";
+import { DeviceTool, FurnitureTool, PictureTool, ScaleTool } from "./tools/place-tools.ts";
+import { SelectTool } from "./tools/select-tool.ts";
+import { TOOLS, type Tool, type ToolHost, type ToolId } from "./tools/tool.ts";
+
+type Dialog =
+  | {
+      readonly kind: "entity";
+      readonly title: string;
+      readonly area: string | null;
+      readonly filter: (id: string) => boolean;
+      readonly done: (entity: string | null) => void;
+    }
+  | { readonly kind: "scale"; readonly a: Point; readonly b: Point }
+  | {
+      readonly kind: "pages";
+      readonly pages: readonly (string | null)[];
+      readonly done: (page: number | null) => void;
+    }
+  | {
+      readonly kind: "password";
+      readonly wrong: boolean;
+      readonly done: (password: string | null) => void;
+    }
+  | { readonly kind: "versions"; readonly versions: readonly PlanVersion[] }
+  | { readonly kind: "problems"; readonly problems: readonly PlanProblem[] }
+  | { readonly kind: "shortcuts" };
+
+const KEY_TOOLS: Readonly<Record<string, ToolId>> = {
+  v: "select",
+  r: "room",
+  w: "wall",
+  d: "opening",
+  f: "furniture",
+  e: "device",
+  p: "picture",
+};
+
+/**
+ * Draws and changes a plan. Only for admins; the server checks that as well.
+ *
+ * @fires editor-closed when the user is done
+ * @fires plan-chosen with `{ id: string | null }` to go to another plan
+ */
+export class PlanhausEditor extends LitElement implements ToolHost, InspectorHost {
+  @property({ attribute: false }) hass!: HomeAssistant;
+  @property({ attribute: false }) client!: PlanClient;
+  /** The newest saved version. */
+  @property({ attribute: false }) loaded!: LoadedPlan;
+  @property({ attribute: false }) firstFloor: string | null = null;
+  @property({ type: Boolean, reflect: true }) dark = false;
+  @property({ type: Boolean, reflect: true }) compact = false;
+
+  @state() private toolId: ToolId = "select";
+  @state() private openingType: OpeningType = "door";
+  @state() private picture: LoadedPicture | null = null;
+  @state() private pictureFailed = false;
+  @state() private dialog: Dialog | null = null;
+  @state() private saving = false;
+  @state() private busy: string | null = null;
+  @state() private message: { text: string; bad: boolean } | null = null;
+  @state() private menuOpen = false;
+  @state() private settingsOpen = false;
+
+  state!: EditorState;
+  tool!: Tool;
+
+  /** The version that our changes are based on. */
+  private revision = 0;
+  private planId = "";
+  private stopListening: (() => void) | null = null;
+  private draftTimer: ReturnType<typeof setTimeout> | undefined;
+  private messageTimer: ReturnType<typeof setTimeout> | undefined;
+  private resizeObserver?: ResizeObserver;
+  private pointerAt: Point | null = null;
+
+  // -------------------------------------------------------------------------------------
+  // Life cycle
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    window.addEventListener("keydown", this.onKeyDown, { capture: true });
+    window.addEventListener("beforeunload", this.onBeforeUnload);
+    this.resizeObserver = new ResizeObserver(([entry]) => {
+      this.compact = entry!.contentRect.width < 820;
+    });
+    this.resizeObserver.observe(this);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.removeEventListener("keydown", this.onKeyDown, { capture: true });
+    window.removeEventListener("beforeunload", this.onBeforeUnload);
+    this.resizeObserver?.disconnect();
+    clearTimeout(this.messageTimer);
+    // Leaving the page keeps the work in this browser.
+    this.keepDraft();
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (!changed.has("loaded")) return;
+    if (this.planId !== this.loaded.id) {
+      this.planId = this.loaded.id;
+      this.start(this.loaded.plan, this.loaded.revision, this.firstFloor ?? undefined);
+    } else if (this.loaded.revision > this.revision && !this.state.dirty && !this.saving) {
+      // Somebody else saved, and nothing of ours can get lost.
+      this.start(this.loaded.plan, this.loaded.revision, this.state.floorId);
+    }
+  }
+
+  private start(plan: Plan, revision: number, floorId?: string, saved?: Plan): void {
+    this.stopListening?.();
+    this.revision = revision;
+    this.state = new EditorState(plan, { saved, floorId });
+    this.stopListening = this.state.subscribe(() => this.onStateChanged());
+    this.useTool(new SelectTool(this), "select");
+    this.updatePicture();
+  }
+
+  protected override firstUpdated(): void {
+    void this.offerDraft();
+  }
+
+  private onStateChanged(): void {
+    this.updatePicture();
+    this.requestUpdate();
+    this.redraw();
+    clearTimeout(this.draftTimer);
+    this.draftTimer = setTimeout(() => this.keepDraft(), 800);
+  }
+
+  private keepDraft(): void {
+    clearTimeout(this.draftTimer);
+    if (this.state.dirty) {
+      writeDraft(this.planId, {
+        plan: this.state.plan,
+        revision: this.revision,
+        time: Date.now(),
+      });
+    } else {
+      removeDraft(this.planId);
+    }
+  }
+
+  private async offerDraft(): Promise<void> {
+    const draft = readDraft(this.planId);
+    if (!draft) return;
+    const time = new Date(draft.time).toLocaleString(this.hass.language);
+    const answer = await choose({
+      title: t("draft.title"),
+      text:
+        t("draft.text", { time }) +
+        (draft.revision === this.revision ? "" : `\n\n${t("draft.outdated")}`),
+      choices: [
+        { value: "discard", label: t("draft.discard") },
+        { value: "continue", label: t("draft.continue"), style: "main" },
+      ],
+    });
+    if (answer === "continue") {
+      this.start(draft.plan, draft.revision, this.state.floorId, this.loaded.plan);
+    } else if (answer === "discard") removeDraft(this.planId);
+  }
+
+  private readonly onBeforeUnload = (event: BeforeUnloadEvent): void => {
+    this.keepDraft();
+    if (this.state.dirty) event.preventDefault();
+  };
+
+  // -------------------------------------------------------------------------------------
+  // Tools
+
+  private get canvas(): PlanhausEditorCanvas | null {
+    return this.renderRoot.querySelector("planhaus-editor-canvas");
+  }
+
+  redraw(): void {
+    this.canvas?.requestUpdate();
+    this.requestUpdate();
+  }
+
+  done(): void {
+    const { toolId } = this;
+    // The list stays open, so the next piece is one tap away.
+    this.useTool(new SelectTool(this), toolId === "picture" ? "picture" : toolId);
+  }
+
+  private useTool(tool: Tool, id: ToolId): void {
+    this.tool?.cancel?.();
+    this.tool = tool;
+    this.toolId = id;
+    this.requestUpdate();
+  }
+
+  private chooseTool(id: ToolId): void {
+    this.settingsOpen = false;
+    switch (id) {
+      case "room":
+        this.useTool(new RoomTool(this), id);
+        break;
+      case "wall":
+        this.useTool(new WallTool(this), id);
+        break;
+      case "opening":
+        this.useTool(new OpeningTool(this, this.openingType), id);
+        break;
+      default:
+        this.useTool(new SelectTool(this), id);
+    }
+    if (id !== "select") this.state.select([]);
+  }
+
+  private chooseOpening(type: OpeningType): void {
+    this.openingType = type;
+    this.state.select([]);
+    this.useTool(new OpeningTool(this, type), "opening");
+  }
+
+  /** Without a mouse there is nothing to follow: put the thing in the middle of the screen. */
+  private get withoutMouse(): boolean {
+    return matchMedia("(hover: none)").matches;
+  }
+
+  private chooseFurniture(type: string): void {
+    this.state.select([]);
+    const tool = new FurnitureTool(this, type);
+    this.useTool(tool, "furniture");
+    if (this.withoutMouse) this.putInTheMiddle(tool);
+  }
+
+  private putInTheMiddle(tool: Tool): void {
+    const at = this.canvas?.middle;
+    if (at) tool.tap?.({ at, tolerance: 0.3, alt: false, more: false, touch: true });
+  }
+
+  /** A device goes to the room of its area. Otherwise the user points at the place. */
+  private chooseDevice(entityId: string): void {
+    const { state } = this;
+    const area = areaOf(this.hass, entityId);
+    const room = area && state.committedFloor.rooms.find((r) => r.area_id === area);
+    const spot = room && freeSpot(state.committedFloor, room.id);
+    if (spot) {
+      const { floor, id } = addDevice(state.committedFloor, entityId, spot);
+      this.useTool(new SelectTool(this), "device");
+      state.commitFloor(floor, { select: [{ kind: "device", id }] });
+      return;
+    }
+    state.select([]);
+    const tool = new DeviceTool(this, entityId);
+    this.useTool(tool, "device");
+    if (this.withoutMouse) this.putInTheMiddle(tool);
+  }
+
+  pickEntity(options: {
+    title: string;
+    area: string | null;
+    filter: (id: string) => boolean;
+  }): Promise<string | null> {
+    return new Promise((resolve) => {
+      this.dialog = { kind: "entity", ...options, done: resolve };
+    });
+  }
+
+  private closeDialog(): void {
+    const { dialog } = this;
+    this.dialog = null;
+    if (dialog && "done" in dialog) dialog.done(null);
+  }
+
+  private answer<T>(done: (value: T) => void, value: T): void {
+    this.dialog = null;
+    done(value);
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Keyboard
+
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    const path = event.composedPath();
+    const target = path[0] as HTMLElement;
+    // Only while the editor has the focus, or nothing has it. Dialogs work on their own.
+    if (this.dialog || (target !== document.body && !path.includes(this))) return;
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName ?? "");
+    const command = event.ctrlKey || event.metaKey;
+    if (typing && !(command && event.key.toLowerCase() === "s")) {
+      // Home Assistant opens its own search with single letters.
+      if (event.key.length === 1) event.stopPropagation();
+      return;
+    }
+    // Enter and space press the button that has the focus.
+    if (target.tagName === "BUTTON" && (event.key === "Enter" || event.key === " ")) return;
+    if (this.handleKey(event, command)) {
+      event.preventDefault();
+      event.stopPropagation();
+    } else if (event.key.length === 1 && !command) {
+      event.stopPropagation();
+    }
+  };
+
+  private handleKey(event: KeyboardEvent, command: boolean): boolean {
+    const { state } = this;
+    const key = event.key.toLowerCase();
+    if (command) {
+      const actions: Record<string, () => void> = {
+        z: () => (event.shiftKey ? state.redo() : state.undo()),
+        y: () => state.redo(),
+        s: () => void this.save(),
+        a: () => this.selectAll(),
+        c: () => this.copy(),
+        x: () => {
+          this.copy();
+          deleteSelection(state);
+        },
+        v: () => this.paste(),
+        d: () => duplicateSelection(state),
+      };
+      const action = actions[key];
+      action?.();
+      return action !== undefined;
+    }
+    if (this.tool.key?.(event)) return true;
+    const arrows: Record<string, Point> = {
+      arrowleft: [-1, 0],
+      arrowright: [1, 0],
+      arrowup: [0, -1],
+      arrowdown: [0, 1],
+    };
+    const arrow = arrows[key];
+    if (arrow) {
+      this.nudge(arrow, event.shiftKey ? 0.1 : 0.01);
+      return true;
+    }
+    if (event.altKey) return false;
+    const tool = KEY_TOOLS[key];
+    if (tool) {
+      this.chooseTool(tool);
+      return true;
+    }
+    switch (key) {
+      case "escape":
+        if (this.menuOpen) this.menuOpen = false;
+        else if (!this.tool.cancel?.() && this.toolId !== "select") this.chooseTool("select");
+        return true;
+      case "delete":
+      case "backspace":
+        deleteSelection(state);
+        return true;
+      case "t":
+        turnSelection(state, event.shiftKey ? -90 : 90);
+        return true;
+      case "x":
+        flipHinge(state);
+        return true;
+      case "y":
+        flipSwing(state);
+        return true;
+      case "+":
+      case "=":
+        this.canvas?.zoomBy(1.3);
+        return true;
+      case "-":
+        this.canvas?.zoomBy(1 / 1.3);
+        return true;
+      case "0":
+        this.canvas?.fit();
+        return true;
+      case "?":
+        this.dialog = { kind: "shortcuts" };
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  private nudge(direction: Point, step: number): void {
+    const { state } = this;
+    if (state.selection.length === 0) return;
+    const by: Point = [direction[0] * step, direction[1] * step];
+    const moved = moveItems(state.committedFloor, state.selection, by);
+    state.commitFloor(normalizeFloor(moved), { merge: "nudge" });
+  }
+
+  private selectAll(): void {
+    const { floor } = this.state;
+    const refs: ItemRef[] = [
+      ...floor.rooms.map(({ id }): ItemRef => ({ kind: "room", id })),
+      ...floor.walls.map(({ id }): ItemRef => ({ kind: "wall", id })),
+      ...floor.furniture.map(({ id }): ItemRef => ({ kind: "furniture", id })),
+      ...floor.devices.map(({ id }): ItemRef => ({ kind: "device", id })),
+    ];
+    this.useTool(new SelectTool(this), "select");
+    this.state.select(refs);
+  }
+
+  private copy(): void {
+    const { state } = this;
+    state.clipboard = copyItems(state.committedFloor, state.selection) ?? state.clipboard;
+  }
+
+  /** Under the mouse, or a little next to the original. Also on another floor. */
+  private paste(): void {
+    const { state } = this;
+    const { clipboard } = state;
+    if (!clipboard) return;
+    const at = this.pointerAt ?? [clipboard.center[0] + 0.5, clipboard.center[1] + 0.5];
+    const snapped: Point = [Math.round(at[0] * 20) / 20, Math.round(at[1] * 20) / 20];
+    const { floor, refs } = pasteItems(state.committedFloor, clipboard, snapped);
+    this.useTool(new SelectTool(this), "select");
+    state.commitFloor(floor, { select: refs });
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Saving
+
+  private say(text: string, bad = false): void {
+    this.message = { text, bad };
+    clearTimeout(this.messageTimer);
+    this.messageTimer = setTimeout(
+      () => {
+        this.message = null;
+      },
+      bad ? 9000 : 2500,
+    );
+  }
+
+  /** Returns whether everything is saved now. */
+  async save(): Promise<boolean> {
+    if (this.saving) return false;
+    this.state.preview(null);
+    const { state } = this;
+    const { plan } = state;
+    this.saving = true;
+    try {
+      const summary = await this.client.save(this.planId, this.revision, plan);
+      this.revision = summary.revision;
+      state.markSaved(plan);
+      this.keepDraft();
+      this.say(t("editor.saved"));
+      return !state.dirty;
+    } catch (error) {
+      const { code, message } = toApiError(error);
+      if (code === "revision_conflict") return await this.solveConflict(plan);
+      if (code === "not_found") {
+        await this.saveAsNew(plan);
+        this.say(t("conflict.gone"));
+        return true;
+      }
+      this.say(t("error.save", { message: message || code }), true);
+      return false;
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  private async saveAsNew(plan: Plan): Promise<void> {
+    const summary = await this.client.create(plan);
+    removeDraft(this.planId);
+    this.state.markSaved(this.state.plan);
+    this.openPlan(summary.id);
+  }
+
+  private async solveConflict(mine: Plan): Promise<boolean> {
+    const answer = await choose({
+      title: t("conflict.title"),
+      text: t("conflict.text"),
+      choices: [
+        { value: "theirs", label: t("conflict.theirs") },
+        { value: "copy", label: t("conflict.copy") },
+        { value: "mine", label: t("conflict.mine"), style: "main" },
+      ],
+    });
+    if (!answer) return false;
+    if (answer === "copy") {
+      await this.saveAsNew({ ...mine, name: t("conflict.copy_name", { name: mine.name }) });
+      return true;
+    }
+    const state = this.client.state;
+    const newest =
+      state.status === "ready" ? state.plans.find((p) => p.id === this.planId) : undefined;
+    const theirs = await this.client.load(this.planId, newest?.revision ?? this.revision + 1);
+    if (answer === "theirs") {
+      removeDraft(this.planId);
+      this.start(theirs.plan, theirs.revision, this.state.floorId);
+      return true;
+    }
+    // Their version stays in the list of earlier versions.
+    this.revision = theirs.revision;
+    this.saving = false;
+    return this.save();
+  }
+
+  /** Asks what to do with unsaved changes. Returns false to stay. */
+  private async mayLeave(): Promise<boolean> {
+    if (!this.state.dirty) return true;
+    const answer = await choose({
+      title: t("unsaved.title"),
+      text: t("unsaved.text"),
+      choices: [
+        { value: "discard", label: t("unsaved.discard") },
+        { value: "save", label: t("unsaved.save"), style: "main" },
+      ],
+    });
+    if (answer === "save") return this.save();
+    if (answer === "discard") {
+      this.state.markSaved(this.state.plan);
+      removeDraft(this.planId);
+      return true;
+    }
+    return false;
+  }
+
+  private async close(): Promise<void> {
+    if (await this.mayLeave()) {
+      this.dispatchEvent(
+        new CustomEvent("editor-closed", { detail: { floorId: this.state.floorId } }),
+      );
+    }
+  }
+
+  private openPlan(id: string | null): void {
+    this.dispatchEvent(new CustomEvent("plan-chosen", { detail: { id } }));
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Files, versions and plans
+
+  private exportPlan(): void {
+    const { plan } = this.state;
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `planhaus-${plan.name.replace(/[^\p{L}\p{N}]+/gu, "-") || "plan"}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+
+  async importPlan(file: File): Promise<void> {
+    let data: unknown;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      this.dialog = { kind: "problems", problems: [] };
+      return;
+    }
+    const result = parsePlan(data);
+    if (!result.ok) {
+      this.dialog = { kind: "problems", problems: result.problems };
+      return;
+    }
+    if (!(await this.mayLeave())) return;
+    try {
+      const summary = await this.client.import(data);
+      this.openPlan(summary.id);
+      this.say(t("import.done"));
+    } catch (error) {
+      this.say(t("error.general", { message: toApiError(error).message }), true);
+    }
+  }
+
+  private async showVersions(): Promise<void> {
+    try {
+      this.dialog = { kind: "versions", versions: await this.client.versions(this.planId) };
+    } catch (error) {
+      this.say(t("error.general", { message: toApiError(error).message }), true);
+    }
+  }
+
+  private async openVersion(revision: number): Promise<void> {
+    this.dialog = null;
+    try {
+      const { plan } = await this.client.loadVersion(this.planId, revision);
+      this.state.commit(plan, { select: [], floorId: plan.floors[0]!.id });
+    } catch (error) {
+      this.say(t("error.general", { message: toApiError(error).message }), true);
+    }
+  }
+
+  private async deletePlan(): Promise<void> {
+    const ok = await confirm({
+      title: t("menu.delete_plan"),
+      text: t("menu.delete_plan_text", { name: this.state.plan.name }),
+      confirm: t("menu.delete_plan_yes"),
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await this.client.remove(this.planId);
+      this.state.markSaved(this.state.plan);
+      removeDraft(this.planId);
+      this.openPlan(null);
+    } catch (error) {
+      this.say(t("error.general", { message: toApiError(error).message }), true);
+    }
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Floors
+
+  private async addFloor(): Promise<void> {
+    const { plan, floor } = this.state;
+    const answer = await choose({
+      title: t("editor.add_floor"),
+      text: "",
+      choices: [
+        { value: "copy", label: t("floor.copy", { name: floor.name }) },
+        { value: "empty", label: t("floor.empty"), style: "main" },
+      ],
+    });
+    if (!answer) return;
+    const added = addFloor(
+      plan,
+      answer === "copy"
+        ? t("floor.copy_name", { name: floor.name })
+        : t("floor.new_name", { number: plan.floors.length + 1 }),
+      answer === "copy" ? { copyFrom: floor.id } : { above: floor.id },
+    );
+    this.state.commit(added.plan, { select: [], floorId: added.id });
+    this.settingsOpen = true;
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Background picture
+
+  private updatePicture(): void {
+    const { image_id } = this.state.floor.background;
+    if (!image_id) {
+      this.picture = null;
+      this.pictureFailed = false;
+      return;
+    }
+    if (this.picture?.id === image_id) return;
+    this.pictureFailed = false;
+    loadPicture(this.hass, image_id)
+      .then((picture) => {
+        if (this.state.floor.background.image_id === picture.id) this.picture = picture;
+        return picture;
+      })
+      .catch(() => {
+        this.pictureFailed = true;
+      });
+  }
+
+  private setBackground(patch: Partial<Background>, merge?: string): void {
+    const floor = this.state.committedFloor;
+    this.state.commitFloor(
+      { ...floor, background: { ...floor.background, ...patch } },
+      merge ? { merge: `background.${merge}` } : {},
+    );
+  }
+
+  private readonly onFileChosen = (event: Event): void => {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (file) void this.addPicture(file);
+  };
+
+  private readonly onDrop = (event: DragEvent): void => {
+    const file = event.dataTransfer?.files[0];
+    if (!file) return;
+    event.preventDefault();
+    if (file.name.toLowerCase().endsWith(".json")) void this.importPlan(file);
+    else void this.addPicture(file);
+  };
+
+  async addPicture(file: File): Promise<void> {
+    if (this.busy) return;
+    this.busy = t("picture.busy", { name: file.name });
+    try {
+      const prepared = await this.readPicture(file);
+      if (!prepared) return;
+      this.busy = t("picture.upload");
+      const uploaded = await uploadPicture(this.hass, prepared.blob).catch((error: unknown) => {
+        this.say(t("picture.error_upload", { message: toApiError(error).message }), true);
+        return null;
+      });
+      if (!uploaded) return;
+      this.placePicture(uploaded.image_id, uploaded.width, uploaded.height);
+    } catch (error) {
+      const key = error instanceof ImportError ? error.key : "error_damaged";
+      this.say(t(`picture.${key}`, { max: MAX_FILE_MB }), true);
+    } finally {
+      this.busy = null;
+    }
+  }
+
+  private async readPicture(file: File): Promise<PreparedPicture | null> {
+    if (file.size > MAX_FILE_MB * 1024 * 1024) throw new ImportError("error_large");
+    const kind = await fileKind(file);
+    switch (kind) {
+      case "png":
+        return preparePicture(file, false);
+      case "jpeg":
+      case "webp":
+        return preparePicture(file, true);
+      case "pdf":
+        return this.readPdf(file);
+      case "dxf":
+        throw new ImportError("error_dxf");
+      case "dwg":
+        throw new ImportError("error_dwg");
+      case "unknown":
+        throw new ImportError("error_type");
+    }
+  }
+
+  private async readPdf(file: File): Promise<PreparedPicture | null> {
+    // pdf.js is large. It is only loaded now.
+    const { PdfFile } = await import("../import/pdf.ts");
+    const pdf = await PdfFile.open(
+      file,
+      (wrong) =>
+        new Promise((resolve) => {
+          this.dialog = { kind: "password", wrong, done: resolve };
+        }),
+    );
+    if (!pdf) return null;
+    try {
+      const page = pdf.pages > 1 ? await this.choosePage(pdf) : 1;
+      return page === null ? null : await pdf.picture(page);
+    } finally {
+      pdf.close();
+    }
+  }
+
+  private choosePage(pdf: PdfFile): Promise<number | null> {
+    // Enough to choose from. Nobody has a plan with more floors than this.
+    const count = Math.min(pdf.pages, 60);
+    const previews: (string | null)[] = Array.from({ length: count }, () => null);
+    return new Promise((resolve) => {
+      const show = (): void => {
+        this.dialog = { kind: "pages", pages: [...previews], done: resolve };
+      };
+      show();
+      const draw = async (): Promise<void> => {
+        for (let i = 0; i < count; i++) {
+          if (this.dialog?.kind !== "pages") return;
+          const canvas = await pdf.draw(i + 1, 280);
+          // It can be closed by now.
+          if ((this.dialog as Dialog | null)?.kind !== "pages") return;
+          previews[i] = canvas.toDataURL("image/jpeg", 0.8);
+          show();
+        }
+      };
+      draw().catch(() => undefined);
+    });
+  }
+
+  /** Puts a new picture in the middle, about as large as a house, and asks for the scale. */
+  private placePicture(image_id: string, width: number, height: number): void {
+    const floor = this.state.committedFloor;
+    const box = boundsOf(floor.rooms.flatMap((r) => r.points));
+    const center: Point = box
+      ? [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2]
+      : (this.canvas?.middle ?? [0, 0]);
+    const scale = 14 / Math.max(width, height);
+    this.setBackground({
+      image_id,
+      scale,
+      x: center[0] - (width * scale) / 2,
+      y: center[1] - (height * scale) / 2,
+      rotation: 0,
+      opacity: 0.6,
+    });
+    this.state.set({ showPicture: true });
+    this.startScale();
+    void this.updateComplete.then(() => this.canvas?.fit());
+  }
+
+  private startScale(): void {
+    this.state.set({ showPicture: true });
+    this.useTool(
+      new ScaleTool(this, (a, b) => {
+        this.dialog = { kind: "scale", a, b };
+      }),
+      "picture",
+    );
+  }
+
+  private applyScale(a: Point, b: Point, value: string): void {
+    const distance = parseNumber(value);
+    if (!distance || distance <= 0) return;
+    this.dialog = null;
+    this.useTool(new SelectTool(this), "picture");
+    this.setBackground(scaleBackground(this.state.committedFloor.background, a, b, distance));
+    void this.updateComplete.then(() => this.canvas?.fit());
+  }
+
+  private turnPicture(degrees: number): void {
+    const { picture } = this;
+    if (!picture) return;
+    const { background } = this.state.committedFloor;
+    const middle = backgroundCenter(background, picture.width, picture.height);
+    this.setBackground(rotateBackground(background, degrees, middle), "rotation");
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Rendering
+
+  override render(): TemplateResult {
+    const { state, compact } = this;
+    const panel = this.renderPanel();
+    return html`<div class=${compact ? "editor compact" : "editor"}>
+        ${this.renderHeader()}
+        <nav class="tools" aria-label=${t("editor.tools")}>
+          ${TOOLS.map(
+            (id) =>
+              html`<button
+                type="button"
+                aria-pressed=${id === this.toolId}
+                @click=${() => this.chooseTool(id)}
+              >
+                ${icon(id)}<span>${t(`tool.${id}`)}</span>
+              </button>`,
+          )}
+        </nav>
+        <main
+          @dragover=${(event: DragEvent) => event.preventDefault()}
+          @drop=${this.onDrop}
+          @pointermove=${this.onPointerMove}
+        >
+          <planhaus-editor-canvas
+            .hass=${this.hass}
+            .editor=${state}
+            .floor=${state.floor}
+            .tool=${this.tool}
+            .picture=${this.picture}
+            .dark=${this.dark}
+          ></planhaus-editor-canvas>
+          ${this.renderFloors()}
+          <p class="hint">${this.tool.hint}</p>
+          ${
+            this.busy
+              ? html`<p class="busy" role="status"><span class="spinner"></span>${this.busy}</p>`
+              : nothing
+          }
+          ${
+            this.message
+              ? html`<p class=${this.message.bad ? "message bad" : "message"} role="status">
+                  ${this.message.text}
+                </p>`
+              : nothing
+          }
+        </main>
+        ${
+          panel
+            ? html`<aside aria-label=${t("editor.panel")}>
+                ${
+                  compact
+                    ? html`<button
+                        type="button"
+                        class="icon-button hide"
+                        aria-label=${t("editor.hide_panel")}
+                        @click=${this.hidePanel}
+                      >
+                        ${icon("close")}
+                      </button>`
+                    : nothing
+                }
+                <div class="panel">${panel}</div>
+              </aside>`
+            : nothing
+        }
+      </div>
+      ${this.renderDialog()}
+      <input
+        id="picture-file"
+        type="file"
+        hidden
+        accept="image/png,image/jpeg,image/webp,application/pdf,.pdf,.dxf,.dwg"
+        @change=${this.onFileChosen}
+      />
+      <input
+        id="plan-file"
+        type="file"
+        hidden
+        accept="application/json,.json"
+        @change=${(event: Event) => {
+          const input = event.target as HTMLInputElement;
+          const file = input.files?.[0];
+          input.value = "";
+          if (file) void this.importPlan(file);
+        }}
+      />`;
+  }
+
+  private onPointerMove(event: PointerEvent): void {
+    this.pointerAt = event.pointerType === "mouse" ? (this.canvas?.planPoint(event) ?? null) : null;
+  }
+
+  private openFile(id: "picture-file" | "plan-file"): void {
+    this.renderRoot.querySelector<HTMLInputElement>(`#${id}`)?.click();
+  }
+
+  private renderHeader(): TemplateResult {
+    const { state } = this;
+    const iconButton = (
+      name: Parameters<typeof icon>[0],
+      label: string,
+      click: () => void,
+      options: { disabled?: boolean; pressed?: boolean } = {},
+    ): TemplateResult =>
+      html`<button
+        type="button"
+        class="icon-button"
+        title=${label}
+        aria-label=${label}
+        aria-pressed=${options.pressed ?? nothing}
+        ?disabled=${options.disabled ?? false}
+        @click=${click}
+      >
+        ${icon(name)}
+      </button>`;
+    return html`<header>
+      ${iconButton("close", t("editor.close"), () => void this.close())}
+      <h1>${state.plan.name}</h1>
+      ${iconButton("undo", t("editor.undo"), () => state.undo(), { disabled: !state.canUndo })}
+      ${iconButton("redo", t("editor.redo"), () => state.redo(), { disabled: !state.canRedo })}
+      ${iconButton("snap", t("editor.snap"), () => state.set({ snapping: !state.snapping }), {
+        pressed: state.snapping,
+      })}
+      <div class="menu-anchor">
+        ${iconButton("more", t("editor.more"), () => {
+          this.menuOpen = !this.menuOpen;
+        })}
+        ${this.menuOpen ? this.renderMenu() : nothing}
+      </div>
+      ${button(
+        this.saving ? t("editor.saving") : t(state.dirty ? "editor.save" : "editor.saved"),
+        () => void this.save(),
+        { look: "main", disabled: this.saving || !state.dirty },
+      )}
+    </header>`;
+  }
+
+  private renderMenu(): TemplateResult {
+    const entry = (key: EditorTextKey, action: () => void, look = ""): TemplateResult =>
+      html`<button
+        type="button"
+        role="menuitem"
+        class=${look}
+        @click=${() => {
+          this.menuOpen = false;
+          action();
+        }}
+      >
+        ${t(key)}
+      </button>`;
+    return html`<div
+        class="backdrop"
+        @click=${() => {
+          this.menuOpen = false;
+        }}
+      ></div>
+      <div class="menu" role="menu">
+        ${entry("menu.versions", () => void this.showVersions())}
+        ${entry("menu.export", () => this.exportPlan())}
+        ${entry("menu.import", () => this.openFile("plan-file"))}
+        ${entry("menu.shortcuts", () => {
+          this.dialog = { kind: "shortcuts" };
+        })}
+        ${entry("menu.delete_plan", () => void this.deletePlan(), "danger")}
+      </div>`;
+  }
+
+  private renderFloors(): TemplateResult {
+    const { state } = this;
+    return html`<div class="floors" role="group" aria-label=${t("editor.floors")}>
+      ${state.plan.floors.map(
+        (f) =>
+          html`<button
+            type="button"
+            class="floor"
+            aria-pressed=${f.id === state.floorId}
+            @click=${() => {
+              if (f.id === state.floorId) this.showSettings();
+              else state.showFloor(f.id);
+            }}
+          >
+            ${f.name || "–"}
+          </button>`,
+      )}
+      <button
+        type="button"
+        class="icon-button"
+        title=${t("editor.add_floor")}
+        aria-label=${t("editor.add_floor")}
+        @click=${() => void this.addFloor()}
+      >
+        ${icon("addFloor")}
+      </button>
+      ${
+        this.compact
+          ? html`<button
+              type="button"
+              class="icon-button"
+              title=${t("editor.settings")}
+              aria-label=${t("editor.settings")}
+              @click=${this.showSettings}
+            >
+              ${icon("settings")}
+            </button>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  private readonly showSettings = (): void => {
+    this.chooseTool("select");
+    this.state.select([]);
+    this.settingsOpen = true;
+  };
+
+  private readonly hidePanel = (): void => {
+    this.settingsOpen = false;
+    this.chooseTool("select");
+    this.state.select([]);
+  };
+
+  /** Null when there is nothing to show. On a phone, the plan then gets all the space. */
+  private renderPanel(): TemplateResult | null {
+    const { state, toolId, compact } = this;
+    const selected = state.selection.length > 0 ? renderInspector(this) : null;
+    switch (toolId) {
+      case "opening":
+        return html`${this.renderOpeningTypes()} ${selected ?? nothing}`;
+      case "furniture":
+        return (
+          selected ??
+          renderCatalog({
+            chosen: this.tool instanceof FurnitureTool ? this.tool.type : null,
+            dark: this.dark,
+            choose: (type) => this.chooseFurniture(type),
+          })
+        );
+      case "device":
+        return (
+          selected ??
+          html`<planhaus-entity-list
+            .hass=${this.hass}
+            .placed=${this.placedEntities}
+            @entity-picked=${(event: CustomEvent<{ entityId: string }>) =>
+              this.chooseDevice(event.detail.entityId)}
+          ></planhaus-entity-list>`
+        );
+      case "picture":
+        return this.renderPicturePanel();
+      case "room":
+      case "wall":
+        return selected ?? (compact ? null : renderInspector(this));
+      case "select":
+        return selected ?? (compact && !this.settingsOpen ? null : renderInspector(this));
+    }
+  }
+
+  private get placedEntities(): ReadonlySet<string> {
+    return new Set(this.state.plan.floors.flatMap((f) => f.devices.map((d) => d.entity_id)));
+  }
+
+  private renderOpeningTypes(): TemplateResult {
+    return html`<div class="types" role="radiogroup" aria-label=${t("door.type")}>
+      ${OPENING_TYPES.map(
+        (type) =>
+          html`<button
+            type="button"
+            role="radio"
+            aria-checked=${type === this.openingType}
+            @click=${() => this.chooseOpening(type)}
+          >
+            ${t(`type.${type}`)}
+          </button>`,
+      )}
+    </div>`;
+  }
+
+  private renderPicturePanel(): TemplateResult {
+    const { state } = this;
+    const { background } = state.floor;
+    const add = (label: string, look = ""): TemplateResult =>
+      button(label, () => this.openFile("picture-file"), { icon: "picture", look });
+    if (!background.image_id) {
+      return html`<h2>${t("picture.title")}</h2>
+        <p class="help">${t("picture.add_help")}</p>
+        <div class="buttons">${add(t("picture.add"), "main")}</div>`;
+    }
+    return html`
+      <h2>${t("picture.title")}</h2>
+      ${this.pictureFailed ? html`<p class="help bad">${t("picture.missing")}</p>` : nothing}
+      <p class="help">${t("picture.scale_help")}</p>
+      <div class="buttons">
+        ${button(t("picture.scale"), () => this.startScale(), { look: "main" })}
+        ${button(t("picture.move"), () => this.useTool(new PictureTool(this), "picture"))}
+      </div>
+      ${checkField({
+        label: t("picture.show"),
+        value: state.showPicture,
+        change: (showPicture) => state.set({ showPicture }),
+      })}
+      <label class="field">
+        <span>${t("picture.opacity")}</span>
+        <input
+          type="range"
+          min="0.05"
+          max="1"
+          step="0.05"
+          .value=${String(background.opacity)}
+          @input=${(event: Event) =>
+            this.setBackground(
+              { opacity: Number((event.target as HTMLInputElement).value) },
+              "opacity",
+            )}
+        />
+      </label>
+      ${numberField({
+        label: t("picture.rotation"),
+        value: background.rotation,
+        unit: "°",
+        digits: 2,
+        min: -360,
+        max: 360,
+        change: (degrees) => this.turnPicture(degrees - background.rotation),
+      })}
+      <div class="buttons">
+        ${button(t("picture.turn"), () => this.turnPicture(90), { icon: "turn" })}
+        ${add(t("picture.replace"))}
+        ${button(t("picture.remove"), () => this.setBackground({ image_id: null }), {
+          icon: "delete",
+          look: "danger",
+        })}
+      </div>
+    `;
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Dialogs
+
+  private renderDialog(): TemplateResult | typeof nothing {
+    const { dialog } = this;
+    if (!dialog) return nothing;
+    const frame = (heading: string, content: TemplateResult): TemplateResult =>
+      html`<planhaus-dialog .heading=${heading} @dialog-closed=${this.closeDialog}>
+        <div class="dialog">${content}</div>
+      </planhaus-dialog>`;
+    switch (dialog.kind) {
+      case "entity":
+        return frame(
+          dialog.title,
+          html`<planhaus-entity-list
+            .hass=${this.hass}
+            .filter=${dialog.filter}
+            .firstArea=${dialog.area}
+            .placed=${this.placedEntities}
+            @entity-picked=${(event: CustomEvent<{ entityId: string }>) =>
+              this.answer(dialog.done, event.detail.entityId)}
+          ></planhaus-entity-list>`,
+        );
+      case "scale":
+        return frame(
+          t("picture.scale_title"),
+          html`<form
+            @submit=${(event: SubmitEvent) => {
+              event.preventDefault();
+              const form = new FormData(event.target as HTMLFormElement);
+              this.applyScale(dialog.a, dialog.b, String(form.get("distance")));
+            }}
+          >
+            <p class="help">${t("picture.scale_text")}</p>
+            <label class="field">
+              <span class="with-unit">
+                <input
+                  name="distance"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  autofocus
+                  aria-label=${t("picture.scale_text")}
+                />
+                <span class="unit">m</span>
+              </span>
+            </label>
+            <div class="buttons end">
+              <button type="submit" class="button main">${t("picture.scale_apply")}</button>
+            </div>
+          </form>`,
+        );
+      case "pages":
+        return frame(
+          t("picture.pages_title"),
+          html`<p class="help">${t("picture.pages_text", { count: dialog.pages.length })}</p>
+            <div class="pages">
+              ${dialog.pages.map(
+                (preview, i) =>
+                  html`<button type="button" @click=${() => this.answer(dialog.done, i + 1)}>
+                    ${
+                      preview
+                        ? html`<img src=${preview} alt="" />`
+                        : html`<span class="spinner"></span>`
+                    }
+                    <span>${t("picture.page", { number: i + 1 })}</span>
+                  </button>`,
+              )}
+            </div>`,
+        );
+      case "password":
+        return frame(
+          t("picture.password_title"),
+          html`<form
+            @submit=${(event: SubmitEvent) => {
+              event.preventDefault();
+              const form = new FormData(event.target as HTMLFormElement);
+              this.answer(dialog.done, String(form.get("password")));
+            }}
+          >
+            ${
+              dialog.wrong
+                ? html`<p class="help bad" role="alert">${t("picture.password_wrong")}</p>`
+                : nothing
+            }
+            <label class="field">
+              <span>${t("picture.password")}</span>
+              <input name="password" type="password" autocomplete="off" autofocus />
+            </label>
+            <div class="buttons end">
+              <button type="submit" class="button main">${t("picture.password_open")}</button>
+            </div>
+          </form>`,
+        );
+      case "versions":
+        return frame(t("versions.title"), this.renderVersions(dialog.versions));
+      case "problems":
+        return frame(
+          t("import.title"),
+          dialog.problems.length === 0
+            ? html`<p>${t("import.not_json")}</p>`
+            : html`<ul class="problems">
+                ${dialog.problems
+                  .slice(0, 20)
+                  .map((p) => html`<li><code>${p.path}</code> ${p.message}</li>`)}
+              </ul>`,
+        );
+      case "shortcuts":
+        return frame(t("keys.title"), renderShortcuts());
+    }
+  }
+
+  private renderVersions(versions: readonly PlanVersion[]): TemplateResult {
+    if (versions.length < 2) return html`<p class="help">${t("versions.none")}</p>`;
+    const describe = (v: PlanVersion): string => {
+      const time = new Date(v.updated_at).toLocaleString(this.hass.language);
+      return v.updated_by ? t("versions.by", { time, user: v.updated_by }) : time;
+    };
+    return html`<p class="help">${t("versions.text")}</p>
+      <div class="versions">
+        ${versions.map(
+          (v, i) =>
+            html`<button type="button" @click=${() => void this.openVersion(v.revision)}>
+              <strong>${i === 0 ? t("versions.current") : `#${v.revision}`}</strong>
+              <span>${describe(v)}</span>
+            </button>`,
+        )}
+      </div>`;
+  }
+
+  static override styles = editorStyles;
+}
+
+function renderShortcuts(): TemplateResult {
+  const rows: readonly (readonly [string, EditorTextKey])[] = [
+    ["V", "tool.select"],
+    ["R", "tool.room"],
+    ["W", "tool.wall"],
+    ["D", "tool.opening"],
+    ["F", "tool.furniture"],
+    ["E", "tool.device"],
+    ["P", "tool.picture"],
+    ["Alt", "keys.free"],
+    ["Ctrl Z / Ctrl Y", "keys.undo"],
+    ["Ctrl C / X / V", "keys.copy"],
+    ["Ctrl D", "keys.duplicate"],
+    ["Del", "keys.delete"],
+    ["Ctrl A", "keys.all"],
+    ["T", "keys.turn"],
+    ["X / Y", "keys.flip"],
+    ["← ↑ → ↓", "keys.nudge"],
+    ["+ / − / 0", "keys.zoom"],
+    ["Esc", "keys.escape"],
+    ["Ctrl S", "keys.save"],
+  ];
+  return html`<dl class="keys">
+    ${rows.map(
+      ([keys, text]) =>
+        html`<div>
+          <dt>${keys}</dt>
+          <dd>${t(text)}</dd>
+        </div>`,
+    )}
+  </dl>`;
+}

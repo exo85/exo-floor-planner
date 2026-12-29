@@ -1,0 +1,88 @@
+/** Finds what is under a finger or the mouse in the editor. */
+import type { Floor, Furniture, Point } from "./types.ts";
+import { floorGeometry, roomAt } from "./floor-geometry.ts";
+import { distance, distanceToSegment, rotate, sub } from "./geometry/vec.ts";
+import type { ItemRef } from "./ops.ts";
+
+/** `[x, y]` of a point as seen from a piece: relative to its middle and not turned. */
+export function toLocal(f: Pick<Furniture, "x" | "y" | "rotation">, p: Point): Point {
+  return rotate(sub(p, [f.x, f.y]), -f.rotation);
+}
+
+/** The topmost thing at a point. `tolerance` makes thin things easier to hit. */
+export function hitTest(
+  floor: Floor,
+  at: Point,
+  tolerance: number,
+  options: { deviceRadius?: number } = {},
+): ItemRef | null {
+  const geometry = floorGeometry(floor);
+
+  let nearest: ItemRef | null = null;
+  let best = Math.max(tolerance, options.deviceRadius ?? 0);
+  for (const d of floor.devices) {
+    const gap = distance([d.x, d.y], at);
+    if (gap <= best) {
+      best = gap;
+      nearest = { kind: "device", id: d.id };
+    }
+  }
+  if (nearest) return nearest;
+
+  for (const g of geometry.openings) {
+    const reach = Math.max(g.wall.wall.thickness / 2, tolerance);
+    const a = g.hinge;
+    const b = g.latch;
+    if (distanceToSegment(at, a, b) <= reach) return { kind: "opening", id: g.opening.id };
+  }
+
+  // High pieces are drawn on top of low ones.
+  const pieces = floor.furniture
+    .map((f, i) => ({ f, i }))
+    .sort((p, q) => q.f.h - p.f.h || q.i - p.i);
+  for (const { f } of pieces) {
+    const [x, y] = toLocal(f, at);
+    // Small things get a little more room, but not so much that they hide others.
+    const more = Math.min(tolerance / 2, 0.1);
+    if (Math.abs(x) <= f.w / 2 + more && Math.abs(y) <= f.d / 2 + more) {
+      return { kind: "furniture", id: f.id };
+    }
+  }
+
+  let wall: ItemRef | null = null;
+  best = Infinity;
+  for (const { wall: w } of geometry.walls) {
+    const gap = distanceToSegment(at, w.a, w.b);
+    if (gap <= Math.max(w.thickness / 2, tolerance * 0.7) && gap < best) {
+      best = gap;
+      wall = { kind: "wall", id: w.id };
+    }
+  }
+  if (wall) return wall;
+
+  const room = roomAt(geometry, at);
+  return room ? { kind: "room", id: room.room.id } : null;
+}
+
+/** Everything inside a rectangle, for selecting many things at once. */
+export function itemsInside(floor: Floor, a: Point, b: Point): ItemRef[] {
+  const minX = Math.min(a[0], b[0]);
+  const maxX = Math.max(a[0], b[0]);
+  const minY = Math.min(a[1], b[1]);
+  const maxY = Math.max(a[1], b[1]);
+  const inside = ([x, y]: Point): boolean => x >= minX && x <= maxX && y >= minY && y <= maxY;
+  return [
+    ...floor.rooms
+      .filter((r) => r.points.every(inside))
+      .map((r): ItemRef => ({ kind: "room", id: r.id })),
+    ...floor.walls
+      .filter((w) => inside(w.a) && inside(w.b))
+      .map((w): ItemRef => ({ kind: "wall", id: w.id })),
+    ...floor.furniture
+      .filter((f) => inside([f.x, f.y]))
+      .map((f): ItemRef => ({ kind: "furniture", id: f.id })),
+    ...floor.devices
+      .filter((d) => inside([d.x, d.y]))
+      .map((d): ItemRef => ({ kind: "device", id: d.id })),
+  ];
+}

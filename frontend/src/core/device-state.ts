@@ -159,7 +159,12 @@ function contactOpen(state: EntityState | undefined): number | null {
 export const coverIsDoor = (opening: Opening): boolean =>
   opening.type === "garage_door" || opening.type === "sliding_door";
 
-export function openingState(opening: Opening, states: States): OpeningState {
+/** A door as on a paper plan: nothing is known about it. */
+const ON_PAPER: OpeningState = { open: null, shade: null, locked: null, problem: null };
+
+/** Without states (null), everything looks as on a paper plan. */
+export function openingState(opening: Opening, states: States | null): OpeningState {
+  if (!states) return ON_PAPER;
   const { contact_entity, cover_entity, lock_entity } = opening;
   const contact = contact_entity ? states[contact_entity] : undefined;
   const cover = cover_entity ? states[cover_entity] : undefined;

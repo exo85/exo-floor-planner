@@ -24,6 +24,8 @@ export interface SnapGuide {
 export interface SnapResult {
   readonly point: Point;
   readonly kind: "corner" | "wall" | "line" | "grid" | "none";
+  /** Whether `x` and `y` come from something in the plan, not from the grid or the hand. */
+  readonly fixed: readonly [x: boolean, y: boolean];
   /** Lines that explain why the point is where it is. */
   readonly guides: readonly SnapGuide[];
 }
@@ -44,7 +46,7 @@ export function snapPoint(floor: Floor, raw: Point, options: SnapOptions): SnapR
       corner = p;
     }
   }
-  if (corner) return { point: corner, kind: "corner", guides: [] };
+  if (corner) return { point: corner, kind: "corner", fixed: [true, true], guides: [] };
 
   // 2. Line up with the anchor and with other corners, separately for x and y.
   const align = (axis: 0 | 1): { value: number; from: Point } | null => {
@@ -101,7 +103,15 @@ export function snapPoint(floor: Floor, raw: Point, options: SnapOptions): SnapR
       if (horizontal) point = [Math.round(point[0] / grid) * grid, a[1]];
       if (vertical) point = [a[0], Math.round(point[1] / grid) * grid];
     }
-    return { point: roundPoint(point), kind: "wall", guides: guide ? [guide] : [] };
+    return {
+      point: roundPoint(point),
+      kind: "wall",
+      fixed: [
+        guide !== null || Math.abs(along[0]) < 1e-6,
+        guide !== null || Math.abs(along[1]) < 1e-6,
+      ],
+      guides: guide ? [guide] : [],
+    };
   }
 
   const onGrid = (v: number): number => (grid > 0 ? Math.round(v / grid) * grid : v);
@@ -109,7 +119,12 @@ export function snapPoint(floor: Floor, raw: Point, options: SnapOptions): SnapR
   const guides: SnapGuide[] = [];
   if (x) guides.push({ from: x.from, to: point });
   if (y) guides.push({ from: y.from, to: point });
-  return { point, kind: x || y ? "line" : grid > 0 ? "grid" : "none", guides };
+  return {
+    point,
+    kind: x || y ? "line" : grid > 0 ? "grid" : "none",
+    fixed: [x !== null, y !== null],
+    guides,
+  };
 }
 
 export interface WallSnap {

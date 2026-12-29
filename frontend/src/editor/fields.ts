@@ -1,0 +1,283 @@
+/** Form fields for the properties panel. */
+import { css, html, nothing, type TemplateResult } from "lit";
+import { live } from "lit/directives/live.js";
+import { icon } from "./icons.ts";
+
+/** Reads "3,5" and "3.5". People type what their keyboard has. */
+export function parseNumber(text: string): number | null {
+  const clean = text
+    .trim()
+    .replace(",", ".")
+    .replace(/\s*(m|cm|°)$/, "");
+  if (!/^-?\d*\.?\d+$|^-?\d+\.$/.test(clean)) return null;
+  const value = Number(clean);
+  return Number.isFinite(value) ? value : null;
+}
+
+const show = (value: number, digits: number): string => String(+value.toFixed(digits));
+
+export function numberField(options: {
+  label: string;
+  value: number;
+  unit?: string;
+  min?: number;
+  max?: number;
+  digits?: number;
+  change: (value: number) => void;
+}): TemplateResult {
+  const { label, value, unit = "m", min = -Infinity, max = Infinity, digits = 2, change } = options;
+  const shown = show(value, digits);
+  const apply = (event: Event): void => {
+    const input = event.target as HTMLInputElement;
+    const typed = parseNumber(input.value);
+    // What can not be read goes back to the old value.
+    if (typed === null) input.value = shown;
+    else if (input.value !== shown) change(Math.min(max, Math.max(min, typed)));
+  };
+  return html`<label class="field number">
+    <span>${label}</span>
+    <span class="with-unit">
+      <input
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        .value=${live(shown)}
+        @change=${apply}
+        @focus=${(event: Event) => (event.target as HTMLInputElement).select()}
+      />
+      <span class="unit">${unit}</span>
+    </span>
+  </label>`;
+}
+
+export const textField = (options: {
+  label: string;
+  value: string;
+  placeholder?: string;
+  change: (value: string) => void;
+}): TemplateResult =>
+  html`<label class="field">
+    <span>${options.label}</span>
+    <input
+      type="text"
+      autocomplete="off"
+      maxlength="200"
+      placeholder=${options.placeholder ?? ""}
+      .value=${live(options.value)}
+      @input=${(event: Event) => options.change((event.target as HTMLInputElement).value)}
+    />
+  </label>`;
+
+export const selectField = <T extends string>(options: {
+  label: string;
+  value: T;
+  options: readonly { readonly value: T; readonly label: string }[];
+  change: (value: T) => void;
+}): TemplateResult =>
+  html`<label class="field">
+    <span>${options.label}</span>
+    <select
+      .value=${live(options.value)}
+      @change=${(event: Event) => options.change((event.target as HTMLSelectElement).value as T)}
+    >
+      ${options.options.map(
+        (o) =>
+          html`<option value=${o.value} ?selected=${o.value === options.value}>${o.label}</option>`,
+      )}
+    </select>
+  </label>`;
+
+export const checkField = (options: {
+  label: string;
+  value: boolean;
+  change: (value: boolean) => void;
+}): TemplateResult =>
+  html`<label class="check">
+    <input
+      type="checkbox"
+      .checked=${live(options.value)}
+      @change=${(event: Event) => options.change((event.target as HTMLInputElement).checked)}
+    />
+    <span>${options.label}</span>
+  </label>`;
+
+/** Opens a list. The cross removes the choice. */
+export const linkField = (options: {
+  label: string;
+  value: string | null;
+  placeholder: string;
+  clearLabel: string;
+  choose: () => void;
+  clear: () => void;
+}): TemplateResult =>
+  html`<div class="field">
+    <span>${options.label}</span>
+    <div class="link">
+      <button type="button" class="chooser" @click=${options.choose}>
+        ${options.value ?? html`<em>${options.placeholder}</em>`}
+      </button>
+      ${
+        options.value
+          ? html`<button
+              type="button"
+              class="icon-button"
+              aria-label=${options.clearLabel}
+              title=${options.clearLabel}
+              @click=${options.clear}
+            >
+              ${icon("close")}
+            </button>`
+          : nothing
+      }
+    </div>
+  </div>`;
+
+export const button = (
+  label: string,
+  click: () => void,
+  options: { icon?: Parameters<typeof icon>[0]; look?: string; disabled?: boolean } = {},
+): TemplateResult =>
+  html`<button
+    type="button"
+    class=${`button ${options.look ?? ""}`}
+    ?disabled=${options.disabled ?? false}
+    @click=${click}
+  >
+    ${options.icon ? icon(options.icon) : nothing}<span>${label}</span>
+  </button>`;
+
+export const fieldStyles = css`
+  .field {
+    display: block;
+    margin: 0 0 12px;
+  }
+  .field > span:first-child {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    color: var(--ph-text-2);
+  }
+  .field input,
+  .field select,
+  .chooser {
+    box-sizing: border-box;
+    width: 100%;
+    height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--ph-line);
+    border-radius: 12px;
+    background: var(--ph-surface);
+    color: var(--ph-text);
+    font: inherit;
+    font-size: 16px;
+    text-align: start;
+  }
+  .field input:focus,
+  .field select:focus {
+    outline: 2px solid var(--ph-accent);
+    outline-offset: -1px;
+  }
+  .with-unit {
+    position: relative;
+    display: block;
+  }
+  .with-unit input {
+    padding-inline-end: 44px;
+  }
+  .unit {
+    position: absolute;
+    inset-inline-end: 12px;
+    top: 0;
+    line-height: 44px;
+    color: var(--ph-text-2);
+    pointer-events: none;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 8px;
+  }
+  .row.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .row.three .with-unit input {
+    padding-inline: 8px 24px;
+  }
+  .row.three .unit {
+    inset-inline-end: 8px;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  .check input {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--ph-accent);
+  }
+  .link {
+    display: flex;
+    gap: 4px;
+  }
+  .chooser {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .chooser em {
+    font-style: normal;
+    color: var(--ph-text-2);
+  }
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--ph-line);
+    border-radius: 22px;
+    background: none;
+    color: var(--ph-text);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .button svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+  }
+  @media (hover: hover) {
+    .button:hover:not([disabled]) {
+      background: var(--ph-line);
+    }
+  }
+  .button.main {
+    border-color: transparent;
+    background: var(--ph-accent);
+    color: var(--text-primary-color, #fff);
+  }
+  .button.danger {
+    color: var(--ph-error);
+  }
+  .button[disabled] {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 4px 0 16px;
+  }
+`;

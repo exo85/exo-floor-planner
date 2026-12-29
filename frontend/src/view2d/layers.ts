@@ -159,7 +159,7 @@ export function renderGlows(lamps: readonly Lamp[], dark: boolean): SVGTemplateR
 
 export function renderOpenings(
   geometry: FloorGeometry,
-  states: States,
+  states: States | null,
   rotation: QuarterTurn,
 ): SVGTemplateResult {
   return svg`<g class="openings">

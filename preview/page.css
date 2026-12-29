@@ -29,6 +29,9 @@ body {
   height: 100dvh;
   padding: 8px;
 }
+#stage.panel {
+  padding: 0;
+}
 .more-info {
   min-width: 260px;
   border: none;

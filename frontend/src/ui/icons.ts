@@ -50,6 +50,7 @@ import { svg, type SVGTemplateResult } from "lit";
 import { domainOf, isActive } from "../core/device-state.ts";
 import type { EntityState } from "../core/entity-state.ts";
 
+/** For the card and the view. The editor has its own list, so dashboards stay small. */
 export const ICONS = {
   alert: mdiAlertCircleOutline,
   chevronDown: mdiChevronDown,
