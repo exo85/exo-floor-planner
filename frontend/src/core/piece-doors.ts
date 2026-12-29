@@ -1,0 +1,150 @@
+/**
+ * Doors, drawers, flaps and lids of furniture: which ones a piece has, which of them have a
+ * sensor, and where they are when they are open. Both views draw them from here.
+ */
+import { furnitureParts } from "./furniture.ts";
+import type { Door, DoorKind, Part, Tone } from "./furniture/parts.ts";
+import { hull } from "./geometry/polygon.ts";
+import { rotate } from "./geometry/vec.ts";
+import type { Floor, Furniture, Point } from "./types.ts";
+
+export type Vertex = readonly [x: number, y: number, z: number];
+
+export interface PieceDoor {
+  readonly kind: DoorKind;
+  /** What one sees behind it, or null when there is something real behind it. */
+  readonly inside: Tone | null;
+  /** The door itself first, then what is on it. */
+  readonly parts: readonly Part[];
+}
+
+/** All doors of a piece, as one reads: from the top down, and from left to right. */
+export function doorsOf(all: readonly Part[]): PieceDoor[] {
+  const found = new Map<Door, Part[]>();
+  for (const part of all) {
+    if (!part.door) continue;
+    const parts = found.get(part.door);
+    if (parts) parts.push(part);
+    else found.set(part.door, [part]);
+  }
+  // Doors next to each other end at nearly the same height.
+  const top = ({ parts: [door] }: PieceDoor): number => Math.round((door!.z + door!.h) / 0.05);
+  return [...found]
+    .map(([{ kind, inside }, parts]): PieceDoor => ({ kind, inside, parts }))
+    .sort((a, b) => top(b) - top(a) || a.parts[0]!.x - b.parts[0]!.x);
+}
+
+/** How far a drawer comes out. */
+export const drawerWay = (depth: number): number => Math.min(0.45, depth * 0.6);
+
+/**
+ * Where the points of a closed door are when it is open this far, 0 to 1. Relative to the
+ * middle of the piece, whose front is at `+y`.
+ */
+export function doorMotion(
+  { kind, parts }: PieceDoor,
+  depth: number,
+  open: number,
+): (p: Vertex) => Vertex {
+  const door = parts[0]!;
+  const [back, front] = [door.y - door.d / 2, door.y + door.d / 2];
+  const turn = (degrees: number): readonly [number, number] => {
+    const angle = (degrees * open * Math.PI) / 180;
+    return [Math.cos(angle), Math.sin(angle)];
+  };
+  switch (kind) {
+    case "left":
+    case "right": {
+      const side = kind === "left" ? -1 : 1;
+      const hinge = door.x + (side * door.w) / 2;
+      // Two doors that meet in the middle must not go through each other.
+      const [c, s] = turn(side * -88);
+      return ([x, y, z]) => {
+        const [dx, dy] = [x - hinge, y - front];
+        return [hinge + dx * c - dy * s, front + dx * s + dy * c, z];
+      };
+    }
+    case "flap": {
+      const [c, s] = turn(88);
+      return ([x, y, z]) => {
+        const [dy, dz] = [y - front, z - door.z];
+        return [x, front + dy * c + dz * s, door.z - dy * s + dz * c];
+      };
+    }
+    case "lid": {
+      const [c, s] = turn(72);
+      return ([x, y, z]) => {
+        const [dy, dz] = [y - back, z - door.z];
+        return [x, back + dy * c - dz * s, door.z + dy * s + dz * c];
+      };
+    }
+    case "drawer": {
+      const way = drawerWay(depth) * open;
+      return ([x, y, z]) => [x, y + way, z];
+    }
+    case "slide_left":
+    case "slide_right": {
+      const way = (door.w - 0.06) * open * (kind === "slide_left" ? -1 : 1);
+      return ([x, y, z]) => [x + way, y, z];
+    }
+  }
+}
+
+const cornersOf = ({ x, y, z, w, d, h }: Part): Vertex[] =>
+  [-1, 1].flatMap((i) =>
+    [-1, 1].flatMap((j) => [z, z + h].map((at): Vertex => [x + (i * w) / 2, y + (j * d) / 2, at])),
+  );
+
+/** What a door covers from above when it is open this far. Relative to the piece. */
+export function doorOutline(door: PieceDoor, depth: number, open: number): Point[] {
+  const corners = door.parts.flatMap(cornersOf);
+  const moved = corners.map(doorMotion(door, depth, open));
+  // The other end of a drawer is still in the piece.
+  const all = door.kind === "drawer" ? [...moved, ...corners] : moved;
+  return hull(all.map(([x, y]): Point => [x, y]));
+}
+
+/** A door of a piece of furniture that has a sensor. */
+export interface SensorDoor {
+  /** Unique on a floor. */
+  readonly id: string;
+  readonly piece: Furniture;
+  /** Its place in `doorsOf`. */
+  readonly index: number;
+  readonly door: PieceDoor;
+  readonly sensor: string;
+  /** The middle of the closed door on the plan, and its height above the floor. */
+  readonly center: Point;
+  readonly z: number;
+}
+
+const cache = new WeakMap<Floor, readonly SensorDoor[]>();
+
+/** A piece that was made smaller may have fewer doors than sensors. Those are left out. */
+export function sensorDoors(floor: Floor): readonly SensorDoor[] {
+  let found = cache.get(floor);
+  if (!found) {
+    found = floor.furniture.flatMap((piece) => {
+      if (!piece.door_entities.some(Boolean)) return [];
+      return doorsOf(furnitureParts(piece)).flatMap((door, index): SensorDoor[] => {
+        const sensor = piece.door_entities[index];
+        if (!sensor) return [];
+        const part = door.parts[0]!;
+        const [x, y] = rotate([part.x, part.y], piece.rotation);
+        return [
+          {
+            id: `${piece.id}-${index}`,
+            piece,
+            index,
+            door,
+            sensor,
+            center: [piece.x + x, piece.y + y],
+            z: part.z + part.h / 2,
+          },
+        ];
+      });
+    });
+    cache.set(floor, found);
+  }
+  return found;
+}

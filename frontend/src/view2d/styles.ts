@@ -105,6 +105,18 @@ export const planStyles = css`
     stroke-width: 1;
     stroke-dasharray: 3 3;
   }
+  .piece-doors path {
+    fill: var(--ph-open);
+    fill-opacity: 0.45;
+    stroke: var(--ph-open);
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+  .piece-doors .problem {
+    fill: var(--ph-error);
+    stroke: var(--ph-error);
+    stroke-dasharray: 4 3;
+  }
   .blind-case {
     fill: none;
     stroke: var(--ph-wall);

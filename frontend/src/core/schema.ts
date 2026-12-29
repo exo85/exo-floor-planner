@@ -48,6 +48,7 @@ export const LIMITS = {
   coordinate: 10000,
   text: 200,
   thresholds: 10,
+  doors: 24,
 } as const;
 
 const isObject = (v: unknown): v is Json =>
@@ -224,6 +225,7 @@ const furniture = object({
   color: optional(orNull(color), null),
   wood_color: optional(orNull(color), null),
   entity: optional(orNull(entityId), null),
+  door_entities: optional(list(orNull(entityId), LIMITS.doors), []),
 });
 
 const threshold = object({ from: required(number(-1e9, 1e9)), color: required(color) });

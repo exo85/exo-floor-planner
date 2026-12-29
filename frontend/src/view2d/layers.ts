@@ -2,11 +2,17 @@
 import { nothing, svg, type SVGTemplateResult, type TemplateResult } from "lit";
 import { mdiLock, mdiLockOpenVariant } from "@mdi/js";
 import { darken, lighten, toHex } from "../core/colors.ts";
-import { openingState, type OpeningState, type States } from "../core/device-state.ts";
+import {
+  contactState,
+  openingState,
+  type OpeningState,
+  type States,
+} from "../core/device-state.ts";
 import { doorLeafEnd, type FloorGeometry, type OpeningGeometry } from "../core/floor-geometry.ts";
 import { furnitureParts, type Part } from "../core/furniture.ts";
 import { add, along, cross, distance, scale, sub, unit } from "../core/geometry/vec.ts";
 import type { Lamp } from "../core/lamps.ts";
+import { doorOutline, sensorDoors } from "../core/piece-doors.ts";
 import { cellColor, wrapped, type Finish } from "../core/surfaces.ts";
 import type { Paint } from "../core/themes.ts";
 import type { Furniture, Point, WallMaterial } from "../core/types.ts";
@@ -209,6 +215,22 @@ export function renderFurniture(
   const pieces = [...geometry.floor.furniture].sort((a, b) => Math.sign(a.h - b.h));
   return svg`<g class="furniture">
     ${pieces.map((f) => (hide?.(f) ? nothing : renderPiece(f, paint)))}
+  </g>`;
+}
+
+/** Doors, drawers and lids that a sensor reports as open. */
+export function renderPieceDoors(
+  geometry: FloorGeometry,
+  states: States | null,
+): SVGTemplateResult {
+  return svg`<g class="piece-doors">
+    ${sensorDoors(geometry.floor).map(({ piece, door, sensor }) => {
+      const { open, problem } = contactState(sensor, states);
+      if (open < 0.02 && !problem) return nothing;
+      return svg`<path class=${problem ? "problem" : "open"}
+        transform="translate(${n(piece.x)} ${n(piece.y)}) rotate(${n(piece.rotation)})"
+        d=${pathOf(doorOutline(door, piece.d, open))} />`;
+    })}
   </g>`;
 }
 

@@ -1,6 +1,7 @@
 /** Collects many simple shapes in one mesh, so that a whole floor is only a few draw calls. */
 import { BufferAttribute, BufferGeometry, Color, ShapeUtils, Vector2 } from "three";
 import type { Part } from "../core/furniture.ts";
+import type { Vertex } from "../core/piece-doors.ts";
 import { rotate } from "../core/geometry/vec.ts";
 import { signedArea } from "../core/geometry/polygon.ts";
 import type { Point } from "../core/types.ts";
@@ -15,7 +16,6 @@ export interface Surface {
   readonly shine?: number;
 }
 
-type Vertex = readonly [x: number, y: number, z: number];
 const NO_WALL = -1;
 
 const parsed = new Map<string, readonly [number, number, number]>();
@@ -43,9 +43,17 @@ export class MeshBuilder {
   private readonly surfaces: number[] = [];
   /** Only for sides of walls that have a picture. */
   private readonly uvs: number[] = [];
+  private move: ((p: Vertex) => Vertex) | null = null;
 
   get isEmpty(): boolean {
     return this.positions.length === 0;
+  }
+
+  /** Moves everything that `draw` adds, for doors that are open. Shapes stay as they are. */
+  moved(move: (p: Vertex) => Vertex, draw: () => void): void {
+    this.move = move;
+    draw();
+    this.move = null;
   }
 
   /** `normal` is the same for the whole triangle, or one for each corner. */
@@ -74,7 +82,12 @@ export class MeshBuilder {
       [c, nc],
     ] as const;
     for (const i of facing >= 0 ? [0, 1, 2] : [0, 2, 1]) {
-      const [p, n] = corners[i]!;
+      let [p, n] = corners[i]!;
+      if (this.move) {
+        const from = this.move(p);
+        const to = this.move([p[0] + n[0], p[1] + n[1], p[2] + n[2]]);
+        [p, n] = [from, [to[0] - from[0], to[1] - from[1], to[2] - from[2]]];
+      }
       this.positions.push(p[0], p[2], p[1]);
       this.normals.push(n[0], n[2], n[1]);
       this.colors.push(...rgb);

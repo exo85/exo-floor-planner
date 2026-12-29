@@ -24,6 +24,7 @@ import {
   renderGrounds,
   renderOpenings,
   renderPatterns,
+  renderPieceDoors,
   renderRooms,
   renderWalls,
 } from "./layers.ts";
@@ -259,6 +260,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
             renderRooms(geometry, paint, this.selectedRoom),
           )}
           ${guard([geometry, paint], () => renderFurniture(geometry, paint))}
+          ${renderPieceDoors(geometry, planStates)}
           ${planStates ? renderGlows(lampsOf(geometry, planStates), paint) : nothing}
           ${guard([geometry, paint], () => renderWalls(geometry, paint))}
           ${renderOpenings(geometry, planStates, this.view.rotation)}

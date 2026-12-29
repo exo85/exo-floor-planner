@@ -11,14 +11,14 @@ const ha = await connect(url);
 const FLOORS = { ground: "Ground floor", first: "First floor", attic: "Attic" };
 const AREAS = {
   "Living room": ["ground", ["living_room", "terrace_door", "robot_vacuum"]],
-  Kitchen: ["ground", ["kitchen", "coffee"]],
+  Kitchen: ["ground", ["kitchen", "coffee", "fridge"]],
   Hall: ["ground", ["hall", "front_door"]],
   Study: ["ground", ["study"]],
   Toilet: ["ground", ["toilet"]],
   "Utility room": ["ground", ["utility", "washing"]],
   Garage: ["ground", ["garage"]],
-  Garden: ["ground", ["terrace_light", "path_light"]],
-  Bedroom: ["first", ["bedroom", "bedside"]],
+  Garden: ["ground", ["terrace_light", "path_light", "mailbox"]],
+  Bedroom: ["first", ["bedroom", "bedside", "wardrobe"]],
   Bathroom: ["first", ["bathroom"]],
   "Blue room": ["first", ["blue_room"]],
   "Green room": ["first", ["green_room"]],

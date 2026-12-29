@@ -15,7 +15,8 @@ import { toneColor } from "../core/colors.ts";
 import { domainOf } from "../core/device-state.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
 import { furnitureParts } from "../core/furniture.ts";
-import { area } from "../core/geometry/polygon.ts";
+import { doorsOf, type PieceDoor } from "../core/piece-doors.ts";
+import { area, pointInPolygon } from "../core/geometry/polygon.ts";
 import { middle, normalizeDegrees } from "../core/geometry/vec.ts";
 import { isEmptyFloor, lineUp, moveFloor } from "../core/import/place.ts";
 import {
@@ -481,6 +482,7 @@ function renderRoomDevices(host: InspectorHost, room: Room): TemplateResult {
     state.plan.floors.flatMap((f) => [
       ...f.devices.map((d) => d.entity_id),
       ...f.openings.flatMap((o) => [o.contact_entity, o.cover_entity, o.lock_entity]),
+      ...f.furniture.flatMap((piece) => [piece.entity, ...piece.door_entities]),
     ]),
   );
   const options = placeableEntities(hass).filter((o) => o.areaId === room.area_id);
@@ -819,6 +821,61 @@ export const pieceWords = (type: string): string => {
   return words === key ? "" : words;
 };
 
+/** "Left door", "Upper drawer", or with a number when there are more. */
+function doorName(doors: readonly PieceDoor[], index: number): string {
+  const { kind, parts } = doors[index]!;
+  const what = kind === "drawer" ? "drawer" : kind === "lid" ? "lid" : "door";
+  if (doors.length === 1) return t(`furniture.${what}`);
+  if (doors.length > 2) return t(`furniture.${what}_number`, { number: index + 1 });
+  const other = doors[1 - index]!.parts[0]!;
+  const beside = Math.abs(parts[0]!.x - other.x) > 0.05;
+  return t(`furniture.${what}_${beside ? (index ? "right" : "left") : index ? "lower" : "upper"}`);
+}
+
+/** One sensor for each door that has one. */
+function renderPieceDoors(
+  host: InspectorHost,
+  f: Furniture,
+  change: (patch: Partial<Furniture>) => void,
+): TemplateResult | typeof nothing {
+  const doors = doorsOf(furnitureParts(f));
+  if (doors.length === 0) return nothing;
+  const { hass, state } = host;
+  const at = state.floor.rooms.find((r) => pointInPolygon([f.x, f.y], r.points));
+  const set = (index: number, entity: string | null): void => {
+    const all = Array.from({ length: Math.max(f.door_entities.length, index + 1) }, (_, i) =>
+      i === index ? entity : (f.door_entities[i] ?? null),
+    );
+    while (all.length > 0 && all[all.length - 1] === null) all.pop();
+    change({ door_entities: all });
+  };
+  return html`<h3>${t("furniture.doors")}</h3>
+    <p class="help">${t("furniture.doors_help")}</p>
+    ${doors.map((_, i) => {
+      const sensor = f.door_entities[i] ?? null;
+      const label = doorName(doors, i);
+      return linkField({
+        label,
+        value: sensor ? entityName(hass, sensor) : null,
+        placeholder: t("field.choose"),
+        clearLabel: t("field.clear", { name: sensor ? entityName(hass, sensor) : "" }),
+        clear: () => set(i, null),
+        choose: () => {
+          void host
+            .pickEntity({
+              title: label,
+              area: at?.area_id ?? null,
+              filter: (id) => ["binary_sensor", "cover"].includes(domainOf(id)),
+            })
+            .then((entity) => {
+              if (entity) set(i, entity);
+              return entity;
+            });
+        },
+      });
+    })}`;
+}
+
 function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
   const { state, hass } = host;
   const change = (patch: Partial<Furniture>): void => set(host, "furniture", f.id, patch);
@@ -882,6 +939,7 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
           })
         : nothing
     }
+    ${renderPieceDoors(host, f, change)}
     ${linkField({
       label: t("furniture.entity"),
       value: f.entity ? entityName(hass, f.entity) : null,

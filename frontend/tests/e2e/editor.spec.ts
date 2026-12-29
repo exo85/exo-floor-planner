@@ -1,4 +1,4 @@
-import { devices, expect, test, type Page } from "@playwright/test";
+import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import { Editor, open, sample, savedPlan } from "./helpers.ts";
 
 /** Three rooms that share walls: two next to each other, and one below both. */
@@ -233,6 +233,32 @@ test("a room gets a floor, a wall finish and any colour, and all rooms can follo
   expect(room.floor_color).not.toBe("#aa0055");
   expect(saved.rooms.every((r) => r.wall_material === "metro")).toBe(true);
   expect(new Set(saved.rooms.map((r) => r.floor_material)).size).toBeGreaterThan(2);
+  expect(errors).toEqual([]);
+});
+
+test("each door of a piece gets its own sensor", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  await editor.tap(10.5, 0.5);
+  await expect(page.getByRole("heading", { name: "Fridge", exact: true })).toBeVisible();
+  const field = (name: string): Locator =>
+    page.locator(".field", { hasText: name }).getByRole("button").first();
+  await expect(field("Upper door")).toHaveText("Fridge door");
+  await field("Lower door").click();
+  await page.getByPlaceholder("Search devices").fill("kitchen window");
+  await page.getByRole("button", { name: /^Kitchen window/ }).click();
+  await expect(field("Lower door")).toHaveText("Kitchen window");
+  await page.getByRole("button", { name: "Remove Fridge door" }).click();
+  await expect(field("Upper door")).toHaveText("Choose…");
+  let fridge = (await editor.save()).floors[0]!.furniture.find((f) => f.type === "fridge")!;
+  expect(fridge.door_entities).toEqual([null, "binary_sensor.kitchen_window"]);
+  // Nothing stays behind when the last one is gone.
+  await page.getByRole("button", { name: "Remove Kitchen window" }).click();
+  fridge = (await editor.save()).floors[0]!.furniture.find((f) => f.type === "fridge")!;
+  expect(fridge.door_entities).toEqual([]);
+  // A sofa has no doors.
+  await editor.tap(2.3, 2.2);
+  await expect(page.getByRole("heading", { name: "Door sensors" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

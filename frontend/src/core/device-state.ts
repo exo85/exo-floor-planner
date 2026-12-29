@@ -3,6 +3,7 @@
  * the same colour in 2D and in 3D.
  */
 import type { EntityState } from "./entity-state.ts";
+import { sensorDoors } from "./piece-doors.ts";
 import type { ActionType, Device, DeviceAction, Floor, Opening } from "./types.ts";
 
 export type States = Readonly<Record<string, EntityState | undefined>>;
@@ -155,6 +156,15 @@ function contactOpen(state: EntityState | undefined): number | null {
   return null;
 }
 
+/** A door of a piece of furniture. Without states it is closed, as on a paper plan. */
+export function contactState(
+  entityId: string,
+  states: States | null,
+): { readonly open: number; readonly problem: Problem | null } {
+  const state = states?.[entityId];
+  return { open: contactOpen(state) ?? 0, problem: states ? problemOf(state) : null };
+}
+
 /** In a garage door or sliding door the cover *is* the door. Elsewhere it is a blind. */
 export const coverIsDoor = (opening: Opening): boolean =>
   opening.type === "garage_door" || opening.type === "sliding_door";
@@ -281,6 +291,7 @@ export function entitiesOf(floor: Floor): ReadonlySet<string> {
     const found = new Set<string>();
     for (const d of floor.devices) found.add(d.entity_id);
     for (const f of floor.furniture) if (f.entity) found.add(f.entity);
+    for (const d of sensorDoors(floor)) found.add(d.sensor);
     for (const o of floor.openings) {
       for (const id of [o.contact_entity, o.cover_entity, o.lock_entity]) if (id) found.add(id);
     }

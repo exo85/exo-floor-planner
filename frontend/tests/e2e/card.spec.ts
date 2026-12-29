@@ -1,5 +1,5 @@
 import { devices, expect, test } from "@playwright/test";
-import { calls, device, middleOf, open, setState } from "./helpers.ts";
+import { calls, device, middleOf, onPlan, open, setState } from "./helpers.ts";
 
 test("shows the plan and draws it without errors", async ({ page }) => {
   const errors = await open(page);
@@ -102,6 +102,37 @@ test("doors follow their sensors", async ({ page }) => {
   await expect(page.locator(".opening.garage_door.open")).toHaveCount(1);
   await setState(page, "binary_sensor.front_door", "on");
   await expect(page.locator(".opening.door.open")).toHaveCount(1);
+});
+
+test("doors of furniture follow their sensors too, and a tap shows the sensor", async ({
+  page,
+}) => {
+  const errors = await open(page);
+  const doors = page.locator(".piece-doors path");
+  // At first, only the mailbox is open.
+  await expect(doors).toHaveCount(1);
+  await setState(page, "binary_sensor.fridge_door", "on");
+  await expect(doors).toHaveCount(2);
+  await expect(page.locator(".piece-doors .open")).toHaveCount(2);
+  const button = page.locator("[data-piece-door]");
+  await expect(button.first()).toHaveAttribute("aria-label", "Fridge door, open");
+
+  await page.mouse.click(...(await onPlan(page, 10.5, 0.45)));
+  const details = page.locator("dialog.more-info");
+  await expect(details.locator("h2")).toHaveText("Fridge door");
+  await details.getByRole("button", { name: "Close" }).click();
+  await button.first().focus();
+  await page.keyboard.press("Enter");
+  await expect(details.locator("h2")).toHaveText("Fridge door");
+  await details.getByRole("button", { name: "Close" }).click();
+
+  // A sensor without a battery is not a closed door.
+  await setState(page, "binary_sensor.fridge_door", "unavailable");
+  await expect(page.locator(".piece-doors .problem")).toHaveCount(1);
+  await expect(button.first()).toHaveAttribute("aria-label", "Fridge door, Unavailable");
+  await setState(page, "binary_sensor.fridge_door", "off");
+  await expect(doors).toHaveCount(1);
+  expect(errors).toEqual([]);
 });
 
 test("works with the keyboard only", async ({ page }) => {

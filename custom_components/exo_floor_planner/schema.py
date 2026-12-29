@@ -21,6 +21,7 @@ MAX_POINTS: Final = 1000
 MAX_COORDINATE: Final = 10000
 MAX_TEXT: Final = 200
 MAX_THRESHOLDS: Final = 10
+MAX_DOORS: Final = 24
 
 FLOOR_MATERIALS: Final = (
     "wood",
@@ -340,6 +341,7 @@ _furniture = _object(
         "color": _optional(_or_none(_color), None),
         "wood_color": _optional(_or_none(_color), None),
         "entity": _optional(_or_none(_entity_id), None),
+        "door_entities": _optional(_list(_or_none(_entity_id), MAX_DOORS), []),
     }
 )
 

@@ -13,6 +13,7 @@ import {
   leaves,
   legs,
   mirror,
+  opens,
   place,
   pot,
   round,
@@ -219,7 +220,7 @@ export const LIVING: readonly FurnitureType[] = [
     ...times(4, (i) =>
       pot((i % 2 ? 1 : -1) * w * 0.2, 0, (i * (h - 0.03)) / 4 + 0.03, 0.14, 0.14, 0.18, "main"),
     ),
-    box(0, d / 2 - 0.01, 0.03, w - 0.04, 0.02, h - 0.06, "glass", 0),
+    ...opens("left", [box(0, d / 2 - 0.01, 0.03, w - 0.04, 0.02, h - 0.06, "glass", 0)], null),
   ]),
   living.wall("sideboard", [1.6, 0.45, 0.75], (w, d, h) => cabinet(w, d, h, 0.5, "wood")),
   living.wall("fireplace", [1.4, 0.45, 1.2], (w, d, h) => [
@@ -233,7 +234,7 @@ export const LIVING: readonly FurnitureType[] = [
   living.wall("wood_stove", [0.55, 0.5, 1.15], (w, d, h) => [
     ...legs(w * 0.9, d * 0.9, 0.12, 0.04, "dark"),
     box(0, 0, 0.12, w, d, h * 0.66, "dark", 0.03),
-    box(0, d / 2 - 0.01, h * 0.28, w * 0.66, 0.03, h * 0.32, "fire", 0),
+    ...opens("left", [box(0, d / 2 - 0.01, h * 0.28, w * 0.66, 0.03, h * 0.32, "fire", 0)]),
     round(0, -d * 0.12, h * 0.76, 0.16, 0.16, h * 0.24, "metal"),
   ]),
   living.free("rug", [2.4, 1.7, 0.01], (w, d, h) => [
@@ -549,9 +550,11 @@ export const SLEEPING: readonly FurnitureType[] = [
   sleeping.wall("wardrobe", [1.8, 0.6, 2.1], (w, d, h) => cabinet(w, d, h, 0.6)),
   sleeping.wall("sliding_wardrobe", [2.4, 0.65, 2.3], (w, d, h) => [
     box(0, -0.02, 0, w, d - 0.04, h, "main", 0),
-    box(-w / 4, d / 2 - 0.03, 0.04, w / 2, 0.03, h - 0.08, "soft", 0),
-    box(w / 4, d / 2 - 0.01, 0.04, w / 2, 0.02, h - 0.08, "glass", 0),
-    box(w / 4, d / 2 - 0.025, 0.04, w / 2 - 0.04, 0.02, h - 0.08, "water", 0),
+    ...opens("slide_right", [box(-w / 4, d / 2 - 0.03, 0.04, w / 2, 0.03, h - 0.08, "soft", 0)]),
+    ...opens("slide_left", [
+      box(w / 4, d / 2 - 0.01, 0.04, w / 2, 0.02, h - 0.08, "glass", 0),
+      box(w / 4, d / 2 - 0.025, 0.04, w / 2 - 0.04, 0.02, h - 0.08, "water", 0),
+    ]),
   ]),
   sleeping.wall("open_wardrobe", [1.6, 0.55, 2], (w, d, h) => [
     ...shelves(w * 0.4, d, h, 5).map((p) => ({ ...p, x: p.x - w * 0.3 })),
@@ -565,28 +568,30 @@ export const SLEEPING: readonly FurnitureType[] = [
   sleeping.wall("dresser", [1.2, 0.5, 0.85], (w, d, h) => [
     box(0, 0, 0, w, d, h, "wood", 0.01),
     ...times(3, (i) =>
-      row(2, w - 0.02, (x, each) => [
-        box(
-          x,
-          d / 2 - 0.01,
-          0.05 + (i * (h - 0.08)) / 3,
-          each - 0.03,
-          0.03,
-          (h - 0.08) / 3 - 0.02,
-          "main",
-          0,
-        ),
-        box(
-          x,
-          d / 2 + 0.01,
-          0.04 + ((i + 0.5) * (h - 0.08)) / 3,
-          each * 0.3,
-          0.02,
-          0.02,
-          "metal",
-          0,
-        ),
-      ]),
+      row(2, w - 0.02, (x, each) =>
+        opens("drawer", [
+          box(
+            x,
+            d / 2 - 0.01,
+            0.05 + (i * (h - 0.08)) / 3,
+            each - 0.03,
+            0.03,
+            (h - 0.08) / 3 - 0.02,
+            "main",
+            0,
+          ),
+          box(
+            x,
+            d / 2 + 0.01,
+            0.04 + ((i + 0.5) * (h - 0.08)) / 3,
+            each * 0.3,
+            0.02,
+            0.02,
+            "metal",
+            0,
+          ),
+        ]),
+      ),
     ),
   ]),
   sleeping.wall("nightstand", [0.45, 0.4, 0.5], (w, d, h) => drawers(2, w, d, h, "wood")),
@@ -650,7 +655,7 @@ export const KIDS: readonly FurnitureType[] = [
   ]),
   kids.free("toy_box", [0.8, 0.45, 0.48], (w, d, h) => [
     box(0, 0, 0, w, d, h * 0.86, "main", 0.02),
-    box(0, 0, h * 0.86, w, d, h * 0.14, "wood", 0.02),
+    ...opens("lid", [box(0, 0, h * 0.86, w, d, h * 0.14, "wood", 0.02)]),
   ]),
   kids.wall("toy_shelf", [1.05, 0.35, 0.9], (w, d, h) => [
     ...shelves(w, d, h, 3, false),

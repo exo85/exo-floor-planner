@@ -28,6 +28,12 @@ input_boolean:
     name: "Bedroom window (control)"
   demo_bathroom_window:
     name: "Bathroom window (control)"
+  demo_fridge_door:
+    name: "Fridge door (control)"
+  demo_wardrobe_door:
+    name: "Wardrobe door (control)"
+  demo_mailbox:
+    name: "Mailbox (control)"
   demo_hall_motion:
     name: "Hall motion (control)"
   demo_landing_motion:
@@ -254,6 +260,18 @@ template:
         unique_id: bathroom_window
         device_class: window
         state: "{{ is_state('input_boolean.demo_bathroom_window', 'on') }}"
+      - name: Fridge door
+        unique_id: fridge_door
+        device_class: door
+        state: "{{ is_state('input_boolean.demo_fridge_door', 'on') }}"
+      - name: Wardrobe door
+        unique_id: wardrobe_door
+        device_class: door
+        state: "{{ is_state('input_boolean.demo_wardrobe_door', 'on') }}"
+      - name: Mailbox
+        unique_id: mailbox
+        device_class: opening
+        state: "{{ is_state('input_boolean.demo_mailbox', 'on') }}"
       - name: Hall motion
         unique_id: hall_motion
         device_class: motion

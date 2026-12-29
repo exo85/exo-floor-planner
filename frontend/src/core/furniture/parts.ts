@@ -25,6 +25,19 @@ export const TONES = [
 /** `main` can be changed with the colour of the piece, and `wood` with its second colour. */
 export type Tone = (typeof TONES)[number];
 
+/**
+ * How a door opens: around its left or right side, down like the one of an oven, up like a
+ * lid, out like a drawer, or to the side.
+ */
+export type DoorKind = "left" | "right" | "flap" | "lid" | "drawer" | "slide_left" | "slide_right";
+
+/** Parts with the same door open together. */
+export interface Door {
+  readonly kind: DoorKind;
+  /** What one sees behind it. Null when there is something real behind it. */
+  readonly inside: Tone | null;
+}
+
 export interface Part {
   readonly shape: "box" | "cylinder" | "ball";
   readonly x: number;
@@ -40,6 +53,7 @@ export interface Part {
   readonly turn: number;
   /** Size of the top compared with the bottom. For cones. */
   readonly taper: number;
+  readonly door: Door | null;
 }
 
 export const FURNITURE_GROUPS = [
@@ -114,7 +128,7 @@ export const box = (
   h: number,
   tone: Tone = "main",
   r = 0.02,
-): Part => ({ shape: "box", x, y, z, w, d, h, r, tone, turn: 0, taper: 1 });
+): Part => ({ shape: "box", x, y, z, w, d, h, r, tone, turn: 0, taper: 1, door: null });
 
 export const round = (
   x: number,
@@ -125,7 +139,7 @@ export const round = (
   h: number,
   tone: Tone = "main",
   taper = 1,
-): Part => ({ shape: "cylinder", x, y, z, w, d, h, r: 0, tone, turn: 0, taper });
+): Part => ({ shape: "cylinder", x, y, z, w, d, h, r: 0, tone, turn: 0, taper, door: null });
 
 export const ball = (
   x: number,
@@ -135,7 +149,7 @@ export const ball = (
   d: number,
   h: number,
   tone: Tone = "main",
-): Part => ({ shape: "ball", x, y, z, w, d, h, r: 0, tone, turn: 0, taper: 1 });
+): Part => ({ shape: "ball", x, y, z, w, d, h, r: 0, tone, turn: 0, taper: 1, door: null });
 
 // ---------------------------------------------------------------------------------------
 // Groups of shapes
@@ -181,6 +195,22 @@ export const row = <T extends Part | Part[]>(
 /** Numbers from 0 to `count - 1`. */
 export const times = <T extends Part | Part[]>(count: number, make: (i: number) => T): Part[] =>
   Array.from({ length: count }, (_, i) => make(i)).flat();
+
+// ---------------------------------------------------------------------------------------
+// Doors
+
+/** Parts that open together. The first one is the door, the others are on it. */
+export const opens = (
+  kind: DoorKind,
+  parts: readonly Part[],
+  inside: Tone | null = "dark",
+): Part[] => {
+  const door: Door = { kind, inside };
+  return parts.map((p) => ({ ...p, door }));
+};
+
+/** Two doors next to each other open away from each other. */
+const hingeOf = (i: number): DoorKind => (i % 2 ? "right" : "left");
 
 // ---------------------------------------------------------------------------------------
 // Things that many pieces are made of
@@ -248,8 +278,8 @@ export const cabinet = (
   z = 0,
 ): Part[] => [
   box(0, 0, z, w, d, h - z, tone, 0.01),
-  ...row(Math.max(1, Math.round(w / doorWidth)), w, (x, each) =>
-    box(x, d / 2 - 0.01, z + 0.04, each - 0.02, 0.03, h - z - 0.08, "soft", 0),
+  ...row(Math.max(1, Math.round(w / doorWidth)), w, (x, each, i) =>
+    opens(hingeOf(i), [box(x, d / 2 - 0.01, z + 0.04, each - 0.02, 0.03, h - z - 0.08, "soft", 0)]),
   ),
 ];
 
@@ -264,10 +294,10 @@ export const drawers = (
   box(0, 0, 0, w, d, h, tone, 0.01),
   ...times(count, (i) => {
     const each = (h - 0.08) / count;
-    return [
+    return opens("drawer", [
       box(0, d / 2 - 0.01, 0.05 + i * each, w - 0.03, 0.03, each - 0.02, "soft", 0),
       box(0, d / 2 + 0.01, 0.05 + (i + 0.5) * each, w * 0.24, 0.02, 0.02, "metal", 0),
-    ];
+    ]);
   }),
 ];
 
@@ -298,8 +328,8 @@ export const shelves = (w: number, d: number, h: number, count: number, filled =
 
 export const counter: MakeParts = (w, d, h) => [
   box(0, -0.01, 0, w, d - 0.04, h - 0.04, "main", 0),
-  ...row(Math.max(1, Math.round(w / 0.6)), w, (x, each) =>
-    box(x, d / 2 - 0.03, 0.1, each - 0.02, 0.02, h - 0.2, "soft", 0),
+  ...row(Math.max(1, Math.round(w / 0.6)), w, (x, each, i) =>
+    opens(hingeOf(i), [box(x, d / 2 - 0.03, 0.1, each - 0.02, 0.02, h - 0.2, "soft", 0)]),
   ),
   box(0, 0, h - 0.04, w, d, 0.04, "wood", 0.01),
 ];
@@ -327,5 +357,7 @@ export const pot = (
 export const machine = (w: number, d: number, h: number, z = 0): Part[] => [
   box(0, -0.02, z, w, d - 0.04, h - z, "white", 0.02),
   box(0, d / 2 - 0.03, h - 0.14, w - 0.04, 0.03, 0.1, "metal", 0),
-  box(0, d / 2 - 0.02, z + (h - z) * 0.2, w * 0.62, 0.03, (h - z) * 0.5, "dark", 0),
+  ...opens("left", [
+    box(0, d / 2 - 0.02, z + (h - z) * 0.2, w * 0.62, 0.03, (h - z) * 0.5, "dark", 0),
+  ]),
 ];

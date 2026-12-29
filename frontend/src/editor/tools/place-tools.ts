@@ -94,6 +94,7 @@ export class FurnitureTool implements Tool {
       rotation: ghost.rotation,
       color: null,
       wood_color: null,
+      door_entities: [],
       entity: null,
     };
     return svg`<g class="ghost">${renderPiece(piece, paintOf("home", null, dark))}</g>`;

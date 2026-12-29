@@ -1,0 +1,36 @@
+{
+  "problems": ["floors[0].furniture[0].door_entities[1]", "floors[0].furniture[1].door_entities"],
+  "plan": {
+    "schema": 3,
+    "name": "Home",
+    "north": 0,
+    "floors": [
+      {
+        "id": "ground",
+        "name": "Ground floor",
+        "furniture": [
+          {
+            "id": "f1",
+            "type": "wardrobe",
+            "x": 1,
+            "y": 1,
+            "w": 1,
+            "d": 0.6,
+            "h": 2,
+            "door_entities": [null, "front door"]
+          },
+          {
+            "id": "f2",
+            "type": "wardrobe",
+            "x": 1,
+            "y": 1,
+            "w": 1,
+            "d": 0.6,
+            "h": 2,
+            "door_entities": "binary_sensor.door"
+          }
+        ]
+      }
+    ]
+  }
+}

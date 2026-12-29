@@ -174,6 +174,8 @@ export interface Furniture {
   readonly color: string | null;
   /** For what is made of wood, such as the top of a table. */
   readonly wood_color: string | null;
+  /** Sensors of its doors, drawers and lids: from the top down, and from left to right. */
+  readonly door_entities: readonly (string | null)[];
   readonly entity: string | null;
 }
 

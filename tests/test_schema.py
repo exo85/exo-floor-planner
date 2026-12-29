@@ -100,6 +100,7 @@ def test_old_plan_becomes_the_current_version() -> None:
         assert wall.pop("material") is None
     for piece in floor["furniture"]:
         assert piece.pop("wood_color") is None
+        assert piece.pop("door_entities") == []
     assert plan == {**old, "schema": 3}
 
 

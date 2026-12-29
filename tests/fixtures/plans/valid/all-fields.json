@@ -62,7 +62,8 @@
           "rotation": 90,
           "color": "#336699",
           "entity": "switch.sofa",
-          "wood_color": "#8a5a33"
+          "wood_color": "#8a5a33",
+          "door_entities": ["binary_sensor.left_door", null, "cover.hatch"]
         }
       ],
       "devices": [

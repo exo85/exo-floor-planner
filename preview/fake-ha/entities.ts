@@ -95,6 +95,7 @@ export const AREAS: Readonly<
       }),
       entity("switch.coffee_machine", "Coffee machine", "on"),
       contact("kitchen_window", "Kitchen window", true, "window"),
+      contact("fridge_door", "Fridge door", false, "door"),
     ],
   },
   hall: {
@@ -149,6 +150,7 @@ export const AREAS: Readonly<
     entities: [
       light("terrace_light", "Terrace light", true, { color_temp_kelvin: 2700, brightness: 200 }),
       light("path_light", "Path light", false),
+      contact("mailbox", "Mailbox", true, "opening"),
     ],
   },
   bedroom: {
@@ -160,6 +162,7 @@ export const AREAS: Readonly<
       sensor("bedroom_temperature", "Bedroom temperature", "18.9", "°C", "temperature"),
       sensor("bedroom_humidity", "Bedroom humidity", "52", "%", "humidity"),
       contact("bedroom_window", "Bedroom window", true, "window"),
+      contact("wardrobe_door", "Wardrobe door", true, "door"),
       cover("bedroom_blind", "Bedroom blind", 60, "shutter"),
     ],
   },

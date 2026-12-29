@@ -3,21 +3,23 @@ import { property } from "lit/decorators.js";
 import type { DirectiveResult } from "lit/directive.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { openingState } from "../core/device-state.ts";
+import { contactState, openingState } from "../core/device-state.ts";
 import {
   floorGeometry,
   placeAt,
   type FloorGeometry,
   type OpeningGeometry,
 } from "../core/floor-geometry.ts";
+import { hull, pointInPolygon, rectangle } from "../core/geometry/polygon.ts";
 import { distance } from "../core/geometry/vec.ts";
 import { placeLabels, type Box, type LabelRequest } from "../core/labels.ts";
+import { sensorDoors, type SensorDoor } from "../core/piece-doors.ts";
 import { paintOf, type Paint } from "../core/themes.ts";
-import type { Device, Floor, Point, ThemeId } from "../core/types.ts";
+import type { Device, Floor, Furniture, Point, ThemeId } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
 import { fireEvent, runDeviceAction, showMoreInfo } from "../data/actions.ts";
 import type { HomeAssistant } from "../data/hass.ts";
-import { problemName } from "../data/names.ts";
+import { entityName, problemName } from "../data/names.ts";
 import { t } from "../i18n/index.ts";
 import { renderDeviceMarker } from "./device-marker.ts";
 import { DOUBLE_TAP_MS } from "./taps.ts";
@@ -165,6 +167,15 @@ export abstract class ExoPlanView extends LitElement {
       element.style.width = `${reach}px`;
       element.style.height = `${reach}px`;
     }
+    const doors = new Map(sensorDoors(geometry.floor).map((d) => [d.id, d]));
+    for (const element of root.querySelectorAll<HTMLElement>("[data-piece-door]")) {
+      const door = doors.get(element.dataset["pieceDoor"]!);
+      if (!door) continue;
+      put(element, this.screenOf(door.center, door.z));
+      const reach = Math.max(24, door.door.parts[0]!.w * this.pixelsPerMetre);
+      element.style.width = `${reach}px`;
+      element.style.height = `${reach}px`;
+    }
     this.placeNames(geometry);
   }
 
@@ -253,17 +264,45 @@ export abstract class ExoPlanView extends LitElement {
     return best;
   }
 
-  protected openingAt(point: Point): OpeningGeometry | null {
-    const near = (this.geometry?.openings ?? [])
-      .filter((g) => mainEntity(g) !== null)
-      .flatMap((g) => {
-        const at = this.screenOf(g.center, g.opening.sill + g.opening.height / 2);
-        const reach = Math.max(20, ((g.to - g.from) / 2) * this.pixelsPerMetre);
-        const d = at ? distance(at, point) : Infinity;
-        return d < reach ? [{ g, d }] : [];
-      })
-      .sort((a, b) => a.d - b.d);
-    return near[0]?.g ?? null;
+  /**
+   * What a tap next to the devices means: the entity of a door or window, or the sensor on
+   * a door of a piece of furniture. The nearest one wins.
+   */
+  private sensorAt(point: Point): string | null {
+    const { geometry, floor } = this;
+    if (!geometry || !floor) return null;
+    const near: { entity: string; gap: number }[] = [];
+    for (const g of geometry.openings) {
+      const entity = mainEntity(g);
+      const at = entity && this.screenOf(g.center, g.opening.sill + g.opening.height / 2);
+      if (!at) continue;
+      const gap = distance(at, point);
+      if (gap < Math.max(20, ((g.to - g.from) / 2) * this.pixelsPerMetre)) {
+        near.push({ entity, gap });
+      }
+    }
+    for (const { center, z, piece, sensor } of sensorDoors(floor)) {
+      const at = this.screenOf(center, z);
+      if (!at) continue;
+      const gap = distance(at, point);
+      if (gap < 18 || pointInPolygon(point, this.outlineOf(piece))) {
+        near.push({ entity: sensor, gap });
+      }
+    }
+    return near.sort((a, b) => a.gap - b.gap)[0]?.entity ?? null;
+  }
+
+  /** A piece of furniture as it is on the screen. */
+  private outlineOf(f: Furniture): Point[] {
+    const corners = rectangle([f.x, f.y], f.w, f.d, f.rotation);
+    return hull(
+      corners.flatMap((p) =>
+        [0, f.h].flatMap((z): Point[] => {
+          const at = this.screenOf(p, z);
+          return at ? [at] : [];
+        }),
+      ),
+    );
   }
 
   onTap(point: Point, _event?: PointerEvent): void {
@@ -273,9 +312,9 @@ export abstract class ExoPlanView extends LitElement {
       this.act(device, "tap");
       return;
     }
-    const opening = this.openingAt(point);
-    if (opening) {
-      this.showOpening(opening);
+    const sensor = this.sensorAt(point);
+    if (sensor) {
+      this.showSensor(sensor);
       return;
     }
     const at = this.floorPoint(point);
@@ -307,8 +346,7 @@ export abstract class ExoPlanView extends LitElement {
     });
   }
 
-  private showOpening(g: OpeningGeometry): void {
-    const entity = mainEntity(g);
+  private showSensor(entity: string | null): void {
     if (entity && this.hass?.states[entity]) showMoreInfo(this, entity);
   }
 
@@ -316,14 +354,19 @@ export abstract class ExoPlanView extends LitElement {
   protected onClick(event: MouseEvent): void {
     if (event.detail !== 0 || this.editing) return;
     const target = event.target as HTMLElement;
-    const button = target.closest<HTMLElement>("[data-device],[data-opening],[data-room]");
-    const { device, opening, room } = button?.dataset ?? {};
+    const button = target.closest<HTMLElement>(
+      "[data-device],[data-opening],[data-piece-door],[data-room]",
+    );
+    const { device, opening, pieceDoor, room } = button?.dataset ?? {};
     if (device) {
       const found = this.geometry?.floor.devices.find((d) => d.id === device);
       if (found) this.act(found, "tap");
     } else if (opening) {
       const found = this.geometry?.openings.find((o) => o.opening.id === opening);
-      if (found) this.showOpening(found);
+      if (found) this.showSensor(mainEntity(found));
+    } else if (pieceDoor) {
+      const doors = this.floor ? sensorDoors(this.floor) : [];
+      this.showSensor(doors.find((d) => d.id === pieceDoor)?.sensor ?? null);
     } else if (room) {
       fireEvent(this, "room-selected", { roomId: room });
     }
@@ -369,6 +412,11 @@ export abstract class ExoPlanView extends LitElement {
       (g) => g.opening.id,
       (g) => this.renderOpeningButton(g),
     )}
+    ${repeat(
+      this.editing ? [] : sensorDoors(floor),
+      (d) => d.id,
+      (d) => this.renderPieceDoorButton(d),
+    )}
     ${
       this.showDevices
         ? repeat(
@@ -394,6 +442,17 @@ export abstract class ExoPlanView extends LitElement {
       class="opening-button"
       data-opening=${g.opening.id}
       aria-label=${words.filter(Boolean).join(", ")}
+    ></button>`;
+  }
+
+  private renderPieceDoorButton({ id, sensor }: SensorDoor): TemplateResult {
+    const { open, problem } = contactState(sensor, this.hass!.states);
+    const state = problem ? problemName(problem) : t(open > 0.02 ? "state.open" : "state.closed");
+    return html`<button
+      type="button"
+      class="opening-button"
+      data-piece-door=${id}
+      aria-label=${`${entityName(this.hass!, sensor)}, ${state}`}
     ></button>`;
   }
 }

@@ -11,6 +11,7 @@ import {
   leaves,
   legs,
   machine,
+  opens,
   place,
   pot,
   round,
@@ -49,11 +50,25 @@ const sink = (x: number, y: number, z: number, w: number, d: number): Part[] => 
   box(x, y - d * 0.42, z + 0.22, 0.025, d * 0.42, 0.025, "metal", 0),
 ];
 
+/** The light goes on when one opens it. */
 const fridge = (w: number, d: number, h: number): Part[] => [
   box(0, -0.02, 0, w, d - 0.04, h, "white", 0.02),
-  box(0, d / 2 - 0.02, h * 0.36, w - 0.01, 0.04, h * 0.63, "white", 0.01),
-  box(0, d / 2 - 0.02, 0.03, w - 0.01, 0.04, h * 0.31, "white", 0.01),
-  box(-w / 2 + 0.06, d / 2 + 0.01, h * 0.42, 0.02, 0.03, h * 0.3, "metal", 0.01),
+  ...opens(
+    "right",
+    [
+      box(0, d / 2 - 0.02, h * 0.36, w - 0.01, 0.04, h * 0.63, "white", 0.01),
+      box(-w / 2 + 0.06, d / 2 + 0.01, h * 0.42, 0.02, 0.03, h * 0.3, "metal", 0.01),
+    ],
+    "shade",
+  ),
+  ...opens(
+    "right",
+    [
+      box(0, d / 2 - 0.02, 0.03, w - 0.01, 0.04, h * 0.31, "white", 0.01),
+      box(-w / 2 + 0.06, d / 2 + 0.01, h * 0.22, 0.02, 0.03, h * 0.1, "metal", 0.01),
+    ],
+    "white",
+  ),
 ];
 
 export const KITCHEN: readonly FurnitureType[] = [
@@ -73,8 +88,11 @@ export const KITCHEN: readonly FurnitureType[] = [
   ]),
   kitchen.wall("stove", [0.6, 0.62, 0.9], (w, d, h) => [
     box(0, 0, 0, w, d, h - 0.012, "metal", 0.01),
-    box(0, d / 2 - 0.005, h * 0.2, w * 0.8, 0.02, h * 0.5, "dark", 0),
-    box(0, d / 2 + 0.01, h * 0.75, w * 0.7, 0.02, 0.025, "white", 0),
+    ...opens("flap", [
+      box(0, d / 2 - 0.005, h * 0.2, w * 0.8, 0.02, h * 0.5, "dark", 0),
+      box(0, d / 2 + 0.01, h * 0.66, w * 0.6, 0.02, 0.025, "white", 0),
+    ]),
+    box(0, d / 2 - 0.005, h * 0.78, w * 0.9, 0.02, h * 0.12, "dark", 0),
     ...hob(0, 0, h - 0.012, w - 0.02, d - 0.04),
   ]),
   kitchen.wall("hob_counter", [0.9, 0.62, 0.9], (w, d, h) => [
@@ -83,15 +101,21 @@ export const KITCHEN: readonly FurnitureType[] = [
   ]),
   kitchen.wall("oven_tower", [0.6, 0.62, 2.1], (w, d, h) => [
     box(0, -0.01, 0, w, d - 0.04, h, "main", 0),
-    ...[0.36, 0.6].flatMap((z) => [
-      box(0, d / 2 - 0.02, h * z, w - 0.03, 0.03, h * 0.2, "dark", 0),
-      box(0, d / 2, h * (z + 0.16), w * 0.7, 0.03, 0.02, "metal", 0),
-    ]),
-    box(0, d / 2 - 0.02, 0.05, w - 0.02, 0.03, h * 0.29, "soft", 0),
-    box(0, d / 2 - 0.02, h * 0.82, w - 0.02, 0.03, h * 0.17, "soft", 0),
+    ...[0.36, 0.6].flatMap((z) =>
+      opens(
+        "flap",
+        [
+          box(0, d / 2 - 0.02, h * z, w - 0.03, 0.03, h * 0.2, "dark", 0),
+          box(0, d / 2, h * (z + 0.16), w * 0.7, 0.03, 0.02, "metal", 0),
+        ],
+        "shade",
+      ),
+    ),
+    ...opens("left", [box(0, d / 2 - 0.02, 0.05, w - 0.02, 0.03, h * 0.29, "soft", 0)]),
+    ...opens("left", [box(0, d / 2 - 0.02, h * 0.82, w - 0.02, 0.03, h * 0.17, "soft", 0)]),
   ]),
   kitchen.free("kitchen_island", [2, 1, 0.92], (w, d, h) => [
-    box(0, -d * 0.08, 0, w - 0.08, d * 0.76, h - 0.05, "main", 0.01),
+    ...place(cabinet(w - 0.08, d * 0.76, h - 0.05, 0.6), 0, -d * 0.08),
     box(0, 0, h - 0.05, w, d, 0.05, "wood", 0.02),
   ]),
   kitchen.free("island_with_stools", [2, 1.45, 0.92], (w, d, h) => {
@@ -118,21 +142,31 @@ export const KITCHEN: readonly FurnitureType[] = [
   kitchen.wall("fridge", [0.6, 0.65, 1.85], fridge),
   kitchen.wall("fridge_double", [0.92, 0.72, 1.8], (w, d, h) => [
     box(0, -0.02, 0, w, d - 0.04, h, "metal", 0.02),
-    ...[-1, 1].flatMap((i) => [
-      box((i * w) / 4, d / 2 - 0.02, 0.04, w / 2 - 0.01, 0.04, h - 0.06, "metal", 0.01),
-      box(i * 0.05, d / 2 + 0.01, h * 0.3, 0.02, 0.03, h * 0.45, "dark", 0),
-    ]),
-    box(-w / 4, d / 2, h * 0.5, w * 0.2, 0.02, h * 0.2, "dark", 0),
+    ...[-1, 1].flatMap((i) =>
+      opens(
+        i < 0 ? "left" : "right",
+        [
+          box((i * w) / 4, d / 2 - 0.02, 0.04, w / 2 - 0.01, 0.04, h - 0.06, "metal", 0.01),
+          box(i * 0.05, d / 2 + 0.01, h * 0.3, 0.02, 0.03, h * 0.45, "dark", 0),
+          ...(i < 0 ? [box(-w / 4, d / 2, h * 0.5, w * 0.2, 0.02, h * 0.2, "dark", 0)] : []),
+        ],
+        "shade",
+      ),
+    ),
   ]),
   kitchen.wall("freezer", [1.1, 0.65, 0.85], (w, d, h) => [
     box(0, 0, 0, w, d, h * 0.9, "white", 0.03),
-    box(0, 0, h * 0.9, w, d, h * 0.1, "white", 0.03),
-    box(0, d / 2 + 0.005, h * 0.88, w * 0.2, 0.02, 0.03, "metal", 0),
+    ...opens("lid", [
+      box(0, 0, h * 0.9, w, d, h * 0.1, "white", 0.03),
+      box(0, d / 2 + 0.005, h * 0.92, w * 0.2, 0.02, 0.03, "metal", 0),
+    ]),
   ]),
   kitchen.wall("dishwasher", [0.6, 0.6, 0.85], (w, d, h) => [
     box(0, -0.02, 0, w, d - 0.04, h, "white", 0.01),
-    box(0, d / 2 - 0.02, 0.08, w - 0.02, 0.04, h - 0.1, "metal", 0),
-    box(0, d / 2 + 0.005, h * 0.84, w * 0.66, 0.02, 0.025, "dark", 0),
+    ...opens("flap", [
+      box(0, d / 2 - 0.02, 0.08, w - 0.02, 0.04, h - 0.1, "metal", 0),
+      box(0, d / 2 + 0.005, h * 0.84, w * 0.66, 0.02, 0.025, "dark", 0),
+    ]),
   ]),
   kitchen.wall("coffee_counter", [0.7, 0.62, 1.28], (w, d, h) => [
     ...counter(w, d, h * 0.7),
@@ -142,11 +176,15 @@ export const KITCHEN: readonly FurnitureType[] = [
   ]),
   kitchen.wall("microwave", [0.5, 0.4, 1.2], (w, d, h) => [
     box(0, -d * 0.02, h - 0.3, w, d * 0.94, 0.3, "metal", 0.01),
-    box(-w * 0.1, d / 2 - 0.02, h - 0.27, w * 0.66, 0.02, 0.24, "dark", 0),
+    ...opens(
+      "left",
+      [box(-w * 0.1, d / 2 - 0.02, h - 0.27, w * 0.66, 0.02, 0.24, "dark", 0)],
+      "shade",
+    ),
   ]),
   kitchen.free("bin", [0.32, 0.32, 0.6], (w, d, h) => [
     pot(0, 0, 0, w, d, h * 0.9, "metal"),
-    round(0, 0, h * 0.9, w, d, h * 0.1, "dark"),
+    ...opens("lid", [round(0, 0, h * 0.9, w, d, h * 0.1, "dark")]),
   ]),
 ];
 
@@ -178,14 +216,14 @@ export const BATH: readonly FurnitureType[] = [
   ]),
   bath.wall("washbasin", [0.7, 0.48, 0.88], (w, d, h) => [
     box(0, 0, h * 0.45, w, d, h * 0.45, "main", 0.02),
-    box(0, d / 2 - 0.005, h * 0.48, w - 0.04, 0.02, h * 0.38, "soft", 0),
+    ...opens("drawer", [box(0, d / 2 - 0.005, h * 0.48, w - 0.04, 0.02, h * 0.38, "soft", 0)]),
     box(0, 0, h - 0.09, w, d, 0.09, "white", 0.06),
     ...basin(0, w, d, h),
   ]),
   bath.wall("double_washbasin", [1.3, 0.5, 0.88], (w, d, h) => [
     box(0, 0, h * 0.42, w, d, h * 0.48, "main", 0.02),
     ...row(2, w, (x, each) =>
-      box(x, d / 2 - 0.005, h * 0.46, each - 0.03, 0.02, h * 0.4, "soft", 0),
+      opens("drawer", [box(x, d / 2 - 0.005, h * 0.46, each - 0.03, 0.02, h * 0.4, "soft", 0)]),
     ),
     box(0, 0, h - 0.09, w, d, 0.09, "white", 0.04),
     ...row(2, w, (x, each) => basin(x, each, d, h)),
@@ -214,7 +252,7 @@ export const BATH: readonly FurnitureType[] = [
   bath.wall("shower", [0.9, 0.9, 2], (w, d, h) => [
     box(0, 0, 0, w, d, 0.05, "white", 0.02),
     round(0, 0, 0.05, 0.12, 0.12, 0.004, "metal"),
-    box(0, d / 2 - 0.01, 0.05, w, 0.02, h - 0.05, "glass", 0),
+    ...opens("left", [box(0, d / 2 - 0.01, 0.05, w, 0.02, h - 0.05, "glass", 0)], null),
     box(w / 2 - 0.01, 0, 0.05, 0.02, d, h - 0.05, "glass", 0),
     round(0, -d / 2 + 0.2, h - 0.06, 0.24, 0.24, 0.03, "metal"),
     round(0, -d / 2 + 0.04, h * 0.4, 0.03, 0.03, h * 0.6, "metal"),
@@ -229,7 +267,7 @@ export const BATH: readonly FurnitureType[] = [
   bath.wall("bathroom_cabinet", [0.4, 0.34, 1.7], (w, d, h) => cabinet(w, d, h, 0.4)),
   bath.wall("bath_mirror", [0.8, 0.14, 1.9], (w, d, h) => [
     box(0, 0, h - 0.7, w, d * 0.8, 0.7, "metal", 0),
-    box(0, d * 0.3, h - 0.68, w - 0.04, d * 0.3, 0.66, "water", 0),
+    ...opens("left", [box(0, d * 0.3, h - 0.68, w - 0.04, d * 0.3, 0.66, "water", 0)]),
   ]),
   bath.wall("towel_radiator", [0.55, 0.1, 1.7], (w, d, h) => [
     ...[-1, 1].map((i) => box(i * (w / 2 - 0.02), 0, 0.15, 0.04, d * 0.5, h - 0.15, "white", 0)),
@@ -248,7 +286,7 @@ export const BATH: readonly FurnitureType[] = [
     box(0, -d * 0.34, h * 0.42, w - 0.16, d * 0.2, h * 0.1, "sand", 0),
     box(w * 0.32, d * 0.26, 0, 0.42, 0.38, h * 0.36, "dark", 0.02),
     ball(w * 0.32, d * 0.26, h * 0.34, 0.36, 0.32, 0.14, "metal"),
-    box(-w * 0.1, d / 2 - 0.015, 0, w * 0.72, 0.02, h, "glass", 0),
+    ...opens("left", [box(-w * 0.1, d / 2 - 0.015, 0, w * 0.72, 0.02, h, "glass", 0)], null),
   ]),
 ];
 
@@ -337,7 +375,7 @@ export const UTILITY: readonly FurnitureType[] = [
   ]),
   utility.wall("fuse_box", [0.45, 0.14, 1.75], (w, d, h) => [
     box(0, 0, h - 0.65, w, d, 0.65, "white", 0.01),
-    box(0, d / 2, h - 0.62, w - 0.05, 0.01, 0.59, "metal", 0),
+    ...opens("left", [box(0, d / 2, h - 0.62, w - 0.05, 0.01, 0.59, "metal", 0)]),
   ]),
   utility.wall("radiator", [1, 0.12, 0.7], (w, d, h) => [
     box(0, 0, 0.12, w, d * 0.7, h - 0.12, "white", 0.01),
@@ -382,16 +420,18 @@ export const UTILITY: readonly FurnitureType[] = [
   utility.wall("shoe_cabinet", [0.9, 0.3, 1.05], (w, d, h) => [
     box(0, 0, 0, w, d, h, "main", 0.01),
     ...times(3, (i) =>
-      box(
-        0,
-        d / 2 - 0.01,
-        0.05 + (i * (h - 0.08)) / 3,
-        w - 0.04,
-        0.03,
-        (h - 0.08) / 3 - 0.02,
-        "soft",
-        0,
-      ),
+      opens("flap", [
+        box(
+          0,
+          d / 2 - 0.01,
+          0.05 + (i * (h - 0.08)) / 3,
+          w - 0.04,
+          0.03,
+          (h - 0.08) / 3 - 0.02,
+          "soft",
+          0,
+        ),
+      ]),
     ),
   ]),
   utility.wall("hall_bench", [1, 0.4, 0.5], (w, d, h) => [
@@ -615,6 +655,15 @@ const bushParts: MakeParts = (w, d, h) => [
   ball(w * 0.12, d * 0.2, 0, w * 0.52, d * 0.54, h * 0.62, "green"),
 ];
 
+/** A gate of upright bars. The first part is all of it, for the way it moves. */
+const gateParts = (x: number, w: number, d: number, h: number): Part[] => [
+  box(x, 0, 0.06, w, d * 0.5, 0.08, "main", 0),
+  box(x, 0, h - 0.12, w, d * 0.5, 0.08, "main", 0),
+  ...row(Math.max(4, Math.round(w / 0.14)), w, (at, each) =>
+    box(x + at, 0, 0.06, each * 0.5, d * 0.36, h - 0.06, "main", 0),
+  ),
+];
+
 export const OUTDOOR: readonly FurnitureType[] = [
   outdoor.free("garden_set", [1.8, 1.9, 0.85], (w, d, h) => [
     ...table(w * 0.86, d - 0.75, h * 0.88),
@@ -652,8 +701,10 @@ export const OUTDOOR: readonly FurnitureType[] = [
     box(0, 0, 0.08, w * 0.56, d * 0.8, h * 0.56, "dark", 0.01),
     ...four((i, j) => ball(i * w * 0.22, j * d * 0.28, 0, 0.09, 0.09, 0.09, "dark")),
     box(0, 0, h * 0.64, w, d * 0.8, 0.04, "metal", 0.01),
-    box(0, 0, h * 0.68, w * 0.58, d * 0.86, h * 0.32, "main", 0.1),
-    box(0, d * 0.44, h * 0.82, w * 0.4, 0.03, 0.03, "metal", 0),
+    ...opens("lid", [
+      box(0, 0, h * 0.68, w * 0.58, d * 0.86, h * 0.32, "main", 0.1),
+      box(0, d * 0.44, h * 0.82, w * 0.4, 0.03, 0.03, "metal", 0),
+    ]),
   ]),
   outdoor.free("fire_pit", [0.9, 0.9, 0.45], (w, d, h) => [
     round(0, 0, 0, w * 0.6, d * 0.6, h * 0.7, "dark", 1.6),
@@ -741,7 +792,7 @@ export const OUTDOOR: readonly FurnitureType[] = [
     box(0, 0, 0, w - 0.16, d - 0.16, h * 0.86, "wood", 0),
     box(0, 0, h * 0.86, w, d, h * 0.08, "dark", 0),
     box(0, 0, h * 0.94, w * 0.6, d, h * 0.06, "dark", 0),
-    box(-w * 0.12, d / 2 - 0.08, 0.05, 0.85, 0.03, h * 0.74, "main", 0),
+    ...opens("left", [box(-w * 0.12, d / 2 - 0.08, 0.05, 0.85, 0.03, h * 0.74, "main", 0)]),
   ]),
   outdoor.free("greenhouse", [2.4, 1.9, 2], (w, d, h) => [
     box(0, 0, 0, w, d, 0.12, "metal", 0),
@@ -805,22 +856,28 @@ export const OUTDOOR: readonly FurnitureType[] = [
         (["dark", "main", "green"] as const)[i % 3]!,
         0.04,
       ),
-      box(
-        x,
-        0.02,
-        h * 0.88,
-        each - 0.04,
-        d * 0.94,
-        h * 0.12,
-        (["dark", "main", "green"] as const)[i % 3]!,
-        0.04,
-      ),
+      ...opens("lid", [
+        box(
+          x,
+          0.02,
+          h * 0.88,
+          each - 0.04,
+          d * 0.94,
+          h * 0.12,
+          (["dark", "main", "green"] as const)[i % 3]!,
+          0.04,
+        ),
+      ]),
     ]),
   ),
   outdoor.free("mailbox", [0.4, 0.3, 1.2], (w, d, h) => [
     box(0, 0, 0, 0.07, 0.07, h * 0.68, "wood", 0),
     box(0, 0, h * 0.68, w, d, h * 0.32, "main", 0.02),
-    box(0, d / 2, h * 0.9, w * 0.7, 0.02, 0.03, "dark", 0),
+    ...opens("flap", [
+      box(0, d / 2, h * 0.7, w * 0.88, 0.02, h * 0.18, "main", 0),
+      box(0, d / 2 + 0.01, h * 0.84, w * 0.2, 0.02, 0.02, "metal", 0),
+    ]),
+    box(0, d / 2, h * 0.92, w * 0.7, 0.02, 0.03, "dark", 0),
   ]),
   outdoor.free("garden_lamp", [0.2, 0.2, 0.9], (w, d, h) => [
     round(0, 0, 0, w * 0.4, d * 0.4, h * 0.78, "dark"),
@@ -837,6 +894,25 @@ export const OUTDOOR: readonly FurnitureType[] = [
     ...row(Math.max(4, Math.round(w / 0.16)), w, (x, each) =>
       box(x, d * 0.16, 0.04, each * 0.68, d * 0.4, h - 0.04, "main", 0),
     ),
+  ]),
+  outdoor.free("garden_gate", [1.1, 0.1, 1.15], (w, d, h) => [
+    ...[-1, 1].map((i) => box(i * (w / 2 - 0.05), 0, 0, 0.1, d, h, "wood", 0)),
+    ...opens("left", gateParts(0, w - 0.22, d, h - 0.05), null),
+  ]),
+  outdoor.free("driveway_gate", [3.6, 0.12, 1.4], (w, d, h) =>
+    [-1, 1].flatMap((i) => [
+      box(i * (w / 2 - 0.09), 0, 0, 0.18, 0.18, h, "brick", 0),
+      ...opens(
+        i < 0 ? "left" : "right",
+        gateParts((i * (w - 0.38)) / 4, (w - 0.4) / 2 - 0.01, d * 0.6, h - 0.1),
+        null,
+      ),
+    ]),
+  ),
+  outdoor.free("sliding_gate", [4, 0.12, 1.4], (w, d, h) => [
+    ...[-1, 1].map((i) => box(i * (w / 2 - 0.09), 0, 0, 0.18, 0.18, h, "brick", 0)),
+    box(0, 0, 0, w - 0.36, d * 0.4, 0.012, "metal", 0),
+    ...opens("slide_left", gateParts(0, w - 0.38, d * 0.5, h - 0.1), null),
   ]),
   outdoor.free("solar_panels", [3.4, 1.8, 0.35], (w, d, h) => [
     ...row(3, w, (x, each) => [
@@ -1053,8 +1129,12 @@ export const BUILDING: readonly FurnitureType[] = [
     box(0, 0, 0, w, d, 0.06, "metal", 0),
     box(0, -d / 2 + 0.03, 0.06, w, 0.06, h - 0.06, "metal", 0),
     ...[-1, 1].map((i) => box(i * (w / 2 - 0.03), 0, 0.06, 0.06, d, h - 0.06, "metal", 0)),
-    ...[-1, 1].map((i) =>
-      box((i * w) / 4, d / 2 - 0.02, 0.06, w / 2 - 0.02, 0.03, h - 0.1, "main", 0),
+    ...[-1, 1].flatMap((i) =>
+      opens(
+        i < 0 ? "slide_left" : "slide_right",
+        [box((i * w) / 4, d / 2 - 0.02, 0.06, w / 2 - 0.02, 0.03, h - 0.1, "main", 0)],
+        null,
+      ),
     ),
   ]),
   building.wall("curtain", [1.8, 0.16, 2.4], (w, d, h) => [

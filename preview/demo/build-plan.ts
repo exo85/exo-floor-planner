@@ -193,7 +193,7 @@ function groundFloor(empty: Floor): Floor {
     .put("kitchen_sink", [8.6, 0.5])
     .put("stove", [9.4, 0.5])
     .put("kitchen_counter", [9.95, 0.5], { w: 0.5 })
-    .put("fridge", [10.5, 0.5])
+    .put("fridge", [10.5, 0.5], { door_entities: ["binary_sensor.fridge_door"] })
     .put("dining_table", [8.6, 2.5])
     .put("chair", [8.1, 1.85])
     .put("chair", [9.1, 1.85])
@@ -283,7 +283,11 @@ function groundFloor(empty: Floor): Floor {
     .put("flower_bed", [4.2, 9.15], { free: true, w: 2.2, d: 0.7, color: "#d3a03a" })
     .put("trampoline", [18.8, 0.4], { free: true, color: "#35677a" })
     .put("waste_bins", [15.9, 8.9], { free: true, rotation: 0 })
-    .put("mailbox", [9.6, 14.2], { free: true, color: "#a8493c" })
+    .put("mailbox", [9.6, 14.2], {
+      free: true,
+      color: "#a8493c",
+      door_entities: ["binary_sensor.mailbox"],
+    })
     .put("garden_lamp", [6.2, 10.6], { free: true })
     .device("light.living_room_ceiling", [2.6, 2.9])
     .device("light.living_room_floor_lamp", [5.45, 4.65], { z: 1.5 })
@@ -384,7 +388,11 @@ function firstFloor(empty: Floor): Floor {
     .put("double_bed", [1.2, 2.2], { color: "#6f87a0" })
     .put("nightstand", [0.4, 1])
     .put("nightstand", [0.4, 3.4])
-    .put("wardrobe", [4.6, 1.6], { w: 2.2, color: "#d9d2c5" })
+    .put("wardrobe", [4.6, 1.6], {
+      w: 2.2,
+      color: "#d9d2c5",
+      door_entities: ["binary_sensor.wardrobe_door"],
+    })
     .put("bathtub", [5.45, 1.1])
     .put("double_washbasin", [6.6, 0.4], { w: 1.2, color: "#a98a68" })
     .put("shower", [7.45, 0.65], { rotation: 0 })

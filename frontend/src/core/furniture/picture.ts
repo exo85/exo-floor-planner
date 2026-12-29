@@ -1,4 +1,5 @@
 /** A small picture of a piece from the front and a little from above, without 3D graphics. */
+import { hull } from "../geometry/polygon.ts";
 import { rotate } from "../geometry/vec.ts";
 import type { Point } from "../types.ts";
 import type { Part, Tone } from "./parts.ts";
@@ -115,24 +116,6 @@ function facesOf(part: Part): Face[] {
   }
   faces.push({ points: corners.map((p) => at(...p, z + h)), tone, light: 1 });
   return faces;
-}
-
-/** The outline around points. */
-function hull(points: readonly Point[]): Point[] {
-  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const half = (list: readonly Point[]): Point[] => {
-    const out: Point[] = [];
-    for (const p of list) {
-      while (out.length > 1) {
-        const [a, b] = [out[out.length - 2]!, out[out.length - 1]!];
-        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
-        out.pop();
-      }
-      out.push(p);
-    }
-    return out.slice(0, -1);
-  };
-  return [...half(sorted), ...half(sorted.reverse())];
 }
 
 export function pictureOf(parts: readonly Part[]): Picture {

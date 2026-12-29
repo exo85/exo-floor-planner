@@ -145,7 +145,7 @@ export function addFloor(
         grounds: [],
         furniture: source.furniture
           .filter((f) => source.rooms.some((r) => pointInPolygon([f.x, f.y], r.points)))
-          .map((f) => ({ ...f, entity: null })),
+          .map((f) => ({ ...f, entity: null, door_entities: [] })),
         devices: [],
       }
     : emptyFloor(id, name);
@@ -472,6 +472,7 @@ export function addFurniture(
     color: null,
     wood_color: null,
     entity: null,
+    door_entities: [],
   };
   return { id, floor: { ...floor, furniture: [...floor.furniture, piece] } };
 }

@@ -11,7 +11,13 @@ import {
   type Texture,
 } from "three";
 import { darken, toHex } from "../core/colors.ts";
-import { domainOf, openingState, type OpeningState, type States } from "../core/device-state.ts";
+import {
+  contactState,
+  domainOf,
+  openingState,
+  type OpeningState,
+  type States,
+} from "../core/device-state.ts";
 import {
   doorLeafEnd,
   type FloorGeometry,
@@ -19,17 +25,26 @@ import {
   type RoomGeometry,
 } from "../core/floor-geometry.ts";
 import { ball } from "../core/furniture/parts.ts";
-import { furnitureParts } from "../core/furniture.ts";
+import { furnitureParts, type Part, type Tone } from "../core/furniture.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
 import { area, boundsOf, pointInPolygon } from "../core/geometry/polygon.ts";
 import { add, along, middle, pointKey, rotate, scale, sub } from "../core/geometry/vec.ts";
 import type { WallGeometry } from "../core/geometry/walls.ts";
 import { lampsOf } from "../core/lamps.ts";
 import { SLAB } from "../core/ops.ts";
+import {
+  doorMotion,
+  doorsOf,
+  drawerWay,
+  sensorDoors,
+  type PieceDoor,
+  type SensorDoor,
+  type Vertex,
+} from "../core/piece-doors.ts";
 import { findFaces } from "../core/rooms.ts";
 import type { Finish } from "../core/surfaces.ts";
 import type { Paint, PartColors } from "../core/themes.ts";
-import type { Floor, Ground, Point } from "../core/types.ts";
+import type { Floor, Furniture, Ground, Point } from "../core/types.ts";
 import { shadeTexture } from "./ground.ts";
 import { LampMap } from "./lamp-map.ts";
 import {
@@ -60,6 +75,14 @@ const WALL_TIME = 0.28;
 interface Corner {
   readonly walls: number[];
   readonly shapes: (readonly Point[])[];
+}
+
+/** A door of a wardrobe, a fridge and so on that has a sensor. */
+interface MovingPiece {
+  readonly at: SensorDoor;
+  problem: boolean;
+  open: number;
+  openTo: number;
 }
 
 interface Moving {
@@ -98,6 +121,7 @@ export class FloorModel {
   private readonly bulbs: Mesh;
   private readonly selected: Mesh;
   private readonly moving: readonly Moving[];
+  private readonly pieces: readonly MovingPiece[];
   private readonly corners: readonly Corner[];
   /** Of all walls, then of all corners. */
   private readonly heights: Float32Array;
@@ -152,6 +176,13 @@ export class FloorModel {
       openTo: 0,
       shade: 1,
       shadeTo: 1,
+    }));
+
+    this.pieces = sensorDoors(geometry.floor).map((at) => ({
+      at,
+      problem: false,
+      open: 0,
+      openTo: 0,
     }));
 
     const solids = new MeshBuilder();
@@ -265,9 +296,7 @@ export class FloorModel {
       lines.loop(ground.points, groundHeight(ground, i) + 0.004, colors.pieces);
     });
     for (const f of this.geometry.floor.furniture) {
-      for (const part of furnitureParts(f)) {
-        lines.part([f.x, f.y], f.rotation, part, colors.pieces);
-      }
+      for (const part of stillParts(f)) lines.part([f.x, f.y], f.rotation, part, colors.pieces);
     }
     if (lines.isEmpty) return;
     const material = lineMaterial(this.uniforms);
@@ -291,15 +320,17 @@ export class FloorModel {
 
   private addFurniture(solids: MeshBuilder, glass: MeshBuilder): void {
     for (const f of this.geometry.floor.furniture) {
-      for (const part of furnitureParts(f)) {
+      for (const part of stillParts(f)) {
         const target = part.tone === "glass" ? glass : solids;
-        const color =
-          part.tone === "glass"
-            ? this.paint.parts.glass
-            : this.paint.piece(part.tone, f.color, f.wood_color);
-        target.part([f.x, f.y], f.rotation, part, color);
+        target.part([f.x, f.y], f.rotation, part, this.colorOf(part.tone, f));
       }
     }
+  }
+
+  private colorOf(tone: Tone, f: Furniture): string {
+    return tone === "glass"
+      ? this.paint.parts.glass
+      : this.paint.piece(tone, f.color, f.wood_color);
   }
 
   /** The floors of the rooms, with their pattern and soft shadows. */
@@ -411,6 +442,14 @@ export class FloorModel {
       }
       doors = true;
     }
+    for (const p of this.pieces) {
+      const { open, problem } = contactState(p.at.sensor, states);
+      if (this.statesKnown && open === p.openTo && (problem !== null) === p.problem) continue;
+      p.openTo = open;
+      p.problem = problem !== null;
+      if (!this.statesKnown) p.open = open;
+      doors = true;
+    }
     this.statesKnown = true;
     if (doors) this.buildDoors();
     return { lamps: changed, doors };
@@ -430,8 +469,37 @@ export class FloorModel {
     const solid = new MeshBuilder();
     const glass = new MeshBuilder();
     for (const m of this.moving) addMoving(solid, glass, m, this.paint.parts);
+    for (const p of this.pieces) this.addPieceDoor(solid, glass, p);
     replace(this.doors, solid);
     replace(this.panes, glass);
+  }
+
+  private addPieceDoor(solid: MeshBuilder, glass: MeshBuilder, moving: MovingPiece): void {
+    const { at, open, openTo, problem } = moving;
+    const { piece, door } = at;
+    const { parts } = this.paint;
+    const middle: Point = [piece.x, piece.y];
+    const own = door.parts[0]!;
+    if (open > 0.01) {
+      for (const part of behindDoor(door, piece.d, open)) {
+        solid.part(middle, piece.rotation, part, this.colorOf(part.tone, piece));
+      }
+    }
+    // From the plan to the piece, along with its door, and back.
+    const motion = doorMotion(door, piece.d, open);
+    const move = ([x, y, z]: Vertex): Vertex => {
+      const [px, py] = rotate([x - piece.x, y - piece.y], -piece.rotation);
+      const [mx, my, mz] = motion([px, py, z]);
+      const [qx, qy] = rotate([mx, my], piece.rotation);
+      return [piece.x + qx, piece.y + qy, mz];
+    };
+    const signal = problem ? parts.problem : openTo > 0.02 ? parts.open : null;
+    for (const part of door.parts) {
+      const marked = signal !== null && part.tone === own.tone;
+      const target = part.tone === "glass" && !marked ? glass : solid;
+      const color = marked ? signal : this.colorOf(part.tone, piece);
+      target.moved(move, () => target.part(middle, piece.rotation, part, color));
+    }
   }
 
   setSelected(roomId: string | null, color: string): void {
@@ -498,6 +566,7 @@ export class FloorModel {
       m.open = go(m.open, m.openTo);
       m.shade = go(m.shade, m.shadeTo);
     }
+    for (const p of this.pieces) p.open = go(p.open, p.openTo);
     if (doors) this.buildDoors();
     return { moving: walls || more, doors };
   }
@@ -536,6 +605,36 @@ function findCorners({ walls, joints }: FloorGeometry): Corner[] {
   });
   for (const joint of joints) corners.get(pointKey(joint[0]!))?.shapes.push(joint);
   return [...corners.values()].filter((c) => c.shapes.length > 0);
+}
+
+/** The parts of a piece without the doors that a sensor moves. */
+function stillParts(f: Furniture): Part[] {
+  const parts = furnitureParts(f);
+  if (!f.door_entities.some(Boolean)) return parts;
+  const moving = new Set(
+    doorsOf(parts).flatMap((door, i) => (f.door_entities[i] ? door.parts : [])),
+  );
+  return parts.filter((part) => !moving.has(part));
+}
+
+/** What one sees where the door was: the inside, or the box of a drawer. */
+function behindDoor(door: PieceDoor, depth: number, open: number): Part[] {
+  const { kind, inside, parts } = door;
+  if (inside === null) return [];
+  const own = parts[0]!;
+  const plain = { ...own, tone: inside, r: Math.min(own.r, 0.02), door: null };
+  if (kind === "lid") return [{ ...plain, w: own.w * 0.9, d: own.d * 0.9, h: 0.006 }];
+  const hole = {
+    ...plain,
+    w: own.w * 0.96,
+    d: own.d - 0.003,
+    z: own.z + own.h * 0.02,
+    h: own.h * 0.96,
+  };
+  if (kind !== "drawer") return [hole];
+  const way = drawerWay(depth) * open;
+  const box = { ...plain, tone: "wood" as const, w: own.w * 0.92, d: way, y: own.y + way / 2 };
+  return [hole, { ...box, z: own.z + own.h * 0.1, h: own.h * 0.62 }];
 }
 
 function replace(mesh: Mesh, builder: MeshBuilder): void {

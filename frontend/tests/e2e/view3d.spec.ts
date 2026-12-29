@@ -48,6 +48,30 @@ const doorOpen = (page: Page, contact: string): Promise<number> =>
     return all.find((m) => m.g.opening.contact_entity === id)?.open ?? -1;
   }, contact);
 
+test("the door of the fridge opens in 3D, then everything is still again", async ({ page }) => {
+  const errors = await show3d(page);
+  const doorOf = (sensor: string): Promise<number> =>
+    view(page).evaluate((v, id) => {
+      type Piece = { open: number; at: { sensor: string } };
+      const { scene } = v as unknown as { scene: { models: { model: { pieces: Piece[] } }[] } };
+      const all = scene.models.flatMap((m) => m.model.pieces);
+      return all.find((p) => p.at.sensor === id)?.open ?? -1;
+    }, sensor);
+  // What is open from the start does not have to open first.
+  expect(await doorOf("binary_sensor.mailbox")).toBe(1);
+  expect(await doorOf("binary_sensor.fridge_door")).toBe(0);
+  await setState(page, "binary_sensor.fridge_door", "on");
+  await expect.poll(() => doorOf("binary_sensor.fridge_door")).toBe(1);
+  const after = await rests(page);
+  await page.waitForTimeout(600);
+  expect(await frames(page)).toBe(after);
+  const door = page.getByRole("button", { name: "Fridge door, Open" });
+  const { x, y } = await middleOf(door);
+  await page.mouse.click(x, y);
+  await expect(page.locator("dialog.more-info h2")).toHaveText("Fridge door");
+  expect(errors).toEqual([]);
+});
+
 test("switching keeps the floor and the room, and is remembered", async ({ page }) => {
   const errors = await open(page);
   await page.getByRole("tab", { name: "First floor" }).click();

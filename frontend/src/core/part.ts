@@ -1,14 +1,15 @@
 /** Parts of a plan: the devices of a room, and a floor with only some of its rooms. */
 import type { Floor, Place, Room } from "./types.ts";
 import { edges, pointInPolygon } from "./geometry/polygon.ts";
+import { sensorDoors } from "./piece-doors.ts";
 import { edgeKey } from "./topology.ts";
 
 const edgesOf = (room: Pick<Room, "points">): string[] =>
   [...edges(room.points)].map(([a, b]) => edgeKey(a, b));
 
 /**
- * Entities that somebody placed in a room: devices, and the blinds and locks of its doors
- * and windows.
+ * Entities that somebody placed in a room: devices, the blinds and locks of its doors and
+ * windows, and what belongs to its furniture.
  */
 export function entitiesInRoom(floor: Floor, room: Place): string[] {
   // Under the house is the lawn as well, but what stands in a room belongs to that room.
@@ -24,6 +25,13 @@ export function entitiesInRoom(floor: Floor, room: Place): string[] {
         .map((d) => d.entity_id),
       ...floor.openings
         .flatMap((o) => (own.has(o.wall_id) ? [o.cover_entity, o.lock_entity] : []))
+        .filter((id): id is string => id !== null),
+      ...floor.furniture
+        .filter(({ x, y }) => pointInPolygon([x, y], room.points) && !(outside && inRoom(x, y)))
+        .flatMap((f) => [
+          f.entity,
+          ...sensorDoors(floor).flatMap((d) => (d.piece === f ? [d.sensor] : [])),
+        ])
         .filter((id): id is string => id !== null),
     ]),
   ];
