@@ -31,7 +31,7 @@ custom_components/planhaus                    frontend/src
   storage.py    plans + last 10 versions        core/     model, geometry, state mapping
   schema.py     checks every save               data/     talks to the websocket API
   images.py     background pictures             view2d/   SVG
-  websocket.py  list, get, save, subscribe ...  view3d/   three.js, loaded on demand (M5)
+  websocket.py  list, get, save, subscribe ...  view3d/   three.js, loaded on demand
   __init__.py   panel, script, resource         editor/   panel only
                                                 import/   PDF and DXF, loaded on demand
                                                 card/     dashboard card
@@ -64,17 +64,17 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 
 ## Milestones
 
-|        | Build                                                                                   | Done when                                                                                            | Status               |
-| ------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------- |
-| **M0** | Repo, tooling, CI, demo page with fake `hass`, Docker test setup                        | CI is green and the integration loads in the test Home Assistant                                     | done                 |
-| **M1** | Plan format, geometry core, storage, websocket API                                      | Demo plan saves and reloads; core and Python tests pass                                              | done                 |
-| **M2** | 2D view with live states and control                                                    | A light toggled in the plan changes in Home Assistant, and the other way round                       | done                 |
-| **M3** | 2D editor                                                                               | Trace a picture or a PDF page, draw 3 rooms with doors, place lights and save. **Stop for feedback** | done                 |
-| **M4** | PDF and DXF import with review screen                                                   | All sample files import or fail with a clear message, and one real plan works. **Stop for feedback** | waiting for feedback |
-| **M5** | 3D view and the 2D/3D switch                                                            | The same plan shows in both views, live, and idle rendering stops                                    |                      |
-| **M6** | Room panel, all device types, card editor, polish                                       | Everything for v0.1 is ticked, or listed honestly as missing. **Stop for feedback**                  |                      |
-| **M7** | README, release workflow, privacy scan, go public after an explicit yes, release v0.1.0 | Installable with Marketplace > Add from link                                                         |                      |
-| **M8** | v0.2 features, one at a time                                                            | Each ships in its own small release                                                                  |                      |
+|        | Build                                                                                   | Done when                                                                                            | Status |
+| ------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------ |
+| **M0** | Repo, tooling, CI, demo page with fake `hass`, Docker test setup                        | CI is green and the integration loads in the test Home Assistant                                     | done   |
+| **M1** | Plan format, geometry core, storage, websocket API                                      | Demo plan saves and reloads; core and Python tests pass                                              | done   |
+| **M2** | 2D view with live states and control                                                    | A light toggled in the plan changes in Home Assistant, and the other way round                       | done   |
+| **M3** | 2D editor                                                                               | Trace a picture or a PDF page, draw 3 rooms with doors, place lights and save. **Stop for feedback** | done   |
+| **M4** | PDF and DXF import with review screen                                                   | All sample files import or fail with a clear message, and one real plan works. **Stop for feedback** | done   |
+| **M5** | 3D view and the 2D/3D switch                                                            | The same plan shows in both views, live, and idle rendering stops                                    | done   |
+| **M6** | Room panel, all device types, card editor, polish                                       | Everything for v0.1 is ticked, or listed honestly as missing. **Stop for feedback**                  |        |
+| **M7** | README, release workflow, privacy scan, go public after an explicit yes, release v0.1.0 | Installable with Marketplace > Add from link                                                         |        |
+| **M8** | v0.2 features, one at a time                                                            | Each ships in its own small release                                                                  |        |
 
 ## Decisions taken along the way
 
@@ -107,6 +107,32 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 - **Custom pages have no height in Home Assistant** (`height: 100%` is nothing). The page uses the
   window height. A test in the real Home Assistant checks it.
 
+- **Lamps in 3D shine from a small picture, not from light sources.** The plan suggested 8 real lights
+  for the most important lamps. Real lights go through walls, and each one costs time on every pixel. Now every
+  floor has one picture of its lamp light, painted with the same light areas as in 2D. Walls, floors and
+  furniture read it. Light stops at walls and closed doors, and 50 lamps cost as much as one.
+- **Walls are lowered in the shader.** Each wall has a number, and a list says how high it is drawn. So
+  nothing has to be built again while the camera turns.
+- **3D looks the same in the light and the dark theme.** Day and night come from the sun, not from the theme.
+- **2D stays the standard.** A card shows 3D with `view: 3d` or `view: auto`, or when somebody presses the
+  button. That choice is remembered on the device.
+- **A door without a sensor** stands open inside the home, as on a paper plan, and is closed when it leads outside.
+
+## How the 3D view works
+
+`frontend/src/view3d/`, loaded only when somebody opens it:
+
+- `core/camera.ts`, `core/cutaway.ts`, `core/sun.ts`: where the camera is, which walls are in the way, day and
+  night. Without three.js, so they are tested directly.
+- `mesh-builder.ts`: collects everything that does not move into one mesh. A floor is about 13 draw calls.
+- `floor-model.ts`: one floor, from the same `floorGeometry` as in 2D. Doors, sashes and blinds are built
+  again only while they move.
+- `lamp-map.ts`, `ground.ts`, `materials.ts`: light, floor patterns, soft shadows.
+- `scene.ts`: draws only when something changed. Uses less when frames are slow: first fewer pixels and
+  smaller shadows, then no shadows. Gives everything back to the browser when the card goes away.
+- `planhaus-view-3d.ts`: the element. Buttons of devices, taps and names come from `view/plan-view.ts`,
+  which the 2D view uses as well.
+
 ## How the import finds walls
 
 `frontend/src/core/import/`, all without a browser, so tests can run it directly:
@@ -134,4 +160,6 @@ wall, door and window with that flat: 1 cm for DXF, 2 cm for PDF.
 - Binary DXF files and DWG files can not be read. Both get a message that says what to do.
 - Two walls in one line with a different thickness share their middle line, so one face can be off
   by half of the difference.
-- The live 3D preview beside the editor comes with M5.
+- 3D was only run with a processor as graphics chip, because the test computer has no other. Speed on
+  a real old wall tablet still has to be tried.
+- In 3D, things in front of a full wall are shown through it: their buttons are always visible.

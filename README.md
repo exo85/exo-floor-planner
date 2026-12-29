@@ -4,7 +4,7 @@
 
 Draw your home once, inside Home Assistant. See the same plan live in **2D** or in **3D**, and switch with one button.
 
-> Planhaus is being built. There is no release yet. The live 2D plan, the editor and the import of PDF and DXF plans work, 3D comes later.
+> Planhaus is being built. There is no release yet. The live plan in 2D and 3D, the editor and the import of PDF and DXF plans work.
 > See [docs/PLAN.md](docs/PLAN.md) for the state of things.
 
 ## Try it without touching your Home Assistant
@@ -16,6 +16,16 @@ docker compose up
 ```
 
 Then open <http://localhost:8123> and log in with `demo` / `demo`.
+
+## Options of the card
+
+```yaml
+type: custom:planhaus-card
+plan: my_plan # optional, the first plan otherwise
+floor: floor1 # optional, the floor that is shown first
+view: auto # 2d, 3d or auto. auto shows 3D, but not on weak devices. Standard: 2d
+show_view_toggle: true # the button that switches between 2D and 3D
+```
 
 ## Work on it
 

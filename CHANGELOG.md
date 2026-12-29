@@ -4,8 +4,11 @@
 
 - **Live 2D plan** as a dashboard card and as a page in the sidebar. Lamps glow in their colour and
   stop at walls, doors, windows and blinds follow their entities, sensors show their value.
+- **3D view** of the same plan, one button away: walls that are in the way go down by themselves, lamps shine
+  in their colour and stop at walls, doors, windows and blinds move with their entities, and day and night
+  follow the sun. One floor, all stacked, or apart. Only loaded when somebody opens it.
 - **Editor** for administrators: rooms, walls, doors and windows with snapping, 29 pieces of furniture,
-  devices, several floors, undo, copy and paste, earlier versions.
+  devices, several floors, undo, copy and paste, earlier versions, and a live 3D view beside the plan.
 - **Import a floor plan** from a PDF or DXF file: walls, doors with their direction, windows, rooms and
   their names are found automatically. You check the size and what was found, fix doubtful places with one
   tap, and only then it goes into your plan. Several floors on one sheet work too.

@@ -52,6 +52,10 @@ pytest                 # needs requirements_test.txt in a Python 3.14 environmen
 ## Useful facts
 
 - The editor builds on the 2D view (`PlanhausEditorCanvas extends PlanhausView2d`), so both look the same.
+- Both views extend `view/plan-view.ts` (`PlanhausPlanView`): device buttons, taps, names and accessibility
+  belong there, not in one of the views. How 3D works: `docs/PLAN.md`.
+- 3D must stay idle when nothing changes. Every change goes through `PlanScene.invalidate()`. Tests count frames.
+- After `npm run build`, restart the test Home Assistant: it remembers the names of the old files.
 - `tsconfig` allows ES2021 only. This keeps functions out that old wall tablets do not have.
 - `npm run demo-plan` writes the demo house to `tests/fixtures`. Run it after changing it.
 - `npm run samples` writes the invented DXF and PDF files for the import tests. The flat in them is
