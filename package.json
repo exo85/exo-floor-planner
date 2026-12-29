@@ -27,12 +27,14 @@
   },
   "dependencies": {
     "lit": "^3.3.3",
-    "pdfjs-dist": "^6.5.438"
+    "pdfjs-dist": "^6.5.438",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@mdi/js": "^7.4.47",
     "@playwright/test": "1.63.0",
     "@types/node": "^26.6.12",
+    "@types/three": "0.188.0",
     "oxlint": "^1.100.0",
     "prettier": "^3.10.3",
     "typescript": "^7.1.2",

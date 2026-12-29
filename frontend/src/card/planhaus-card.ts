@@ -1,8 +1,9 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { state } from "lit/decorators.js";
-import { entitiesOf, statesChanged } from "../core/device-state.ts";
+import { statesChanged, watchedEntities } from "../core/device-state.ts";
 import type { Floor, Plan } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
+import { VIEW_OPTIONS, type ViewOption } from "../core/view-choice.ts";
 import { fireEvent } from "../data/actions.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
 import type { HomeAssistant } from "../data/hass.ts";
@@ -10,7 +11,9 @@ import { PlanController } from "../data/plan-controller.ts";
 import { t } from "../i18n/index.ts";
 import { icon } from "../ui/icons.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
-import type { PlanhausView2d } from "../view2d/planhaus-view-2d.ts";
+import type { PlanhausPlanView } from "../view/plan-view.ts";
+import { switchStyles } from "../view/styles.ts";
+import { ViewSwitch, type ShownPlan } from "../view/view-switch.ts";
 
 export interface PlanhausCardConfig {
   readonly type: string;
@@ -18,6 +21,10 @@ export interface PlanhausCardConfig {
   readonly plan?: string;
   /** Id of the floor that is shown first. */
   readonly floor?: string;
+  /** `auto` shows 3D, but not on weak devices. */
+  readonly view?: ViewOption;
+  /** The button that switches between 2D and 3D. On by default. */
+  readonly show_view_toggle?: boolean;
 }
 
 export class PlanhausCard extends LitElement {
@@ -31,6 +38,7 @@ export class PlanhausCard extends LitElement {
   /** The newest one, for actions. */
   private latest?: HomeAssistant;
   private readonly planner = new PlanController(this);
+  private readonly switch = new ViewSwitch(this);
 
   static getStubConfig(): Omit<PlanhausCardConfig, "type"> {
     return {};
@@ -42,6 +50,12 @@ export class PlanhausCard extends LitElement {
       if (config[key] !== undefined && typeof config[key] !== "string") {
         throw new Error(`"${key}" must be text`);
       }
+    }
+    if (config.view !== undefined && !VIEW_OPTIONS.includes(config.view)) {
+      throw new Error(`"view" must be one of: ${VIEW_OPTIONS.join(", ")}`);
+    }
+    if (config.show_view_toggle !== undefined && typeof config.show_view_toggle !== "boolean") {
+      throw new Error('"show_view_toggle" must be true or false');
     }
     if (config.floor !== this.config?.floor) this.floorId = null;
     this.config = config;
@@ -72,10 +86,14 @@ export class PlanhausCard extends LitElement {
       shown.language !== hass.language ||
       shown.entities !== hass.entities ||
       shown.user?.is_admin !== hass.user?.is_admin ||
-      (floor && statesChanged(shown.states, hass.states, entitiesOf(floor)))
+      (floor && statesChanged(shown.states, hass.states, this.watched(floor)))
     ) {
       this.shown = hass;
     }
+  }
+
+  private watched(floor: Floor): readonly ReadonlySet<string>[] {
+    return watchedEntities(floor, this.switch.showing === "3d" ? (this.plan?.floors ?? []) : null);
   }
 
   private get plan(): Plan | null {
@@ -99,12 +117,12 @@ export class PlanhausCard extends LitElement {
     // States can be newer than what is shown when another floor or plan appears.
     const { floor, latest, shown } = this;
     if (floor && latest && shown && shown !== latest) {
-      if (statesChanged(shown.states, latest.states, entitiesOf(floor))) this.shown = latest;
+      if (statesChanged(shown.states, latest.states, this.watched(floor))) this.shown = latest;
     }
   }
 
-  private get view(): PlanhausView2d | null {
-    return this.renderRoot.querySelector("planhaus-view-2d");
+  private get view(): PlanhausPlanView | null {
+    return this.renderRoot.querySelector("planhaus-view-2d, planhaus-view-3d");
   }
 
   override render(): TemplateResult {
@@ -114,7 +132,8 @@ export class PlanhausCard extends LitElement {
   private renderContent(): TemplateResult {
     const { status } = this.planner;
     const { floor, plan } = this;
-    if (status.kind === "ready" && floor && plan) return this.renderPlan(plan, floor);
+    if (status.kind === "ready" && floor && plan)
+      return this.renderPlan(status.loaded.id, plan, floor);
     if (status.kind === "message") return html`<p class="message">${status.text}</p>`;
     if (status.kind === "empty") return this.renderEmpty();
     return html`<p class="message">${t("card.loading")}</p>`;
@@ -135,7 +154,19 @@ export class PlanhausCard extends LitElement {
     </div>`;
   }
 
-  private renderPlan(plan: Plan, floor: Floor): TemplateResult {
+  private renderPlan(planId: string, plan: Plan, floor: Floor): TemplateResult {
+    const shown: ShownPlan = {
+      planId,
+      plan,
+      floor,
+      hass: this.shown,
+      dark: this.shown?.themes?.darkMode ?? false,
+      roomId: this.roomId,
+      rotation: this.rotation,
+      scrollPage: true,
+      option: this.config?.view ?? "2d",
+      canSwitch: this.config?.show_view_toggle ?? true,
+    };
     return html`
       <div class="toolbar">
         <div class="floors" role="tablist" aria-label=${t("view.floors")}>
@@ -155,15 +186,20 @@ export class PlanhausCard extends LitElement {
               : nothing
           }
         </div>
-        <button
-          type="button"
-          class="icon-button"
-          title=${t("view.rotate")}
-          aria-label=${t("view.rotate")}
-          @click=${this.rotate}
-        >
-          ${icon("rotate")}
-        </button>
+        ${this.switch.renderButton(shown)}
+        ${
+          this.switch.kind(shown) === "2d"
+            ? html`<button
+                type="button"
+                class="icon-button"
+                title=${t("view.rotate")}
+                aria-label=${t("view.rotate")}
+                @click=${this.rotate}
+              >
+                ${icon("rotate")}
+              </button>`
+            : nothing
+        }
         <button
           type="button"
           class="icon-button"
@@ -174,15 +210,9 @@ export class PlanhausCard extends LitElement {
           ${icon("fit")}
         </button>
       </div>
-      <planhaus-view-2d
-        scrollPage
-        .hass=${this.shown}
-        .floor=${floor}
-        .dark=${this.shown?.themes?.darkMode ?? false}
-        .selectedRoom=${this.roomId}
-        .rotation=${this.rotation}
-        @room-selected=${this.onRoomSelected}
-      ></planhaus-view-2d>
+      ${this.switch.render(shown, (roomId) => {
+        this.roomId = roomId === this.roomId ? null : roomId;
+      })}
     `;
   }
 
@@ -208,12 +238,6 @@ export class PlanhausCard extends LitElement {
     }
   };
 
-  private onRoomSelected(event: CustomEvent<{ roomId: string | null }>): void {
-    event.stopPropagation();
-    const { roomId } = event.detail;
-    this.roomId = roomId === this.roomId ? null : roomId;
-  }
-
   private readonly openEditor = (): void => {
     history.pushState(null, "", "/planhaus");
     fireEvent(window, "location-changed", { replace: false });
@@ -222,6 +246,7 @@ export class PlanhausCard extends LitElement {
   static override styles = [
     planColors,
     iconButtons,
+    switchStyles,
     css`
       :host {
         display: block;
@@ -234,10 +259,6 @@ export class PlanhausCard extends LitElement {
         min-height: 320px;
         box-sizing: border-box;
         overflow: hidden;
-      }
-      planhaus-view-2d {
-        flex: 1;
-        min-height: 0;
       }
       .toolbar {
         display: flex;

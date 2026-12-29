@@ -33,5 +33,21 @@
   "view.rotate": "Turn the plan",
   "view.zoom_in": "Zoom in",
   "view.zoom_out": "Zoom out",
-  "view.empty_floor": "This floor is empty."
+  "view.empty_floor": "This floor is empty.",
+  "view.show_3d": "Show in 3D",
+  "view.show_2d": "Show in 2D",
+  "view.no_3d": "This device can not show the plan in 3D.",
+  "view.loading_3d": "Loading 3D…",
+  "view3d.options": "What is shown",
+  "view3d.camera": "Look from",
+  "view3d.angled": "The side",
+  "view3d.top": "Above",
+  "view3d.walls": "Walls",
+  "view3d.walls_auto": "Automatic",
+  "view3d.walls_low": "Low",
+  "view3d.walls_full": "Full",
+  "view3d.floors": "Floors",
+  "view3d.floors_one": "This one",
+  "view3d.floors_stacked": "Stacked",
+  "view3d.floors_apart": "Apart"
 }

@@ -18,6 +18,7 @@ const LIMITS = [
   { name: "Card with 2D view", file: entries.planhaus, limit: 350 },
   { name: "Sidebar page", file: entries.panel, limit: 350 },
   { name: "Editor", file: chunk("editor"), limit: 600, later: true },
+  { name: "3D view", file: chunk("view3d"), limit: 1100, later: true },
   { name: "PDF import", file: chunk("pdf"), limit: 1200, later: true },
   { name: "Import worker", file: worker, limit: 150, later: true },
 ];

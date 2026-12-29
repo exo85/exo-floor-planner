@@ -169,3 +169,52 @@ test("the card is live: a lamp changes in both directions", async ({ page }) => 
   await expect(page.locator("ha-more-info-dialog")).toContainText("Front door lock");
   ha.close();
 });
+
+test("the same plan in 3D, live, with the sun of Home Assistant", async ({ page }) => {
+  test.slow();
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const ha = await connect(url);
+  const service = (name: string): Promise<unknown> =>
+    ha.ws({
+      type: "call_service",
+      domain: "light",
+      service: name,
+      target: { entity_id: "light.kitchen_ceiling" },
+    });
+  await service("turn_off");
+  await login(page, "/plan-demo/0");
+  await page.getByRole("button", { name: "Show in 3D" }).click();
+  const view = page.locator("planhaus-view-3d");
+  await expect(view.locator("canvas")).toBeVisible();
+  const frames = (): Promise<number> =>
+    view.evaluate((v) => (v as unknown as { scene: { frames: number } }).scene.frames);
+  await expect.poll(frames).toBeGreaterThan(0);
+  expect(
+    await view.evaluate(
+      (v) =>
+        typeof (v as unknown as { hass: { states: Record<string, { attributes: object }> } }).hass
+          .states["sun.sun"]?.attributes,
+    ),
+  ).toBe("object");
+
+  const marker = view
+    .locator("[data-device]")
+    .and(page.getByRole("button", { name: /^Kitchen ceiling/ }));
+  await expect(marker).not.toHaveClass(/\bon\b/);
+  // The flight from above to the side has to be over.
+  await page.waitForTimeout(1500);
+  const before = await frames();
+  await service("turn_on");
+  await expect(marker).toHaveClass(/\bon\b/);
+  await expect.poll(frames).toBeGreaterThan(before);
+  await page.waitForTimeout(500);
+  const idle = await frames();
+  await page.waitForTimeout(1500);
+  expect(await frames()).toBe(idle);
+
+  await page.getByRole("button", { name: "Show in 2D" }).click();
+  await expect(page.locator("planhaus-view-2d")).toBeVisible();
+  expect(errors).toEqual([]);
+  ha.close();
+});

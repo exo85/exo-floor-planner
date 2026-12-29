@@ -1,9 +1,17 @@
 /** Small choices that belong to this phone or tablet, not to the plan. */
+import type { WallMode } from "../core/cutaway.ts";
+import type { ViewKind } from "../core/view-choice.ts";
+
 const KEY = "planhaus";
 
 export interface DeviceSettings {
   /** Quarter turns of the 2D view, by plan. */
   readonly rotation?: Readonly<Record<string, number>>;
+  /** 2D or 3D, by plan. */
+  readonly view?: Readonly<Record<string, ViewKind>>;
+  /** How the 3D view shows walls and floors. */
+  readonly walls?: WallMode;
+  readonly floors?: "one" | "stacked" | "apart";
 }
 
 export function readSettings(): DeviceSettings {

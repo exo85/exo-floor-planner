@@ -1,0 +1,95 @@
+import type { BufferGeometry } from "three";
+import { describe, expect, test } from "vitest";
+import { MeshBuilder } from "../../../src/view3d/mesh-builder.ts";
+import type { Point } from "../../../src/core/types.ts";
+
+const SQUARE: Point[] = [
+  [0, 0],
+  [2, 0],
+  [2, 1],
+  [0, 1],
+];
+const GREY = { top: "#808080", side: () => "#808080" };
+
+interface Triangle {
+  readonly points: readonly number[][];
+  readonly normal: readonly number[];
+}
+
+function triangles(geometry: BufferGeometry): Triangle[] {
+  const read = (name: string, i: number): number[] =>
+    Array.from(geometry.getAttribute(name).array.slice(i * 3, i * 3 + 3));
+  return Array.from({ length: geometry.getAttribute("position").count / 3 }, (_, i) => ({
+    points: [0, 1, 2].map((k) => read("position", i * 3 + k)),
+    normal: read("normal", i * 3),
+  }));
+}
+
+/** The direction in which the front of a triangle looks, by the order of its corners. */
+function front({ points: [a, b, c] }: Triangle): number[] {
+  const u = b!.map((v, i) => v - a![i]!);
+  const v = c!.map((w, i) => w - a![i]!);
+  const n = [
+    u[1]! * v[2]! - u[2]! * v[1]!,
+    u[2]! * v[0]! - u[0]! * v[2]!,
+    u[0]! * v[1]! - u[1]! * v[0]!,
+  ];
+  const length = Math.hypot(...n);
+  return n.map((w) => w / length);
+}
+
+const sameDirection = (a: readonly number[], b: readonly number[]): boolean =>
+  a.reduce((sum, v, i) => sum + v * b[i]!, 0) > 0.99;
+
+describe("mesh builder", () => {
+  test.each([
+    ["one way round", SQUARE],
+    ["the other way round", [...SQUARE].reverse()],
+  ])("an outline that is drawn %s looks outwards on all sides", (_, outline) => {
+    const mesh = new MeshBuilder();
+    mesh.prism(outline, 0, 3, GREY);
+    const all = triangles(mesh.build());
+    // Four sides and the top. Nobody ever sees the bottom.
+    expect(all).toHaveLength(10);
+    for (const t of all) {
+      expect(sameDirection(front(t), t.normal)).toBe(true);
+      const middle = [0, 1, 2].map((i) => t.points.reduce((sum, p) => sum + p[i]!, 0) / 3);
+      const outwards = [middle[0]! - 1, t.normal[1]! > 0.5 ? 1 : 0, middle[2]! - 0.5];
+      expect(outwards.reduce((sum, v, i) => sum + v * t.normal[i]!, 0)).toBeGreaterThan(0);
+    }
+  });
+
+  test("height becomes `y`, and down the plan becomes `z`", () => {
+    const mesh = new MeshBuilder();
+    mesh.box([10, 20], 90, [0, -1], [0.4, 0.2], 1, 1.5, "#ffffff");
+    const geometry = mesh.build();
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox!;
+    // Turned to the right by a quarter: the back side (-y) now looks to +x.
+    expect([min.x, max.x].map((v) => +v.toFixed(2))).toEqual([10.9, 11.1]);
+    expect([min.z, max.z].map((v) => +v.toFixed(2))).toEqual([19.8, 20.2]);
+    expect([min.y, max.y]).toEqual([1, 1.5]);
+  });
+
+  test("every corner knows its wall and the bottom of its piece", () => {
+    const mesh = new MeshBuilder();
+    // The piece of wall above a door.
+    mesh.prism(SQUARE, 2.05, 2.5, GREY, { wall: 7, lit: 0.5 }, { wall: 7, lit: 0.1 });
+    const surface = mesh.build().getAttribute("surface");
+    for (let i = 0; i < surface.count; i++) {
+      expect(surface.getX(i)).toBe(7);
+      expect(surface.getY(i)).toBeCloseTo(2.05);
+    }
+    expect(surface.getZ(0)).toBe(0.5);
+    expect(surface.getZ(surface.count - 1)).toBeCloseTo(0.1);
+  });
+
+  test("round things look outwards as well, and nothing is built from nothing", () => {
+    const mesh = new MeshBuilder();
+    expect(mesh.isEmpty).toBe(true);
+    mesh.strip([1, 1], [1, 1], 0.1, 0, 2, "#ffffff");
+    expect(mesh.isEmpty).toBe(true);
+    mesh.cylinder([0, 0], 30, [0, 0], [1, 0.6], 0, 1, "#ffffff");
+    for (const t of triangles(mesh.build())) expect(sameDirection(front(t), t.normal)).toBe(true);
+  });
+});

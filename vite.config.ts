@@ -95,7 +95,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
       define,
       plugins: [pdfjsAssets()],
       // Known from the start, so the page does not reload when the editor opens.
-      optimizeDeps: { include: ["@mdi/js", "pdfjs-dist/legacy/build/pdf.mjs"] },
+      optimizeDeps: { include: ["@mdi/js", "pdfjs-dist/legacy/build/pdf.mjs", "three"] },
       server: { port: 5173, fs: { allow: [root] } },
       preview: { port: 4173 },
       build: { outDir: resolve(root, "dist/preview"), emptyOutDir: true, target },

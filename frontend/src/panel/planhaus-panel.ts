@@ -3,7 +3,7 @@ import { property, state } from "lit/decorators.js";
 import { mdiMenu, mdiPencil } from "@mdi/js";
 import { emptyFloor, emptyPlan } from "../core/ops.ts";
 import { parsePlan } from "../core/schema.ts";
-import { entitiesOf, statesChanged } from "../core/device-state.ts";
+import { statesChanged, watchedEntities } from "../core/device-state.ts";
 import type { Floor, Plan } from "../core/types.ts";
 import { fireEvent } from "../data/actions.ts";
 import type { HomeAssistant } from "../data/hass.ts";
@@ -14,7 +14,9 @@ import { t } from "../i18n/editor.ts";
 import { t as text } from "../i18n/index.ts";
 import { icon, iconPath } from "../ui/icons.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
-import type { PlanhausView2d } from "../view2d/planhaus-view-2d.ts";
+import type { PlanhausPlanView } from "../view/plan-view.ts";
+import { switchStyles } from "../view/styles.ts";
+import { ViewSwitch, type ShownPlan } from "../view/view-switch.ts";
 
 /** The page in the sidebar: the plan in full size, and the editor for admins. */
 export class PlanhausPanel extends LitElement {
@@ -31,6 +33,7 @@ export class PlanhausPanel extends LitElement {
 
   private latest?: HomeAssistant;
   private readonly planner = new PlanController(this);
+  private readonly switch = new ViewSwitch(this);
 
   get hass(): HomeAssistant | undefined {
     return this.latest;
@@ -49,10 +52,14 @@ export class PlanhausPanel extends LitElement {
       shown.areas !== hass.areas ||
       shown.floors !== hass.floors ||
       shown.user?.is_admin !== hass.user?.is_admin ||
-      (floor && statesChanged(shown.states, hass.states, entitiesOf(floor)))
+      (floor && statesChanged(shown.states, hass.states, this.watched(floor)))
     ) {
       this.shown = hass;
     }
+  }
+
+  private watched(floor: Floor): readonly ReadonlySet<string>[] {
+    return watchedEntities(floor, this.switch.showing === "3d" ? (this.plan?.floors ?? []) : null);
   }
 
   private get plan(): Plan | null {
@@ -154,7 +161,7 @@ export class PlanhausPanel extends LitElement {
   // Rendering
 
   override render(): TemplateResult | typeof nothing {
-    const { shown, planner, floor, plan } = this;
+    const { shown, planner, floor, plan, shownPlan } = this;
     if (!shown) return nothing;
     const { status } = planner;
     const dark = shown.themes?.darkMode ?? false;
@@ -190,7 +197,7 @@ export class PlanhausPanel extends LitElement {
               </button>`
             : nothing
         }
-        ${this.renderTitle(plan)}
+        ${this.renderTitle(plan)} ${shownPlan ? this.switch.renderButton(shownPlan) : nothing}
         ${
           plan
             ? html`<button
@@ -212,12 +219,30 @@ export class PlanhausPanel extends LitElement {
             : nothing
         }
       </header>
-      ${this.renderContent(floor, dark)}
+      ${this.renderContent(floor)}
     </div>`;
   }
 
-  private get view(): PlanhausView2d | null {
-    return this.renderRoot.querySelector("planhaus-view-2d");
+  private get view(): PlanhausPlanView | null {
+    return this.renderRoot.querySelector("planhaus-view-2d, planhaus-view-3d");
+  }
+
+  private get shownPlan(): ShownPlan | null {
+    const { status } = this.planner;
+    const { floor, plan, shown } = this;
+    if (status.kind !== "ready" || !floor || !plan) return null;
+    return {
+      planId: status.loaded.id,
+      plan,
+      floor,
+      hass: shown,
+      dark: shown?.themes?.darkMode ?? false,
+      roomId: this.roomId,
+      rotation: 0,
+      scrollPage: false,
+      option: "2d",
+      canSwitch: true,
+    };
   }
 
   private renderTitle(plan: Plan | null): TemplateResult {
@@ -238,42 +263,37 @@ export class PlanhausPanel extends LitElement {
     return html`<h1>${plan?.name ?? text("card.name")}</h1>`;
   }
 
-  private renderContent(floor: Floor | null, dark: boolean): TemplateResult {
+  private renderContent(floor: Floor | null): TemplateResult {
     const { status } = this.planner;
-    const { plan, shown } = this;
+    const { plan, shownPlan } = this;
     if (status.kind === "message") return html`<p class="message">${status.text}</p>`;
     if (status.kind === "empty") return this.renderStart();
-    if (!floor || !plan) return html`<p class="message">${text("card.loading")}</p>`;
+    if (!floor || !plan || !shownPlan) {
+      return html`<p class="message">${text("card.loading")}</p>`;
+    }
     return html`${
-        plan.floors.length > 1
-          ? html`<div class="floors" role="tablist" aria-label=${text("view.floors")}>
-              ${plan.floors.map(
-                (f) =>
-                  html`<button
-                    type="button"
-                    role="tab"
-                    aria-selected=${f.id === floor.id}
-                    @click=${() => {
-                      this.floorId = f.id;
-                      this.roomId = null;
-                    }}
-                  >
-                    ${f.name}
-                  </button>`,
-              )}
-            </div>`
-          : nothing
-      }
-      <planhaus-view-2d
-        .hass=${shown}
-        .floor=${floor}
-        .dark=${dark}
-        .selectedRoom=${this.roomId}
-        @room-selected=${(event: CustomEvent<{ roomId: string | null }>) => {
-          const { roomId } = event.detail;
-          this.roomId = roomId === this.roomId ? null : roomId;
-        }}
-      ></planhaus-view-2d>`;
+      plan.floors.length > 1
+        ? html`<div class="floors" role="tablist" aria-label=${text("view.floors")}>
+            ${plan.floors.map(
+              (f) =>
+                html`<button
+                  type="button"
+                  role="tab"
+                  aria-selected=${f.id === floor.id}
+                  @click=${() => {
+                    this.floorId = f.id;
+                    this.roomId = null;
+                  }}
+                >
+                  ${f.name}
+                </button>`,
+            )}
+          </div>`
+        : nothing
+    }
+    ${this.switch.render(shownPlan, (roomId) => {
+      this.roomId = roomId === this.roomId ? null : roomId;
+    })}`;
   }
 
   private renderStart(): TemplateResult {
@@ -305,6 +325,7 @@ export class PlanhausPanel extends LitElement {
   static override styles = [
     planColors,
     iconButtons,
+    switchStyles,
     css`
       /* Home Assistant gives a page no height, so 100% would be nothing. */
       :host {

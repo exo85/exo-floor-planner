@@ -1,0 +1,581 @@
+import {
+  css,
+  html,
+  nothing,
+  type CSSResultGroup,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
+import { property, state } from "lit/decorators.js";
+import {
+  cameraAxes,
+  ease,
+  fitCamera,
+  mixCameras,
+  pointAtHeight,
+  project,
+  zoomOf,
+  type Box3,
+  type Camera,
+  type CameraAxes,
+  type CameraLimits,
+} from "../core/camera.ts";
+import { WALL_MODES, type WallMode } from "../core/cutaway.ts";
+import { floorGeometry } from "../core/floor-geometry.ts";
+import { daylight } from "../core/sun.ts";
+import type { Plan, Point } from "../core/types.ts";
+import type { QuarterTurn } from "../core/view.ts";
+import { fireEvent } from "../data/actions.ts";
+import { readSettings, writeSettings } from "../data/device-settings.ts";
+import { t } from "../i18n/index.ts";
+import { ICONS, iconPath } from "../ui/icons.ts";
+import { iconButtons, planColors } from "../ui/theme.ts";
+import { PlanhausPlanView } from "../view/plan-view.ts";
+import { readHardware } from "../view/hardware.ts";
+import { markerStyles, stageStyles } from "../view/styles.ts";
+import { Orbit, type OrbitHost } from "./orbit.ts";
+import { PlanScene, type ShownFloor } from "./scene.ts";
+
+export const FLOOR_MODES = ["one", "stacked", "apart"] as const;
+/** Only this floor, also the ones below it, or all with space in between. */
+export type FloorMode = (typeof FLOOR_MODES)[number];
+
+type Angles = Pick<Camera, "azimuth" | "polar">;
+/** From the side. The first one that fills the screen well is taken. */
+const SIDES: readonly Angles[] = [25, 45, 65].map((azimuth) => ({ azimuth, polar: 48 }));
+const TOP: Angles = { azimuth: 0, polar: 0 };
+/** Into a room, one looks a little steeper. */
+const ROOM_POLAR = 42;
+const FLIGHT_MS = 650;
+/** Free space between floors that are shown apart. Metres. */
+const APART = 4;
+
+/**
+ * The plan in 3D. Loaded only when somebody opens it.
+ *
+ * @fires room-selected with `{ roomId: string | null }`
+ * @fires view-failed when there is no WebGL, or when it stopped working
+ */
+export class PlanhausView3d extends PlanhausPlanView implements OrbitHost {
+  /** All floors, for showing several at once. */
+  @property({ attribute: false }) plan?: Plan;
+  /** Quarter turns of the 2D plan. In 3D, one starts from the same side. */
+  @property({ attribute: false }) rotation: QuarterTurn = 0;
+  /** Look at the plan from above first, then fly to the side. Shows that it is the same. */
+  @property({ type: Boolean }) flyIn = false;
+  /** The small preview in the editor: only for looking, taps never switch anything. */
+  @property({ type: Boolean }) preview = false;
+
+  @state() private walls: WallMode = oneOf(WALL_MODES, readSettings().walls);
+  @state() private floorMode: FloorMode = oneOf(FLOOR_MODES, readSettings().floors);
+  @state() private menuOpen = false;
+
+  camera: Camera = { target: [0, 0, 0], distance: 20, ...SIDES[0]! };
+  scene: PlanScene | null = null;
+
+  private axes: CameraAxes = cameraAxes(this.camera);
+  private orbit?: Orbit;
+  private flight: { from: Camera; to: Camera; start: number } | null = null;
+  private resizeObserver?: ResizeObserver;
+  private visibility?: IntersectionObserver;
+  private onScreen = true;
+  /** The user moved the camera, so a new size must not change it. */
+  private touched = false;
+  private arrived = false;
+  private elevation = 0;
+
+  protected override get editing(): boolean {
+    return this.preview;
+  }
+
+  override onTap(point: Point): void {
+    if (!this.preview) super.onTap(point);
+  }
+
+  override onHold(point: Point): boolean {
+    return !this.preview && super.onHold(point);
+  }
+
+  override onDoubleTap(point: Point): void {
+    if (this.preview) this.fit();
+    else super.onDoubleTap(point);
+  }
+
+  // -------------------------------------------------------------------------------------
+  // For the shared buttons
+
+  protected override screenOf(p: Point, z: number): Point | null {
+    return project(this.axes, this.size, [p[0], p[1], z + this.elevation]);
+  }
+
+  protected override floorPoint(p: Point): Point | null {
+    return pointAtHeight(this.axes, this.size, p, this.elevation);
+  }
+
+  protected override get pixelsPerMetre(): number {
+    return zoomOf(this.camera, this.size);
+  }
+
+  protected override get look(): readonly number[] {
+    const { azimuth, polar } = this.camera;
+    return [Math.log(this.pixelsPerMetre) / 0.15, azimuth / 24, polar / 12];
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Life cycle
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // Home Assistant moves cards around: the same element comes back.
+    if (this.hasUpdated) {
+      this.requestUpdate();
+      void this.updateComplete.then(() => this.attach());
+    }
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.orbit?.disconnect();
+    this.orbit = undefined;
+    this.resizeObserver?.disconnect();
+    this.visibility?.disconnect();
+    document.removeEventListener("visibilitychange", this.onVisibility);
+    this.scene?.dispose();
+    this.scene = null;
+    // A canvas can not be used again after its context was given back.
+    this.renderRoot.querySelector("canvas")?.remove();
+  }
+
+  protected override firstUpdated(): void {
+    this.attach();
+  }
+
+  private attach(): void {
+    const { stage } = this;
+    if (!stage || this.scene || !this.isConnected) return;
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-hidden", "true");
+    stage.prepend(canvas);
+    try {
+      this.scene = new PlanScene(canvas, this, startQuality());
+    } catch (error) {
+      console.warn("Planhaus: 3D does not work here.", error);
+      canvas.remove();
+      this.fail();
+      return;
+    }
+    this.orbit = new Orbit(stage, this);
+    this.orbit.connect();
+    this.showAll();
+    this.resizeObserver = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect;
+      this.resize(Math.round(width), Math.round(height));
+    });
+    this.resizeObserver.observe(stage);
+    this.visibility = new IntersectionObserver(([entry]) => {
+      this.onScreen = entry!.isIntersecting;
+      this.onVisibility();
+    });
+    this.visibility.observe(stage);
+    document.addEventListener("visibilitychange", this.onVisibility);
+  }
+
+  private readonly onVisibility = (): void => {
+    this.scene?.setVisible(this.onScreen && !document.hidden);
+  };
+
+  private fail(): void {
+    fireEvent(this, "view-failed", {});
+  }
+
+  onLost(): void {
+    this.fail();
+  }
+
+  private resize(width: number, height: number): void {
+    if (width === this.size.width && height === this.size.height) return;
+    this.size = { width, height };
+    this.scene?.setSize(this.size);
+    if (width === 0 || height === 0) return;
+    if (!this.arrived) this.arrive();
+    else if (!this.touched) this.fit(false);
+    else this.setCamera(this.camera, false);
+  }
+
+  /** The first look: from above like the 2D plan, then to the side. */
+  private arrive(): void {
+    const above = this.flyIn ? this.fitted(this.turned(TOP)) : null;
+    if (above) this.setCamera(above, false);
+    this.lookFrom(this.angled, above !== null);
+    this.arrived = true;
+  }
+
+  // -------------------------------------------------------------------------------------
+  // What is shown
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    this.elevation = this.shownFloors().find((f) => f.geometry === this.geometry)?.z ?? 0;
+  }
+
+  /** From the bottom to the top. */
+  private shownFloors(): ShownFloor[] {
+    const { geometry, plan, floorMode, walls } = this;
+    if (!geometry) return [];
+    const floors = plan?.floors ?? [];
+    const active = floors.findIndex((f) => f.id === geometry.floor.id);
+    if (floorMode === "one" || floors.length < 2 || active < 0) {
+      return [{ geometry, z: 0, walls }];
+    }
+    const base = floors[0]!.elevation;
+    const geometryOf = (i: number) => (i === active ? geometry : floorGeometry(floors[i]!));
+    if (floorMode === "apart") {
+      return floors.map((f, i) => ({
+        geometry: geometryOf(i),
+        z: f.elevation - base + i * APART,
+        walls,
+      }));
+    }
+    // One looks into the top one. The walls below carry it.
+    return floors.slice(0, active + 1).map((f, i) => ({
+      geometry: geometryOf(i),
+      z: f.elevation - base,
+      walls: i === active ? walls : "full",
+    }));
+  }
+
+  /** Everything again, for a new scene. */
+  private showAll(): void {
+    const { scene } = this;
+    if (!scene) return;
+    scene.setDaylight(this.light);
+    scene.setFloors(this.shownFloors(), this.hass?.states ?? null);
+    this.applySelection();
+    if (this.size.width > 0) {
+      scene.setSize(this.size);
+      this.setCamera(this.camera, false);
+    }
+  }
+
+  private get light(): ReturnType<typeof daylight> {
+    return daylight(this.hass?.states ?? null, this.plan?.north ?? 0);
+  }
+
+  private applySelection(): void {
+    const { floor, scene } = this;
+    if (!floor || !scene) return;
+    const accent = getComputedStyle(this).getPropertyValue("--ph-accent").trim() || "#009ac7";
+    scene.setSelected(floor.id, this.selectedRoom, accent);
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    const { scene } = this;
+    if (!scene) return;
+    const own = changed as PropertyValues;
+    const sameFloor = (changed.get("floor") as { id: string } | undefined)?.id === this.floor?.id;
+    if (["floor", "plan", "walls", "floorMode"].some((key) => own.has(key))) {
+      scene.setFloors(this.shownFloors(), this.hass?.states ?? null);
+      this.applySelection();
+    }
+    if (changed.has("hass")) {
+      const before = changed.get("hass");
+      scene.setStates(this.hass?.states ?? null);
+      if (before?.states["sun.sun"] !== this.hass?.states["sun.sun"]) scene.setDaylight(this.light);
+    }
+    if (changed.has("plan")) scene.setDaylight(this.light);
+    if (changed.has("selectedRoom") || changed.has("dark")) this.applySelection();
+
+    const otherFloor = changed.has("floor") && !sameFloor;
+    if (this.arrived && (otherFloor || changed.has("selectedRoom") || own.has("floorMode"))) {
+      this.fit();
+    } else if (this.arrived && this.preview && changed.has("floor") && !this.touched) {
+      // The home grows while somebody draws.
+      this.fit();
+    } else this.placeMarkers();
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Camera
+
+  get limits(): CameraLimits | null {
+    const box = this.scene?.box;
+    if (!box) return null;
+    const whole = fitCamera(box, this.size, SIDES[0]!, 8);
+    return { box, maxDistance: whole.distance * 1.6 };
+  }
+
+  private fitted(angles: Angles): Camera | null {
+    const box = this.scene?.box;
+    return box && this.size.width > 0 ? fitCamera(box, this.size, angles, this.margin) : null;
+  }
+
+  /** A wide house on a tall phone looks better from the corner. */
+  private get angled(): Angles {
+    let best = this.turned(SIDES[0]!);
+    let distance = this.fitted(best)?.distance ?? 0;
+    for (const side of SIDES.slice(1)) {
+      const angles = this.turned(side);
+      const other = this.fitted(angles)?.distance ?? Infinity;
+      if (other > distance * 0.88) continue;
+      best = angles;
+      distance = other;
+    }
+    return best;
+  }
+
+  private turned({ azimuth, polar }: Angles): Angles {
+    return { azimuth: azimuth + this.rotation, polar };
+  }
+
+  private get margin(): number {
+    return Math.min(28, this.size.width / 14, this.size.height / 12);
+  }
+
+  /** The selected room, or everything. Keeps the direction from which one looks. */
+  override fit(animate = true): void {
+    const { azimuth, polar } = this.flight?.to ?? this.camera;
+    this.lookFrom(this.arrived ? { azimuth, polar } : this.angled, animate);
+  }
+
+  private lookFrom(angles: Angles, animate = true): void {
+    const room = this.geometry?.rooms.find((r) => r.room.id === this.selectedRoom);
+    let to = this.fitted(angles);
+    if (room && to) {
+      const box: Box3 = { ...room.bounds, minZ: this.elevation, maxZ: this.elevation + 1.2 };
+      const polar = angles.polar === 0 ? 0 : Math.min(angles.polar, ROOM_POLAR);
+      to = fitCamera(box, this.size, { ...angles, polar }, this.margin * 1.6);
+    }
+    if (!to) return;
+    this.touched = false;
+    if (animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      this.flight = { from: this.camera, to, start: 0 };
+      this.scene?.invalidate();
+    } else {
+      this.flight = null;
+      this.setCamera(to, false);
+    }
+  }
+
+  /** From the gestures, unless `byUser` is false. */
+  setCamera(camera: Camera, byUser = true): void {
+    if (byUser) {
+      this.touched = true;
+      this.flight = null;
+    }
+    this.camera = camera;
+    this.axes = cameraAxes(camera);
+    this.scene?.setCamera(camera);
+    // Buttons move in the same frame as the picture.
+  }
+
+  onFrame(now: number): boolean {
+    const { flight } = this;
+    if (flight) {
+      flight.start ||= now;
+      const t = Math.min(1, (now - flight.start) / FLIGHT_MS);
+      if (t >= 1) this.flight = null;
+      this.setCamera(mixCameras(flight.from, flight.to, ease(t)), false);
+    }
+    this.placeMarkers();
+    return this.flight !== null;
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Keyboard
+
+  private onKeyDown(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "Escape" && this.menuOpen) this.menuOpen = false;
+    else if (event.key === "Escape" && this.selectedRoom) {
+      fireEvent(this, "room-selected", { roomId: null });
+    } else if ((event.target as HTMLElement).closest(".controls")) return;
+    else if (event.key === "0") this.fit();
+    else if (!this.orbit?.key(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  private onFocusIn(event: FocusEvent): void {
+    const device = this.focusedDevice(event);
+    if (!device) return;
+    this.setCamera({ ...this.camera, target: [device.x, device.y, this.elevation] });
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Rendering
+
+  override render(): TemplateResult | typeof nothing {
+    const { floor, hass } = this;
+    if (!floor || !hass) return nothing;
+    return html`<div
+      class=${this.scrollPage ? "stage scrolls" : "stage"}
+      tabindex="0"
+      role="group"
+      aria-label=${t("view.plan", { floor: floor.name })}
+      @click=${this.onClick}
+      @keydown=${this.onKeyDown}
+      @focusin=${this.onFocusIn}
+    >
+      ${
+        floor.rooms.length === 0 && floor.walls.length === 0
+          ? html`<p class="empty">${t("view.empty_floor")}</p>`
+          : nothing
+      }
+      ${this.renderMarkers()} ${this.renderControls()}
+    </div>`;
+  }
+
+  private renderControls(): TemplateResult {
+    const top = this.camera.polar < 5;
+    const choice = <T extends string>(
+      label: string,
+      options: readonly (readonly [T, string])[],
+      value: T | null,
+      choose: (value: T) => void,
+    ): TemplateResult =>
+      html`<div class="choice" role="group" aria-label=${label}>
+        <span>${label}</span>
+        <div>
+          ${options.map(
+            ([id, name]) =>
+              html`<button type="button" aria-pressed=${id === value} @click=${() => choose(id)}>
+                ${name}
+              </button>`,
+          )}
+        </div>
+      </div>`;
+    return html`<div class="controls">
+      <button
+        type="button"
+        class="icon-button"
+        aria-expanded=${this.menuOpen}
+        title=${t("view3d.options")}
+        aria-label=${t("view3d.options")}
+        @click=${() => {
+          this.menuOpen = !this.menuOpen;
+        }}
+      >
+        ${iconPath(ICONS.eye)}
+      </button>
+      ${
+        this.menuOpen
+          ? html`<div class="options">
+              ${choice(
+                t("view3d.camera"),
+                [
+                  ["angled", t("view3d.angled")],
+                  ["top", t("view3d.top")],
+                ],
+                top ? "top" : "angled",
+                (from) => {
+                  this.lookFrom(from === "top" ? this.turned(TOP) : this.angled);
+                  this.requestUpdate();
+                },
+              )}
+              ${choice(
+                t("view3d.walls"),
+                WALL_MODES.map((mode) => [mode, t(`view3d.walls_${mode}`)] as const),
+                this.walls,
+                (walls) => {
+                  this.walls = walls;
+                  writeSettings({ walls });
+                },
+              )}
+              ${
+                (this.plan?.floors.length ?? 0) > 1
+                  ? choice(
+                      t("view3d.floors"),
+                      FLOOR_MODES.map((mode) => [mode, t(`view3d.floors_${mode}`)] as const),
+                      this.floorMode,
+                      (floors) => {
+                        this.floorMode = floors;
+                        writeSettings({ floors });
+                      },
+                    )
+                  : nothing
+              }
+            </div>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  static override styles: CSSResultGroup = [
+    planColors,
+    iconButtons,
+    stageStyles,
+    markerStyles,
+    css`
+      canvas {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      /* Moving a finger up and down scrolls the page, from side to side turns the plan. */
+      .stage.scrolls {
+        touch-action: pan-y;
+      }
+      .controls {
+        position: absolute;
+        right: 8px;
+        bottom: 8px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+        cursor: default;
+      }
+      .controls button {
+        position: static;
+      }
+      .controls .icon-button {
+        order: 2;
+        background: var(--ph-surface);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      }
+      .options {
+        padding: 12px;
+        border-radius: 16px;
+        background: var(--ph-surface);
+        box-shadow: 0 2px 16px rgba(0, 0, 0, 0.3);
+      }
+      .choice + .choice {
+        margin-top: 10px;
+      }
+      .choice > span {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 12px;
+        color: var(--ph-text-2);
+      }
+      .choice > div {
+        display: flex;
+        gap: 4px;
+      }
+      .choice button {
+        flex: 1;
+        min-height: 44px;
+        padding: 0 12px;
+        border-radius: 12px;
+        font-size: 14px;
+        white-space: nowrap;
+      }
+      .choice button[aria-pressed="true"] {
+        color: var(--ph-accent);
+        box-shadow: inset 0 0 0 1.5px var(--ph-accent);
+      }
+    `,
+  ];
+}
+
+/** Stored settings can come from another version. The first option is the normal one. */
+const oneOf = <T>(options: readonly T[], value: unknown): T =>
+  options.find((o) => o === value) ?? options[0]!;
+
+/** Without a graphics chip, the processor draws. Then every pixel counts. */
+function startQuality(): number {
+  const { cores, software } = readHardware();
+  return software ? 2 : cores < 6 ? 1 : 0;
+}

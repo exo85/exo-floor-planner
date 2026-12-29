@@ -128,6 +128,41 @@ const layout = css`
     z-index: 20;
     background: var(--ph-surface);
   }
+  /* The live 3D view: beside the plan, or above it on a phone. */
+  main.split planhaus-editor-canvas {
+    right: 50%;
+  }
+  main.split planhaus-view-3d {
+    position: absolute;
+    inset: 0 0 0 50%;
+    border-inline-start: 1px solid var(--ph-line);
+  }
+  .compact main.split planhaus-editor-canvas {
+    top: 42%;
+    right: 0;
+  }
+  .compact main.split planhaus-view-3d {
+    inset: 0 0 58% 0;
+    border: none;
+    border-bottom: 1px solid var(--ph-line);
+  }
+  main.split .hint,
+  main.split .floors {
+    left: 25%;
+    max-width: calc(50% - 16px);
+  }
+  .compact main.split .floors {
+    left: 50%;
+    max-width: calc(100% - 16px);
+  }
+  .compact main.split .hint {
+    display: none;
+  }
+  .icon-button.letters {
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+  }
   .hint,
   .busy,
   .message {

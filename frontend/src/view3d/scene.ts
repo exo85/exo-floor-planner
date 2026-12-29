@@ -1,0 +1,391 @@
+/**
+ * Draws floors with three.js. Draws only when something changed: a state, the camera, or
+ * an animation that is still running. When nothing happens, nothing is calculated.
+ */
+import {
+  Color,
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  Matrix4,
+  PCFShadowMap,
+  PerspectiveCamera,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+  type Texture,
+} from "three";
+import { FIELD_OF_VIEW, cameraAxes, type Box3, type Camera, type Point3 } from "../core/camera.ts";
+import { toHex } from "../core/colors.ts";
+import { wallHeights, type WallMode } from "../core/cutaway.ts";
+import type { States } from "../core/device-state.ts";
+import type { FloorGeometry } from "../core/floor-geometry.ts";
+import { boundsOf } from "../core/geometry/polygon.ts";
+import type { Daylight } from "../core/sun.ts";
+import type { FloorMaterial, Point } from "../core/types.ts";
+import type { Size } from "../core/view.ts";
+import { FloorModel } from "./floor-model.ts";
+import { groundTexture } from "./ground.ts";
+
+export interface ShownFloor {
+  readonly geometry: FloorGeometry;
+  /** Height above zero in the picture. */
+  readonly z: number;
+  readonly walls: WallMode;
+}
+
+/** How much the graphics chip has to do. Goes up by itself when it is too slow. */
+interface Quality {
+  readonly pixelRatio: number;
+  /** Size of the shadow picture, 0 for none. */
+  readonly shadows: number;
+}
+const QUALITIES: readonly Quality[] = [
+  { pixelRatio: 2, shadows: 2048 },
+  { pixelRatio: 1.25, shadows: 1024 },
+  { pixelRatio: 1, shadows: 0 },
+];
+/** Frames slower than this feel bad. Milliseconds. */
+const SLOW_FRAME = 45;
+const FRAMES_TO_JUDGE = 14;
+
+const NIGHT_SKY = new Color("#7d92c4");
+const DAY_SKY = new Color("#ffffff");
+const NIGHT_GROUND = new Color("#3b4258");
+const DAY_GROUND = new Color("#d9cfc2");
+
+/** Plan coordinates to those of three.js. */
+const vector = ([x, y, z]: Point3): Vector3 => new Vector3(x, z, y);
+
+export interface SceneHost {
+  /** Called on every frame, before drawing. Returns whether another frame is needed. */
+  onFrame(now: number): boolean;
+  /** The graphics chip is gone and does not come back. */
+  onLost(): void;
+}
+
+export class PlanScene {
+  readonly canvas: HTMLCanvasElement;
+  /** Frames that were drawn. For tests, and to see that an idle plan is idle. */
+  frames = 0;
+  quality: number;
+
+  private readonly host: SceneHost;
+  private readonly renderer: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly floors = new Group();
+  private readonly lens = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.5, 200);
+  private readonly sky = new HemisphereLight(DAY_SKY, DAY_GROUND, 2);
+  private readonly sun = new DirectionalLight("#ffffff", 2);
+  private readonly grounds = new Map<FloorMaterial, Texture>();
+  private models: { floor: ShownFloor; model: FloorModel }[] = [];
+  private size: Size = { width: 0, height: 0 };
+  private camera: Camera | null = null;
+  private frame = 0;
+  private lastFrame = 0;
+  private slow: number[] = [];
+  private visible = true;
+  private lost = false;
+  private lostTimer: ReturnType<typeof setTimeout> | undefined;
+  private shadowsOld = true;
+
+  /** Throws when there is no WebGL. */
+  constructor(canvas: HTMLCanvasElement, host: SceneHost, quality: number) {
+    this.canvas = canvas;
+    this.host = host;
+    this.quality = quality;
+    this.renderer = new WebGLRenderer({
+      canvas,
+      alpha: true,
+      antialias: quality < 2,
+      powerPreference: "low-power",
+    });
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.lens.matrixAutoUpdate = false;
+    this.lens.matrixWorldAutoUpdate = false;
+    this.sun.castShadow = true;
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.03;
+    this.sun.shadow.radius = 2.5;
+    this.scene.add(this.floors, this.sky, this.sun, this.sun.target);
+    this.applyQuality();
+    canvas.addEventListener("webglcontextlost", this.onContextLost);
+    canvas.addEventListener("webglcontextrestored", this.onContextRestored);
+  }
+
+  // -------------------------------------------------------------------------------------
+  // What is shown
+
+  setFloors(shown: readonly ShownFloor[], states: States | null): void {
+    const before = this.models;
+    const reusable = new Map(before.map((m) => [m.floor.geometry, m.model]));
+    this.models = shown.map((floor) => {
+      const known = reusable.get(floor.geometry);
+      reusable.delete(floor.geometry);
+      const model = known ?? new FloorModel(floor.geometry, this.groundOf);
+      model.group.position.set(0, floor.z, 0);
+      if (!known) {
+        model.setLampPower(this.lampPower);
+        model.setStates(states);
+        this.floors.add(model.group);
+      }
+      return { floor, model };
+    });
+    for (const model of reusable.values()) model.dispose();
+    this.updateWalls(before.length === 0);
+    this.fitSun();
+    this.redrawShadows();
+  }
+
+  /** Floors of the same material share their picture. */
+  private readonly groundOf = (material: FloorMaterial): Texture => {
+    let texture = this.grounds.get(material);
+    if (!texture) {
+      const sharp = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+      texture = groundTexture(material, sharp);
+      this.grounds.set(material, texture);
+    }
+    return texture;
+  };
+
+  setStates(states: States | null): void {
+    for (const { model } of this.models) {
+      const { lamps, doors } = model.setStates(states);
+      if (doors) this.shadowsOld = true;
+      if (lamps || doors) this.invalidate();
+    }
+  }
+
+  setSelected(floorId: string, roomId: string | null, color: string): void {
+    for (const { floor, model } of this.models) {
+      model.setSelected(floor.geometry.floor.id === floorId ? roomId : null, color);
+    }
+    this.invalidate();
+  }
+
+  setDaylight({ direction, day, sun, color }: Daylight): void {
+    // At night the plan stays readable, but lamps are what one sees.
+    this.sky.intensity = 0.55 + 1.65 * day;
+    this.sky.color.lerpColors(NIGHT_SKY, DAY_SKY, day);
+    this.sky.groundColor.lerpColors(NIGHT_GROUND, DAY_GROUND, day);
+    this.sun.intensity = 1.9 * sun;
+    this.lampPower = 1.5 - 0.55 * day;
+    for (const { model } of this.models) model.setLampPower(this.lampPower);
+    this.sun.color.set(toHex(color));
+    this.sun.visible = sun > 0.01;
+    this.sunFrom = direction;
+    this.fitSun();
+    this.redrawShadows();
+  }
+  private sunFrom: Point3 = [0.4, 0.4, 0.8];
+  private lampPower = 1;
+
+  /** The sun has to see everything, but nothing more: its picture has few pixels. */
+  private fitSun(): void {
+    const box = this.box;
+    if (!box) return;
+    const center: Point3 = [
+      (box.minX + box.maxX) / 2,
+      (box.minY + box.maxY) / 2,
+      (box.minZ + box.maxZ) / 2,
+    ];
+    const reach =
+      Math.hypot(box.maxX - box.minX, box.maxY - box.minY, box.maxZ - box.minZ) / 2 + 0.5;
+    this.sun.target.position.copy(vector(center));
+    this.sun.position
+      .copy(vector(this.sunFrom))
+      .multiplyScalar(reach * 2)
+      .add(this.sun.target.position);
+    const { camera } = this.sun.shadow;
+    camera.left = -reach;
+    camera.right = reach;
+    camera.top = reach;
+    camera.bottom = -reach;
+    camera.near = reach * 0.5;
+    camera.far = reach * 3.5;
+    camera.updateProjectionMatrix();
+  }
+
+  /** Everything that is shown, or null when there is nothing. */
+  get box(): Box3 | null {
+    const boxes = this.models.flatMap(({ floor }): Box3[] => {
+      const { walls, bounds } = floor.geometry;
+      const b = boundsOf(walls.flatMap((w) => w.outline as Point[])) ?? bounds;
+      return b ? [{ ...b, minZ: floor.z, maxZ: floor.z + floor.geometry.floor.height }] : [];
+    });
+    if (boxes.length === 0) return null;
+    const least = (key: keyof Box3): number => Math.min(...boxes.map((b) => b[key]));
+    const most = (key: keyof Box3): number => Math.max(...boxes.map((b) => b[key]));
+    return {
+      minX: least("minX"),
+      minY: least("minY"),
+      minZ: least("minZ"),
+      maxX: most("maxX"),
+      maxY: most("maxY"),
+      maxZ: most("maxZ"),
+    };
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Camera
+
+  setSize(size: Size): void {
+    this.size = size;
+    if (size.width === 0 || size.height === 0) return;
+    this.renderer.setSize(size.width, size.height, false);
+    this.lens.aspect = size.width / size.height;
+    this.invalidate();
+  }
+
+  setCamera(camera: Camera): void {
+    this.camera = camera;
+    this.updateWalls(false);
+    this.invalidate();
+  }
+
+  private updateWalls(now: boolean): void {
+    if (!this.camera) return;
+    const { eye } = cameraAxes(this.camera);
+    for (const { floor, model } of this.models) {
+      const before = model.wantedHeights.length ? model.wantedHeights : null;
+      model.setHeights(
+        wallHeights(floor.geometry, floor.walls, eye, this.camera.polar, before),
+        now || !before,
+      );
+    }
+  }
+
+  private placeLens(camera: Camera): void {
+    const { eye, right, up, forward } = cameraAxes(camera);
+    const back: Point3 = [-forward[0], -forward[1], -forward[2]];
+    this.lens.near = Math.max(0.2, camera.distance * 0.06);
+    this.lens.far = camera.distance * 5 + 60;
+    this.lens.updateProjectionMatrix();
+    this.lens.matrixWorld
+      .copy(new Matrix4().makeBasis(vector(right), vector(up), vector(back)))
+      .setPosition(vector(eye));
+    this.lens.matrixWorldInverse.copy(this.lens.matrixWorld).invert();
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Drawing
+
+  /** Asks for a new frame. Costs nothing when one is already on its way. */
+  invalidate(): void {
+    if (this.frame || !this.visible || this.lost) return;
+    this.frame = requestAnimationFrame(this.draw);
+  }
+
+  redrawShadows(): void {
+    this.shadowsOld = true;
+    this.invalidate();
+  }
+
+  /** Nothing is drawn for a tab or a card that nobody sees. */
+  setVisible(visible: boolean): void {
+    if (visible === this.visible) return;
+    this.visible = visible;
+    this.lastFrame = 0;
+    if (visible) this.invalidate();
+    else {
+      cancelAnimationFrame(this.frame);
+      this.frame = 0;
+    }
+  }
+
+  private readonly draw = (now: number): void => {
+    this.frame = 0;
+    // The first frame after a rest has no time before it.
+    const passed = this.lastFrame ? Math.min(100, now - this.lastFrame) : 16;
+    let more = this.host.onFrame(now);
+    // Who does not like motion sees the result at once.
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (const { model } of this.models) {
+      const { moving, doors } = model.step(calm ? Infinity : passed / 1000);
+      more ||= moving;
+      this.shadowsOld ||= doors;
+    }
+    if (this.camera && this.size.width > 0) {
+      this.placeLens(this.camera);
+      if (this.shadowsOld && QUALITIES[this.quality]!.shadows > 0) {
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+      this.shadowsOld = false;
+      this.renderer.render(this.scene, this.lens);
+      this.frames++;
+    }
+    this.lastFrame = more ? now : 0;
+    if (more) {
+      this.judge(passed);
+      this.invalidate();
+    }
+  };
+
+  /** Uses less when frames take too long. Never goes back up, or it would jump all the time. */
+  private judge(passed: number): void {
+    this.slow.push(passed);
+    if (this.slow.length < FRAMES_TO_JUDGE) return;
+    const average = this.slow.reduce((sum, v) => sum + v, 0) / this.slow.length;
+    this.slow = [];
+    if (average < SLOW_FRAME || this.quality >= QUALITIES.length - 1) return;
+    this.quality++;
+    this.applyQuality();
+  }
+
+  private applyQuality(): void {
+    const { pixelRatio, shadows } = QUALITIES[this.quality]!;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, pixelRatio));
+    this.renderer.shadowMap.enabled = shadows > 0;
+    if (shadows > 0) {
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+      this.sun.shadow.mapSize.set(shadows, shadows);
+    }
+    this.sun.castShadow = shadows > 0;
+    if (this.size.width > 0) this.setSize(this.size);
+    this.redrawShadows();
+  }
+
+  /** What is still in the memory of the graphics chip. For tests. */
+  get memory(): { geometries: number; textures: number; calls: number } {
+    const { memory, render } = this.renderer.info;
+    return { ...memory, calls: render.calls };
+  }
+
+  // -------------------------------------------------------------------------------------
+  // The graphics chip can disappear, for example when a tablet sleeps
+
+  private readonly onContextLost = (event: Event): void => {
+    // Without this, the browser never gives it back.
+    event.preventDefault();
+    this.lost = true;
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+    this.lostTimer = setTimeout(() => this.host.onLost(), 4000);
+  };
+
+  private readonly onContextRestored = (): void => {
+    clearTimeout(this.lostTimer);
+    this.lost = false;
+    this.redrawShadows();
+  };
+
+  dispose(): void {
+    cancelAnimationFrame(this.frame);
+    clearTimeout(this.lostTimer);
+    this.visible = false;
+    this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
+    this.canvas.removeEventListener("webglcontextrestored", this.onContextRestored);
+    for (const { model } of this.models) model.dispose();
+    this.models = [];
+    for (const texture of this.grounds.values()) texture.dispose();
+    this.sun.shadow.map?.dispose();
+    this.sun.dispose();
+    this.sky.dispose();
+    this.renderer.dispose();
+    // Browsers only allow about 16 of them, so it is given back at once.
+    this.renderer.forceContextLoss();
+  }
+}

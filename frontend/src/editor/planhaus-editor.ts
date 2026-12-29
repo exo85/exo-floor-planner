@@ -36,6 +36,7 @@ import { canvasToPicture, preparePicture, type PreparedPicture } from "../import
 import { DrawingReader } from "../import/reader.ts";
 import { renderDrawing } from "../import/render-drawing.ts";
 import { choose, confirm } from "../ui/confirm.ts";
+import { readHardware } from "../view/hardware.ts";
 import type { PlanhausEditorCanvas } from "./canvas.ts";
 import { renderCatalog } from "./catalog.ts";
 import { readDraft, removeDraft, writeDraft } from "./drafts.ts";
@@ -120,6 +121,8 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
   @state() private message: { text: string; bad: boolean } | null = null;
   @state() private menuOpen = false;
   @state() private settingsOpen = false;
+  /** The 3D view next to the plan. `loading` until its code is there. */
+  @state() private preview: "off" | "loading" | "on" = "off";
   /** A file that was read. The user chooses what to take from it. */
   @state() private source: (ImportSource & { readonly pdf: PdfFile | null; page: number }) | null =
     null;
@@ -242,6 +245,27 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
   private readonly onBeforeUnload = (event: BeforeUnloadEvent): void => {
     this.keepDraft();
     if (this.main.dirty || this.review) event.preventDefault();
+  };
+
+  private readonly togglePreview = async (): Promise<void> => {
+    if (this.preview !== "off") {
+      this.preview = "off";
+      return;
+    }
+    this.preview = "loading";
+    try {
+      if (!readHardware().webgl) throw new Error("no WebGL");
+      await import("../view3d/index.ts");
+      if (this.preview === "loading") this.preview = "on";
+    } catch (error) {
+      console.warn("Planhaus: 3D could not be loaded.", error);
+      this.stopPreview();
+    }
+  };
+
+  private readonly stopPreview = (): void => {
+    this.preview = "off";
+    this.say(t("editor.no_3d"), true);
   };
 
   // -------------------------------------------------------------------------------------
@@ -1081,6 +1105,7 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
           )}
         </nav>
         <main
+          class=${this.preview === "on" ? "split" : ""}
           @dragover=${(event: DragEvent) => event.preventDefault()}
           @drop=${this.onDrop}
           @pointermove=${this.onPointerMove}
@@ -1095,6 +1120,18 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
             .marks=${this.review?.marks ?? []}
             .dark=${this.dark}
           ></planhaus-editor-canvas>
+          ${
+            this.preview === "on"
+              ? html`<planhaus-view-3d
+                  preview
+                  .hass=${this.hass}
+                  .plan=${state.plan}
+                  .floor=${state.committedFloor}
+                  .dark=${this.dark}
+                  @view-failed=${this.stopPreview}
+                ></planhaus-view-3d>`
+              : nothing
+          }
           ${this.renderFloors()}
           <p class="hint">${this.tool.hint}</p>
           ${
@@ -1221,6 +1258,17 @@ export class PlanhausEditor extends LitElement implements ToolHost, InspectorHos
               pressed: state.snapping,
             })
       }
+      <button
+        type="button"
+        class="icon-button letters"
+        title=${t("editor.preview")}
+        aria-label=${t("editor.preview")}
+        aria-pressed=${this.preview !== "off"}
+        aria-busy=${this.preview === "loading"}
+        @click=${this.togglePreview}
+      >
+        3D
+      </button>
       <div class="menu-anchor" ?hidden=${review !== null}>
         ${iconButton("more", t("editor.more"), () => {
           this.menuOpen = !this.menuOpen;

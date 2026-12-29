@@ -373,6 +373,13 @@ function renderRoom(host: InspectorHost, room: Room): TemplateResult {
         )}
       </div>
     </div>
+    ${colorField({
+      label: t("room.wall_color"),
+      value: room.wall_color,
+      standard: "#f1efeb",
+      colors: WALL_COLORS,
+      change: (wall_color) => set(host, "room", room.id, { wall_color }),
+    })}
     ${renderRoomDevices(host, room)}
     <div class="buttons">${button(t("room.divide"), () => host.divideRoom(room.id))}</div>
     ${renderItemButtons(host, true)}
@@ -639,6 +646,8 @@ function flip(state: EditorState, change: (o: Opening) => Partial<Opening>): voi
 // ---------------------------------------------------------------------------------------
 // Furniture
 
+/** Calm ones, because walls are large. */
+const WALL_COLORS = ["#f3e6cf", "#e9d3c3", "#d9e4d5", "#cfdfe8", "#d9d4e6", "#c9cdd2", "#8fa3ad"];
 const PIECE_COLORS = [
   "#6d7f8b",
   "#5b8dc9",
@@ -663,6 +672,48 @@ export function turnSelection(state: EditorState, by: number): void {
 }
 
 export const pieceName = (type: string): string => t(`piece.${type}` as EditorTextKey);
+
+/** A row of colours, with the standard one first and any other one last. */
+const colorField = (options: {
+  label: string;
+  value: string | null;
+  standard: string;
+  colors: readonly string[];
+  change: (color: string | null) => void;
+}): TemplateResult => {
+  const { label, value, standard, colors, change } = options;
+  return html`<div class="field">
+    <span>${label}</span>
+    <div class="swatches" role="group" aria-label=${label}>
+      <button
+        type="button"
+        class="standard"
+        aria-pressed=${value === null}
+        aria-label=${t("furniture.default_color")}
+        title=${t("furniture.default_color")}
+        @click=${() => change(null)}
+      >
+        ${svg`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L20 4" stroke="currentColor" stroke-width="2" /></svg>`}
+      </button>
+      ${colors.map(
+        (color) =>
+          html`<button
+            type="button"
+            aria-pressed=${value === color}
+            aria-label=${color}
+            style=${`background:${color}`}
+            @click=${() => change(color)}
+          ></button>`,
+      )}
+      <input
+        type="color"
+        aria-label=${label}
+        .value=${value ?? standard}
+        @change=${(event: Event) => change((event.target as HTMLInputElement).value)}
+      />
+    </div>
+  </div>`;
+};
 
 function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
   const { state, hass } = host;
@@ -704,37 +755,13 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
     <div class="buttons">
       ${button(t("furniture.turn"), () => turnSelection(state, 90), { icon: "turn" })}
     </div>
-    <div class="field">
-      <span>${t("furniture.color")}</span>
-      <div class="swatches">
-        <button
-          type="button"
-          class="standard"
-          aria-pressed=${f.color === null}
-          aria-label=${t("furniture.default_color")}
-          title=${t("furniture.default_color")}
-          @click=${() => change({ color: null })}
-        >
-          ${svg`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L20 4" stroke="currentColor" stroke-width="2" /></svg>`}
-        </button>
-        ${PIECE_COLORS.map(
-          (color) =>
-            html`<button
-              type="button"
-              aria-pressed=${f.color === color}
-              aria-label=${color}
-              style=${`background:${color}`}
-              @click=${() => change({ color })}
-            ></button>`,
-        )}
-        <input
-          type="color"
-          aria-label=${t("furniture.color")}
-          .value=${f.color ?? "#c3cad3"}
-          @change=${(event: Event) => change({ color: (event.target as HTMLInputElement).value })}
-        />
-      </div>
-    </div>
+    ${colorField({
+      label: t("furniture.color"),
+      value: f.color,
+      standard: "#c3cad3",
+      colors: PIECE_COLORS,
+      change: (color) => change({ color }),
+    })}
     ${linkField({
       label: t("furniture.entity"),
       value: f.entity ? entityName(hass, f.entity) : null,

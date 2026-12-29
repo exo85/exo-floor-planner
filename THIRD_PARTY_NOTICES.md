@@ -4,6 +4,7 @@
 | ---------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------- |
 | [lit](https://github.com/lit/lit)                          | BSD-3-Clause, Copyright (c) 2017 Google LLC | User interface                                    |
 | [@mdi/js](https://github.com/Templarian/MaterialDesign-JS) | Apache-2.0, Pictogrammers                   | Icons                                             |
+| [three.js](https://github.com/mrdoob/three.js) (`three`)   | MIT, Copyright © 2010-2026 three.js authors | 3D view, only when somebody opens it              |
 | [pdf.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist`) | Apache-2.0, Mozilla Foundation              | Reading PDF files, only when somebody imports one |
 
 pdf.js brings some files of others. Their licences are next to them in the `pdfjs-*` folder:

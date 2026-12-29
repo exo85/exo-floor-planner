@@ -55,6 +55,7 @@ export const ICONS = {
   alert: mdiAlertCircleOutline,
   chevronDown: mdiChevronDown,
   chevronUp: mdiChevronUp,
+  eye: mdiEye,
   fit: mdiFitToPageOutline,
   minus: mdiMinus,
   missing: mdiHelpCircleOutline,
