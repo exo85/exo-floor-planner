@@ -1,0 +1,25 @@
+/* Stands in for the Home Assistant theme. */
+:root {
+  --primary-color: #009ac7;
+  --accent-color: #ff9800;
+  --primary-text-color: #141414;
+  --secondary-text-color: #5e5e5e;
+  --primary-background-color: #fafafa;
+  --card-background-color: #ffffff;
+  --divider-color: rgba(0, 0, 0, 0.12);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --primary-text-color: #e1e1e1;
+  --secondary-text-color: #9b9b9b;
+  --primary-background-color: #111111;
+  --card-background-color: #1c1c1c;
+  --divider-color: rgba(225, 225, 225, 0.12);
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  background: var(--primary-background-color);
+  color: var(--primary-text-color);
+  font-family: Roboto, system-ui, sans-serif;
+}

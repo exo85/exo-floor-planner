@@ -1,0 +1,38 @@
+{
+  "name": "planhaus",
+  "version": "0.1.0-dev",
+  "private": true,
+  "description": "A 2D and 3D floor plan for Home Assistant, drawn inside Home Assistant",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --config vite.config.ts",
+    "build:preview": "vite build --mode preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.core.json --noEmit",
+    "lint": "oxlint --deny-warnings",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm run test",
+    "size": "node scripts/check-size.mjs",
+    "e2e": "playwright test --project=demo",
+    "e2e:ha": "playwright test --project=ha",
+    "ha": "docker compose up --detach --no-deps --wait homeassistant && node docker/setup.mjs"
+  },
+  "dependencies": {
+    "lit": "^3.3.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^26.6.12",
+    "oxlint": "^1.100.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

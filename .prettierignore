@@ -1,0 +1,7 @@
+custom_components/planhaus/frontend/
+dist/
+docker/data/
+local/
+package-lock.json
+test-results/
+playwright-report/

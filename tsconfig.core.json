@@ -1,0 +1,9 @@
+{
+  // core/ is pure: no DOM types here, so using the DOM is a type error.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["frontend/src/core"]
+}
