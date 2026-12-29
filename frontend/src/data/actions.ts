@@ -1,0 +1,88 @@
+/** Runs taps on devices. Uses `callService`, so the rights of the user apply. */
+import {
+  actionTargets,
+  defaultTap,
+  domainOf,
+  isRisky,
+  needsConfirmation,
+} from "../core/device-state.ts";
+import type { Device, DeviceAction } from "../core/types.ts";
+import { t } from "../i18n/index.ts";
+import { confirm } from "../ui/confirm.ts";
+import type { HomeAssistant } from "./hass.ts";
+import { deviceName, entityName } from "./names.ts";
+
+export function fireEvent(target: EventTarget, type: string, detail?: unknown): void {
+  target.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+}
+
+/** Opens the dialog of Home Assistant for an entity. */
+export const showMoreInfo = (target: EventTarget, entityId: string): void =>
+  fireEvent(target, "hass-more-info", { entityId });
+
+function toggle(hass: HomeAssistant, entityId: string): Promise<unknown> {
+  const domain = domainOf(entityId);
+  const target = { entity_id: entityId };
+  const state = hass.states[entityId]?.state;
+  switch (domain) {
+    case "lock":
+      return hass.callService("lock", state === "locked" ? "unlock" : "lock", {}, target);
+    case "scene":
+    case "script":
+      return hass.callService(domain, "turn_on", {}, target);
+    case "button":
+    case "input_button":
+      return hass.callService(domain, "press", {}, target);
+    default:
+      return hass.callService("homeassistant", "toggle", {}, target);
+  }
+}
+
+/** Runs the tap or hold action of a device. Risky things ask first, whatever is set. */
+export async function runDeviceAction(
+  host: HTMLElement,
+  hass: HomeAssistant,
+  device: Device,
+  gesture: "tap" | "hold",
+): Promise<void> {
+  const chosen = gesture === "tap" ? device.tap_action : device.hold_action;
+  const action: DeviceAction = chosen ?? {
+    action: gesture === "tap" ? defaultTap(device.entity_id) : "more-info",
+  };
+  if (action.action === "none") return;
+  // A dialog can explain what is wrong with the entity. A switch can not.
+  if (action.action === "more-info" || !hass.states[device.entity_id]) {
+    if (hass.states[device.entity_id]) showMoreInfo(host, device.entity_id);
+    return;
+  }
+  if (needsConfirmation(device, action, hass.states)) {
+    const risky = actionTargets(device, action).filter((id) => isRisky(id, hass.states));
+    const names = risky.length
+      ? risky.map((id) => entityName(hass, id)).join(", ")
+      : deviceName(hass, device);
+    const ok = await confirm({
+      title: t("confirm.title"),
+      text: t("confirm.text", { name: names }),
+      confirm: t("confirm.yes"),
+    });
+    if (!ok) return;
+  }
+  switch (action.action) {
+    case "toggle":
+      await toggle(hass, device.entity_id);
+      break;
+    case "navigate":
+      if (action.navigation_path) {
+        history.pushState(null, "", action.navigation_path);
+        fireEvent(window, "location-changed", { replace: false });
+      }
+      break;
+    case "perform-action": {
+      const [domain, service] = (action.perform_action ?? "").split(".", 2);
+      if (domain && service) {
+        await hass.callService(domain, service, { ...action.data }, { ...action.target });
+      }
+      break;
+    }
+  }
+}

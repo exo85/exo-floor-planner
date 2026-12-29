@@ -47,6 +47,7 @@ export interface HassConnection {
     callback: (message: T) => void,
     message: { type: string; [key: string]: unknown },
   ): Promise<UnsubscribeFunc>;
+  sendMessagePromise<T>(message: { type: string; [key: string]: unknown }): Promise<T>;
 }
 
 export interface HomeAssistant {
