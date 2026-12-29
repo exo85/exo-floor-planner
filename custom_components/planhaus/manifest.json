@@ -1,0 +1,15 @@
+{
+  "domain": "planhaus",
+  "name": "Planhaus",
+  "after_dependencies": ["lovelace"],
+  "codeowners": ["@exo85"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/exo85/planhaus",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/exo85/planhaus/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0-dev"
+}

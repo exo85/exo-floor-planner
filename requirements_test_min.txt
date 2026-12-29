@@ -1,0 +1,3 @@
+# Tests against the oldest supported Home Assistant (2026.3).
+# The official pytest-homeassistant package starts with 2026.11.
+pytest-homeassistant-custom-component==0.13.320

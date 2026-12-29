@@ -1,0 +1,16 @@
+{
+  "title": "Planhaus",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add Planhaus",
+        "description": "Planhaus adds a page to the sidebar where you draw your home, and a card that shows it on your dashboards. Everything stays in your Home Assistant."
+      }
+    }
+  },
+  "exceptions": {
+    "frontend_missing": {
+      "message": "The frontend files of Planhaus are missing. Install Planhaus again from a release, or run \"npm ci && npm run build\" if you use the source code."
+    }
+  }
+}
