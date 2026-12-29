@@ -1,0 +1,38 @@
+# Private data: never commit real floor plans, tokens or local settings
+.env
+.env.*
+!.env.example
+local/
+*.local.*
+*.dwg
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Built frontend (made by CI and the release workflow, shipped in planhaus.zip)
+custom_components/planhaus/frontend/
+planhaus.zip
+
+# Tests
+test-results/
+playwright-report/
+coverage/
+.coverage
+screenshots/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Docker test system
+docker/data/
+
+# Editors and systems
+.idea/
+.vscode/
+.DS_Store
