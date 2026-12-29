@@ -107,7 +107,8 @@ Lawn, terrace, paths and so on. They have no walls and can lie under the house. 
 
 ## Furniture
 
-`id`, `type`, `x`, `y` (the middle), `w` (width), `d` (depth) and `h` (height) are **required**.
+`id`, `type`, `x`, `y` (the middle), `w` (width), `d` (depth) and `h` (height of the piece itself) are **required**.
+`z` is how high its lower edge is above the floor, for what hangs on a wall. If it is missing, the piece stands on the floor.
 `rotation` is clockwise. With `rotation: 0` the back of a sofa is at the top of the plan and its front looks
 down. `color` changes the main colour, and `wood_color` the parts of wood. `entity` links the piece to a device,
 for example a TV.
@@ -159,7 +160,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `3`     | `theme`, `theme_night`, `accent`, `grounds`, more finishes, `outside_*`, `floor_color`, `wall_material`, finishes of single walls, `wood_color`, `door_entities`, and more furniture |
 | `4`     | `camera` for devices, and `picture` for `display`                                                                                                                                    |
 | `5`     | `alarm_entity`                                                                                                                                                                       |
-| `6`     | `name_at` for rooms and grounds                                                                                                                                                      |
+| `6`     | `name_at` for rooms and grounds, `z` for furniture                                                                                                                                   |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

@@ -319,7 +319,9 @@ export class FloorModel {
       lines.loop(ground.points, groundHeight(ground, i) + 0.004, colors.pieces);
     });
     for (const f of this.geometry.floor.furniture) {
-      for (const part of stillParts(f)) lines.part([f.x, f.y], f.rotation, part, colors.pieces);
+      for (const part of stillParts(f)) {
+        lines.part([f.x, f.y], f.rotation, raised(part, f.z), colors.pieces);
+      }
     }
     if (lines.isEmpty) return;
     const material = lineMaterial(this.uniforms);
@@ -345,7 +347,7 @@ export class FloorModel {
     for (const f of this.geometry.floor.furniture) {
       for (const part of stillParts(f)) {
         const target = part.tone === "glass" ? glass : solids;
-        target.part([f.x, f.y], f.rotation, part, this.colorOf(part.tone, f));
+        target.part([f.x, f.y], f.rotation, raised(part, f.z), this.colorOf(part.tone, f));
       }
     }
   }
@@ -355,7 +357,7 @@ export class FloorModel {
     for (const { device, from, camera } of sightsOf(this.geometry, null)) {
       for (const part of CAMERA_PARTS) {
         const color = this.paint.piece(part.tone, null, null);
-        solids.part(from, camera.direction, { ...part, z: device.z + part.z }, color);
+        solids.part(from, camera.direction, raised(part, device.z), color);
       }
     }
   }
@@ -531,23 +533,24 @@ export class FloorModel {
     const own = door.parts[0]!;
     if (open > 0.01) {
       for (const part of behindDoor(door, piece.d, open)) {
-        solid.part(middle, piece.rotation, part, this.colorOf(part.tone, piece));
+        solid.part(middle, piece.rotation, raised(part, piece.z), this.colorOf(part.tone, piece));
       }
     }
     // From the plan to the piece, along with its door, and back.
     const motion = doorMotion(door, piece.d, open);
     const move = ([x, y, z]: Vertex): Vertex => {
       const [px, py] = rotate([x - piece.x, y - piece.y], -piece.rotation);
-      const [mx, my, mz] = motion([px, py, z]);
+      const [mx, my, mz] = motion([px, py, z - piece.z]);
       const [qx, qy] = rotate([mx, my], piece.rotation);
-      return [piece.x + qx, piece.y + qy, mz];
+      return [piece.x + qx, piece.y + qy, mz + piece.z];
     };
     const signal = problem ? parts.problem : openTo > 0.02 ? parts.open : null;
     for (const part of door.parts) {
       const marked = signal !== null && part.tone === own.tone;
       const target = part.tone === "glass" && !marked ? glass : solid;
       const color = marked ? signal : this.colorOf(part.tone, piece);
-      target.moved(move, () => target.part(middle, piece.rotation, part, color));
+      const hung = raised(part, piece.z);
+      target.moved(move, () => target.part(middle, piece.rotation, hung, color));
     }
   }
 
@@ -687,6 +690,9 @@ function sightFans(sights: readonly Sight[]): BufferGeometry {
   geometry.setAttribute("color", new BufferAttribute(new Float32Array(colors), 4));
   return geometry;
 }
+
+/** Models start at 0. This is where they hang. */
+const raised = (part: Part, z: number): Part => (z ? { ...part, z: part.z + z } : part);
 
 /** The parts of a piece without the doors that a sensor moves. */
 function stillParts(f: Furniture): Part[] {

@@ -139,7 +139,7 @@ export function sensorDoors(floor: Floor): readonly SensorDoor[] {
             door,
             sensor,
             center: [piece.x + x, piece.y + y],
-            z: part.z + part.h / 2,
+            z: piece.z + part.z + part.h / 2,
           },
         ];
       });

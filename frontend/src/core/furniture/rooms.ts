@@ -191,30 +191,44 @@ export const LIVING: readonly FurnitureType[] = [
     box(0, -d * 0.12, h * 0.36, 0.3, 0.12, h * 0.06, "dark", 0.01),
     box(0, -d * 0.12, h * 0.4, w * 0.86, 0.05, h * 0.6, "screen", 0.01),
   ]),
-  living.wall("wall_tv", [1.45, 0.08, 1.75], (w, d, h) => [
-    box(0, 0, h - w * 0.57, w, d, w * 0.57, "screen", 0.01),
-  ]),
-  living.wall("projector_screen", [2.4, 0.1, 2.25], (w, d, h) => [
-    box(0, 0, h - 0.09, w, d, 0.09, "metal", 0),
-    box(0, 0, Math.max(0.3, h - w * 0.6), w - 0.1, 0.02, Math.min(h - 0.4, w * 0.56), "white", 0),
-  ]),
+  living.wall(
+    "wall_tv",
+    [1.45, 0.08, 0.83],
+    (w, d, h) => [box(0, 0, 0, w, d, h, "screen", 0.01)],
+    0.92,
+  ),
+  living.wall(
+    "projector_screen",
+    [2.4, 0.1, 1.44],
+    (w, d, h) => [
+      box(0, 0, h - 0.09, w, d, 0.09, "metal", 0),
+      box(0, 0, 0, w - 0.1, 0.02, h - 0.096, "white", 0),
+    ],
+    0.81,
+  ),
   living.wall("bookshelf", [1, 0.32, 2], (w, d, h) => shelves(w, d, h, 5)),
   living.wall("low_bookshelf", [1.4, 0.32, 0.85], (w, d, h) => shelves(w, d, h, 2)),
-  living.wall("wall_shelf", [0.9, 0.24, 1.65], (w, d, h) => [
-    box(0, 0, h - 0.25, w, d, 0.03, "wood", 0),
-    ...row(5, w * 0.7, (x, each, i) =>
-      box(
-        x - w * 0.1,
-        -0.02,
-        h - 0.22,
-        each - 0.02,
-        d * 0.6,
-        0.14 + (i % 3) * 0.035,
-        i % 2 ? "main" : "soft",
-        0,
-      ),
-    ),
-  ]),
+  living.wall(
+    "wall_shelf",
+    [0.9, 0.24, 0.25],
+    (w, d, h) => [
+      box(0, 0, 0, w, d, 0.03, "wood", 0),
+      ...row(5, w * 0.7, (x, each, i) => {
+        const book = (h - 0.03) * (0.64 + (i % 3) * 0.16);
+        return box(
+          x - w * 0.1,
+          -0.02,
+          0.03,
+          each - 0.02,
+          d * 0.6,
+          book,
+          i % 2 ? "main" : "soft",
+          0,
+        );
+      }),
+    ],
+    1.4,
+  ),
   living.wall("display_cabinet", [0.9, 0.4, 1.9], (w, d, h) => [
     ...shelves(w, d, h, 4, false),
     ...times(4, (i) =>
@@ -454,10 +468,15 @@ export const WORK: readonly FurnitureType[] = [
     box(0, 0, h * 0.68, w * 0.92, d * 0.86, h * 0.24, "white", 0.03),
     box(0, d * 0.12, h * 0.92, w * 0.6, d * 0.5, 0.01, "dark", 0.01),
   ]),
-  work.wall("whiteboard", [1.6, 0.06, 1.9], (w, d, h) => [
-    box(0, 0, h * 0.42, w, d * 0.6, h * 0.58, "metal", 0),
-    box(0, 0.01, h * 0.44, w - 0.06, d * 0.7, h * 0.54, "white", 0),
-  ]),
+  work.wall(
+    "whiteboard",
+    [1.6, 0.06, 1.1],
+    (w, d, h) => [
+      box(0, 0, 0, w, d * 0.6, h, "metal", 0),
+      box(0, 0.01, h * 0.034, w - 0.06, d * 0.7, h * 0.932, "white", 0),
+    ],
+    0.8,
+  ),
   work.wall("server_rack", [0.6, 0.8, 1.6], (w, d, h) => [
     box(0, 0, 0, w, d, h, "dark", 0.01),
     ...times(7, (i) =>

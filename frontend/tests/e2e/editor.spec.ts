@@ -544,6 +544,38 @@ test("furniture is found by other words, and gets two colours", async ({ page })
   expect(errors).toEqual([]);
 });
 
+test("a cabinet hangs as high as one wants, and other furniture too", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("plan=none");
+  await editor.tool("Room");
+  await editor.drag(0, 0, 5, 4);
+  const add = async (name: string, x: number, y: number): Promise<void> => {
+    await editor.tool("Furniture");
+    await page.getByPlaceholder("Search furniture").fill(name);
+    await editor.button(name).click();
+    await editor.tap(x, y);
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  };
+  const height = page.getByLabel("Height").first();
+  const above = page.getByLabel("Height above the floor");
+  await add("Wall cabinet", 2, 0.3);
+  // The piece itself, and where its lower edge is.
+  await expect(height).toHaveValue("0.7");
+  await expect(above).toHaveValue("1.45");
+  await above.fill("1,6");
+  await above.press("Enter");
+  await add("Bookshelf", 4, 0.3);
+  await expect(above).toHaveValue("0");
+  await above.fill("0.4");
+  await above.press("Enter");
+  const pieces = (await editor.save()).floors[0]!.furniture;
+  expect(pieces.map((f) => [f.type, f.h, f.z])).toEqual([
+    ["wall_cabinet", 0.7, 1.6],
+    ["bookshelf", 2, 0.4],
+  ]);
+  expect(errors).toEqual([]);
+});
+
 test("a search word stays in the lists until it is deleted, or the editor is closed", async ({
   page,
 }) => {

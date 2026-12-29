@@ -471,7 +471,7 @@ export function addFurniture(
   at: Point,
   rotation = 0,
 ): { floor: Floor; id: string } {
-  const size = furnitureType(type) ?? { w: 1, d: 1, h: 1 };
+  const size = furnitureType(type) ?? { w: 1, d: 1, h: 1, z: 0 };
   const id = idMaker("f", floor.furniture)();
   const [x, y] = roundPoint(at);
   const piece: Furniture = {
@@ -482,6 +482,7 @@ export function addFurniture(
     w: size.w,
     d: size.d,
     h: size.h,
+    z: size.z,
     rotation,
     color: null,
     wood_color: null,

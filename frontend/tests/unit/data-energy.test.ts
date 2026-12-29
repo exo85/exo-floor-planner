@@ -265,6 +265,7 @@ function piece(id: string, type: string, x: number, y: number, entity: string | 
     w: 0.6,
     d: 0.6,
     h: 0.9,
+    z: 0,
     rotation: 0,
     color: null,
     wood_color: null,

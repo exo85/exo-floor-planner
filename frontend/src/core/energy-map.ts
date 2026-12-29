@@ -80,7 +80,7 @@ const mainFloor = (plan: Plan): Floor =>
 export function hubOf(plan: Plan): Spot {
   for (const floor of plan.floors) {
     const box = floor.furniture.find((f) => f.type === "fuse_box");
-    if (box) return { floorId: floor.id, at: [box.x, box.y], z: box.h };
+    if (box) return { floorId: floor.id, at: [box.x, box.y], z: box.z + box.h };
   }
   const floor = mainFloor(plan);
   const { house } = floorGeometry(floor);

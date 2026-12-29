@@ -3,6 +3,7 @@
  * The server checks every save again with the same rules (custom_components/exo_floor_planner/schema.py).
  * Both are tested with the same files in tests/fixtures/plans.
  */
+import { roundMm } from "./geometry/vec.ts";
 import {
   ACTIONS,
   DEVICE_DISPLAYS,
@@ -223,6 +224,7 @@ const furniture = object({
   w: required(number(0.01, 100)),
   d: required(number(0.01, 100)),
   h: required(number(0.001, 100)),
+  z: optional(number(0, 100), 0),
   rotation: optional(number(-360, 360), 0),
   color: optional(orNull(color), null),
   wood_color: optional(orNull(color), null),
@@ -282,6 +284,49 @@ const plan = object({
 });
 
 /**
+ * Before version 6, the height of these pieces was the one of their upper edge, and there was no
+ * `z`. Their own height is `a + b * width + c * height`. Keep in step with `_HUNG` in schema.py.
+ */
+const HUNG: ReadonlyMap<string, readonly [a: number, b: number, c: number]> = new Map([
+  ["air_conditioner", [0.3, 0, 0]],
+  ["bath_mirror", [0.7, 0, 0]],
+  ["coat_rack", [0, 0, 0.58]],
+  ["fuse_box", [0.65, 0, 0]],
+  ["hood", [0.6, 0, 0]],
+  ["inverter", [0.6, 0, 0]],
+  ["microwave", [0.3, 0, 0]],
+  ["picture", [0, 0.7, 0]],
+  ["projector_screen", [0, 0.6, 0]],
+  ["radiator", [-0.12, 0, 1]],
+  ["towel_radiator", [-0.15, 0, 1]],
+  ["wall_cabinet", [0.7, 0, 0]],
+  ["wall_shelf", [0.25, 0, 0]],
+  ["wall_tv", [0, 0.57, 0]],
+  ["wallbox", [0, 0, 0.6]],
+  ["whiteboard", [0, 0, 0.58]],
+]);
+
+/** Everything stays where it was. What is wrong stays wrong, for the check to find it. */
+function hang(piece: Json): Json {
+  const { type, w, h } = piece;
+  const own = HUNG.get(String(type));
+  if (!own || typeof w !== "number" || typeof h !== "number") return piece;
+  const height = roundMm(Math.max(0.01, own[0] + own[1] * w + own[2] * h));
+  return { ...piece, h: height, z: roundMm(Math.max(0, h - height)) };
+}
+
+function changeFurniture(plan: Json, change: (piece: Json) => Json): Json {
+  const each = (v: unknown, next: (item: Json) => Json): unknown =>
+    Array.isArray(v) ? v.map((item: unknown) => (isObject(item) ? next(item) : item)) : v;
+  return {
+    ...plan,
+    floors: each(plan["floors"], (floor) =>
+      "furniture" in floor ? { ...floor, furniture: each(floor["furniture"], change) } : floor,
+    ),
+  };
+}
+
+/**
  * Steps from one version of the format to the next: `MIGRATIONS[1]` turns version 1 into 2.
  * Keep in step with `MIGRATIONS` in custom_components/exo_floor_planner/schema.py.
  */
@@ -296,8 +341,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   3: (plan) => plan,
   // 5 has an alarm.
   4: (plan) => plan,
-  // 6 knows where people have put the names of rooms.
-  5: (plan) => plan,
+  // 6 knows where people have put the names of rooms, and how high furniture hangs.
+  5: (plan) => changeFurniture(plan, hang),
 };
 
 export function migrate(

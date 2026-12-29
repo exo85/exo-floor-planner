@@ -25,7 +25,7 @@ function onFloor(floor: Floor, entityId: string): Spot | null {
   const camera = floor.devices.find((d) => d.camera?.motion_entity === entityId);
   if (camera) return spot([camera.x, camera.y], camera.z);
   const piece = floor.furniture.find((f) => f.entity === entityId);
-  return piece ? spot([piece.x, piece.y], piece.h) : null;
+  return piece ? spot([piece.x, piece.y], piece.z + piece.h) : null;
 }
 
 /** The middle of the room or the ground that is this area. */

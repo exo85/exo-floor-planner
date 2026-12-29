@@ -339,6 +339,7 @@ _furniture = _object(
         "w": _required(_number(0.01, 100)),
         "d": _required(_number(0.01, 100)),
         "h": _required(_number(0.001, 100)),
+        "z": _optional(_number(0, 100), 0),
         "rotation": _optional(_number(-360, 360), 0),
         "color": _optional(_or_none(_color), None),
         "wood_color": _optional(_or_none(_color), None),
@@ -411,6 +412,55 @@ _plan = _object(
     }
 )
 
+# Before version 6, the height of these pieces was the one of their upper edge, and there
+# was no `z`. Their own height is `a + b * width + c * height`. Keep in step with HUNG in
+# frontend/src/core/schema.ts.
+_HUNG: Final[dict[str, tuple[float, float, float]]] = {
+    "air_conditioner": (0.3, 0, 0),
+    "bath_mirror": (0.7, 0, 0),
+    "coat_rack": (0, 0, 0.58),
+    "fuse_box": (0.65, 0, 0),
+    "hood": (0.6, 0, 0),
+    "inverter": (0.6, 0, 0),
+    "microwave": (0.3, 0, 0),
+    "picture": (0, 0.7, 0),
+    "projector_screen": (0, 0.6, 0),
+    "radiator": (-0.12, 0, 1),
+    "towel_radiator": (-0.15, 0, 1),
+    "wall_cabinet": (0.7, 0, 0),
+    "wall_shelf": (0.25, 0, 0),
+    "wall_tv": (0, 0.57, 0),
+    "wallbox": (0, 0, 0.6),
+    "whiteboard": (0, 0, 0.58),
+}
+
+
+def _hang(piece: Json) -> Json:
+    """Keep a piece where it was. What is wrong stays wrong, for the check to find it."""
+    kind, width, top = piece.get("type"), piece.get("w"), piece.get("h")
+    own = _HUNG.get(kind) if isinstance(kind, str) else None
+    if own is None or not all(
+        isinstance(v, int | float) and not isinstance(v, bool) for v in (width, top)
+    ):
+        return piece
+    height = round(max(0.01, own[0] + own[1] * width + own[2] * top), 3)
+    return {**piece, "h": height, "z": round(max(0, top - height), 3)}
+
+
+def _change_furniture(plan: Json, change: Callable[[Json], Json]) -> Json:
+    def each(value: Any, change_one: Callable[[Json], Json]) -> Any:
+        if not isinstance(value, list):
+            return value
+        return [change_one(v) if isinstance(v, dict) else v for v in value]
+
+    def floor(old: Json) -> Json:
+        if "furniture" not in old:
+            return old
+        return {**old, "furniture": each(old["furniture"], change)}
+
+    return {**plan, "floors": each(plan.get("floors"), floor)}
+
+
 # Steps from one version of the format to the next: MIGRATIONS[1] makes version 2.
 # Keep in step with MIGRATIONS in frontend/src/core/schema.ts.
 MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
@@ -425,8 +475,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     3: lambda plan: plan,
     # 5 has an alarm.
     4: lambda plan: plan,
-    # 6 knows where people have put the names of rooms.
-    5: lambda plan: plan,
+    # 6 knows where people have put the names of rooms, and how high furniture hangs.
+    5: lambda plan: _change_furniture(plan, _hang),
 }
 
 

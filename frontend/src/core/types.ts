@@ -164,7 +164,10 @@ export interface Opening {
   readonly lock_entity: string | null;
 }
 
-/** `x`/`y` is the middle, `w` the width, `d` the depth, `h` the height. */
+/**
+ * `x`/`y` is the middle, `w` the width, `d` the depth, `h` the height of the piece itself, and
+ * `z` how high above the floor its lower edge is.
+ */
 export interface Furniture {
   readonly id: string;
   readonly type: string;
@@ -173,6 +176,7 @@ export interface Furniture {
   readonly w: number;
   readonly d: number;
   readonly h: number;
+  readonly z: number;
   readonly rotation: number;
   readonly color: string | null;
   /** For what is made of wood, such as the top of a table. */

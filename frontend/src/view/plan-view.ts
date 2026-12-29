@@ -450,7 +450,7 @@ export abstract class ExoPlanView extends LitElement {
     const corners = rectangle([f.x, f.y], f.w, f.d, f.rotation);
     return hull(
       corners.flatMap((p) =>
-        [0, f.h].flatMap((z): Point[] => {
+        [f.z, f.z + f.h].flatMap((z): Point[] => {
           const at = this.screenOf(p, z);
           return at ? [at] : [];
         }),

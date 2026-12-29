@@ -40,7 +40,7 @@ export function hitTest(
   // High pieces are drawn on top of low ones.
   const pieces = floor.furniture
     .map((f, i) => ({ f, i }))
-    .sort((p, q) => q.f.h - p.f.h || q.i - p.i);
+    .sort((p, q) => q.f.z + q.f.h - (p.f.z + p.f.h) || q.i - p.i);
   for (const { f } of pieces) {
     const [x, y] = toLocal(f, at);
     // Small things get a little more room, but not so much that they hide others.

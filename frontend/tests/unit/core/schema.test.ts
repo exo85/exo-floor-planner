@@ -12,12 +12,13 @@ const files = (kind: string): [string, unknown][] =>
     JSON.parse(readFileSync(`${dir}${kind}/${name}`, "utf8")),
   ]);
 
-/** Before version 6, nobody could move the name of a room. */
-const withoutNamePlaces = (old: Plan): Plan["floors"] =>
+/** Before version 6, nobody could move the name of a room, or lift furniture. */
+const floorsOfVersion5 = (old: Plan): Plan["floors"] =>
   old.floors.map((f) => ({
     ...f,
     rooms: f.rooms.map((r) => ({ ...r, name_at: null })),
     grounds: f.grounds.map((g) => ({ ...g, name_at: null })),
+    furniture: f.furniture.map((piece) => ({ ...piece, z: 0 })),
   }));
 
 describe("parsePlan", () => {
@@ -58,7 +59,7 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-3.json")![1] as Plan;
     const result = parsePlan(old);
     if (!result.ok) throw new Error("should be accepted");
-    const floors = withoutNamePlaces(old).map((f) => ({
+    const floors = floorsOfVersion5(old).map((f) => ({
       ...f,
       devices: f.devices.map((d) => ({ ...d, camera: null })),
     }));
@@ -72,18 +73,43 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
-        floors: withoutNamePlaces(old),
+        floors: floorsOfVersion5(old),
         alarm_entity: null,
       },
     });
   });
 
-  test("a plan of version 5 stays as it is: names are where they fit best", () => {
+  test("a plan of version 5: names are where they fit best, and what hangs stays where it was", () => {
     const old = files("valid").find(([name]) => name === "version-5.json")![1] as Plan;
+    const [floor, ...others] = floorsOfVersion5(old);
+    // Its height was the one of the upper edge. Now it is the one of the piece itself.
+    const hung: Record<string, object> = {
+      wall_cabinet: { h: 0.7, z: 1.45 },
+      wall_tv: { h: 0.826, z: 0.924 },
+    };
+    const furniture = floor!.furniture.map((f) => ({ ...f, ...hung[f.type] }));
+    expect(furniture.filter((f) => f.z > 0)).toHaveLength(2);
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, floors: withoutNamePlaces(old) },
+      plan: { ...old, schema: SCHEMA_VERSION, floors: [{ ...floor!, furniture }, ...others] },
     });
+  });
+
+  test("what is wrong in an old plan is found, and nothing breaks before that", () => {
+    const pieces = [
+      { id: "f1", type: "wall_tv", x: 0, y: 0, w: "wide", d: 0.1, h: 1.75 },
+      { id: "f2", type: 5, x: 0, y: 0, w: 1, d: 0.1, h: 1.75 },
+      "not a piece",
+    ];
+    const result = parsePlan({ schema: 5, floors: [{ id: "a", furniture: pieces }] });
+    expect(result.ok).toBe(false);
+    expect(result.ok ? [] : result.problems.map((p) => p.path)).toEqual([
+      "floors[0].furniture[0].w",
+      "floors[0].furniture[1].type",
+      "floors[0].furniture[2]",
+    ]);
+    expect(parsePlan({ schema: 5, floors: "none" }).ok).toBe(false);
+    expect(parsePlan({ schema: 5, floors: [5, { id: "a", furniture: "none" }] }).ok).toBe(false);
   });
 
   test("a complete plan does not change", () => {

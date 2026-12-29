@@ -969,15 +969,24 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
         change: (h) => change({ h }),
       })}
     </div>
-    ${numberField({
-      label: t("furniture.rotation"),
-      value: f.rotation,
-      unit: "°",
-      digits: 0,
-      min: -360,
-      max: 360,
-      change: (rotation) => change({ rotation: normalizeDegrees(rotation) }),
-    })}
+    <div class="row">
+      ${numberField({
+        label: t("device.z"),
+        value: f.z,
+        min: 0,
+        max: 20,
+        change: (z) => change({ z }),
+      })}
+      ${numberField({
+        label: t("furniture.rotation"),
+        value: f.rotation,
+        unit: "°",
+        digits: 0,
+        min: -360,
+        max: 360,
+        change: (rotation) => change({ rotation: normalizeDegrees(rotation) }),
+      })}
+    </div>
     <div class="buttons">
       ${button(t("furniture.turn"), () => turnSelection(state, 90), { icon: "turn" })}
     </div>

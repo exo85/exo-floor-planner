@@ -77,11 +77,13 @@ def test_migrate() -> None:
     }
 
 
-def _drop_name_places(plan: dict[str, Any]) -> None:
-    """Before version 6, nobody could move the name of a room."""
+def _drop_version_6(plan: dict[str, Any]) -> None:
+    """Before version 6, nobody could move the name of a room, or lift furniture."""
     for floor in plan["floors"]:
         for place in [*floor["rooms"], *floor["grounds"]]:
             assert place.pop("name_at") is None
+        for piece in floor["furniture"]:
+            assert piece.pop("z") == 0
 
 
 def test_old_plan_becomes_the_current_version() -> None:
@@ -110,6 +112,7 @@ def test_old_plan_becomes_the_current_version() -> None:
         assert wall.pop("material") is None
     for piece in floor["furniture"]:
         assert piece.pop("wood_color") is None
+        assert piece.pop("z") == 0
         assert piece.pop("door_entities") == []
     assert plan == {**old, "schema": SCHEMA_VERSION}
 
@@ -122,7 +125,7 @@ def test_version_3_stays_as_it_is() -> None:
         for device in floor["devices"]:
             assert device.pop("camera") is None
     assert plan.pop("alarm_entity") is None
-    _drop_name_places(plan)
+    _drop_version_6(plan)
     assert plan == {**old, "schema": SCHEMA_VERSION}
 
 
@@ -131,16 +134,47 @@ def test_version_4_stays_as_it_is() -> None:
     old = json.loads((PLANS / "valid" / "version-4.json").read_text())
     plan = parse_plan(old)
     assert plan.pop("alarm_entity") is None
-    _drop_name_places(plan)
+    _drop_version_6(plan)
     assert plan == {**old, "schema": SCHEMA_VERSION}
 
 
-def test_version_5_stays_as_it_is() -> None:
-    """Names of rooms stay where they fit best until somebody moves them."""
+def test_version_5_looks_as_before() -> None:
+    """What hangs on a wall stays there. Its height is now the one of the piece itself."""
     old = json.loads((PLANS / "valid" / "version-5.json").read_text())
     plan = parse_plan(old)
-    _drop_name_places(plan)
+    hung = {
+        piece["type"]: (piece["h"], piece["z"])
+        for piece in plan["floors"][0]["furniture"]
+        if piece["z"]
+    }
+    assert hung == {"wall_cabinet": (0.7, 1.45), "wall_tv": (0.826, 0.924)}
+    for piece, before in zip(
+        plan["floors"][0]["furniture"], old["floors"][0]["furniture"], strict=True
+    ):
+        if piece["z"]:
+            piece["z"], piece["h"] = 0, round(piece["h"] + piece["z"], 3)
+            assert piece["h"] == before["h"]
+    _drop_version_6(plan)
     assert plan == {**old, "schema": SCHEMA_VERSION}
+
+
+def test_wrong_furniture_in_an_old_plan() -> None:
+    """What is wrong in an old plan is found, and nothing breaks before that."""
+    pieces = [
+        {"id": "f1", "type": "wall_tv", "x": 0, "y": 0, "w": "wide", "d": 0.1, "h": 1},
+        {"id": "f2", "type": 5, "x": 0, "y": 0, "w": 1, "d": 0.1, "h": 1},
+        "not a piece",
+    ]
+    with pytest.raises(PlanInvalidError) as error:
+        parse_plan({"schema": 5, "floors": [{"id": "a", "furniture": pieces}]})
+    assert [p.path for p in error.value.problems] == [
+        "floors[0].furniture[0].w",
+        "floors[0].furniture[1].type",
+        "floors[0].furniture[2]",
+    ]
+    for floors in ("none", [5, {"id": "a", "furniture": "none"}]):
+        with pytest.raises(PlanInvalidError):
+            parse_plan({"schema": 5, "floors": floors})
 
 
 def test_image_ids_of_broken_plan() -> None:

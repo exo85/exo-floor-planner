@@ -65,6 +65,34 @@
           "entity": "switch.sofa",
           "wood_color": "#8a5a33",
           "door_entities": ["binary_sensor.left_door", null, "cover.hatch"]
+        },
+        {
+          "id": "f8",
+          "type": "wall_cabinet",
+          "x": 2,
+          "y": 0.3,
+          "w": 1.2,
+          "d": 0.36,
+          "h": 2.15,
+          "rotation": 0,
+          "color": null,
+          "entity": null,
+          "wood_color": null,
+          "door_entities": [null, "binary_sensor.cupboard"]
+        },
+        {
+          "id": "f9",
+          "type": "wall_tv",
+          "x": 3.5,
+          "y": 0.1,
+          "w": 1.45,
+          "d": 0.08,
+          "h": 1.75,
+          "rotation": 0,
+          "color": null,
+          "entity": null,
+          "wood_color": null,
+          "door_entities": []
         }
       ],
       "devices": [

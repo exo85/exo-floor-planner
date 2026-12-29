@@ -81,7 +81,7 @@ export class FurnitureTool implements Tool {
   drawInPlan(dark: boolean): Drawing {
     const { ghost, type } = this;
     if (!ghost) return nothing;
-    const { w, d, h } = furnitureType(type)!;
+    const { w, d, h, z } = furnitureType(type)!;
     const [x, y] = ghost.point;
     const piece: Furniture = {
       id: "ghost",
@@ -91,6 +91,7 @@ export class FurnitureTool implements Tool {
       w,
       d,
       h,
+      z,
       rotation: ghost.rotation,
       color: null,
       wood_color: null,

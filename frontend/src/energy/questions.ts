@@ -165,7 +165,7 @@ export function findSpots(
     for (const type of TYPICAL[kind]) {
       for (const floor of plan.floors) {
         const f = floor.furniture.find((piece) => piece.type === type);
-        if (f) return { floorId: floor.id, at: [f.x, f.y], z: f.h, placeId: null };
+        if (f) return { floorId: floor.id, at: [f.x, f.y], z: f.z + f.h, placeId: null };
       }
     }
     return null;

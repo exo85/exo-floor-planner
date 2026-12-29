@@ -2,7 +2,8 @@
  * The building blocks of furniture.
  *
  * Coordinates of parts: `x`/`y` is the middle, relative to the middle of the piece, and `z`
- * the bottom. The back of a piece, the side that stands against a wall, is at `-y`.
+ * the bottom, from the bottom of the piece. The back of a piece, the side that stands against a
+ * wall, is at `-y`.
  */
 import { rotate } from "../geometry/vec.ts";
 
@@ -80,12 +81,14 @@ export interface FurnitureType {
   readonly w: number;
   readonly d: number;
   readonly h: number;
+  /** How high above the floor it usually hangs. */
+  readonly z: number;
   /** Stands with its back against a wall, so the editor snaps it there. */
   readonly againstWall: boolean;
   readonly parts: MakeParts;
 }
 
-/** Pieces of one group: `wall` stand against a wall, `free` anywhere. */
+/** Pieces of one group: `wall` stand against a wall or hang on it, `free` anywhere. */
 export const group = (
   name: FurnitureGroup,
 ): Readonly<
@@ -95,6 +98,7 @@ export const group = (
       type: string,
       size: readonly [w: number, d: number, h: number],
       parts: MakeParts,
+      z?: number,
     ) => FurnitureType
   >
 > => {
@@ -104,12 +108,14 @@ export const group = (
       type: string,
       [w, d, h]: readonly [number, number, number],
       parts: MakeParts,
+      z = 0,
     ): FurnitureType => ({
       type,
       group: name,
       w,
       d,
       h,
+      z,
       againstWall,
       parts,
     });
@@ -275,11 +281,10 @@ export const cabinet = (
   h: number,
   doorWidth: number,
   tone: Tone = "main",
-  z = 0,
 ): Part[] => [
-  box(0, 0, z, w, d, h - z, tone, 0.01),
+  box(0, 0, 0, w, d, h, tone, 0.01),
   ...row(Math.max(1, Math.round(w / doorWidth)), w, (x, each, i) =>
-    opens(hingeOf(i), [box(x, d / 2 - 0.01, z + 0.04, each - 0.02, 0.03, h - z - 0.08, "soft", 0)]),
+    opens(hingeOf(i), [box(x, d / 2 - 0.01, 0.04, each - 0.02, 0.03, h - 0.08, "soft", 0)]),
   ),
 ];
 

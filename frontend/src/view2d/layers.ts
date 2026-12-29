@@ -191,7 +191,7 @@ function renderPart(part: Part, f: Furniture, paint: Paint): SVGTemplateResult {
 export function renderPiece(f: Furniture, paint: Paint): SVGTemplateResult {
   const parts = furnitureParts(f).sort((a, b) => a.z + a.h - (b.z + b.h));
   // One looks through what hangs on the wall, to see the counter below it.
-  const hangs = parts.every((p) => p.z > 1);
+  const hangs = parts.every((p) => f.z + p.z > 1);
   return svg`<g opacity=${hangs ? 0.4 : nothing}
     transform="translate(${n(f.x)} ${n(f.y)}) rotate(${n(f.rotation)})">
     ${parts.map((p) => renderPart(p, f, paint))}
@@ -213,7 +213,8 @@ export function renderFurniture(
   paint: Paint,
   hide?: (f: Furniture) => boolean,
 ): SVGTemplateResult {
-  const pieces = [...geometry.floor.furniture].sort((a, b) => Math.sign(a.h - b.h));
+  const top = (f: Furniture): number => f.z + f.h;
+  const pieces = [...geometry.floor.furniture].sort((a, b) => Math.sign(top(a) - top(b)));
   return svg`<g class="furniture">
     ${pieces.map((f) => (hide?.(f) ? nothing : renderPiece(f, paint)))}
   </g>`;

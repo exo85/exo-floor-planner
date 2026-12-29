@@ -165,7 +165,8 @@ export function shadeTexture(
     blurred(0.3, 0.55, walls, glow);
   } else blurred(0.5, 0.3, walls);
   for (const f of geometry.floor.furniture) {
-    if (f.h < 0.05) continue;
+    // Flat things, and what hangs on the wall.
+    if (f.h < 0.05 || f.z > 0.3) continue;
     blurred(0.22, 0.42, () => trace(c, rectangle([f.x, f.y], f.w, f.d, f.rotation)));
   }
   const texture = new CanvasTexture(canvas);
