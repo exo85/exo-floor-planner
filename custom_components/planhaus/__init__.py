@@ -8,8 +8,9 @@ from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from . import assets
+from . import assets, images, websocket
 from .const import DOMAIN
+from .storage import PlanStore
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -19,6 +20,8 @@ class PlanhausData:
     """What a loaded config entry keeps in memory."""
 
     entrypoints: assets.Entrypoints
+    plans: PlanStore
+    images: images.ImageStore
 
 
 type PlanhausConfigEntry = ConfigEntry[PlanhausData]
@@ -27,6 +30,10 @@ type PlanhausConfigEntry = ConfigEntry[PlanhausData]
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up what can only be registered once per run."""
     await assets.async_register_static_files(hass)
+    websocket.async_register(hass)
+    store = images.image_store(hass)
+    hass.http.register_view(images.ImageUploadView(hass, store))
+    hass.http.register_view(images.ImageView(hass, store))
     return True
 
 
@@ -37,7 +44,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: PlanhausConfigEntry) -> 
         raise ConfigEntryError(
             translation_domain=DOMAIN, translation_key="frontend_missing"
         )
-    entry.runtime_data = PlanhausData(entrypoints=entrypoints)
+    plans = PlanStore(hass)
+    await plans.async_load()
+    entry.runtime_data = PlanhausData(
+        entrypoints=entrypoints, plans=plans, images=images.image_store(hass)
+    )
     await assets.async_add_frontend(hass, entrypoints)
     return True
 
@@ -51,5 +62,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: PlanhausConfigEntry) ->
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: PlanhausConfigEntry) -> None:
-    """Remove Planhaus."""
+    """Remove Planhaus. The plans and pictures stay, for when it is added again."""
     await assets.async_remove_dashboard_resource(hass)

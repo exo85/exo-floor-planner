@@ -1,0 +1,184 @@
+"""Background pictures to trace. Stored outside `www` and served only after login."""
+
+import asyncio
+from http import HTTPStatus
+import logging
+from pathlib import Path
+import re
+import secrets
+import time
+from typing import IO, Any, Final
+
+from aiohttp import web
+from aiohttp.web_request import FileField
+from homeassistant.components.http import KEY_HASS_USER, HomeAssistantView
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import Unauthorized
+from PIL import Image, UnidentifiedImageError
+
+from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
+
+IMAGE_URL: Final = "/api/planhaus/images"
+MAX_BYTES: Final = 15 * 1024 * 1024
+MAX_SIDE: Final = 8192
+# SVG is not allowed: it can contain scripts.
+FORMATS: Final = {
+    "PNG": ("png", "image/png"),
+    "JPEG": ("jpg", "image/jpeg"),
+    "WEBP": ("webp", "image/webp"),
+}
+CONTENT_TYPES: Final = dict(FORMATS.values())
+# Keep a new picture for a while, even if no saved plan uses it yet.
+UNUSED_SECONDS: Final = 24 * 60 * 60
+
+_ID = re.compile(r"[0-9a-f]{32}")
+
+
+class ImageRejectedError(Exception):
+    """The picture can not be used."""
+
+
+class ImageTooLargeError(ImageRejectedError):
+    """The file has too many bytes."""
+
+    def __init__(self) -> None:
+        """Initialize."""
+        super().__init__(f"The picture is larger than {MAX_BYTES // 1024**2} MB")
+
+
+class ImageStore:
+    """A folder with pictures. All methods block: run them in the executor."""
+
+    def __init__(self, folder: Path) -> None:
+        """Initialize."""
+        self._folder = folder
+
+    def find(self, image_id: str) -> tuple[Path, str] | None:
+        """Return the file and content type of a picture."""
+        if not _ID.fullmatch(image_id):
+            return None
+        for extension, content_type in CONTENT_TYPES.items():
+            path = self._folder / f"{image_id}.{extension}"
+            if path.is_file():
+                return path, content_type
+        return None
+
+    def add(self, file: IO[bytes]) -> dict[str, Any]:
+        """Check a picture by its content, not by its name, and store it."""
+        file.seek(0, 2)
+        if file.tell() > MAX_BYTES:
+            raise ImageTooLargeError
+        file.seek(0)
+        try:
+            with Image.open(file, formats=list(FORMATS)) as image:
+                extension, _ = FORMATS[str(image.format)]
+                width, height = image.size
+                if max(width, height) > MAX_SIDE:
+                    raise ImageRejectedError(
+                        f"The picture is larger than {MAX_SIDE} pixels"
+                    )
+                image.verify()
+        except (
+            UnidentifiedImageError,
+            Image.DecompressionBombError,
+            OSError,
+            SyntaxError,
+            ValueError,
+        ) as err:
+            raise ImageRejectedError(
+                "This is not a PNG, JPEG or WebP picture, or it is damaged"
+            ) from err
+
+        image_id = secrets.token_hex(16)
+        self._folder.mkdir(parents=True, exist_ok=True)
+        file.seek(0)
+        (self._folder / f"{image_id}.{extension}").write_bytes(file.read())
+        return {"image_id": image_id, "width": width, "height": height}
+
+    def remove_unused(self, used: set[str]) -> None:
+        """Delete pictures that no plan and no older version uses."""
+        if not self._folder.is_dir():
+            return
+        limit = time.time() - UNUSED_SECONDS
+        for path in self._folder.iterdir():
+            if (
+                _ID.fullmatch(path.stem)
+                and path.suffix.removeprefix(".") in CONTENT_TYPES
+                and path.stem not in used
+                and path.stat().st_mtime < limit
+            ):
+                _LOGGER.debug("Deleting unused picture %s", path.name)
+                path.unlink(missing_ok=True)
+
+
+class ImageUploadView(HomeAssistantView):
+    """Receives a picture. Only for admins."""
+
+    url = IMAGE_URL
+    name = "api:planhaus:images"
+
+    def __init__(self, hass: HomeAssistant, images: ImageStore) -> None:
+        """Initialize."""
+        self._hass = hass
+        self._images = images
+        self._lock = asyncio.Lock()
+
+    async def post(self, request: web.Request) -> web.Response:
+        """Store the picture from the form field `file`."""
+        if not request[KEY_HASS_USER].is_admin:
+            raise Unauthorized
+        # A little more than the picture, for the form around it.
+        request._client_max_size = MAX_BYTES + 64 * 1024  # noqa: SLF001
+        try:
+            try:
+                field = (await request.post()).get("file")
+            except web.HTTPRequestEntityTooLarge as err:
+                raise ImageTooLargeError from err
+            if not isinstance(field, FileField):
+                raise ImageRejectedError("The form has no file")
+            # One at a time: big pictures need memory.
+            async with self._lock:
+                result = await self._hass.async_add_executor_job(
+                    self._images.add, field.file
+                )
+        except ImageTooLargeError as err:
+            return self.json_message(
+                str(err), HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too_large"
+            )
+        except ImageRejectedError as err:
+            return self.json_message(str(err), HTTPStatus.BAD_REQUEST, "bad_image")
+        return self.json(result)
+
+
+class ImageView(HomeAssistantView):
+    """Sends a picture to a logged-in user. `<img>` uses a signed path."""
+
+    url = IMAGE_URL + "/{image_id}"
+    name = "api:planhaus:image"
+
+    def __init__(self, hass: HomeAssistant, images: ImageStore) -> None:
+        """Initialize."""
+        self._hass = hass
+        self._images = images
+
+    async def get(self, request: web.Request, image_id: str) -> web.StreamResponse:
+        """Send the picture."""
+        found = await self._hass.async_add_executor_job(self._images.find, image_id)
+        if found is None:
+            return self.json_message("Picture not found", HTTPStatus.NOT_FOUND)
+        path, content_type = found
+        return web.FileResponse(
+            path,
+            headers={
+                "Content-Type": content_type,
+                "Cache-Control": "private, max-age=86400",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+
+def image_store(hass: HomeAssistant) -> ImageStore:
+    """Return the store in the configuration folder, so backups include it."""
+    return ImageStore(Path(hass.config.path(DOMAIN, "images")))

@@ -1,0 +1,416 @@
+"""Checks every plan before it is stored, with messages a person understands.
+
+The rules are the same as in frontend/src/core/schema.ts. Both are tested with the
+files in tests/fixtures/plans, so they can not drift apart.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+import json
+import math
+import re
+from typing import Any, Final
+
+SCHEMA_VERSION: Final = 1
+
+MAX_FLOORS: Final = 30
+MAX_ROOMS: Final = 1000
+MAX_WALLS: Final = 10000
+MAX_ITEMS: Final = 5000
+MAX_POINTS: Final = 1000
+MAX_COORDINATE: Final = 10000
+MAX_TEXT: Final = 200
+
+FLOOR_MATERIALS: Final = (
+    "wood",
+    "dark_wood",
+    "tile",
+    "stone",
+    "carpet",
+    "concrete",
+    "grass",
+    "none",
+)
+OPENING_TYPES: Final = ("door", "window", "sliding_door", "garage_door", "opening")
+DEVICE_DISPLAYS: Final = ("auto", "icon", "label", "hidden")
+ACTIONS: Final = ("toggle", "more-info", "none", "navigate", "perform-action")
+
+
+@dataclass(frozen=True, slots=True)
+class Problem:
+    """One thing that is wrong, and where."""
+
+    path: str
+    message: str
+
+    def __str__(self) -> str:
+        """Return a line for a person."""
+        return f"{self.path}: {self.message}"
+
+
+class PlanInvalidError(Exception):
+    """The plan can not be stored."""
+
+    def __init__(self, problems: list[Problem]) -> None:
+        """Keep the problems, and use the first ones as the message."""
+        self.problems = problems
+        shown = "; ".join(str(problem) for problem in problems[:5])
+        more = f" (and {len(problems) - 5} more)" if len(problems) > 5 else ""
+        super().__init__(shown + more)
+
+
+type Json = dict[str, Any]
+type Check = Callable[[Any, str, list[Problem]], Any]
+
+
+@dataclass(frozen=True, slots=True)
+class Field:
+    """A field of an object. Without a fallback, a missing field is left out."""
+
+    check: Check
+    fallback: Any = None
+    required: bool = False
+    has_fallback: bool = False
+
+
+def _required(check: Check) -> Field:
+    return Field(check, required=True)
+
+
+def _optional(check: Check, fallback: Any) -> Field:
+    return Field(check, fallback=fallback, has_fallback=True)
+
+
+def _text(value: Any, path: str, problems: list[Problem]) -> Any:
+    if not isinstance(value, str):
+        problems.append(Problem(path, "must be text"))
+    elif len(value) > MAX_TEXT:
+        problems.append(Problem(path, f"must not be longer than {MAX_TEXT} characters"))
+    return value
+
+
+def _pattern(regex: str, message: str) -> Check:
+    compiled = re.compile(regex)
+
+    def check(value: Any, path: str, problems: list[Problem]) -> Any:
+        if not isinstance(value, str) or not compiled.fullmatch(value):
+            problems.append(Problem(path, message))
+        return value
+
+    return check
+
+
+_id = _pattern(r"[A-Za-z0-9_-]{1,64}", "must be a short id of letters, digits, _ or -")
+_entity_id = _pattern(
+    r"[a-z0-9_]+\.[a-z0-9_]+", "must be an entity id like light.kitchen"
+)
+_color = _pattern(r"#[0-9a-fA-F]{6}", "must be a colour like #a1b2c3")
+
+
+def _number(minimum: float, maximum: float) -> Check:
+    def check(value: Any, path: str, problems: list[Problem]) -> Any:
+        # In Python, True is a number too.
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int | float)
+            or not math.isfinite(value)
+        ):
+            problems.append(Problem(path, "must be a number"))
+        elif value < minimum or value > maximum:
+            problems.append(
+                Problem(path, f"must be between {minimum:g} and {maximum:g}")
+            )
+        return value
+
+    return check
+
+
+_coordinate = _number(-MAX_COORDINATE, MAX_COORDINATE)
+
+
+def _one_of(values: tuple[str, ...]) -> Check:
+    def check(value: Any, path: str, problems: list[Problem]) -> Any:
+        if not isinstance(value, str) or value not in values:
+            problems.append(Problem(path, f"must be one of: {', '.join(values)}"))
+        return value
+
+    return check
+
+
+def _or_none(inner: Check) -> Check:
+    def check(value: Any, path: str, problems: list[Problem]) -> Any:
+        return None if value is None else inner(value, path, problems)
+
+    return check
+
+
+def _point(value: Any, path: str, problems: list[Problem]) -> Any:
+    if not isinstance(value, list) or len(value) != 2:
+        problems.append(Problem(path, "must be a point like [1.5, 2]"))
+        return value
+    return [_coordinate(c, f"{path}[{i}]", problems) for i, c in enumerate(value)]
+
+
+def _list(inner: Check, maximum: int, minimum: int = 0) -> Check:
+    def check(value: Any, path: str, problems: list[Problem]) -> Any:
+        if not isinstance(value, list):
+            problems.append(Problem(path, "must be a list"))
+            return value
+        if len(value) < minimum:
+            problems.append(Problem(path, f"needs at least {minimum} entries"))
+        if len(value) > maximum:
+            problems.append(Problem(path, f"must not have more than {maximum} entries"))
+            return value
+        return [inner(v, f"{path}[{i}]", problems) for i, v in enumerate(value)]
+
+    return check
+
+
+def _object(fields: dict[str, Field]) -> Check:
+    """Check an object. Unknown fields are left out."""
+
+    def check(value: Any, path: str, problems: list[Problem]) -> Any:
+        if not isinstance(value, dict):
+            problems.append(Problem(path or "plan", "must be an object"))
+            return value
+        result: Json = {}
+        for name, field in fields.items():
+            at = f"{path}.{name}" if path else name
+            if name in value:
+                result[name] = field.check(value[name], at, problems)
+            elif field.required:
+                problems.append(Problem(at, "is missing"))
+            elif field.has_fallback:
+                fallback = field.fallback
+                result[name] = (
+                    fallback.copy() if isinstance(fallback, dict | list) else fallback
+                )
+        return result
+
+    return check
+
+
+def _json(value: Any, path: str, problems: list[Problem]) -> Any:
+    if not isinstance(value, dict):
+        problems.append(Problem(path, "must be an object"))
+    elif len(json.dumps(value)) > 5000:
+        problems.append(Problem(path, "is too long"))
+    return value
+
+
+_action = _object(
+    {
+        "action": _required(_one_of(ACTIONS)),
+        "navigation_path": Field(_text),
+        "perform_action": Field(_entity_id),
+        "data": Field(_json),
+        "target": Field(_json),
+    }
+)
+
+EMPTY_BACKGROUND: Final[Json] = {
+    "image_id": None,
+    "scale": 0.01,
+    "x": 0,
+    "y": 0,
+    "rotation": 0,
+    "opacity": 0.5,
+}
+
+_background = _object(
+    {
+        "image_id": _optional(_or_none(_id), None),
+        "scale": _optional(_number(0.000001, 1000), 0.01),
+        "x": _optional(_coordinate, 0),
+        "y": _optional(_coordinate, 0),
+        "rotation": _optional(_number(-360, 360), 0),
+        "opacity": _optional(_number(0, 1), 0.5),
+    }
+)
+
+_room = _object(
+    {
+        "id": _required(_id),
+        "name": _optional(_text, ""),
+        "area_id": _optional(_or_none(_text), None),
+        "points": _required(_list(_point, MAX_POINTS, 3)),
+        "floor_material": _optional(_one_of(FLOOR_MATERIALS), "wood"),
+        "wall_color": _optional(_or_none(_color), None),
+    }
+)
+
+_wall = _object(
+    {
+        "id": _required(_id),
+        "a": _required(_point),
+        "b": _required(_point),
+        "thickness": _optional(_number(0.01, 5), 0.12),
+        "height": _optional(_or_none(_number(0.01, 100)), None),
+    }
+)
+
+_opening = _object(
+    {
+        "id": _required(_id),
+        "wall_id": _required(_id),
+        "offset": _required(_number(0, 2 * MAX_COORDINATE)),
+        "type": _required(_one_of(OPENING_TYPES)),
+        "width": _optional(_number(0.05, 100), 0.9),
+        "height": _optional(_number(0.05, 100), 2.05),
+        "sill": _optional(_number(0, 100), 0),
+        "hinge": _optional(_one_of(("left", "right")), "left"),
+        "swing": _optional(_one_of(("in", "out")), "in"),
+        "contact_entity": _optional(_or_none(_entity_id), None),
+        "cover_entity": _optional(_or_none(_entity_id), None),
+        "lock_entity": _optional(_or_none(_entity_id), None),
+    }
+)
+
+_furniture = _object(
+    {
+        "id": _required(_id),
+        "type": _required(_id),
+        "x": _required(_coordinate),
+        "y": _required(_coordinate),
+        "w": _required(_number(0.01, 100)),
+        "d": _required(_number(0.01, 100)),
+        "h": _required(_number(0.001, 100)),
+        "rotation": _optional(_number(-360, 360), 0),
+        "color": _optional(_or_none(_color), None),
+        "entity": _optional(_or_none(_entity_id), None),
+    }
+)
+
+_device = _object(
+    {
+        "id": _required(_id),
+        "entity_id": _required(_entity_id),
+        "x": _required(_coordinate),
+        "y": _required(_coordinate),
+        "z": _optional(_number(-100, 100), 1),
+        "display": _optional(_one_of(DEVICE_DISPLAYS), "auto"),
+        "label": _optional(_or_none(_text), None),
+        "tap_action": _optional(_or_none(_action), None),
+        "hold_action": _optional(_or_none(_action), None),
+    }
+)
+
+_floor = _object(
+    {
+        "id": _required(_id),
+        "name": _optional(_text, ""),
+        "ha_floor_id": _optional(_or_none(_text), None),
+        "elevation": _optional(_number(-1000, 1000), 0),
+        "height": _optional(_number(0.5, 100), 2.5),
+        "background": _optional(_background, EMPTY_BACKGROUND),
+        "rooms": _optional(_list(_room, MAX_ROOMS), []),
+        "walls": _optional(_list(_wall, MAX_WALLS), []),
+        "openings": _optional(_list(_opening, MAX_ITEMS), []),
+        "furniture": _optional(_list(_furniture, MAX_ITEMS), []),
+        "devices": _optional(_list(_device, MAX_ITEMS), []),
+    }
+)
+
+_plan = _object(
+    {
+        "schema": _required(_number(1, SCHEMA_VERSION)),
+        "name": _optional(_text, "Home"),
+        "north": _optional(_number(-360, 360), 0),
+        "floors": _required(_list(_floor, MAX_FLOORS, 1)),
+    }
+)
+
+# Steps from one version of the format to the next: MIGRATIONS[1] makes version 2.
+# Keep in step with MIGRATIONS in frontend/src/core/schema.ts.
+MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {}
+
+
+def migrate(
+    data: Json,
+    migrations: dict[int, Callable[[Json], Json]] | None = None,
+    target: int = SCHEMA_VERSION,
+) -> Json:
+    """Bring a plan from an older version of the format to the current one."""
+    steps = MIGRATIONS if migrations is None else migrations
+    while data["schema"] < target:
+        version = data["schema"]
+        data = {**steps[version](data), "schema": version + 1}
+    return data
+
+
+def parse_plan(data: Any) -> Json:
+    """Check a plan and return it complete, in the current version of the format."""
+    if not isinstance(data, dict):
+        raise PlanInvalidError([Problem("plan", "must be an object")])
+    version = data.get("schema")
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        raise PlanInvalidError(
+            [Problem("schema", "must be the version of the plan format, for example 1")]
+        )
+    if version > SCHEMA_VERSION:
+        raise PlanInvalidError(
+            [
+                Problem(
+                    "schema",
+                    f"is {version}, but this Planhaus only knows up to"
+                    f" {SCHEMA_VERSION}. Update Planhaus first",
+                )
+            ]
+        )
+
+    problems: list[Problem] = []
+    plan: Json = _plan(migrate(data), "", problems)
+    if not problems:
+        _check_references(plan, problems)
+    if problems:
+        raise PlanInvalidError(problems)
+    return plan
+
+
+def _check_references(plan: Json, problems: list[Problem]) -> None:
+    """Check that ids are unique and that openings are on a wall."""
+
+    def unique(items: list[Json], path: str) -> None:
+        seen: set[str] = set()
+        for i, item in enumerate(items):
+            if item["id"] in seen:
+                problems.append(
+                    Problem(f"{path}[{i}].id", f'"{item["id"]}" is used twice')
+                )
+            seen.add(item["id"])
+
+    unique(plan["floors"], "floors")
+    for i, floor in enumerate(plan["floors"]):
+        at = f"floors[{i}]"
+        for name in ("rooms", "walls", "openings", "furniture", "devices"):
+            unique(floor[name], f"{at}.{name}")
+        lengths = {
+            wall["id"]: math.dist(wall["a"], wall["b"]) for wall in floor["walls"]
+        }
+        for j, opening in enumerate(floor["openings"]):
+            length = lengths.get(opening["wall_id"])
+            if length is None:
+                problems.append(
+                    Problem(
+                        f"{at}.openings[{j}].wall_id",
+                        f'there is no wall "{opening["wall_id"]}" on this floor',
+                    )
+                )
+            elif opening["offset"] > length + 0.01:
+                problems.append(
+                    Problem(
+                        f"{at}.openings[{j}].offset", "lies past the end of the wall"
+                    )
+                )
+
+
+def image_ids(plan: Any) -> set[str]:
+    """Return the background pictures that a plan uses. Also works for broken plans."""
+    found: set[str] = set()
+    floors = plan.get("floors") if isinstance(plan, dict) else None
+    for floor in floors if isinstance(floors, list) else []:
+        background = floor.get("background") if isinstance(floor, dict) else None
+        image_id = background.get("image_id") if isinstance(background, dict) else None
+        if isinstance(image_id, str):
+            found.add(image_id)
+    return found
