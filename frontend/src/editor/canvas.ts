@@ -22,6 +22,11 @@ export class PlanhausEditorCanvas extends PlanhausView2d {
     return true;
   }
 
+  /** Room for the help on top and the floors below. */
+  protected override get fitMargin(): number {
+    return 64;
+  }
+
   /** Doors are drawn open and lamps off, like on a paper plan. */
   protected override get planStates(): States | null {
     return null;

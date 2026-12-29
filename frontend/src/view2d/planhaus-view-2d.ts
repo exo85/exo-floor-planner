@@ -142,9 +142,14 @@ export class PlanhausView2d extends LitElement implements PanZoomHost {
   // -------------------------------------------------------------------------------------
   // Camera
 
+  /** Free space around the plan when everything is shown, in pixels. */
+  protected get fitMargin(): number {
+    return 24;
+  }
+
   private updateFit(): void {
     if (this.size.width > 0) {
-      this.fitZoom = fitView(this.bounds, this.size, this.view.rotation).zoom;
+      this.fitZoom = fitView(this.bounds, this.size, this.view.rotation, this.fitMargin).zoom;
     }
   }
 
@@ -152,7 +157,7 @@ export class PlanhausView2d extends LitElement implements PanZoomHost {
   fit(animate = true): void {
     if (this.size.width === 0) return;
     this.touched = false;
-    const target = fitView(this.bounds, this.size, this.view.rotation);
+    const target = fitView(this.bounds, this.size, this.view.rotation, this.fitMargin);
     if (animate) this.flyTo(target);
     else this.applyView(target);
   }

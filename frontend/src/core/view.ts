@@ -64,10 +64,12 @@ export function fitView(
   const wide = Math.max(1, box.maxX - box.minX);
   const high = Math.max(1, box.maxY - box.minY);
   const sideways = rotation === 90 || rotation === 270;
-  const space = Math.min(padding, size.width / 8, size.height / 8);
+  // Small screens need the space for the plan, mostly from side to side.
+  const besides = Math.min(padding, 24 + size.width / 40, size.width / 8);
+  const above = Math.min(padding, size.height / 7);
   const zoom = Math.min(
-    (size.width - 2 * space) / (sideways ? high : wide),
-    (size.height - 2 * space) / (sideways ? wide : high),
+    (size.width - 2 * besides) / (sideways ? high : wide),
+    (size.height - 2 * above) / (sideways ? wide : high),
   );
   return {
     center: [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2],
