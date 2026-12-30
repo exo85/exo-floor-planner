@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.0
+
+**Before you update:** make a backup in the editor (menu with the three dots, **Backup of all plans**). Your plans are
+changed to a new format, and older versions can not open them any more.
+
+- **An import takes over the furniture** of a DXF or PDF plan: beds, sofas, tables, kitchens, bathrooms, stairs and
+  more. What it is not sure about, it asks. Every piece can be exchanged for another one.
+- **Fences with gates**: under **Garden** you draw a fence, a wall or a hedge from corner to corner, or put one around the
+  whole garden with one tap. Then set a gate or a door into it, with a sensor if you like.
+- **Much more furniture**: 497 pieces instead of 218. Among them are 72 new things for the garden, from the pergola to
+  the pizza oven, and lamps, plants, vehicles, things for children, sport and the workshop.
+- **Holes in floors**: stairs get a hole in the floor above, with one tap or in any shape you draw. You look through it
+  to the floor below, in 2D and in 3D.
+- **To another floor**: move or copy furniture from one floor to another.
+- **Own colours for on and off**: for switches, lamps and everything else that has two states. One button uses them for
+  all devices of the same kind.
+- Fixed: a floor with furniture but without walls was called empty.
+
 ## 0.6.0
 
 **Before you update:** make a backup in the editor (menu with the three dots, **Backup of all plans**). Your plans are

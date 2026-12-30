@@ -1,7 +1,7 @@
 /** Draws a floor as SVG. One unit is one metre; the group around it does the scaling. */
 import { nothing, svg, type SVGTemplateResult, type TemplateResult } from "lit";
 import { mdiLock, mdiLockOpenVariant } from "@mdi/js";
-import { darken, lighten, toHex } from "../core/colors.ts";
+import { darken, lighten, luminance, parseHex, toHex } from "../core/colors.ts";
 import {
   contactState,
   openingState,
@@ -243,8 +243,9 @@ export function renderPiece(f: Furniture, paint: Paint): SVGTemplateResult {
   const hangs = parts.every((p) => f.z + p.z > 1);
   return svg`<g opacity=${hangs ? 0.4 : nothing}
     transform="translate(${n(f.x)} ${n(f.y)}) rotate(${n(f.rotation)})">
-    ${isRun(f) ? renderRunLine(f, parts, paint) : nothing}
+    ${isRun(f) && !paint.dark ? renderRunLine(f, parts, paint) : nothing}
     ${parts.map((p) => renderPart(p, f, paint))}
+    ${isRun(f) && paint.dark && f.d < 0.25 ? renderRunLine(f, parts, paint) : nothing}
     ${f.type === "stairs" ? renderStairArrow(f) : nothing}
     ${isGate(f) ? renderGateSwing(parts) : nothing}
   </g>`;
@@ -256,8 +257,12 @@ function renderRunLine(f: Furniture, parts: readonly Part[], paint: Paint): SVGT
   for (const { tone } of parts) tones.set(tone, (tones.get(tone) ?? 0) + 1);
   const [tone] = [...tones].reduce((best, next) => (next[1] > best[1] ? next : best));
   const color = paint.paperPiece(paint.piece(tone, f.color, f.wood_color));
+  // In the dark, the line is on top and light enough to stand out from the lawn. A hedge needs none.
+  const line = paint.dark
+    ? lighten(color, Math.max(0.3, 0.9 - luminance(parseHex(color))))
+    : darken(color, 0.25);
   return svg`<path class="run" d="M${n(-f.w / 2)} 0H${n(f.w / 2)}"
-    stroke=${paint.lines?.pieces ?? (paint.dark ? lighten(color, 0.3) : darken(color, 0.25))} />`;
+    stroke=${paint.lines?.pieces ?? line} />`;
 }
 
 /** Where a gate swings, like the doors of the house. */
