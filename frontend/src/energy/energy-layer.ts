@@ -10,7 +10,7 @@ import {
   mdiWhiteBalanceSunny,
 } from "@mdi/js";
 import type { EnergyMap, EnergyTag } from "../core/energy-map.ts";
-import { powerText, type EnergyNow } from "../core/energy.ts";
+import { energyText, powerText, type EnergyNow } from "../core/energy.ts";
 import type { Box } from "../core/labels.ts";
 import type { Point } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
@@ -38,6 +38,20 @@ const REACH = 8;
 const COMPACT = 31;
 /** Pixels. */
 const MOVES_AGAIN = 12;
+/** In 3D, cards float so far above their device, in metres. */
+const LIFT = 1.15;
+/** The ring around the foot of a card, in metres, and its corners. */
+const RING = 0.32;
+const RING_CORNERS = 20;
+/** A new ring runs out in this time, in seconds. */
+const PULSE = 2.6;
+
+/** What holds a card: a ring on the device, and a line up to the card. */
+interface Stand {
+  readonly foot: Point;
+  readonly ring: readonly Point[];
+  readonly card: Point;
+}
 
 /**
  * The energy on top of a plan: cables, what runs in them, and numbers. It moves by itself,
@@ -51,6 +65,15 @@ export class ExoEnergyLayer extends LitElement {
   @property({ attribute: false }) nameOf: (tag: EnergyTag) => string = (tag) => tag.id;
   @property({ attribute: false }) language?: string;
   @property({ type: Boolean, reflect: true }) dark = false;
+
+  /** What each device has used today, in kilowatt hours. */
+  @property({ attribute: false }) today: ReadonlyMap<string, number> = new Map();
+  /** Somebody wants cards above the devices in 3D. */
+  @property({ attribute: false }) withCards = true;
+  /** There are cards right now. */
+  @property({ type: Boolean, reflect: true }) raised = false;
+  /** Called when there are cards. */
+  onRaised: () => void = () => undefined;
 
   /** Called when numbers have new places, so that names of rooms can make space. */
   onLayout: () => void = () => undefined;
@@ -74,6 +97,9 @@ export class ExoEnergyLayer extends LitElement {
   private moves: ReadonlyMap<string, Point> = new Map();
   private look: readonly number[] = [];
   private compact = false;
+  private isDeep = false;
+  private stands: readonly Stand[] = [];
+  private time = 0;
   private settle: ReturnType<typeof setTimeout> | undefined;
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
   private readonly visibility = new IntersectionObserver(([entry]) => {
@@ -97,10 +123,16 @@ export class ExoEnergyLayer extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("withCards")) this.raise();
     if (changed.has("map")) this.stream.set(this.map?.flows ?? []);
   }
 
-  protected override updated(): void {
+  private raise(): void {
+    this.raised = this.withCards && this.isDeep && !this.compact;
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    if (changed.has("raised") && this.raised) this.onRaised();
     this.measure();
     this.arrange();
     this.run();
@@ -112,7 +144,9 @@ export class ExoEnergyLayer extends LitElement {
     screenOf: ScreenOf,
     pixelsPerMetre: number,
     devices: () => readonly Box[],
+    isDeep: boolean,
   ): void {
+    this.isDeep = isDeep;
     this.size = size;
     this.devices = devices;
     this.screenOf = screenOf;
@@ -149,11 +183,15 @@ export class ExoEnergyLayer extends LitElement {
   boxes(): Box[] {
     const { map, screenOf } = this;
     return (map?.tags ?? []).flatMap((tag): Box[] => {
-      const at = screenOf(tag.at, tag.z);
+      const at = screenOf(tag.at, this.heightOf(tag));
       const label = at && this.labelOf(tag, at);
       const [dx, dy] = this.moves.get(tag.id) ?? [0, 0];
       return label ? [boxAt([label.at[0] + dx, label.at[1] + dy], label)] : [];
     });
+  }
+
+  private heightOf({ kind, z }: EnergyTag): number {
+    return this.raised && kind === "device" ? z + LIFT : z;
   }
 
   /** Where the middle of a number wants to be. Null before it was drawn. */
@@ -172,8 +210,9 @@ export class ExoEnergyLayer extends LitElement {
       this.toggleAttribute("compact", compact);
       this.measure();
     }
+    this.raise();
     const labels = map.tags.flatMap((tag): Label[] => {
-      const at = screenOf(tag.at, tag.z);
+      const at = screenOf(tag.at, this.heightOf(tag));
       const label = at && this.labelOf(tag, at);
       return label ? [label] : [];
     });
@@ -188,8 +227,26 @@ export class ExoEnergyLayer extends LitElement {
       const [x, y] = [at[0] + dx, at[1] + dy];
       element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
     }
+    this.stands = this.raised ? this.findStands(places) : [];
     this.draw();
     if (isNew) this.onLayout();
+  }
+
+  private findStands(places: ReadonlyMap<string, Point>): Stand[] {
+    const { screenOf } = this;
+    return this.map!.tags.flatMap((tag): Stand[] => {
+      const at = places.get(tag.id);
+      const foot = tag.kind === "device" ? screenOf(tag.at, tag.z) : null;
+      if (!at || !foot) return [];
+      const ring = Array.from({ length: RING_CORNERS }, (_, i) => {
+        const angle = (i / RING_CORNERS) * 2 * Math.PI;
+        const [x, y] = [Math.cos(angle) * RING, Math.sin(angle) * RING];
+        return screenOf([tag.at[0] + x, tag.at[1] + y], tag.z);
+      });
+      if (ring.includes(null)) return [];
+      const [dx, dy] = this.moves.get(tag.id) ?? [0, 0];
+      return [{ foot, ring: ring as Point[], card: [at[0] + dx, at[1] + dy] }];
+    });
   }
 
   /** Reading sizes is slow, so this is not done while the plan moves. */
@@ -245,6 +302,7 @@ export class ExoEnergyLayer extends LitElement {
     this.last = time;
     // After a pause, it goes on where it was.
     this.stream.step(Math.min(0.1, passed / 1000));
+    this.time += Math.min(0.1, passed / 1000);
     this.draw();
   };
 
@@ -261,6 +319,40 @@ export class ExoEnergyLayer extends LitElement {
     this.pictures++;
     if (this.stream.isEmpty) return;
     this.painter.draw(ctx, this.stream, energyPalette(this.dark), this.calm.matches);
+    this.drawStands(ctx);
+  }
+
+  private drawStands(ctx: CanvasRenderingContext2D): void {
+    const out = this.calm.matches ? 0 : (this.time % PULSE) / PULSE;
+    const path = ({ foot, ring }: Stand, size: number): void => {
+      ctx.beginPath();
+      for (const [x, y] of ring) {
+        ctx.lineTo(foot[0] + (x - foot[0]) * size, foot[1] + (y - foot[1]) * size);
+      }
+      ctx.closePath();
+    };
+    for (const stand of this.stands) {
+      const { foot, card } = stand;
+      // Dark below light, so that one sees it on every floor.
+      for (const [color, width] of [
+        ["rgba(8, 28, 48, 0.55)", 4],
+        ["#5fd0ff", 1.6],
+      ] as const) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        path(stand, 1);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(...foot);
+        ctx.lineTo(...card);
+        ctx.stroke();
+      }
+      if (out === 0) continue;
+      ctx.globalAlpha = 1 - out;
+      path(stand, 1 + out * 1.2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
   }
 
   override render(): TemplateResult {
@@ -276,18 +368,14 @@ export class ExoEnergyLayer extends LitElement {
     const name = this.nameOf(tag);
     const value = watts === null ? t("no_answer") : powerText(watts, this.language);
     const words = this.wordsOf(tag);
+    if (kind === "device" && this.raised) return this.renderCard(tag, name, value);
     return html`<button
       type="button"
       class=${`tag ${kind}`}
       data-tag=${tag.id}
       title=${name}
       aria-label=${[name, value, words].filter(Boolean).join(", ")}
-      @click=${(event: MouseEvent) => {
-        // Taps come from the plan. This is the keyboard, or a screen reader.
-        if (event.detail !== 0) return;
-        event.stopPropagation();
-        this.dispatchEvent(new CustomEvent<EnergyTag>("energy-tag", { detail: tag }));
-      }}
+      @click=${(event: MouseEvent) => this.choose(event, tag)}
     >
       ${kind === "device" ? nothing : iconPath(TAG_ICON[kind])}
       <span
@@ -298,6 +386,44 @@ export class ExoEnergyLayer extends LitElement {
         }</span
       >
     </button>`;
+  }
+
+  /** A card in 3D: what it is, what it needs, its part of everything, and today. */
+  private renderCard(tag: EnergyTag, name: string, value: string): TemplateResult {
+    const { watts, ids } = tag;
+    const used = this.now?.used ?? null;
+    const part = used && watts ? Math.min(1, watts / used) : 0;
+    const counted = ids.flatMap((id) => this.today.get(id) ?? []);
+    const today =
+      counted.length === ids.length
+        ? t("today", {
+            energy: energyText(
+              counted.reduce((a, b) => a + b, 0),
+              this.language,
+            ),
+          })
+        : "";
+    return html`<button
+      type="button"
+      class="tag device card"
+      data-tag=${tag.id}
+      title=${name}
+      aria-label=${[name, value, today].filter(Boolean).join(", ")}
+      @click=${(event: MouseEvent) => this.choose(event, tag)}
+    >
+      <span
+        ><small>${name}</small><b>${value}</b
+        ><i class="part"><i style=${`width:${(part * 100).toFixed(0)}%`}></i></i
+        >${today ? html`<small>${today}</small>` : nothing}</span
+      >
+    </button>`;
+  }
+
+  /** Taps come from the plan. This is the keyboard, or a screen reader. */
+  private choose(event: MouseEvent, tag: EnergyTag): void {
+    if (event.detail !== 0) return;
+    event.stopPropagation();
+    this.dispatchEvent(new CustomEvent<EnergyTag>("energy-tag", { detail: tag }));
   }
 
   /** "78 % full", "takes back" */
@@ -407,6 +533,35 @@ export class ExoEnergyLayer extends LitElement {
         border-width: 1px;
         border-radius: 11px;
         font-size: 12px;
+      }
+      .tag.card {
+        padding: 5px 10px 6px;
+        border-color: #5fd0ff;
+        border-radius: 8px;
+        background: linear-gradient(160deg, rgba(14, 44, 72, 0.9), rgba(8, 24, 44, 0.86));
+        box-shadow:
+          0 0 12px rgba(95, 208, 255, 0.45),
+          inset 0 0 10px rgba(95, 208, 255, 0.18);
+        color: #f1faff;
+      }
+      .tag.card small {
+        color: #b9dcf0;
+      }
+      .tag.card b {
+        font-size: 15px;
+      }
+      .tag.card .part {
+        display: block;
+        height: 3px;
+        margin: 3px 0;
+        border-radius: 2px;
+        background: rgba(95, 208, 255, 0.22);
+      }
+      .tag.card .part i {
+        display: block;
+        height: 100%;
+        border-radius: 2px;
+        background: #5fd0ff;
       }
       :host([compact]) .tag {
         gap: 3px;

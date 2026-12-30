@@ -63,6 +63,8 @@ export interface DeviceSettings {
   readonly floors?: "one" | "stacked" | "apart" | "outside";
   /** Rain, snow and fog in 3D. */
   readonly weather?: boolean;
+  /** In 3D, cards with the energy above the devices. */
+  readonly energyCards?: boolean;
   /** Kinds of furniture with a star. */
   readonly favourites?: readonly string[];
   /** Rooms and devices with a star, only when Home Assistant cannot keep them. */

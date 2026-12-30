@@ -49,9 +49,15 @@ const forAll = (old: Plan): Plan["floors"] =>
   }));
 /** Before version 22, there were no roofs, and nobody chose the weather. */
 const NO_WEATHER = { weather: "auto", sunlight: true, lengths: "auto" };
+/** Before version 26, no roof had solar modules. */
+const noSolar = (floors: Plan["floors"]): Plan["floors"] =>
+  floors.map((f) => ({ ...f, roof: f.roof && { ...f.roof, solar: [] } }));
 /** Before version 25, nobody chose what a screen shows. */
 const noScreens = (floors: Plan["floors"]): Plan["floors"] =>
-  floors.map((f) => ({ ...f, furniture: f.furniture.map((p) => ({ ...p, screen: null })) }));
+  noSolar(floors).map((f) => ({
+    ...f,
+    furniture: f.furniture.map((p) => ({ ...p, screen: null })),
+  }));
 /** Before version 24, nobody had own 3D models. */
 const noModels = (floors: Plan["floors"]): Plan["floors"] =>
   noScreens(floors).map((f) => ({
@@ -543,6 +549,14 @@ describe("parsePlan", () => {
     expect(parsePlan(old)).toEqual({
       ok: true,
       plan: { ...old, schema: SCHEMA_VERSION, floors: noScreens(old.floors) },
+    });
+  });
+
+  test("a plan of version 25 stays as it is: no roof gets solar modules by itself", () => {
+    const old = files("valid").find(([name]) => name === "version-25.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, floors: noSolar(old.floors) },
     });
   });
 

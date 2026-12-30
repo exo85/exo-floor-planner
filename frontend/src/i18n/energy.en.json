@@ -45,5 +45,7 @@
   "supply_help": "To move the place where the power comes in, or the main fuse box, open the editor and look at “Where the power comes in”.",
   "place_help": "To see a device on the plan, place its switch or sensor in the editor, or link it to a piece of furniture.",
   "dashboard": "Energy in Home Assistant",
-  "outside": "Outside"
+  "outside": "Outside",
+  "today": "{energy} today",
+  "cards": "In 3D, cards above the devices"
 }

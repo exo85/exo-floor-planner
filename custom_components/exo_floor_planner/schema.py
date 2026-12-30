@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 25
+SCHEMA_VERSION: Final = 26
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -181,6 +181,7 @@ WIRING_KINDS: Final = (
     "antenna",
 )
 HEAT_SCALES: Final = ("temperature", "difference", "humidity", "co2", "power")
+ROOF_SIDES: Final = ("top", "right", "bottom", "left")
 ROOF_STYLES: Final = ("flat", "gable", "hip", "shed")
 # What can be there above the plan. Each can be for some people only.
 RIGHTS_BUTTONS: Final = (
@@ -754,6 +755,7 @@ _roof = _object(
         "turn": _optional(_turn, 0),
         "eaves": _optional(_or_none(_number(0.1, 100)), None),
         "color": _optional(_or_none(_color), None),
+        "solar": _optional(_list(_one_of(ROOF_SIDES), len(ROOF_SIDES)), []),
     }
 )
 
@@ -960,6 +962,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     23: lambda plan: plan,
     # 25 knows what screens show.
     24: lambda plan: plan,
+    # 26 has solar modules on roofs.
+    25: lambda plan: plan,
 }
 
 

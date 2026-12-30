@@ -59,6 +59,9 @@ export class ExoEnergyPanel extends LitElement {
   @property({ attribute: false }) things: ReadonlyMap<string, EnergyThing> = new Map();
   @property({ type: Boolean, reflect: true }) dark = false;
 
+  /** Cards above the devices in 3D. */
+  @property({ attribute: false }) withCards = true;
+
   @state() private period: Period = "day";
   @state() private used: EnergyUsed | null = null;
   @state() private by: "device" | "room" = "device";
@@ -125,6 +128,23 @@ export class ExoEnergyPanel extends LitElement {
         </button>
       </header>
       ${this.renderNow()} ${this.renderPeriod()} ${this.renderWhere()}
+      ${
+        this.setup.devices.length > 0
+          ? html`<label class="check">
+              <input
+                type="checkbox"
+                .checked=${this.withCards}
+                @change=${(event: Event) =>
+                  this.dispatchEvent(
+                    new CustomEvent("energy-cards", {
+                      detail: (event.target as HTMLInputElement).checked,
+                    }),
+                  )}
+              />
+              ${t("cards")}
+            </label>`
+          : nothing
+      }
       <button type="button" class="text" @click=${this.openDashboard}>
         ${t("dashboard")} ${iconPath(mdiOpenInNew)}
       </button>
@@ -603,6 +623,20 @@ export class ExoEnergyPanel extends LitElement {
       }
       small.live {
         color: var(--ph-text);
+      }
+      .check {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .check input {
+        width: 20px;
+        height: 20px;
+        margin: 0;
+        accent-color: var(--ph-accent);
       }
       .text {
         display: inline-flex;

@@ -18,7 +18,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **Import a PDF or DXF plan**: walls, doors, windows, rooms, names and much of the furniture are found for you. You check them before anything is saved.
 - **Cameras**: see where they look and what they see, on the plan and in the list of a room. Red while something moves.
 - **Alarm system**: arm and disarm on the plan, and see what is open. When it goes off, you see where. With [Alarmo](https://github.com/nielsfaber/alarmo) or any other alarm of Home Assistant.
-- **Energy**: see the electricity run through your home, along the walls like real cables. Every dot has the colour of its source: sun, battery or grid. With what each device and room uses, now and in the last days.
+- **Energy**: see the electricity run through your home, along the walls like real cables. Every dot has the colour of its source: sun, battery or grid. With what each device and room uses, now and in the last days. In 3D, a card floats above each device, and solar modules glow with what the sun gives.
 - **Heat maps**: every room in one colour for its temperature, humidity, CO₂, air quality or power. Also find the rooms that use too much energy for their size.
 - **People in rooms**: who is in which room, which rooms are in use, when somebody was there last, and the last 24 hours.
 - **Media players**: what plays, with cover, pause, next and volume, next to the television or speaker on your plan. Tap it for source, position and more.
@@ -264,6 +264,7 @@ Your Home Assistant checks this itself, so what is hidden is not in the plan tha
 - **Weather:** clouds make the sun weaker. In 3D you see rain, snow and fog, and snow stays on the ground and on the roof. A small button shows the weather and the temperature; a tap opens the forecast of Home Assistant. This needs a weather entity. The first one is taken, or choose one in the editor under **Home**, in the box **Theme**.
 - **Windows glow at night** in the colour of the lamps behind them.
 - **Roofs:** in the editor, tap an empty place next to the house and open the box **Roof**. Choose flat, gable, hip or lean-to, for each floor. The roof follows your rooms, and is only there where no other floor is above. To see it in 3D, press the eye button and choose **From outside**. A tap on the house goes back in.
+- **Solar modules:** in the box **Roof**, tick the sides that have them. As many as fit are put on the roof. They glow with what the sun gives right now, and the number floats above them. The panels, the carport and the terrace roof with solar modules from the furniture list do the same.
 
 ## Lamps and furniture as buttons
 

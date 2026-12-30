@@ -567,7 +567,10 @@ export function buildDemoPlan(): Plan {
     plan.floors.map((f) => f.id),
   );
   const top = plan.floors[plan.floors.length - 1]!;
-  plan = updateFloor(plan, top.id, (f) => ({ ...f, roof: { ...PLAIN_ROOF, pitch: 30 } }));
+  plan = updateFloor(plan, top.id, (f) => ({
+    ...f,
+    roof: { ...PLAIN_ROOF, pitch: 30, solar: ["bottom"] },
+  }));
   // Only the garage has nothing above it.
   plan = updateFloor(plan, plan.floors[0]!.id, (f) => ({
     ...f,

@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                                           | If missing            |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `25`.                                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `26`.                                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                                          | **required**          |
@@ -155,6 +155,7 @@ A roof follows the rooms of its floor, where no other floor is above. So only it
 | `turn`     | Degrees, used in quarters. `0`: the ridge goes along the longer side     | `0`        |
 | `eaves`    | Height of the walls below it, for an attic. `null`: as high as the floor | `null`     |
 | `color`    | `null`: clay tiles                                                       | `null`     |
+| `solar`    | Sides with solar modules: `top`, `right`, `bottom`, `left` of the plan   | `[]`       |
 
 ## Holes in the floor
 
@@ -387,6 +388,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `23`    | `stairs` and `units` for furniture, and `lengths`                                                                                                                                    |
 | `24`    | `out` and `model` for furniture                                                                                                                                                      |
 | `25`    | `screen` for furniture                                                                                                                                                               |
+| `26`    | `solar` for roofs                                                                                                                                                                    |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

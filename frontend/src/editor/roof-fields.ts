@@ -1,7 +1,7 @@
 /** The roof above a floor. */
 import { html, nothing, type TemplateResult } from "lit";
 import { PLAIN_ROOF, ROOF_COLOR } from "../core/roof.ts";
-import { ROOF_STYLES, type Floor, type Roof, type RoofStyle } from "../core/types.ts";
+import { ROOF_SIDES, ROOF_STYLES, type Floor, type Roof, type RoofStyle } from "../core/types.ts";
 import { t } from "../i18n/editor.ts";
 import { button, checkField, numberField, selectField } from "./fields.ts";
 import { colorField } from "./finish-fields.ts";
@@ -82,6 +82,31 @@ export function roofFields(options: {
               used,
               change: (color) => set({ color }, "color"),
             })}
+            <h4>${t("roof.solar")}</h4>
+            ${
+              roof.style === "flat"
+                ? checkField({
+                    label: t("roof.solar_flat"),
+                    value: roof.solar.length > 0,
+                    change: (on) => set({ solar: on ? ["bottom"] : [] }, "solar"),
+                  })
+                : ROOF_SIDES.map((side) =>
+                    checkField({
+                      label: t(`roof.solar_${side}`),
+                      value: roof.solar.includes(side),
+                      change: (on) =>
+                        set(
+                          {
+                            solar: ROOF_SIDES.filter((s) =>
+                              s === side ? on : roof.solar.includes(s),
+                            ),
+                          },
+                          "solar",
+                        ),
+                    }),
+                  )
+            }
+            <p class="help">${t("roof.solar_help")}</p>
             <div class="buttons">${button(t("roof.show"), show, { icon: "roof" })}</div>`
         : nothing
     }

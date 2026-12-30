@@ -32,6 +32,7 @@ import {
   PRESET_MOMENTS,
   PRESET_VIEWS,
   RIGHTS_BUTTONS,
+  ROOF_SIDES,
   ROOF_STYLES,
   ROOM_SENSORS,
   OPENING_TYPES,
@@ -538,6 +539,7 @@ const roof = object({
   turn: optional(turn, 0),
   eaves: optional(orNull(number(0.1, 100)), null),
   color: optional(orNull(color), null),
+  solar: optional(list(oneOf(ROOF_SIDES), ROOF_SIDES.length), []),
 });
 
 const floor = object({
@@ -724,6 +726,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   23: (plan) => plan,
   // 25 knows what screens show.
   24: (plan) => plan,
+  // 26 has solar modules on roofs.
+  25: (plan) => plan,
 };
 
 export function migrate(

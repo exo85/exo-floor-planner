@@ -19,6 +19,7 @@ export const PLAIN_ROOF: Roof = {
   turn: 0,
   eaves: null,
   color: null,
+  solar: [],
 };
 
 /** One rectangle with a roof. `turn` is the direction of its width, in degrees. */

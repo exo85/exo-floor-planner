@@ -99,8 +99,9 @@ test("days, rooms, and the way to a device on another floor", async ({ page }) =
   await expect(page.getByRole("tab", { name: /Attic/ })).toHaveAttribute("aria-selected", "true");
   await expect(tag(page, "Server, 85 W")).toBeInViewport({ ratio: 1 });
   await expect(tag(page, "This floor, 85 W")).toHaveCount(1);
-  // On this floor, the sun and the grid are not there.
-  await expect(tag(page, /^Sun/)).toHaveCount(0);
+  // The modules are on its roof, but the grid is not here.
+  await expect(tag(page, "Sun, 4.2 kW")).toHaveCount(1);
+  await expect(tag(page, /^Grid/)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -274,4 +275,27 @@ test.describe("on a phone", () => {
       }),
     );
   });
+});
+
+test("in 3D, a card above each device says more, and one can switch that off", async ({ page }) => {
+  const errors = await open(page);
+  await openEnergy(page);
+  await expect(tag(page, "Dishwasher, 1.15 kW")).toBeVisible();
+  await page.getByRole("button", { name: "Show in 3D" }).click();
+  // What it has used today, and its part of everything right now.
+  const card = tag(page, /^Dishwasher, 1.15 kW, .* today$/);
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("Dishwasher");
+  await expect(card).toContainText(/kWh today/);
+  const choice = panel(page).getByRole("checkbox", { name: "In 3D, cards above the devices" });
+  await expect(choice).toBeChecked();
+  await choice.uncheck();
+  await expect(tag(page, "Dishwasher, 1.15 kW")).toBeVisible();
+  await expect(layer(page)).not.toHaveAttribute("raised");
+  // This device keeps it.
+  await page.reload();
+  await openEnergy(page);
+  await expect(tag(page, "Dishwasher, 1.15 kW")).toBeVisible();
+  await expect(layer(page)).not.toHaveAttribute("raised");
+  expect(errors).toEqual([]);
 });

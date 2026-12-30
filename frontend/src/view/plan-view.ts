@@ -119,6 +119,8 @@ export interface PlanOverlay extends HTMLElement {
     pixelsPerMetre: number,
     /** Where the buttons of devices are. */
     devices: () => readonly Box[],
+    /** One looks from the side, so things can stand above the plan. */
+    isDeep: boolean,
   ): void;
   /** Returns whether the tap was for something in it. */
   tap(point: Point): boolean;
@@ -201,6 +203,9 @@ export abstract class ExoPlanView extends LitElement {
   /** The point on the floor under a point of the screen. */
   protected abstract floorPoint(p: Point): Point | null;
   protected abstract get pixelsPerMetre(): number;
+  protected get isDeep(): boolean {
+    return false;
+  }
   /**
    * Describes from where one looks. Names of rooms get new places when one of the numbers
    * changed by more than 1. Until then they keep their place in the plan.
@@ -412,6 +417,7 @@ export abstract class ExoPlanView extends LitElement {
       (p, z) => this.screenOf(p, z),
       this.pixelsPerMetre,
       () => this.deviceBoxes(),
+      this.isDeep,
     );
     // Also people and what else is on the plan should not be below a card.
     this.players?.place([...this.deviceBoxes(), ...(this.overlay?.boxes() ?? [])]);

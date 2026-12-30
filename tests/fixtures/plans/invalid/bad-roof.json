@@ -6,10 +6,11 @@
     "floors[0].roof.pitch",
     "floors[0].roof.turn",
     "floors[0].roof.eaves",
+    "floors[0].roof.solar[1]",
     "floors[1].roof"
   ],
   "plan": {
-    "schema": 22,
+    "schema": 26,
     "weather": "light.home",
     "sunlight": "yes",
     "floors": [
@@ -19,7 +20,8 @@
           "style": "onion",
           "pitch": 89,
           "turn": "left",
-          "eaves": 0
+          "eaves": 0,
+          "solar": ["left", "south"]
         }
       },
       {

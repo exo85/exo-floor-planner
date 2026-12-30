@@ -8,6 +8,7 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from "lit";
+import { mdiWhiteBalanceSunny } from "@mdi/js";
 import { property, state } from "lit/decorators.js";
 import {
   cameraAxes,
@@ -33,7 +34,9 @@ import {
   type FloorGeometry,
 } from "../core/floor-geometry.ts";
 import { boundsOf, hull, pointInPolygon, type Bounds } from "../core/geometry/polygon.ts";
+import { powerText } from "../core/energy.ts";
 import { eavesOf, roofFaces } from "../core/roof.ts";
+import { solarPart, solarWatts as mostWatts } from "../core/solar.ts";
 import { DAYTIMES, type Floor, type Point } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
 import { weatherEntity } from "../core/weather.ts";
@@ -47,6 +50,7 @@ import { ExoPlanView } from "../view/plan-view.ts";
 import { readHardware } from "../view/hardware.ts";
 import { markerStyles, stageStyles } from "../view/styles.ts";
 import { Orbit, type OrbitHost } from "./orbit.ts";
+import { SolarShine } from "./live-solar.ts";
 import { PlanScene, type ShownFloor, type ShownRoof } from "./scene.ts";
 
 export const FLOOR_MODES = ["one", "stacked", "apart", "outside"] as const;
@@ -89,11 +93,15 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   @state() private floorMode: FloorMode = oneOf(FLOOR_MODES, readSettings().floors);
   @state() private menuOpen = false;
 
+  /** What the sun gives right now. Null when nobody knows. */
+  @property({ attribute: false }) solarWatts: number | null = null;
+
   camera: Camera = { target: [0, 0, 0], distance: 20, ...SIDES[0]! };
   scene: PlanScene | null = null;
 
   private axes: CameraAxes = cameraAxes(this.camera);
   private orbit?: Orbit;
+  private shine: SolarShine | null = null;
   private flight: { from: Camera; to: Camera; start: number } | null = null;
   private resizeObserver?: ResizeObserver;
   private visibility?: IntersectionObserver;
@@ -203,6 +211,11 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     return zoomOf(this.camera, this.size);
   }
 
+  protected override get isDeep(): boolean {
+    // From above, a card would only hide what is below it.
+    return this.camera.polar > 12;
+  }
+
   protected override get look(): readonly number[] {
     const { azimuth, polar } = this.camera;
     return [Math.log(this.pixelsPerMetre) / 0.15, azimuth / 24, polar / 12];
@@ -229,6 +242,8 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     document.removeEventListener("visibilitychange", this.onVisibility);
     this.scene?.dispose();
     this.scene = null;
+    this.shine?.dispose();
+    this.shine = null;
     // A canvas can not be used again after its context was given back.
     this.renderRoot.querySelector("canvas")?.remove();
   }
@@ -251,6 +266,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
       this.fail();
       return;
     }
+    this.shine = new SolarShine(canvas);
     this.orbit = new Orbit(stage, this);
     this.orbit.connect();
     this.showAll();
@@ -268,7 +284,9 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   }
 
   private readonly onVisibility = (): void => {
-    this.scene?.setVisible(this.onScreen && !document.hidden);
+    const isSeen = this.onScreen && !document.hidden;
+    this.scene?.setVisible(isSeen);
+    this.shine?.setVisible(isSeen);
   };
 
   private fail(): void {
@@ -338,6 +356,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
         walls: "full",
         fromOutside: true,
         roof: roofOf(geometryOf(i), floors[i + 1]),
+        above: floors[i + 1],
       }));
     }
     // One looks into the top one. The walls below carry it.
@@ -367,6 +386,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   private showFloors(scene: PlanScene): void {
     this.house = this.shownFloors();
     scene.setFloors(this.house, this.hass?.states ?? null, this.paint);
+    this.applySun(scene);
     const { hass } = this;
     scene.screens.setHass(hass);
     if (!hass) return;
@@ -377,6 +397,50 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
         (error: unknown) => console.warn("Exo Floor Planner: a 3D model is missing.", error),
       );
     }
+  }
+
+  /** Solar modules glow with what they give. */
+  private applySun(scene: PlanScene): void {
+    const { plan, solarWatts } = this;
+    const part = plan && scene.solar.panes.length > 0 ? solarPart(solarWatts, mostWatts(plan)) : 0;
+    scene.solar.setPart(part);
+    this.shine?.setPart(part);
+  }
+
+  /** Light runs over the modules, and in front of the house one reads what they give. */
+  private placeShine(): void {
+    const { scene, shine, showsInside } = this;
+    if (!scene || !shine) return;
+    const { panes } = scene.solar;
+    const on = (p: Point3): Point | null => project(this.axes, this.size, p);
+    const { eye } = this.axes;
+    shine.place(panes, eye, on, (p) => !showsInside && this.isBehindHouse(p));
+    const note = this.renderRoot.querySelector<HTMLElement>(".sun-note");
+    if (!note) return;
+    const middles = panes.map(({ corners: [a, , c], z }): Point3 => [
+      (a[0] + c[0]) / 2,
+      (a[1] + c[1]) / 2,
+      (a[2] + c[2]) / 2 + z,
+    ]);
+    const top = middles.reduce<Point3 | null>((a, b) => (a && a[2] >= b[2] ? a : b), null);
+    const count = middles.length;
+    const mean = (k: 0 | 1): number => middles.reduce((sum, m) => sum + m[k], 0) / count;
+    const at = top && on([mean(0), mean(1), top[2] + 0.9]);
+    note.hidden = !at;
+    if (at) note.style.transform = `translate(${at[0]}px, ${at[1]}px) translate(-50%, -100%)`;
+  }
+
+  private renderSunNote(): TemplateResult | typeof nothing {
+    const { solarWatts, preview, showsInside, hass } = this;
+    if (preview || showsInside || solarWatts === null || !this.hasModules) return nothing;
+    const text = powerText(solarWatts, hass?.language);
+    return html`<div class="sun-note" role="img" aria-label=${`${t("view3d.sun")}: ${text}`}>
+      ${iconPath(mdiWhiteBalanceSunny)} ${text}
+    </div>`;
+  }
+
+  private get hasModules(): boolean {
+    return this.plan !== undefined && mostWatts(this.plan) > 0;
   }
 
   private applyTints(): void {
@@ -424,6 +488,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
       scene.setSnow(this.sky.falls === "snow" ? 1 : 0);
     }
     if (changed.has("plan")) scene.setDaylight(this.light);
+    if (own.has("solarWatts")) this.applySun(scene);
     if (changed.has("showDevices") || otherMode) {
       scene.showSights(this.showDevices && this.showsInside);
     }
@@ -446,6 +511,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
       // The home grows while somebody draws.
       this.fit();
     } else this.placeMarkers();
+    this.placeShine();
   }
 
   // -------------------------------------------------------------------------------------
@@ -551,6 +617,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
       this.setCamera(mixCameras(flight.from, flight.to, ease(t)), false);
     }
     this.placeMarkers();
+    this.placeShine();
     return this.flight !== null;
   }
 
@@ -591,7 +658,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
         @keydown=${this.onKeyDown}
         @focusin=${this.onFocusIn}
       >
-        ${this.renderWeather()}
+        ${this.renderWeather()} ${this.renderSunNote()}
         ${isEmpty(floor) ? html`<p class="empty">${t("view.empty_floor")}</p>` : nothing}
         ${this.renderMarkers()} ${this.withOptions ? this.renderControls() : nothing}
       </div>
@@ -741,6 +808,39 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
         width: 100%;
         height: 100%;
         pointer-events: none;
+      }
+      .shine {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      .sun-note {
+        position: absolute;
+        top: 0;
+        left: 0;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 10px;
+        border-radius: 16px;
+        background: var(--ph-surface);
+        box-shadow: 0 1px 5px rgba(0, 0, 0, 0.28);
+        color: var(--ph-text);
+        font-size: 14px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+      .sun-note[hidden] {
+        display: none;
+      }
+      .sun-note svg {
+        width: 18px;
+        height: 18px;
+        fill: #c98500;
       }
       .weather,
       .weather i {

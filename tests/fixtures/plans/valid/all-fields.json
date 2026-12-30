@@ -569,7 +569,8 @@
         "overhang": 0.6,
         "turn": 90,
         "eaves": 1.2,
-        "color": "#884422"
+        "color": "#884422",
+        "solar": ["top", "left"]
       }
     }
   ],

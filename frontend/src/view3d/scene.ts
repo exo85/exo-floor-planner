@@ -23,6 +23,7 @@ import {
   type Texture,
 } from "three";
 import { LiveScreens } from "./live-screens.ts";
+import { LiveSolar } from "./live-solar.ts";
 import type { LoadedModel } from "./own-models.ts";
 import { FIELD_OF_VIEW, cameraAxes, type Box3, type Camera, type Point3 } from "../core/camera.ts";
 import { toHex } from "../core/colors.ts";
@@ -36,7 +37,7 @@ import type { RoofFace } from "../core/roof.ts";
 import type { Daylight } from "../core/sun.ts";
 import type { Finish } from "../core/surfaces.ts";
 import type { Paint } from "../core/themes.ts";
-import type { Hole } from "../core/types.ts";
+import type { Floor, Hole } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
 import type { RoomTints } from "../view/plan-view.ts";
 import { EARTH, FloorModel, HOLE, MASK_ORDER, flat } from "./floor-model.ts";
@@ -51,6 +52,8 @@ export interface ShownFloor {
   readonly through?: readonly Hole[];
   /** Its roof, how high the walls below it are, and how high it is. */
   readonly roof?: ShownRoof | undefined;
+  /** The next one, which its roof leaves free. */
+  readonly above?: Floor | undefined;
   readonly fromOutside?: boolean;
 }
 
@@ -125,6 +128,7 @@ export class PlanScene {
   private readonly textures = new Map<string, Texture>();
   private readonly ownModels = new Map<string, LoadedModel>();
   readonly screens = new LiveScreens(() => this.invalidate());
+  readonly solar = new LiveSolar(() => this.invalidate());
   private models: { floor: ShownFloor; model: FloorModel }[] = [];
   private size: Size = { width: 0, height: 0 };
   private camera: Camera | null = null;
@@ -206,6 +210,16 @@ export class PlanScene {
       this.models.map(({ floor: { geometry }, model }) => ({
         floor: geometry.floor,
         group: model.group,
+        isBehind: model.isBehind,
+      })),
+    );
+    this.solar.setFloors(
+      this.models.map(({ floor, model }) => ({
+        floor: floor.geometry.floor,
+        above: floor.above,
+        group: model.group,
+        z: floor.z,
+        hasRoof: floor.roof !== undefined,
         isBehind: model.isBehind,
       })),
     );
@@ -554,6 +568,7 @@ export class PlanScene {
     this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
     this.canvas.removeEventListener("webglcontextrestored", this.onContextRestored);
     this.screens.dispose();
+    this.solar.dispose();
     for (const { model } of this.models) model.dispose();
     this.models = [];
     this.mask.geometry.dispose();

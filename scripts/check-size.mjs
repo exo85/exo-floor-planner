@@ -32,7 +32,7 @@ const LIMITS = [
   { name: "What happened", file: chunk("news"), limit: 575, later: true },
   { name: "Search", file: chunk("find"), limit: 570, later: true },
   { name: "Media player", file: chunk("media"), limit: 585, later: true },
-  { name: "Energy window", file: chunk("energy"), limit: 594, later: true },
+  { name: "Energy window", file: chunk("energy"), limit: 612, later: true },
   { name: "PDF import", file: chunk("pdf"), limit: 1620, later: true },
   { name: "Import worker", file: worker, limit: 308, later: true },
 ];

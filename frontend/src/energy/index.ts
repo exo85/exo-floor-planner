@@ -7,15 +7,23 @@ import {
   type EnergySpot,
   type EnergyTag,
 } from "../core/energy-map.ts";
-import { energyNow, roomKey, type EnergyNow, type EnergySetup } from "../core/energy.ts";
+import {
+  energyNow,
+  energyUsed,
+  roomKey,
+  type EnergyNow,
+  type EnergySetup,
+} from "../core/energy.ts";
 import { findPlace } from "../core/floor-geometry.ts";
 import type { Floor, Plan } from "../core/types.ts";
+import { COUNT_AGAIN_MS, startOf } from "../data/counted.ts";
+import { readSettings, writeSettings } from "../data/device-settings.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { t } from "../i18n/energy.ts";
 import { define } from "../ui/define.ts";
 import { ExoEnergyLayer } from "./energy-layer.ts";
 import { ExoEnergyPanel, type EnergyThing } from "./energy-panel.ts";
-import { findSpots, loadAverages, loadOutsideNames, nameOf } from "./questions.ts";
+import { findSpots, loadAverages, loadCounted, loadOutsideNames, nameOf } from "./questions.ts";
 
 const LAYER = "exo-floor-planner-energy-layer";
 const PANEL = "exo-floor-planner-energy";
@@ -41,6 +49,7 @@ export class EnergyDesk {
   private outside: ReadonlyMap<string, string> = new Map();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
+  private counting: ReturnType<typeof setTimeout> | undefined;
   /** What the places depend on. */
   private known: readonly unknown[] = [];
   private readonly onNews: () => void;
@@ -48,6 +57,13 @@ export class EnergyDesk {
   /** `onNews` is called when something changed that no sensor told. */
   constructor(onNews: () => void) {
     this.onNews = onNews;
+    this.layer.onRaised = () => void this.countToday();
+    this.showCards(readSettings().energyCards !== false);
+    this.window.addEventListener("energy-cards", (event) => {
+      const isOn = (event as CustomEvent<boolean>).detail;
+      writeSettings({ energyCards: isOn });
+      this.showCards(isOn);
+    });
   }
 
   start(hass: HomeAssistant, setup: EnergySetup): void {
@@ -60,6 +76,28 @@ export class EnergyDesk {
   stop(): void {
     this.stopped = true;
     clearTimeout(this.timer);
+    clearTimeout(this.counting);
+  }
+
+  private showCards(isOn: boolean): void {
+    this.layer.withCards = isOn;
+    this.window.withCards = isOn;
+  }
+
+  /** For the cards in 3D, and only as long as somebody sees them. */
+  private async countToday(): Promise<void> {
+    clearTimeout(this.counting);
+    const { setup, layer } = this;
+    if (this.stopped || !layer.raised || !layer.isConnected) return;
+    const counted = await loadCounted(this.hass, setup, startOf("day"));
+    if (this.stopped || setup !== this.setup) return;
+    layer.today = new Map(
+      energyUsed(setup, counted).devices.flatMap(({ device, own }) =>
+        own === null ? [] : [[device.id, own] as const],
+      ),
+    );
+    clearTimeout(this.counting);
+    this.counting = setTimeout(() => void this.countToday(), COUNT_AGAIN_MS);
   }
 
   private async askNames(): Promise<void> {

@@ -6,7 +6,7 @@
 import type { LengthSystem } from "./lengths.ts";
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 25;
+export const SCHEMA_VERSION = 26;
 
 export type Point = readonly [x: number, y: number];
 
@@ -607,6 +607,10 @@ export interface Circuit {
   readonly entities: readonly string[];
 }
 
+/** Sides of the house, as one sees them on the plan. */
+export const ROOF_SIDES = ["top", "right", "bottom", "left"] as const;
+export type RoofSide = (typeof ROOF_SIDES)[number];
+
 export const ROOF_STYLES = ["flat", "gable", "hip", "shed"] as const;
 export type RoofStyle = (typeof ROOF_STYLES)[number];
 
@@ -622,6 +626,8 @@ export interface Roof {
   /** The height of the walls below it, for an attic. `null`: as high as the floor. */
   readonly eaves: number | null;
   readonly color: string | null;
+  /** The sides with solar modules. A flat roof has them with any side. */
+  readonly solar: readonly RoofSide[];
 }
 
 export interface Floor {

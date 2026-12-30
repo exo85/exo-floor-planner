@@ -10,7 +10,7 @@ async function show3d(page: Page, floors = "one"): Promise<void> {
     localStorage.setItem("exo-floor-planner", JSON.stringify({ floors: value }));
   }, floors);
   await page.getByRole("button", { name: "Show in 3D" }).click();
-  await expect(view3d(page).locator("canvas")).toBeVisible();
+  await expect(view3d(page).locator("canvas").first()).toBeVisible();
 }
 
 test("the sun shines through windows in 2D, and clouds take it away", async ({ page }) => {
@@ -101,6 +101,7 @@ test("a roof, the weather and the sunlight in the editor", async ({ page }) => {
     turn: 90,
     eaves: 1,
     color: null,
+    solar: [],
   });
   expect([plan.weather, plan.sunlight]).toEqual(["off", false]);
   expect(errors).toEqual([]);

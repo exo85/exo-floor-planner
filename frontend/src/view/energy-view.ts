@@ -16,6 +16,7 @@ import {
   roomKey,
   roughWatts,
   sensorsOf,
+  type EnergyNow,
   type EnergyOption,
   type EnergySetup,
 } from "../core/energy.ts";
@@ -62,6 +63,8 @@ export class EnergyView implements ReactiveController {
   private notes: ReadonlyMap<string, string> | null = null;
   private marks: ReadonlyMap<string, string> = new Map();
   private outside: readonly Point[] | null = null;
+  /** What the sun gives, rounded. Null when nobody knows. */
+  solarWatts: number | null = null;
 
   constructor(host: ReactiveControllerHost & LitElement, around: EnergyHost) {
     this.host = host;
@@ -191,6 +194,19 @@ export class EnergyView implements ReactiveController {
       // Nobody sees the cables, so nobody has to find their ways.
       chip.now = desk ? desk.count(hass) : energyNow(setup, hass.states);
     }
+    this.countSun(chip.now);
+  }
+
+  /** For the modules on the roof. They change rarely, because the numbers are rounded. */
+  private countSun(now: EnergyNow | null): void {
+    const values = (now?.sources ?? []).flatMap((s) =>
+      s.source.kind === "solar" && s.watts !== null ? [s.watts] : [],
+    );
+    const sum = values.reduce((a, b) => a + b, 0);
+    const watts = values.length > 0 ? roughWatts(Math.max(0, sum)) : null;
+    if (watts === this.solarWatts) return;
+    this.solarWatts = watts;
+    this.host.requestUpdate();
   }
 
   /** Rooms and floors change rarely, because they get rounded numbers. */

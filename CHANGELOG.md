@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.32.0
+
+**Solar modules that live.** The box **Roof** in the editor has something new: tick the sides that have **Solar modules**, and the
+plan puts as many on the roof as fit. In 3D they glow with what the sun gives right now, light runs over them, and the number
+floats above the roof. At night they are dark. The solar panels, the carport and the terrace roof from the furniture list glow
+as well.
+
+- This needs the sun in the energy settings of Home Assistant. Without it, the modules are there but do not glow.
+- To see the roof, choose **From outside** with the eye button in 3D.
+- When the sensor of the sun is not on your plan, its cable now starts at the modules on the roof.
+
+**Cards above your devices.** Press the energy button in 3D: above each device that needs power floats a card with its name,
+what it needs right now, its part of everything as a bar, and what it has used today. On a small screen, or from far away, there
+is only the number as before. You can switch the cards off at the end of the energy window; your phone or tablet remembers that.
+
 ## 0.31.0
 
 **Pictures on your screens.** In 3D, a TV now shows what it plays: the picture, the title, and the colour of the app when there

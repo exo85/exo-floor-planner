@@ -7,6 +7,7 @@ import {
 } from "../core/energy.ts";
 import type { EnergySpot } from "../core/energy-map.ts";
 import { locate, locateArea } from "../core/locate.ts";
+import { solarSpot } from "../core/solar.ts";
 import type { Plan } from "../core/types.ts";
 import { countUp } from "../data/counted.ts";
 import { isEntity, siblingsOf } from "../data/energy.ts";
@@ -121,7 +122,7 @@ export function sharedWords(a: string, b: string): string {
 
 /** Furniture that says what it is. */
 const TYPICAL: Readonly<Record<EnergySource["kind"], readonly string[]>> = {
-  solar: ["solar_panels", "inverter"],
+  solar: ["inverter"],
   battery: ["battery"],
   grid: ["grid_connection"],
 };
@@ -145,6 +146,8 @@ export function findSpots(
     return null;
   };
   const typical = (kind: EnergySource["kind"]): EnergySpot | null => {
+    const modules = kind === "solar" ? solarSpot(plan) : null;
+    if (modules) return { ...modules, placeId: null };
     for (const type of TYPICAL[kind]) {
       for (const floor of plan.floors) {
         const f = floor.furniture.find((piece) => piece.type === type);

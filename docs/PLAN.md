@@ -123,6 +123,8 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
   in the plan (`core/model-shape.ts`), so 2D and all lists never need the file. The 3D view shows these layers as a block until the
   file is there (`view3d/own-models.ts`, `view3d/gltf.ts`; the reader is a chunk of its own). The server checks every file
   itself (`glb.py`): nothing may point to another file or address.
+- **Solar modules rest, their light moves.** `core/solar.ts` fills the slopes of a roof with modules. `view3d/live-solar.ts` lets
+  them glow in 12 steps, and draws the light that runs over them on a canvas of its own, so the house is not drawn again.
 - **Screens are painted on a canvas.** `core/screens.ts` says what a screen shows and until when, and `view3d/live-screens.ts`
   paints it and draws the plan once more. Between two pictures, 3D stands still. There is one timer for all cameras and
   doorbells, and none while nobody sees the plan.

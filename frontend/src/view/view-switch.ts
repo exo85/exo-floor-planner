@@ -693,6 +693,7 @@ export class ViewSwitch implements ReactiveController {
                 .tints=${heat.tints}
                 .alsoShow=${alsoShow}
                 .startAngles=${shown.camera}
+                .solarWatts=${shown.energy === "hidden" ? null : energy.solarWatts}
                 .withOptions=${shown.viewOptions}
                 .withDaytime=${this.hasDaytimes}
                 @daytime-chosen=${(event: CustomEvent<Daytime>) =>
