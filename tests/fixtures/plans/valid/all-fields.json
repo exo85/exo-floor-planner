@@ -1,5 +1,5 @@
 {
-  "schema": 23,
+  "schema": 24,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -172,7 +172,9 @@
           },
           "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"],
           "stairs": null,
-          "units": null
+          "units": null,
+          "model": null,
+          "out": 100
         },
         {
           "x": 1,
@@ -206,7 +208,9 @@
             "closed": true,
             "turn": "left"
           },
-          "units": null
+          "units": null,
+          "model": null,
+          "out": 100
         },
         {
           "x": 1,
@@ -246,7 +250,97 @@
               "w": 1.2,
               "above": "shelf"
             }
-          ]
+          ],
+          "model": null,
+          "out": 100
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 0,
+          "rotation": 0,
+          "color": "#8a5a3c",
+          "entity": null,
+          "light": null,
+          "wood_color": null,
+          "door_entities": [],
+          "part_colors": {},
+          "doors": null,
+          "drawers": null,
+          "drawers_at": null,
+          "tap_action": null,
+          "show_state": false,
+          "show_period": true,
+          "values": [],
+          "style": null,
+          "plate_colors": {},
+          "seen_by": null,
+          "id": "f4",
+          "type": "own_model",
+          "w": 1.2,
+          "d": 0.8,
+          "h": 0.9,
+          "stairs": null,
+          "units": null,
+          "model": {
+            "id": "00112233445566778899aabbccddeeff",
+            "name": "Armchair",
+            "color": "#8a5a3c",
+            "layers": [
+              {
+                "z0": 0,
+                "z1": 0.45,
+                "points": [
+                  [0, 0],
+                  [1, 0],
+                  [1, 1],
+                  [0, 1]
+                ]
+              },
+              {
+                "z0": 0.45,
+                "z1": 1,
+                "points": [
+                  [0, 0],
+                  [1, 0],
+                  [1, 0.25],
+                  [0, 0.25]
+                ]
+              }
+            ]
+          },
+          "out": 100
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 2.1,
+          "rotation": 0,
+          "color": null,
+          "entity": null,
+          "light": null,
+          "wood_color": null,
+          "door_entities": [],
+          "part_colors": {},
+          "doors": null,
+          "drawers": null,
+          "drawers_at": null,
+          "tap_action": null,
+          "show_state": false,
+          "show_period": true,
+          "values": [],
+          "style": null,
+          "plate_colors": {},
+          "seen_by": null,
+          "id": "f5",
+          "type": "awning",
+          "w": 3.2,
+          "d": 1.8,
+          "h": 0.6,
+          "stairs": null,
+          "units": null,
+          "model": null,
+          "out": 35
         }
       ],
       "devices": [

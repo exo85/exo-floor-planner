@@ -4,7 +4,7 @@ A backup is a zip file:
 
     backup.json          what it is, when it was made, and which plans are in it
     plans/<id>.json      a plan, the same as an exported one
-    pictures/<id>.<ext>  the background pictures
+    pictures/<id>.<ext>  the background pictures, and own 3D models
 
 Home Assistant's own backup has the plans and pictures as well.
 """
@@ -95,7 +95,7 @@ def write_backup(
         for image_id in sorted(set[str]().union(*(image_ids(p.plan) for p in plans))):
             if found := images.find(image_id):
                 path, _ = found
-                # Pictures are compressed already.
+                # Pictures are compressed already, and models are mostly pictures.
                 archive.write(path, f"pictures/{path.name}", zipfile.ZIP_STORED)
 
 
@@ -197,14 +197,14 @@ class BackupFile:
         return None
 
     def missing_pictures(self, plan: Any, images: ImageStore) -> int:
-        """Count the pictures of a plan that are neither here nor there."""
+        """Count the pictures and models of a plan that are neither here nor there."""
         return sum(
             images.find(image_id) is None and self._picture_name(image_id) is None
             for image_id in image_ids(plan)
         )
 
     def restore_pictures(self, plan: Any, images: ImageStore) -> int:
-        """Store the pictures of a plan, and return how many are missing.
+        """Store the pictures and models of a plan, and return how many are missing.
 
         They keep their id. A picture that is there already is never replaced.
         """

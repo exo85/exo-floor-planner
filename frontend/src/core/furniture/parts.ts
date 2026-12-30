@@ -6,7 +6,7 @@
  * wall, is at `-y`.
  */
 import { rotate } from "../geometry/vec.ts";
-import type { PartRole } from "../types.ts";
+import type { PartRole, Point } from "../types.ts";
 
 export const TONES = [
   "main",
@@ -40,10 +40,11 @@ export type Tone = (typeof TONES)[number];
 
 /**
  * How a door opens: around its left or right side, down like the one of an oven, up like a
- * lid, out like a drawer, or to the side. The cloth of an awning rolls out.
+ * lid, out like a drawer, or to the side. The cloth of an awning rolls out,
+ * or folds up like a fan.
  */
 export type DoorKind =
-  "left" | "right" | "flap" | "lid" | "drawer" | "slide_left" | "slide_right" | "roll";
+  "left" | "right" | "flap" | "lid" | "drawer" | "slide_left" | "slide_right" | "roll" | "fold";
 
 /** Parts with the same door open together. */
 export interface Door {
@@ -76,6 +77,8 @@ export interface Part {
   /** A roof that one looks through, because more important things are below it. */
   readonly clear: boolean;
   readonly door: Door | null;
+  /** For own models: the corners around its middle, for a box that is not a rectangle. */
+  readonly outline?: readonly Point[];
   /** What it is for people who choose colours. `null`: nothing of its own. */
   readonly role: PartRole | null;
 }

@@ -77,8 +77,16 @@ def test_migrate() -> None:
     }
 
 
+def _drop_version_24(plan: dict[str, Any]) -> None:
+    """Before version 24, nobody could bring their own 3D models."""
+    for floor in plan["floors"]:
+        for piece in floor["furniture"]:
+            assert (piece.pop("model"), piece.pop("out")) == (None, 100)
+
+
 def _drop_version_23(plan: dict[str, Any]) -> None:
     """Before version 23, nobody could choose how stairs and kitchens are built."""
+    _drop_version_24(plan)
     assert plan.pop("lengths") == "auto"
     for floor in plan["floors"]:
         for piece in floor["furniture"]:
@@ -237,7 +245,7 @@ def test_old_plan_becomes_the_current_version() -> None:
     """Nothing of an old plan is lost, and what is new looks as before."""
     old = json.loads((PLANS / "valid" / "version-1.json").read_text())
     plan = parse_plan(old)
-    assert plan["schema"] == SCHEMA_VERSION == 23
+    assert plan["schema"] == SCHEMA_VERSION == 24
     assert plan.pop("alarm_entity") is None
     floor = plan["floors"][0]
     assert floor["devices"][0].pop("thresholds") is None
@@ -442,6 +450,23 @@ def test_version_22_stays_as_it_is() -> None:
     plan = parse_plan(old)
     _drop_version_23(plan)
     assert plan == {**old, "schema": SCHEMA_VERSION}
+
+
+def test_version_23_stays_as_it_is() -> None:
+    """All furniture stays the one from the list."""
+    old = json.loads((PLANS / "valid" / "version-23.json").read_text())
+    plan = parse_plan(old)
+    _drop_version_24(plan)
+    assert plan == {**old, "schema": SCHEMA_VERSION}
+
+
+def test_files_that_a_plan_needs() -> None:
+    """Pictures to trace and own 3D models, also in a broken plan."""
+    plan = json.loads((PLANS / "valid" / "all-fields.json").read_text())
+    background = plan["floors"][0]["background"]["image_id"]
+    assert image_ids(plan) == {background, "00112233445566778899aabbccddeeff"}
+    broken = {"floors": [{"furniture": ["no", {"model": 5}, {"model": {"id": 5}}]}, 7]}
+    assert image_ids(broken) == set()
 
 
 def test_wrong_device_in_an_old_plan() -> None:

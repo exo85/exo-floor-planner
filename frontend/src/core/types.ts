@@ -6,7 +6,7 @@
 import type { LengthSystem } from "./lengths.ts";
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 23;
+export const SCHEMA_VERSION = 24;
 
 export type Point = readonly [x: number, y: number];
 
@@ -267,6 +267,10 @@ export interface Furniture {
   readonly stairs: StairsBuild | null;
   /** Only for `own_kitchen`: its units, from left to right as one stands in front of them. */
   readonly units: readonly KitchenUnit[] | null;
+  /** Only for awnings without a motor: how far they are out, in percent. */
+  readonly out: number;
+  /** Only for `own_model`. */
+  readonly model: OwnModel | null;
   /** Sensors of its doors, drawers and lids: from the top down, and from left to right. */
   readonly door_entities: readonly (string | null)[];
   readonly entity: string | null;
@@ -284,6 +288,25 @@ export interface Furniture {
   /** The colours for that. The same as for a device. */
   readonly plate_colors: Partial<Record<ButtonColor, string>>;
   readonly seen_by: SeenBy;
+}
+
+/** One flat layer of an own model. All numbers are parts of its size, from 0 to 1. */
+export interface ModelLayer {
+  /** Its bottom and its top. */
+  readonly z0: number;
+  readonly z1: number;
+  /** From the left and from the back. */
+  readonly points: readonly Point[];
+}
+
+/** An own 3D model. The file is on the server, and its shape in the plan. */
+export interface OwnModel {
+  readonly id: string;
+  /** Usually the name of the file. */
+  readonly name: string;
+  /** Its colour on average. As long as the piece has it, 3D shows the real colours. */
+  readonly color: string;
+  readonly layers: readonly ModelLayer[];
 }
 
 /** On which side, as one walks up. */
@@ -417,6 +440,8 @@ export const USUAL_LOOK = {
   drawers_at: null,
   stairs: null,
   units: null,
+  model: null,
+  out: 100,
 } as const satisfies Partial<Furniture>;
 
 /** A piece that is not linked to anything. */

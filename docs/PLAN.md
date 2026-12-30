@@ -386,7 +386,7 @@ them from above, the 3D view builds them, and the list draws its small pictures 
 search words in `editor.en.json` and an entry in `PLAN_FORMAT.md`. A test checks that it stays within its size.
 
 Roofs outside (`furniture/roofs.ts`) must not hide what stands below them, so their parts are `clear`: half see-through in
-both views. The cloth of an awning is a door of the kind `roll`: its motor (`cover`) tells how far it is out, and without
+both views. The cloth of an awning is a door of the kind `roll` or `fold` (`furniture/rolled.ts`): its motor (`cover`) tells how far it is out, and without
 a motor it stays out.
 
 ## Sun, weather and roofs

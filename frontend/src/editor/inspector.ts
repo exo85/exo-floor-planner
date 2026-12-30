@@ -1,4 +1,5 @@
 /** The properties of what is selected, or of the floor when nothing is. */
+import { isCloth } from "../core/furniture/rolled.ts";
 import { OWN_KITCHEN, START_KITCHEN } from "../core/furniture/own-kitchen.ts";
 import { LENGTH_SYSTEMS, gridSteps } from "../core/lengths.ts";
 import { kitchenFields, stairFields, stairsHint } from "./build-fields.ts";
@@ -1252,7 +1253,7 @@ function doorName(doors: readonly PieceDoor[], index: number): string {
     return `${t("kitchen.unit", { number: unit + 1 })}: ${name}`;
   }
   const { kind, parts } = doors[index]!;
-  if (kind === "roll") return t("furniture.roll");
+  if (isCloth(kind)) return t("furniture.roll");
   const what = kind === "drawer" ? "drawer" : kind === "lid" ? "lid" : "door";
   if (doors.length === 1) return t(`furniture.${what}`);
   if (doors.length > 2) return t(`furniture.${what}_number`, { number: index + 1 });
@@ -1381,12 +1382,12 @@ function renderPieceDoors(
     change({ door_entities: all });
   };
   // The cloth of an awning. Its motor also tells how far it is out.
-  const rolls = doors[0]!.kind === "roll";
-  const domains = rolls ? ["cover"] : ["binary_sensor", "cover"];
+  const rolls = isCloth(doors[0]!.kind);
+  const domains = rolls ? ["cover", "switch", "input_boolean"] : ["binary_sensor", "cover"];
   const content = html`<p class="help">
       ${t(rolls ? "furniture.roll_help" : "furniture.doors_help")}
     </p>
-    ${doors.map((_, i) => {
+    ${(rolls ? doors.slice(0, 1) : doors).map((_, i) => {
       const sensor = f.door_entities[i] ?? null;
       const label = doorName(doors, i);
       return linkField({
@@ -1409,10 +1410,33 @@ function renderPieceDoors(
         },
       });
     })}`;
-  return section("piece_doors", t(rolls ? "furniture.roll" : "furniture.doors"), content, {
-    icon: "sensor",
-    hint: f.door_entities.flatMap((id) => (id ? [entityName(hass, id)] : [])).join(", "),
-  });
+  // Without a motor, somebody rolls it in and out here.
+  const byHand =
+    rolls && !f.door_entities[0]
+      ? html`${rangeField({
+            label: t("furniture.out"),
+            value: f.out,
+            min: 0,
+            max: 100,
+            step: 5,
+            shown: t("light.value", { value: f.out }),
+            change: (out) => change({ out }),
+          })}
+          <div class="buttons">
+            ${button(t("furniture.roll_out"), () => change({ out: 100 }))}
+            ${button(t("furniture.roll_up"), () => change({ out: 0 }))}
+          </div>`
+      : nothing;
+  return section(
+    "piece_doors",
+    t(rolls ? "furniture.awning" : "furniture.doors"),
+    html`${byHand} ${content}`,
+    {
+      icon: rolls ? "awning" : "sensor",
+      open: rolls,
+      hint: f.door_entities.flatMap((id) => (id ? [entityName(hass, id)] : [])).join(", "),
+    },
+  );
 }
 
 /** For a fence, a hedge or a gate in it. */

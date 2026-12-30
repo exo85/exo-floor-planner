@@ -18,6 +18,7 @@ from custom_components.exo_floor_planner.images import IMAGE_URL
 from custom_components.exo_floor_planner.storage import PlanStore
 
 from .conftest import MockConfigEntry
+from .test_glb import glb
 from .test_images import picture, upload
 
 PLANS = Path(__file__).parent / "fixtures" / "plans" / "valid"
@@ -83,6 +84,10 @@ async def test_everything_comes_back(
     image_id = (await (await upload(client, picture())).json())["image_id"]
     house = json.loads((PLANS / "demo-house.json").read_text())
     house["floors"][0]["background"]["image_id"] = image_id
+    model_id = (await (await upload(client, glb())).json())["image_id"]
+    layer = {"z0": 0, "z1": 1, "points": [[0, 0], [1, 0], [1, 1]]}
+    model = {"id": model_id, "name": "Chair", "color": "#336699", "layers": [layer]}
+    house["floors"][0]["furniture"][0]["model"] = model
     first = await plans.async_create(house, "Ann")
     second = await plans.async_create(small_plan("Cabin"), "Ann")
     before = plans.async_get(first["id"])["plan"]
@@ -108,6 +113,7 @@ async def test_everything_comes_back(
                 f"plans/{first['id']}.json",
                 f"plans/{second['id']}.json",
                 f"pictures/{image_id}.png",
+                f"pictures/{model_id}.glb",
             ]
         )
         # Nobody has to know who saved a plan.
@@ -116,7 +122,9 @@ async def test_everything_comes_back(
     # Another system, or the same one after everything was deleted.
     await plans.async_delete(first["id"])
     await plans.async_delete(second["id"])
-    Path(hass.config.path("exo_floor_planner", "images", f"{image_id}.png")).unlink()
+    folder = Path(hass.config.path("exo_floor_planner", "images"))
+    (folder / f"{image_id}.png").unlink()
+    (folder / f"{model_id}.glb").unlink()
 
     found = await (await send(client, "check", data)).json()
     assert [(p["id"], p["name"]) for p in found["plans"]] == [
@@ -144,6 +152,8 @@ async def test_everything_comes_back(
     assert plans.async_get(first["id"])["plan"] == before
     response = await client.get(f"{IMAGE_URL}/{image_id}")
     assert await response.read() == picture()
+    response = await client.get(f"{IMAGE_URL}/{model_id}")
+    assert await response.read() == glb()
 
 
 async def test_replaced_plan_stays_as_earlier_version(

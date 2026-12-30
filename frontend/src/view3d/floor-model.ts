@@ -1,4 +1,5 @@
 /** One floor in 3D, built from the same geometry as the 2D plan. */
+import { isCloth } from "../core/furniture/rolled.ts";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -841,7 +842,7 @@ export class FloorModel {
       return [piece.x + qx, piece.y + qy, mz + piece.z];
     };
     // That an awning is out is nothing special.
-    const isOpen = openTo > 0.02 && door.kind !== "roll";
+    const isOpen = openTo > 0.02 && !isCloth(door.kind);
     const signal = problem ? parts.problem : isOpen ? parts.open : null;
     for (const part of door.parts) {
       const marked = signal !== null && part.tone === own.tone;

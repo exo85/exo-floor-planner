@@ -1,4 +1,5 @@
 /** Draws a floor as SVG. One unit is one metre; the group around it does the scaling. */
+import { isCloth } from "../core/furniture/rolled.ts";
 import { nothing, svg, type SVGTemplateResult, type TemplateResult } from "lit";
 import { mdiLock, mdiLockOpenVariant } from "@mdi/js";
 import { darken, lighten, luminance, mixRgb, parseHex, toHex } from "../core/colors.ts";
@@ -302,6 +303,11 @@ function renderPart(part: Part, f: Furniture, paint: Paint, hangs: boolean): SVG
   const opacity = part.tone === "glass" ? 0.45 : part.clear && !hangs ? 0.5 : 1;
   const edge = paint.ink?.pieces ?? darken(fill, paint.dark ? 0.35 : 0.22);
   const turn = part.turn ? `rotate(${n(part.turn)} ${n(part.x)} ${n(part.y)})` : nothing;
+  if (part.outline) {
+    const [x, y] = [part.x, part.y];
+    return svg`<path d=${pathOf(part.outline.map((p): Point => [p[0] + x, p[1] + y]))}
+      fill=${fill} fill-opacity=${opacity} stroke=${edge} />`;
+  }
   // Bowls are wider at the top, and cones at the bottom. From above one sees the wider end.
   const size = part.shape === "cylinder" ? Math.max(1, part.taper) : 1;
   if (part.shape === "box" && part.taper !== 1) {
@@ -332,7 +338,7 @@ const topOf = (p: Part): number => p.z + p.h + p.rise;
 
 export function renderPiece(f: Furniture, paint: Paint): SVGTemplateResult {
   // The cloth of an awning with a drive is drawn as far out as it is.
-  const parts = stillParts(f, ["roll"]).sort((a, b) => topOf(a) - topOf(b));
+  const parts = stillParts(f, ["roll", "fold"]).sort((a, b) => topOf(a) - topOf(b));
   // One looks through what hangs on the wall, to see the counter below it.
   const hangs = parts.every((p) => f.z + p.z > 1);
   return svg`<g opacity=${hangs ? HANGING : nothing}
@@ -405,7 +411,7 @@ export function renderPieceDoors(
       const [x, y, turn] = [piece.x, piece.y, piece.rotation].map(n);
       const place = `translate(${x} ${y}) rotate(${turn})`;
       const d = pathOf(doorOutline(door, piece.d, open));
-      if (door.kind !== "roll" || problem) {
+      if (!isCloth(door.kind) || problem) {
         return svg`<path class=${problem ? "problem" : "open"} transform=${place} d=${d} />`;
       }
       const cloth = paint.paperPiece(pieceColor(paint, door.parts[0]!, piece));

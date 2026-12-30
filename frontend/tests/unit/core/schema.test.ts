@@ -37,15 +37,31 @@ const forAll = (old: Plan): Plan["floors"] =>
     // The first versions had none.
     ...(f.grounds && { grounds: f.grounds.map((g) => ({ ...g, ...all })) }),
     openings: f.openings.map((o) => ({ ...o, ...all })),
-    furniture: f.furniture.map((piece) => ({ ...piece, ...all, ...NO_PARTS })),
+    furniture: f.furniture.map((piece) => ({
+      ...piece,
+      ...all,
+      ...NO_PARTS,
+      model: null,
+      out: 100,
+    })),
     devices: f.devices.map((d) => ({ ...d, ...all })),
   }));
 /** Before version 22, there were no roofs, and nobody chose the weather. */
 const NO_WEATHER = { weather: "auto", sunlight: true, lengths: "auto" };
+/** Before version 24, nobody had own 3D models. */
+const noModels = (floors: Plan["floors"]): Plan["floors"] =>
+  floors.map((f) => ({
+    ...f,
+    furniture: f.furniture.map((p) => ({ ...p, model: null, out: 100 })),
+  }));
+
 /** Before version 23, nobody chose how stairs and kitchens are built. */
 const NO_PARTS = { stairs: null, units: null };
 const noParts = (floors: Plan["floors"]): Plan["floors"] =>
-  floors.map((f) => ({ ...f, furniture: f.furniture.map((p) => ({ ...p, ...NO_PARTS })) }));
+  noModels(floors).map((f) => ({
+    ...f,
+    furniture: f.furniture.map((p) => ({ ...p, ...NO_PARTS })),
+  }));
 const NO_RIGHTS = { open: null, edit: [], buttons: {} };
 
 /** Before version 18, nobody could choose the text, the icon and the size of a button. */
@@ -507,6 +523,14 @@ describe("parsePlan", () => {
     expect(parsePlan(old)).toEqual({
       ok: true,
       plan: { ...old, schema: SCHEMA_VERSION, lengths: "auto", floors: noParts(old.floors) },
+    });
+  });
+
+  test("a plan of version 23 stays as it is: all furniture is the one from the list", () => {
+    const old = files("valid").find(([name]) => name === "version-23.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, floors: noModels(old.floors) },
     });
   });
 

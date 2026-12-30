@@ -5,6 +5,7 @@
 import { lightState, defaultTap, domainOf, type Rgb, type States } from "./device-state.ts";
 import { furnitureParts, furnitureType, type Part, type Tone } from "./furniture.ts";
 import { box } from "./furniture/parts.ts";
+import { isCloth } from "./furniture/rolled.ts";
 import { rotate } from "./geometry/vec.ts";
 import {
   USUAL_BUTTON,
@@ -50,7 +51,7 @@ const known = new WeakMap<Floor, readonly PieceButton[]>();
 export function pieceButtons(floor: Floor): readonly PieceButton[] {
   let found = known.get(floor);
   if (!found) {
-    found = floor.furniture.flatMap((piece): PieceButton[] => {
+    const linked = floor.furniture.flatMap((piece): PieceButton[] => {
       const { entity } = piece;
       if (!entity || defaultTap(entity) !== "toggle") return [];
       const own = floor.devices.find((d) => d.entity_id === entity);
@@ -70,10 +71,35 @@ export function pieceButtons(floor: Floor): readonly PieceButton[] {
       };
       return [{ piece, device, hasIcon: own !== undefined && own.display !== "hidden" }];
     });
+    // Lamps and other things below an awning come first.
+    found = [...linked, ...floor.furniture.flatMap(clothButton)];
     known.set(floor, found);
   }
   return found;
 }
+
+/** The cloth of an awning rolls in and out with a tap on it. */
+function clothButton(piece: Furniture): PieceButton[] {
+  const entity = piece.door_entities[0];
+  if (!entity || !furnitureParts(piece).some((p) => p.door && isCloth(p.door.kind))) return [];
+  const moves = domainOf(entity) === "cover" || defaultTap(entity) === "toggle";
+  const device: Device = {
+    ...USUAL_BUTTON,
+    id: `awning:${piece.id}`,
+    entity_id: entity,
+    x: piece.x,
+    y: piece.y,
+    z: piece.z + piece.h,
+    display: "hidden",
+    label: null,
+    tap_action: { action: moves ? "toggle" : "more-info" },
+    hold_action: { action: "more-info" },
+    light: null,
+  };
+  return [{ piece, device, hasIcon: false }];
+}
+
+const isAwning = ({ device }: PieceButton): boolean => device.id.startsWith("awning:");
 
 /**
  * A lamp on a plug is switched with a tap. A fridge or a washing machine on one is not: a tap
@@ -121,7 +147,7 @@ export const glowsOf = (floor: Floor, states: States | null): PieceGlow[] =>
   pieceButtons(floor).flatMap((button): PieceGlow[] => {
     const { piece, device } = button;
     const state = states?.[device.entity_id];
-    if (state?.state !== "on") return [];
+    if (state?.state !== "on" || isAwning(button)) return [];
     const bright = givesLight(button) ? litParts(piece) : [];
     const isRim = bright.length === 0;
     return [{ piece, color: lightState(state).color, parts: isRim ? rimOf(piece) : bright, isRim }];

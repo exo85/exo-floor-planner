@@ -164,7 +164,7 @@ export class MeshBuilder {
     if (part.shape === "box" && (part.rise > 0 || part.taper !== 1)) {
       this.roof(part, move, turn, z0, z1, color, surface);
     } else if (part.shape === "box") {
-      const outline = roundedBox(part.w, part.d, part.r).map(move);
+      const outline = (part.outline ?? roundedBox(part.w, part.d, part.r)).map(move);
       this.prism(outline, z0, z1, { top: color, side: () => color }, surface);
     } else if (part.shape === "cylinder") {
       this.cylinder(part, move, turn, z0, z1, color, surface);
@@ -407,6 +407,12 @@ export class LineBuilder {
         if (taper !== 1) this.line(at(a, 1, z), at(a, taper, top), color, wall, z);
         if (taper > 0.02) this.line(at(a, taper, top), at(b, taper, top), color, wall, z);
       });
+      return;
+    }
+    if (part.outline) {
+      const outline = part.outline.map(move);
+      this.loop(outline, top, color, wall, z);
+      if (h >= 0.05) this.loop(outline, z, color, wall, z);
       return;
     }
     if (shape === "box") {

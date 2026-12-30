@@ -669,6 +669,48 @@ test("an awning is on the plan as far out as its motor says", async ({ page }) =
   expect(errors).toEqual([]);
 });
 
+test("an awning without a motor is opened and rolled up by hand", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("plan=none");
+  await editor.tool("Furniture");
+  await page.getByPlaceholder("Search furniture").fill("marquise terrace");
+  await editor.button("Awning").click();
+  await editor.tap(3, 2);
+  const out = page.getByRole("slider", { name: "How far it is out" });
+  await expect(out).toHaveValue("100");
+  await editor.button("Rolled up").click();
+  await expect(out).toHaveValue("0");
+  await out.fill("40");
+  expect((await editor.save()).floors[0]!.furniture[0]).toMatchObject({ type: "awning", out: 40 });
+  await editor.button("Open").click();
+  expect((await editor.save()).floors[0]!.furniture[0]!.out).toBe(100);
+  expect(errors).toEqual([]);
+});
+
+test("a tap on an awning moves its motor", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("plan=none");
+  await editor.tool("Furniture");
+  await page.getByPlaceholder("Search furniture").fill("marquise terrace");
+  await editor.button("Awning").click();
+  await editor.tap(3, 2);
+  await page.locator(".field", { hasText: "Motor" }).getByRole("button").first().click();
+  await page.getByPlaceholder("Search devices").fill("living room");
+  await page.getByRole("button", { name: /^Living room blind left/ }).click();
+  // How far it is out, the motor says.
+  await expect(page.getByRole("slider", { name: "How far it is out" })).toHaveCount(0);
+  await editor.save();
+  await editor.button("Close the editor").click();
+  const id = "cover.living_room_blind_left";
+  await setState(page, id, "open", { current_position: 100 });
+  const awning = page.getByRole("button", { name: /^Living room blind left, / });
+  await awning.click();
+  await expect(page.locator(".piece-doors .cloth")).toHaveCount(0);
+  await awning.click();
+  await expect(page.locator(".piece-doors .cloth")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test("each door of a piece gets its own sensor", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start();

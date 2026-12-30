@@ -1,4 +1,5 @@
 /** Which parts of a piece belong together, so that they can have a colour of their own. */
+import { isCloth } from "./rolled.ts";
 import type { PartRole } from "../types.ts";
 import type { FurnitureGroup, Part, Tone } from "./parts.ts";
 
@@ -58,7 +59,7 @@ export function withRoles(
   let next = parts.map((p): Part => {
     if (p.role) return p;
     if (p.door) {
-      if (p.door.kind === "roll") return p;
+      if (isCloth(p.door.kind)) return p;
       const isDoor = !seen.has(p.door);
       seen.add(p.door);
       return { ...p, role: frontRole(p, isDoor) };

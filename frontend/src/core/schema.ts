@@ -47,6 +47,7 @@ import {
   WIRING_KINDS,
   type Plan,
 } from "./types.ts";
+import { MOST_LAYERS, MOST_LAYER_POINTS } from "./own-model.ts";
 import { distance } from "./geometry/vec.ts";
 
 export interface PlanProblem {
@@ -384,6 +385,38 @@ const unit = object({
   above: optional(oneOf(KITCHEN_ABOVE), "none"),
 });
 
+/** How much of the size of a piece, from its left, its back or its bottom. */
+const part = number(0, 1);
+
+const model = object({
+  id: required(id),
+  name: optional(text, ""),
+  color: required(color),
+  layers: required(
+    list(
+      object({
+        z0: required(part),
+        z1: required(part),
+        points: required(
+          list(
+            (v, path, report) => {
+              const at = point(v, path, report);
+              if (Array.isArray(v) && v.length === 2) {
+                v.forEach((c, i) => typeof c === "number" && part(c, `${path}[${i}]`, report));
+              }
+              return at;
+            },
+            MOST_LAYER_POINTS,
+            3,
+          ),
+        ),
+      }),
+      MOST_LAYERS,
+      1,
+    ),
+  ),
+});
+
 const furniture = object({
   id: required(id),
   type: required(id),
@@ -402,6 +435,8 @@ const furniture = object({
   drawers_at: optional(orNull(oneOf(DRAWER_PLACES)), null),
   stairs: optional(orNull(stairs), null),
   units: optional(orNull(list(unit, MOST_UNITS, 1)), null),
+  model: optional(orNull(model), null),
+  out: optional(number(0, 100), 100),
   entity: optional(orNull(entityId), null),
   door_entities: optional(list(orNull(entityId), LIMITS.doors), []),
   light,
@@ -664,6 +699,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   21: (plan) => plan,
   // 23 knows how stairs are built, kitchens from parts, and feet and inches.
   22: (plan) => plan,
+  // 24 has own 3D models, and awnings that are not all the way out.
+  23: (plan) => plan,
 };
 
 export function migrate(

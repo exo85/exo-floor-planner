@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.29.0
+
+**Awnings open and roll up.** Select an awning in the editor and open the box **In and out**:
+
+- **Without a motor**, a slider says how far it is out, and two buttons open it or roll it up.
+- **With a motor**, the plan shows how far it is out, as before. New: a tap on the awning opens it or rolls it up. Hold it for
+  its window with the slider and the stop button.
+- **By hand, but from the plan**: make a toggle under Helpers in Home Assistant and choose it instead of the motor. Then a tap
+  on the awning opens it or rolls it up on the plan.
+
+This works for all awnings, also for the round one, the one that is pulled out sideways, the one with cloth on two sides, and
+the cloth of a pergola.
+
+**Fixed**
+
+- The arms of an awning stayed out when its cloth was rolled up.
+
 ## 0.28.0
 
 **Stairs as yours are.** Select stairs in the editor and open the box **How the stairs are built**: the number of steps, a

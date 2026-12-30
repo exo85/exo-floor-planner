@@ -542,6 +542,8 @@ export function addFurniture(
   type: string,
   at: Point,
   rotation = 0,
+  /** For own models: the model and its size. */
+  own: Partial<Furniture> = {},
 ): { floor: Floor; id: string } {
   const size = furnitureType(type) ?? { w: 1, d: 1, h: 1, z: 0 };
   const id = idMaker("f", floor.furniture)();
@@ -561,6 +563,7 @@ export function addFurniture(
     ...USUAL_LOOK,
     ...NO_LINKS,
     units: startUnits(type),
+    ...own,
   };
   return { id, floor: { ...floor, furniture: [...floor.furniture, piece] } };
 }
@@ -586,6 +589,8 @@ export function swapPiece(floor: Floor, id: string, type: string): Floor {
     drawers_at: null,
     stairs: isStairs(next) ? piece.stairs : null,
     units: startUnits(type),
+    model: null,
+    out: 100,
   };
   return updateItem(floor, { kind: "furniture", id }, { type, w, d, h: next.h, z: next.z, ...own });
 }

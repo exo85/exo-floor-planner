@@ -10,7 +10,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 
 - **Live**: lamps shine in their colour and stop at walls. Doors, windows and blinds move with their sensors, and so do the doors of a fridge, a wardrobe or a mailbox. Day and night follow the sun.
 - **One plan**: change a wall once, and both views have it.
-- **Inside and outside**: 853 pieces of furniture, 100 of them lamps, textures for floors and walls, awnings that follow their motor, and a garden with terrace, pool, paths, driveway, and fences with gates.
+- **Inside and outside**: 853 pieces of furniture, 100 of them lamps, textures for floors and walls, awnings that open and roll up, and a garden with terrace, pool, paths, driveway, and fences with gates.
 - **More than one floor**: stairs have a real hole in the floor above, and furniture can move from one floor to another.
 - **As it is built**: stairs with your number of steps and your railing, and a kitchen from single units, also around corners. In metres, or in feet and inches.
 - **Your look**: own colours for walls and floors, for the background and the outline of every button, on or off, and for the top, the sides, the fronts and the handles of furniture. Textures can be turned, and cabinets have as many doors and drawers as yours. 14 themes, from a neon sign to a blueprint or an evening at home, and another one for the night.

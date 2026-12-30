@@ -1,0 +1,70 @@
+{
+  "problems": [
+    "floors[0].furniture[0].model.id",
+    "floors[0].furniture[0].model.color",
+    "floors[0].furniture[0].model.layers[0].z1",
+    "floors[0].furniture[0].model.layers[0].points[1][0]",
+    "floors[0].furniture[1].model.id",
+    "floors[0].furniture[1].model.layers",
+    "floors[0].furniture[2].model",
+    "floors[0].furniture[2].out"
+  ],
+  "plan": {
+    "schema": 24,
+    "floors": [
+      {
+        "id": "ground",
+        "furniture": [
+          {
+            "type": "own_model",
+            "x": 1,
+            "y": 1,
+            "w": 1,
+            "d": 1,
+            "h": 1,
+            "id": "f1",
+            "model": {
+              "id": "../secret",
+              "color": "brown",
+              "layers": [
+                {
+                  "z0": 0,
+                  "z1": 4,
+                  "points": [
+                    [0, 0],
+                    [7, 0],
+                    [1, 1]
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "type": "own_model",
+            "x": 1,
+            "y": 1,
+            "w": 1,
+            "d": 1,
+            "h": 1,
+            "id": "f2",
+            "model": {
+              "color": "#aabbcc",
+              "layers": []
+            }
+          },
+          {
+            "type": "own_model",
+            "x": 1,
+            "y": 1,
+            "w": 1,
+            "d": 1,
+            "h": 1,
+            "id": "f3",
+            "model": "chair.glb",
+            "out": 120
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -31,6 +31,8 @@ const cloth = (
   low: number,
   stripes: boolean,
   hem = 0.12,
+  /** What comes in with the cloth. */
+  below: readonly Part[] = [],
 ): Part[] => {
   const rise = high - low;
   // The stripes are a little higher than the cloth, so that they do not flicker.
@@ -45,6 +47,7 @@ const cloth = (
           )
         : []),
       ...(hem > 0 ? [box(0, d / 2 - 0.015, Math.max(0, low - hem), w, 0.03, hem, "main", 0)] : []),
+      ...below,
     ]),
     null,
   );
@@ -175,8 +178,7 @@ export const ROOFS: readonly FurnitureType[] = [
     [3.2, 1.8, 0.6],
     (w, d, h) => [
       box(0, -d / 2 + 0.08, h - 0.16, w, 0.16, 0.16, "white", 0.03),
-      ...cloth(w - 0.08, d - 0.06, h - 0.08, 0.12, true),
-      ...arms(w, d - 0.1, h - 0.1, 0.12),
+      ...cloth(w - 0.08, d - 0.06, h - 0.08, 0.12, true, 0.12, arms(w, d - 0.1, h - 0.1, 0.12)),
     ],
     2.1,
   ),
@@ -186,8 +188,7 @@ export const ROOFS: readonly FurnitureType[] = [
     (w, d, h) => [
       box(0, -d / 2 + 0.1, h - 0.2, w, 0.2, 0.2, "metal", 0.05),
       box(0, -d / 2 + 0.215, h - 0.17, w * 0.98, 0.03, 0.14, "white", 0.01),
-      ...cloth(w - 0.12, d - 0.1, h - 0.1, 0.06, false, 0.06),
-      ...arms(w, d - 0.14, h - 0.12, 0.06),
+      ...cloth(w - 0.12, d - 0.1, h - 0.1, 0.06, false, 0.06, arms(w, d - 0.14, h - 0.12, 0.06)),
     ],
     2.1,
   ),
@@ -202,20 +203,20 @@ export const ROOFS: readonly FurnitureType[] = [
       ...p,
       y: p.y + d / 4,
     })),
-    ...place(cloth(w - 0.3, d / 2 - 0.05, h - 0.1, h - 0.5, false, 0.08), 0, -d / 4, 180).map(
-      (p) => ({
-        ...p,
-        door: null,
-      }),
-    ),
+    ...place(cloth(w - 0.3, d / 2 - 0.05, h - 0.1, h - 0.5, false, 0.08), 0, -d / 4, 180),
   ]),
   roofs.wall(
     "window_awning",
     [1.4, 0.8, 0.9],
     (w, d, h) => [
       box(0, -d / 2 + 0.05, h - 0.1, w, 0.1, 0.1, "white", 0.02),
-      ...cloth(w - 0.04, d - 0.04, h - 0.06, 0.14, true, 0.14),
-      ...clear(
+      ...cloth(
+        w - 0.04,
+        d - 0.04,
+        h - 0.06,
+        0.14,
+        true,
+        0.14,
         [-1, 1].map((i) => box(i * (w / 2 - 0.03), 0, 0.14, 0.02, d - 0.06, 0.02, "metal", 0)),
       ),
     ],
@@ -226,29 +227,47 @@ export const ROOFS: readonly FurnitureType[] = [
     [1.6, 0.8, 0.8],
     (w, d, h) =>
       // A round one that folds up like a fan.
-      clear(
-        times(7, (i) => {
-          const [from, to] = [i, i + 1].map((k) => (k / 7) * (Math.PI / 2)) as [number, number];
-          const low = Math.max(0, Math.cos(to) * h - 0.02);
-          const rise = Math.cos(from) * h - 0.02 - low;
-          const deep = (Math.sin(to) - Math.sin(from)) * d;
-          const y = -d / 2 + ((Math.sin(to) + Math.sin(from)) / 2) * d;
-          return [
-            slope(0, y, low, w, deep, 0.02, rise, i % 2 ? "white" : "main"),
-            ...[-1, 1].map((j) => box(j * (w / 2 - 0.01), y, 0, 0.02, deep, low + 0.02, "main", 0)),
-          ];
-        }),
+      opens(
+        "fold",
+        clear(
+          times(7, (i) => {
+            const [from, to] = [i, i + 1].map((k) => (k / 7) * (Math.PI / 2)) as [number, number];
+            const low = Math.max(0, Math.cos(to) * h - 0.02);
+            const rise = Math.cos(from) * h - 0.02 - low;
+            const deep = (Math.sin(to) - Math.sin(from)) * d;
+            const y = -d / 2 + ((Math.sin(to) + Math.sin(from)) / 2) * d;
+            return [
+              slope(0, y, low, w, deep, 0.02, rise, i % 2 ? "white" : "main"),
+              ...[-1, 1].map((j) =>
+                box(j * (w / 2 - 0.01), y, 0, 0.02, deep, low + 0.02, "main", 0),
+              ),
+            ];
+          }),
+        ),
+        null,
       ),
     1.6,
   ),
   roofs.free("side_awning", [3, 0.2, 1.7], (w, d, h) => [
     // Pulled out sideways, against looks and wind.
     box(-w / 2 + 0.07, 0, 0, 0.14, d * 0.8, h, "metal", 0.03),
-    ...row(3, w - 0.2, (x, each, i) =>
-      box(x, 0, 0.12, each, 0.02, h - 0.2, i % 2 ? "soft" : "main", 0),
+    // It is made as if it came out of the wall, and turned.
+    ...opens(
+      "roll",
+      place(
+        [
+          ...row(3, w - 0.2, (y, each, i) =>
+            box(0, y, 0.12, 0.02, each, h - 0.2, i % 2 ? "soft" : "main", 0),
+          ),
+          box(0, w / 2 - 0.03, 0, 0.06, 0.05, h, "metal", 0),
+          box(0, w / 2 - 0.05, 0, d, 0.1, 0.03, "metal", 0.02),
+        ],
+        0,
+        0,
+        -90,
+      ),
+      null,
     ),
-    box(w / 2 - 0.03, 0, 0, 0.05, 0.06, h, "metal", 0),
-    box(w / 2 - 0.05, 0, 0, 0.1, d, 0.03, "metal", 0.02),
   ]),
 
   // Roofs over a terrace, against the wall of the house.
@@ -358,21 +377,25 @@ export const ROOFS: readonly FurnitureType[] = [
     ...times(5, (i) =>
       box(0, -d / 2 + 0.05 + (i * (d - 0.1)) / 4, h - 0.08, w, 0.05, 0.05, "metal", 0),
     ),
-    ...clear(
-      times(16, (i) => {
-        const t = ((i + 0.5) / 16) * 4;
-        const deep = Math.sin((t % 1) * Math.PI) * 0.2;
-        return box(
-          0,
-          -d / 2 + 0.05 + ((i + 0.5) * (d - 0.1)) / 16,
-          h - 0.1 - deep,
-          w - 0.26,
-          (d - 0.1) / 16 + 0.005,
-          0.02,
-          "main",
-          0,
-        );
-      }),
+    ...opens(
+      "roll",
+      clear(
+        times(16, (i) => {
+          const t = ((i + 0.5) / 16) * 4;
+          const deep = Math.sin((t % 1) * Math.PI) * 0.2;
+          return box(
+            0,
+            -d / 2 + 0.05 + ((i + 0.5) * (d - 0.1)) / 16,
+            h - 0.1 - deep,
+            w - 0.26,
+            (d - 0.1) / 16 + 0.005,
+            0.02,
+            "main",
+            0,
+          );
+        }),
+      ),
+      null,
     ),
   ]),
   roofs.free("pergola", [3.6, 3, 2.4], (w, d, h) => [

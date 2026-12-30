@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                                           | If missing            |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `23`.                                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `24`.                                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                                          | **required**          |
@@ -229,6 +229,13 @@ ignore these.
 After the first `corner`, the units go on along the wall on the right. With two corners, the first units are along the wall
 on the left.
 
+`out` is how far an awning without a motor is out, 0 (rolled up) to 100, the default. With a motor, a switch or a helper in
+`door_entities`, that one knows better.
+
+`model` is for own 3D models, pieces of the type `own_model`. `null` is the default. It has the `id` of the file on the server,
+a `name`, its `color` on average, and `layers`: the shape as 1 to 8 flat layers with `z0`, `z1` and 3 to 40 `points`. All
+numbers of a layer are parts of the size of the piece, 0 to 1, from the left, the back and the bottom.
+
 With an `entity`, a piece can also tell something on the plan: `show_state` (usually `false`) shows its state, such as
 “On”, and `values` up to four other values, for example what a plug measures. `show_period` is the same as for a device.
 `style` is how this looks, like the `style` of a device, and `plate_colors` has its colours: `color_on`, `color_off`,
@@ -373,6 +380,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `21`    | `news` among the buttons that can be for some people only                                                                                                                            |
 | `22`    | `roof` for floors, `weather` and `sunlight`, and `weather` among the buttons                                                                                                         |
 | `23`    | `stairs` and `units` for furniture, and `lengths`                                                                                                                                    |
+| `24`    | `out` and `model` for furniture                                                                                                                                                      |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

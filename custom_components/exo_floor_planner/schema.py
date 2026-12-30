@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 23
+SCHEMA_VERSION: Final = 24
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -31,6 +31,8 @@ MAX_ROWS: Final = 8
 # Doors, or drawers, of one piece of furniture.
 MAX_FRONT: Final = 12
 MAX_UNITS: Final = 24
+MAX_LAYERS: Final = 8
+MAX_LAYER_POINTS: Final = 40
 MAX_SENSORS: Final = 50
 MAX_PEOPLE: Final = 50
 MAX_CIRCUITS: Final = 200
@@ -586,6 +588,36 @@ _unit = _object(
     }
 )
 
+# How much of the size of a piece, from its left, its back or its bottom.
+_part = _number(0, 1)
+
+
+def _part_point(value: Any, path: str, problems: list[Problem]) -> Any:
+    point = _point(value, path, problems)
+    if isinstance(value, list) and len(value) == 2:
+        for i, part in enumerate(value):
+            if isinstance(part, int | float):
+                _part(part, f"{path}[{i}]", problems)
+    return point
+
+
+_model_layer = _object(
+    {
+        "z0": _required(_part),
+        "z1": _required(_part),
+        "points": _required(_list(_part_point, MAX_LAYER_POINTS, 3)),
+    }
+)
+
+_model = _object(
+    {
+        "id": _required(_id),
+        "name": _optional(_text, ""),
+        "color": _required(_color),
+        "layers": _required(_list(_model_layer, MAX_LAYERS, 1)),
+    }
+)
+
 _furniture = _object(
     {
         "id": _required(_id),
@@ -605,6 +637,8 @@ _furniture = _object(
         "drawers_at": _optional(_or_none(_one_of(DRAWER_PLACES)), None),
         "stairs": _optional(_or_none(_stairs), None),
         "units": _optional(_or_none(_list(_unit, MAX_UNITS, 1)), None),
+        "model": _optional(_or_none(_model), None),
+        "out": _optional(_number(0, 100), 100),
         "entity": _optional(_or_none(_entity_id), None),
         "door_entities": _optional(_list(_or_none(_entity_id), MAX_DOORS), []),
         "light": _light,
@@ -901,6 +935,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     21: lambda plan: plan,
     # 23 knows how stairs are built, kitchens from parts, and feet and inches.
     22: lambda plan: plan,
+    # 24 has own 3D models, and awnings that are not all the way out.
+    23: lambda plan: plan,
 }
 
 
@@ -1021,12 +1057,22 @@ def _check_circuits(plan: Json, problems: list[Problem]) -> None:
 
 
 def image_ids(plan: Any) -> set[str]:
-    """Return the background pictures that a plan uses. Also works for broken plans."""
+    """Return the files that a plan uses: background pictures and own 3D models.
+
+    Also works for broken plans.
+    """
+
+    def entries(value: Any, name: str) -> list[Any]:
+        found = value.get(name) if isinstance(value, dict) else None
+        return found if isinstance(found, list) else []
+
+    def text(value: Any, name: str, key: str) -> Any:
+        inner = value.get(name) if isinstance(value, dict) else None
+        return inner.get(key) if isinstance(inner, dict) else None
+
     found: set[str] = set()
-    floors = plan.get("floors") if isinstance(plan, dict) else None
-    for floor in floors if isinstance(floors, list) else []:
-        background = floor.get("background") if isinstance(floor, dict) else None
-        image_id = background.get("image_id") if isinstance(background, dict) else None
-        if isinstance(image_id, str):
-            found.add(image_id)
+    for floor in entries(plan, "floors"):
+        ids = [text(floor, "background", "image_id")]
+        ids += [text(piece, "model", "id") for piece in entries(floor, "furniture")]
+        found.update(image_id for image_id in ids if isinstance(image_id, str))
     return found

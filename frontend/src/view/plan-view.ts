@@ -22,6 +22,7 @@ import {
 } from "../core/geometry/polygon.ts";
 import { distance } from "../core/geometry/vec.ts";
 import { besides, placeLabels, type Box, type LabelRequest } from "../core/labels.ts";
+import { isCloth } from "../core/furniture/rolled.ts";
 import { isPlaying, mediaNow } from "../core/media.ts";
 import { pieceButtons, type PieceButton } from "../core/piece-buttons.ts";
 import { sensorDoors, type SensorDoor } from "../core/piece-doors.ts";
@@ -309,7 +310,10 @@ export abstract class ExoPlanView extends LitElement {
 
   private get sensorDoors(): readonly SensorDoor[] {
     if (!this.floor) return [];
-    return sensorDoors(this.floor).filter((d) => this.isInView(d.center));
+    // An awning is a button itself.
+    return sensorDoors(this.floor).filter(
+      ({ center, door }) => !isCloth(door.kind) && this.isInView(center),
+    );
   }
 
   private get openings(): readonly OpeningGeometry[] {

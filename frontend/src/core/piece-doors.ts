@@ -2,6 +2,7 @@
  * Doors, drawers, flaps and lids of furniture: which ones a piece has, which of them have a
  * sensor, and where they are when they are open. Both views draw them from here.
  */
+import { clothMotion, isCloth } from "./furniture/rolled.ts";
 import { furnitureParts } from "./furniture.ts";
 import { FRONTS, frontDoors } from "./furniture/fronts.ts";
 import type { Door, DoorKind, Part, Tone } from "./furniture/parts.ts";
@@ -160,11 +161,12 @@ function motionOf({ kind, parts }: PieceDoor, depth: number, open: number): (p: 
       const way = (door.w - 0.06) * open * (kind === "slide_left" ? -1 : 1);
       return ([x, y, z]) => [x + way, y, z];
     }
-    case "roll": {
-      const out = Math.max(0.03, open);
+    case "roll":
+    case "fold": {
+      const move = clothMotion(kind, parts, open);
       return ([x, y, z]) => {
-        const part = (y - back) / door.d;
-        return [x, back + (y - back) * out, z + door.rise * part * (1 - out)];
+        const [my, mz] = move(y - door.y, z);
+        return [x, door.y + my, mz];
       };
     }
   }
@@ -187,6 +189,10 @@ export function doorOutline(door: PieceDoor, depth: number, open: number): Point
   return hull(all.map(([x, y]): Point => [x, y]));
 }
 
+/** An awning with cloth on two sides has one motor for both. */
+const sensorOf = (f: Furniture, { kind }: PieceDoor, index: number): string | null =>
+  f.door_entities[isCloth(kind) ? 0 : index] ?? null;
+
 /**
  * The parts of a piece without those that a sensor or a drive moves, because they are drawn
  * where they are at the moment. With `kinds`, only doors of these kinds are left out.
@@ -196,7 +202,7 @@ export function stillParts(f: Furniture, kinds?: readonly DoorKind[]): Part[] {
   if (!f.door_entities.some(Boolean)) return parts;
   const moving = new Set(
     doorsOf(parts).flatMap((door, i) =>
-      f.door_entities[i] && (!kinds || kinds.includes(door.kind)) ? door.parts : [],
+      sensorOf(f, door, i) && (!kinds || kinds.includes(door.kind)) ? door.parts : [],
     ),
   );
   return parts.filter((part) => !moving.has(part));
@@ -225,7 +231,7 @@ export function sensorDoors(floor: Floor): readonly SensorDoor[] {
     found = floor.furniture.flatMap((piece) => {
       if (!piece.door_entities.some(Boolean)) return [];
       return doorsOf(furnitureParts(piece)).flatMap((door, index): SensorDoor[] => {
-        const sensor = piece.door_entities[index];
+        const sensor = sensorOf(piece, door, index);
         if (!sensor) return [];
         const part = door.parts[0]!;
         const [x, y] = rotate([part.x, part.y], piece.rotation);

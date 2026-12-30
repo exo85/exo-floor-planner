@@ -25,7 +25,9 @@ import { ROOFS } from "./furniture/roofs.ts";
 import { DINING, KIDS, LIVING, SLEEPING, WORK } from "./furniture/rooms.ts";
 import { WATER } from "./furniture/water.ts";
 import { OWN_KITCHEN, OWN_KITCHENS, kitchenParts } from "./furniture/own-kitchen.ts";
+import { OWN_MODEL_TYPE, modelParts } from "./own-model.ts";
 import { isStairs, stairParts } from "./furniture/stairs.ts";
+import { isCloth, rolledIn } from "./furniture/rolled.ts";
 import { withFront } from "./furniture/fronts.ts";
 import { withRoles } from "./furniture/roles.ts";
 import { PART_ROLES, type Furniture, type PartRole } from "./types.ts";
@@ -72,7 +74,7 @@ export const FURNITURE: readonly FurnitureType[] = [
   ...MORE_BUILDING,
 ];
 
-const byType = new Map(FURNITURE.map((f) => [f.type, f]));
+const byType = new Map([...FURNITURE, OWN_MODEL_TYPE].map((f) => [f.type, f]));
 
 export const furnitureType = (type: string): FurnitureType | undefined => byType.get(type);
 
@@ -87,8 +89,17 @@ export function furnitureParts({
   drawers_at = null,
   stairs = null,
   units = null,
+  model = null,
+  out = 100,
+  door_entities = [],
 }: Pick<Furniture, "type" | "w" | "d" | "h"> &
-  Partial<Pick<Furniture, "doors" | "drawers" | "drawers_at" | "stairs" | "units">>): Part[] {
+  Partial<
+    Pick<
+      Furniture,
+      "doors" | "drawers" | "drawers_at" | "stairs" | "units" | "model" | "out" | "door_entities"
+    >
+  >): Part[] {
+  if (model) return modelParts(model.layers, w, d, h);
   const known = byType.get(type);
   if (!known) return [box(0, 0, 0, w, d, h, "main", 0.02)];
   const usual =
@@ -101,7 +112,12 @@ export function furnitureParts({
     doors === null && drawers === null
       ? usual
       : withFront(type, usual, { doors, drawers, drawers_at });
-  return withRoles(known, parts, [w, d, h]);
+  const all = withRoles(known, parts, [w, d, h]);
+  // A motor says itself how far it is out. The cloth is moved to there when it is drawn.
+  const isDrawnOut = out >= 100 || Boolean(door_entities[0]);
+  return isDrawnOut || !all.some((p) => p.door && isCloth(p.door.kind))
+    ? all
+    : rolledIn(all, out / 100);
 }
 
 /** What can have a colour of its own, always in the same order. */

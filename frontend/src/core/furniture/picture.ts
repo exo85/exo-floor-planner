@@ -102,12 +102,13 @@ function facesOf(part: Part): Omit<Face, "opacity">[] {
     return h < 0.03 ? [top] : [{ points: hull([...low, ...high]), tone, light: 0.84 }, top];
   }
   const corners = (
-    [
+    part.outline ??
+    ([
       [-w / 2, -d / 2],
       [w / 2, -d / 2],
       [w / 2, d / 2],
       [-w / 2, d / 2],
-    ] as const
+    ] as const)
   ).map(([px, py]): Point => [px, py]);
   const upper = corners.map(([px, py]) => at(px * taper, py * taper, z + h));
   if (taper !== 1) {
@@ -123,8 +124,9 @@ function facesOf(part: Part): Omit<Face, "opacity">[] {
   const faces: Omit<Face, "opacity">[] = [];
   if (h >= 0.012) {
     corners.forEach((a, i) => {
-      const b = corners[(i + 1) % 4]!;
-      const [nx, ny] = rotate([(a[0] + b[0]) / w, (a[1] + b[1]) / d], turn);
+      const b = corners[(i + 1) % corners.length]!;
+      const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const [nx, ny] = rotate([(b[1] - a[1]) / long, (a[0] - b[0]) / long], turn);
       // Only sides that look to the front or to the right can be seen.
       if (nx + ny <= 0.01) return;
       faces.push({

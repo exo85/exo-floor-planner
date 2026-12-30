@@ -2,6 +2,7 @@
  * Turns Home Assistant states into what the plan shows. Both views use this, so a lamp has
  * the same colour in 2D and in 3D.
  */
+import { isCloth } from "./furniture/rolled.ts";
 import type { EntityState } from "./entity-state.ts";
 import { plannedKind } from "./planned.ts";
 import { sensorDoors, type SensorDoor } from "./piece-doors.ts";
@@ -172,7 +173,7 @@ export function pieceDoorState(
   states: States | null,
 ): { readonly open: number; readonly problem: Problem | null } {
   const state = states?.[sensor];
-  const unknown = door.kind === "roll" ? 1 : 0;
+  const unknown = isCloth(door.kind) ? 1 : 0;
   return { open: contactOpen(state) ?? unknown, problem: states ? problemOf(state) : null };
 }
 
