@@ -430,6 +430,7 @@ function toFloor(
       floor_color: null,
       wall_material: "paint" as const,
       wall_color: null,
+      sensors: {},
     };
   });
   floor = { ...floor, rooms };

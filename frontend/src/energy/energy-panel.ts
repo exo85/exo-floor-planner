@@ -14,6 +14,7 @@ import {
   type SourceNow,
 } from "../core/energy.ts";
 import { fireEvent } from "../data/actions.ts";
+import { COUNT_AGAIN_MS, PERIODS, startOf, type Period } from "../data/counted.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { t, type EnergyTextKey } from "../i18n/energy.ts";
 import { icon, iconPath } from "../ui/icons.ts";
@@ -21,12 +22,6 @@ import { iconButtons, planColors } from "../ui/theme.ts";
 import { energyColors } from "./colors.ts";
 import { TAG_ICON } from "./energy-layer.ts";
 import { loadCounted } from "./questions.ts";
-
-const PERIODS = ["day", "week", "month"] as const;
-type Period = (typeof PERIODS)[number];
-const DAYS: Readonly<Record<Period, number>> = { day: 1, week: 7, month: 30 };
-/** Home Assistant counts together every five minutes. */
-const COUNT_AGAIN_MS = 5 * 60_000;
 
 /** What is known about a source or device besides its numbers. */
 export interface EnergyThing {
@@ -48,13 +43,6 @@ interface Row {
   readonly isPlaced: boolean;
   readonly isRest?: boolean;
 }
-
-const midnight = (daysAgo: number): number => {
-  const day = new Date();
-  day.setHours(0, 0, 0, 0);
-  day.setDate(day.getDate() - daysAgo);
-  return day.getTime();
-};
 
 /**
  * What the home uses, where it comes from and where it goes: now, today, and in some days.
@@ -100,7 +88,7 @@ export class ExoEnergyPanel extends LitElement {
     clearTimeout(this.timer);
     const turn = ++this.turn;
     const { hass, setup, period } = this;
-    const counted = await loadCounted(hass, setup, midnight(DAYS[period] - 1));
+    const counted = await loadCounted(hass, setup, startOf(period));
     if (turn !== this.turn) return;
     this.used = energyUsed(setup, counted);
     this.timer = setTimeout(() => void this.count(), COUNT_AGAIN_MS);

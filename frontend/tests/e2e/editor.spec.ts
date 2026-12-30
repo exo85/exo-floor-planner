@@ -808,8 +808,8 @@ test("the list of devices is filtered by area, by kind and by what is missing", 
   const all = await rows.count();
   await expect(page.getByRole("button", { name: "Show all" })).toHaveCount(0);
 
-  await area.selectOption({ label: "Kitchen (9)" });
-  await expect(rows).toHaveCount(9);
+  await area.selectOption({ label: "Kitchen (12)" });
+  await expect(rows).toHaveCount(12);
   await kind.selectOption({ label: "Lights (2)" });
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("Kitchen ceiling");
@@ -837,8 +837,8 @@ test("the list of devices is filtered by area, by kind and by what is missing", 
   await expect(page.getByPlaceholder("Search devices")).toHaveValue("");
   await expect(area).toHaveValue("");
 
-  await area.selectOption({ label: "First floor: all areas (20)" });
-  await expect(rows).toHaveCount(20);
+  await area.selectOption({ label: "First floor: all areas (27)" });
+  await expect(rows).toHaveCount(27);
   // The windows to choose a sensor have their own search, without filters.
   await editor.tool("Select");
   await editor.tap(10.5, 0.5);

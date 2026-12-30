@@ -1,6 +1,7 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { backgroundCenter, freeSpot, rotateBackground, scaleBackground } from "../core/arrange.ts";
+import { NO_ENERGY, type EnergySetup } from "../core/energy.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
 import { boundsOf } from "../core/geometry/polygon.ts";
 import { entitiesOnPlan } from "../core/locate.ts";
@@ -30,6 +31,7 @@ import {
 } from "../core/types.ts";
 import { isBackup } from "../data/backup.ts";
 import { SEARCH_ALL, type DeviceSearch } from "../data/device-search.ts";
+import { loadSetup } from "../data/energy.ts";
 import { areaOf, motionSensorOf } from "../data/entities.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import {
@@ -152,6 +154,8 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   @property({ type: Boolean, reflect: true }) dark = false;
   @property({ type: Boolean, reflect: true }) compact = false;
 
+  /** The meter of the home is not a device of one room. */
+  @state() energySetup: EnergySetup = NO_ENERGY;
   @state() private toolId: ToolId = "select";
   @state() private openingType: OpeningType | "hole" = "door";
   /** What the tool for the garden draws. Fences and gates are pieces of the catalogue. */
@@ -226,6 +230,13 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     if (shownList && shownList !== this.list) {
       this.listTop[shownList] = this.aside?.scrollTop ?? 0;
     }
+  }
+
+  protected override firstUpdated(): void {
+    void loadSetup(this.hass).then((setup) => {
+      this.energySetup = setup;
+      return setup;
+    });
   }
 
   protected override updated(): void {

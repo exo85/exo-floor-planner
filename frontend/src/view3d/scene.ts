@@ -29,11 +29,13 @@ import type { States } from "../core/device-state.ts";
 import type { FloorGeometry } from "../core/floor-geometry.ts";
 import { commonParts } from "../core/geometry/cut.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
+import { roomKey } from "../core/energy.ts";
 import type { Daylight } from "../core/sun.ts";
 import type { Finish } from "../core/surfaces.ts";
 import type { Paint } from "../core/themes.ts";
 import type { Hole } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
+import type { RoomTints } from "../view/plan-view.ts";
 import { EARTH, FloorModel, HOLE, MASK_ORDER, flat } from "./floor-model.ts";
 import { finishTexture, groundGrid } from "./ground.ts";
 
@@ -240,6 +242,15 @@ export class PlanScene {
       if (doors) this.shadowsOld = true;
       if (lamps || doors) this.invalidate();
     }
+  }
+
+  /** The colours of a heat map by `roomKey`, or null for the floors as they are. */
+  setTints(tints: RoomTints | null, noValue: string): void {
+    for (const { floor, model } of this.models) {
+      const { id } = floor.geometry.floor;
+      model.setTints(tints && ((roomId) => tints.get(roomKey(id, roomId)) ?? noValue));
+    }
+    this.invalidate();
   }
 
   setSelected(floorId: string, roomId: string | null, color: string): void {

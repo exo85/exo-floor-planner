@@ -25,11 +25,13 @@ import {
   renderFurniture,
   renderGlows,
   renderGrounds,
+  renderHatch,
   renderHoles,
   renderOpenings,
   renderPatterns,
   renderPieceDoors,
   renderRooms,
+  renderTints,
   renderSights,
   renderWalls,
 } from "./layers.ts";
@@ -280,6 +282,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
       <svg class="plan" aria-hidden="true">
         <defs>
           ${guard([geometry, paint, below], () => renderPatterns(geometry, paint, below))}
+          ${guard([paint, this.tints === null], () => (this.tints ? renderHatch(paint) : nothing))}
         </defs>
         <g id="world">
           ${this.renderBelow()}
@@ -289,10 +292,13 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
           ${guard([geometry, paint, this.selectedRoom], () =>
             renderRooms(geometry, paint, this.selectedRoom),
           )}
+          ${guard([geometry, this.tints, this.selectedRoom], () =>
+            this.tints ? renderTints(geometry, this.tints, this.selectedRoom) : nothing,
+          )}
           ${guard([geometry, paint, below], () => renderHoles(geometry, below, paint))}
           ${guard([geometry, paint], () => renderFurniture(geometry, paint))}
           ${renderPieceDoors(geometry, planStates, paint)}
-          ${planStates ? renderGlows(lampsOf(geometry, planStates), paint) : nothing}
+          ${planStates && !this.tints ? renderGlows(lampsOf(geometry, planStates), paint) : nothing}
           ${this.showDevices ? renderSights(sightsOf(geometry, planStates)) : nothing}
           ${guard([geometry, paint], () => renderWalls(geometry, paint))}
           ${renderOpenings(geometry, planStates, this.view.rotation)}

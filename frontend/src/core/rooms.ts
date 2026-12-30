@@ -129,6 +129,7 @@ export const newRoom = (id: string, points: readonly Point[], name = ""): Room =
   floor_color: null,
   wall_material: "paint",
   wall_color: null,
+  sensors: {},
 });
 
 const sameOutline = (a: readonly Point[], b: readonly Point[]): boolean => {

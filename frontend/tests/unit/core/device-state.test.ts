@@ -249,6 +249,7 @@ test("lamps shine into the next room through an open door, but not outside", () 
         floor_color: null,
         wall_material: "paint",
         wall_color: null,
+        sensors: {},
       },
       {
         id: "b",
@@ -265,6 +266,7 @@ test("lamps shine into the next room through an open door, but not outside", () 
         floor_color: null,
         wall_material: "paint",
         wall_color: null,
+        sensors: {},
       },
     ],
     walls: [

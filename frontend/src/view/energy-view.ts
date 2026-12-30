@@ -14,6 +14,7 @@ import {
   energyNow,
   powerText,
   roomKey,
+  roughWatts,
   sensorsOf,
   type EnergyOption,
   type EnergySetup,
@@ -203,7 +204,12 @@ export class EnergyView implements ReactiveController {
       new Map(
         [...map].flatMap(([key, watts]) =>
           key.startsWith(start) && watts >= FLOWS_FROM
-            ? [[key.slice(start.length), powerText(roughly(watts), this.hass?.language)] as const]
+            ? [
+                [
+                  key.slice(start.length),
+                  powerText(roughWatts(watts), this.hass?.language),
+                ] as const,
+              ]
             : [],
         ),
       );
@@ -311,11 +317,5 @@ export class EnergyView implements ReactiveController {
   }
 }
 
-/** 95, 340 or 1250: near enough for a room, and it does not change every second. */
-const roughly = (watts: number): number => {
-  const step = watts < 100 ? 5 : watts < 1000 ? 10 : 50;
-  return Math.round(watts / step) * step;
-};
-
-const sameMap = (a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string> | null): boolean =>
+export const sameMap = <T>(a: ReadonlyMap<string, T>, b: ReadonlyMap<string, T> | null): boolean =>
   b !== null && a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);

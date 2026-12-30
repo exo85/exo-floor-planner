@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 export type Point = readonly [x: number, y: number];
 
@@ -101,6 +101,19 @@ export interface Background {
 }
 
 /** Corners lie on the centre lines of the walls. */
+/** What can be measured in a room. */
+export const MEASURES = ["temperature", "humidity", "co2", "air", "power", "energy"] as const;
+export type Measure = (typeof MEASURES)[number];
+
+/** The heat maps whose colours have an own beginning and end. */
+export const HEAT_SCALES = ["temperature", "difference", "humidity", "co2", "power"] as const;
+export type HeatScaleKind = (typeof HEAT_SCALES)[number];
+/** In °C, K, %, ppm and W, no matter what Home Assistant shows. */
+export interface HeatRange {
+  readonly from: number;
+  readonly to: number;
+}
+
 export interface Room {
   readonly id: string;
   readonly name: string;
@@ -113,6 +126,8 @@ export interface Room {
   readonly floor_color: string | null;
   readonly wall_material: WallMaterial;
   readonly wall_color: string | null;
+  /** The sensors of this room. What is missing is found by itself, an empty list means none. */
+  readonly sensors: Readonly<Partial<Record<Measure, readonly string[]>>>;
 }
 
 /**
@@ -263,6 +278,8 @@ export interface Plan {
   readonly accent: string | null;
   /** The alarm of this home. Its shield is on every plan. */
   readonly alarm_entity: string | null;
+  /** Where the colours of heat maps begin and end. What is missing has the usual ones. */
+  readonly heat: Readonly<Partial<Record<HeatScaleKind, HeatRange>>>;
   readonly floors: readonly Floor[];
 }
 

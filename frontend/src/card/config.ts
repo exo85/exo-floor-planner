@@ -1,6 +1,7 @@
 /** The settings of the card, as they are in the dashboard. */
 import { MAX_POLAR, type CameraAngles } from "../core/camera.ts";
 import { ENERGY_OPTIONS, type EnergyOption } from "../core/energy.ts";
+import { HEAT_OPTIONS, type HeatOption } from "../core/heat.ts";
 import { THEMES, type ThemeId } from "../core/types.ts";
 import { VIEW_OPTIONS, type ViewOption } from "../core/view-choice.ts";
 
@@ -37,6 +38,11 @@ export interface ExoCardConfig {
    */
   readonly energy?: EnergyOption;
   /**
+   * Colours for the rooms: behind a `button` (standard), `hidden`, or the map that the card
+   * starts with, for example `co2`.
+   */
+  readonly heatmap?: HeatOption;
+  /**
    * Where one looks from in 3D, in degrees. `azimuth` 0 is the bottom of the plan and 90 its
    * right side. `polar` 0 is straight from above.
    */
@@ -65,7 +71,7 @@ export function checkConfig(config: ExoCardConfig): void {
       throw new Error(`"${key}" must be text`);
     }
   }
-  const { rooms, view, camera, surroundings, energy } = config;
+  const { rooms, view, camera, surroundings, energy, heatmap } = config;
   if (rooms !== undefined && !(Array.isArray(rooms) && rooms.every((r) => typeof r === "string"))) {
     throw new Error('"rooms" must be a list of room ids');
   }
@@ -77,6 +83,9 @@ export function checkConfig(config: ExoCardConfig): void {
   }
   if (energy !== undefined && !ENERGY_OPTIONS.includes(energy)) {
     throw new Error(`"energy" must be one of: ${ENERGY_OPTIONS.join(", ")}`);
+  }
+  if (heatmap !== undefined && !HEAT_OPTIONS.includes(heatmap)) {
+    throw new Error(`"heatmap" must be one of: ${HEAT_OPTIONS.join(", ")}`);
   }
   for (const key of ["theme", "theme_night"] as const) {
     const theme = config[key];

@@ -36,6 +36,7 @@ custom_components/exo_floor_planner           frontend/src
                                                 import/   PDF and DXF, loaded on demand
                                                 alarm/    alarm window, loaded on demand
                                                 energy/   cables and energy window, loaded on demand
+                                                heat/     heat maps of the rooms, loaded on demand
                                                 card/     dashboard card
                                                 panel/    sidebar page
 ```
@@ -202,6 +203,22 @@ Not tested, because there was no way to: a real old wall tablet, the app of Home
   per second, and the card is not drawn again.
 - The three colours are not the ones of Home Assistant. Those look the same to many people who do not see all colours.
 - The numbers for some days come from the statistics of Home Assistant.
+
+## How the heat maps work
+
+- `core/heat.ts` knows the maps, the scales and the colours. Both views, the legend and the list ask it, so a room has
+  the same colour everywhere. Temperature, differences, humidity and energy for the size have two colours with grey in
+  the middle. CO₂ and power have one colour that gets stronger. Air quality has four steps, always with a word.
+- `data/room-sensors.ts` finds the sensors of each room: chosen in the plan (`room.sensors`), then the ones that the area
+  names itself in Home Assistant, then what stands in the room, then the other sensors of the area. Devices that get warm
+  themselves do not count, and thermostats only without another sensor.
+- Power and energy: the devices from the energy settings, and other devices that measure something. Each of them once,
+  and never the sun, the grid, a battery or the meter of the home. What is inside of another counter is taken out.
+- Energy for the size compares kWh/m² with the average of all rooms that have a counter. The colours end at a quarter
+  of it and at four times as much.
+- `view/heat-view.ts` is told every new state. It draws at most about once per second, and only when a colour or a
+  text changes. Power is rounded for that.
+- No value is no colour: hatched in 2D, grey in 3D, and with the reason next to the name.
 
 ## How the import finds walls
 

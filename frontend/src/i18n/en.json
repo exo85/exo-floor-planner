@@ -83,5 +83,6 @@
   "alarm.vacation": "Vacation",
   "alarm.custom": "Custom",
   "alarm.show": "Show",
-  "energy.open": "Energy"
+  "energy.open": "Energy",
+  "heat.open": "Heat map of the rooms"
 }

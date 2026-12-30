@@ -132,6 +132,14 @@ export class FloorModel {
   /** The walls once more, for those that one looks through. */
   private readonly clearWalls: Mesh[] = [];
   private readonly bright = new MeshBasicMaterial({ vertexColors: true });
+  /** For the colours of a heat map, which no lamp changes. */
+  private readonly tintMaterial = new MeshBasicMaterial({
+    vertexColors: true,
+    toneMapped: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
   private readonly selection = new MeshBasicMaterial({
     transparent: true,
     opacity: 0.15,
@@ -157,6 +165,7 @@ export class FloorModel {
   /** What the cameras see, as it was drawn. */
   private seen = "";
   private readonly selected: Mesh;
+  private readonly tinted: Mesh;
   private readonly moving: readonly Moving[];
   private readonly pieces: readonly MovingPiece[];
   private readonly corners: readonly Corner[];
@@ -247,6 +256,8 @@ export class FloorModel {
     this.bulbs = this.add(new BufferGeometry(), this.bright);
     this.sights = this.add(new BufferGeometry(), this.sightMaterial);
     this.sights.renderOrder = 1;
+    this.tinted = this.add(new BufferGeometry(), this.tintMaterial);
+    this.tinted.visible = false;
     this.selected = this.add(new BufferGeometry(), this.selection);
     this.selected.visible = false;
     this.selected.renderOrder = 1;
@@ -662,6 +673,29 @@ export class FloorModel {
     }
   }
 
+  /** The colours of a heat map by the id of the room, or null for the floors as they are. */
+  setTints(colorOf: ((roomId: string) => string) | null): void {
+    this.tinted.visible = colorOf !== null;
+    if (!colorOf) return;
+    const rooms = this.geometry.rooms.map(({ room, inner }) => ({
+      parts: cutOut(inner, this.holes),
+      color: new Color(colorOf(room.id)),
+    }));
+    this.tinted.geometry.dispose();
+    const geometry = flat(
+      rooms.flatMap((r) => r.parts),
+      0.008,
+      () => [0, 0],
+    );
+    const colors = rooms.flatMap(({ parts, color }) =>
+      parts.flatMap((part) =>
+        triangulate(part).flatMap(() => [1, 2, 3].flatMap(() => [color.r, color.g, color.b])),
+      ),
+    );
+    geometry.setAttribute("color", new BufferAttribute(new Float32Array(colors), 3));
+    this.tinted.geometry = geometry;
+  }
+
   setSelected(roomId: string | null, color: string): void {
     const room = this.geometry.rooms.find((r) => r.room.id === roomId);
     const index = this.geometry.grounds.findIndex((g) => g.ground.id === roomId);
@@ -748,8 +782,8 @@ export class FloorModel {
         (child.geometry as BufferGeometry).dispose();
       }
     });
-    const { solid, glass, sheer, bright, selection, sightMaterial } = this;
-    const materials = [solid, glass, sheer, bright, selection, sightMaterial];
+    const { solid, glass, sheer, bright, selection, sightMaterial, tintMaterial } = this;
+    const materials = [solid, glass, sheer, bright, selection, sightMaterial, tintMaterial];
     for (const thing of [...materials, ...this.others]) {
       thing.dispose();
     }

@@ -214,6 +214,7 @@ describe("where everything is", () => {
         floor_color: null,
         wall_material: "paint",
         wall_color: null,
+        sensors: {},
       },
     ],
     furniture: [

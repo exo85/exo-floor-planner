@@ -28,6 +28,9 @@ export interface AreaRegistryEntry {
   name: string;
   icon?: string | null;
   floor_id?: string | null;
+  /** Somebody chose them in the settings of the area. */
+  temperature_entity_id?: string | null;
+  humidity_entity_id?: string | null;
 }
 
 export interface FloorRegistryEntry {
@@ -54,7 +57,10 @@ export interface HassConnection {
 
 export interface HomeAssistant {
   states: Record<string, EntityState>;
-  config?: { readonly version?: string };
+  config?: {
+    readonly version?: string;
+    readonly unit_system?: { readonly temperature?: string };
+  };
   entities?: Record<string, EntityRegistryEntry>;
   devices?: Record<string, DeviceRegistryEntry>;
   areas?: Record<string, AreaRegistryEntry>;

@@ -8,6 +8,7 @@ import {
 import type { EnergySpot } from "../core/energy-map.ts";
 import { locate, locateArea } from "../core/locate.ts";
 import type { Plan } from "../core/types.ts";
+import { countUp } from "../data/counted.ts";
 import { isEntity, siblingsOf } from "../data/energy.ts";
 import { areaOf } from "../data/entities.ts";
 import type { HomeAssistant } from "../data/hass.ts";
@@ -62,29 +63,11 @@ export async function loadAverages(
 const negative = (value: number | null): number | null => (value === null ? null : -value);
 
 /** How much each counter went up since then. */
-export async function loadCounted(
+export const loadCounted = (
   hass: HomeAssistant,
   setup: EnergySetup,
   from: number,
-): Promise<Map<string, number | null>> {
-  const ask = async (id: string): Promise<readonly [string, number | null]> => {
-    try {
-      const { change } = await hass.callWS<{ change?: number | null }>({
-        type: "recorder/statistic_during_period",
-        fixed_period: { start_time: new Date(from).toISOString() },
-        statistic_id: id,
-        types: ["change"],
-        units: { energy: "kWh" },
-      });
-      // A counter never goes down. If it did, something was wrong in this time, and the number too.
-      const isRight = typeof change === "number" && change > -0.01;
-      return [id, isRight ? Math.max(0, change) : null];
-    } catch {
-      return [id, null];
-    }
-  };
-  return new Map(await Promise.all(countersOf(setup).map(ask)));
-}
+): Promise<Map<string, number | null>> => countUp(hass, countersOf(setup), from);
 
 /** Names of statistics that have no entity. */
 export async function loadOutsideNames(

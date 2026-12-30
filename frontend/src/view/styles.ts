@@ -103,6 +103,23 @@ export const markerStyles = css`
     font-variant-numeric: tabular-nums;
     line-height: 13px;
   }
+  /* On a heat map, names and values have to be readable on every colour. */
+  .heated .room-name.measured {
+    height: auto;
+    padding: 2px 8px 3px;
+    border-radius: 8px;
+    background: var(--ph-surface);
+    color: var(--ph-text-2);
+    opacity: 0.94;
+    text-shadow: none;
+  }
+  .heated .room-name.measured small {
+    margin-top: 0;
+    color: var(--ph-text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 15px;
+  }
   .room-name.selected {
     opacity: 1;
     color: var(--ph-accent);
@@ -456,6 +473,50 @@ export const switchStyles = css`
     .plan-view.warns::after {
       animation: none;
     }
+  }
+  .heat-chip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 22px;
+    background: var(--ph-surface);
+    color: var(--ph-text-2);
+    box-shadow:
+      0 0 0 1px var(--ph-line),
+      0 2px 8px rgba(0, 0, 0, 0.18);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .heat-chip[aria-pressed="true"] {
+    color: var(--ph-accent);
+    box-shadow:
+      0 0 0 2px var(--ph-accent),
+      0 2px 8px rgba(0, 0, 0, 0.18);
+  }
+  .heat-chip:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+  }
+  .heat-chip svg {
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+  }
+  /* The plan, and below it the legend of a heat map. */
+  .plan-and-legend {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 200px;
+  }
+  exo-floor-planner-heat-legend {
+    flex: none;
+    border-top: 1px solid var(--ph-line);
   }
   exo-floor-planner-view-2d,
   exo-floor-planner-view-3d {

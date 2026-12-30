@@ -258,6 +258,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     scene.setDaylight(this.light);
     scene.showSights(this.showDevices);
     scene.setFloors(this.shownFloors(), this.hass?.states ?? null, this.paint);
+    this.applyTints();
     this.applySelection();
     if (this.size.width > 0) {
       scene.setSize(this.size);
@@ -269,6 +270,10 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     const { light } = this.paint;
     const north = this.plan?.north ?? 0;
     return light === "real" ? daylight(this.hass?.states ?? null, north) : fixedLight(light, north);
+  }
+
+  private applyTints(): void {
+    this.scene?.setTints(this.tints, this.paint.dark ? "#2b2f35" : "#d9dce0");
   }
 
   private applySelection(): void {
@@ -288,8 +293,9 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     if (repaint) scene.setDaylight(this.light);
     if (repaint || ["floor", "plan", "walls", "floorMode"].some((key) => own.has(key))) {
       scene.setFloors(this.shownFloors(), this.hass?.states ?? null, this.paint);
+      this.applyTints();
       this.applySelection();
-    }
+    } else if (changed.has("tints")) this.applyTints();
     if (changed.has("hass")) {
       const before = changed.get("hass");
       scene.setStates(this.hass?.states ?? null);

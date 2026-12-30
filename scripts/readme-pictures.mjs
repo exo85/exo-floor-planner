@@ -211,6 +211,16 @@ const PICTURES = {
     await page.waitForTimeout(1800);
     await save(page, "energy");
   },
+  async heat() {
+    const page = await open("", [1180, 720]);
+    await page.getByRole("button", { name: "Heat map of the rooms" }).click();
+    const legend = page.locator("exo-floor-planner-heat-legend");
+    await legend.locator("select").selectOption("temperature");
+    await legend.getByRole("button", { name: "Show all rooms" }).click();
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(700);
+    await save(page, "heat");
+  },
   async "alarm-history"() {
     const page = await open("", [900, 620]);
     // In the demo, its name also tells the code.

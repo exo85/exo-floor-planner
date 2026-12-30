@@ -14,6 +14,7 @@ import {
   type FloorGeometry,
   type OpeningGeometry,
 } from "../core/floor-geometry.ts";
+import { roomKey } from "../core/energy.ts";
 import { isGate, isRun } from "../core/fences.ts";
 import { type Part, type Tone } from "../core/furniture.ts";
 import { sharedArea } from "../core/geometry/cut.ts";
@@ -26,6 +27,7 @@ import { cellColor, wrapped, type Finish } from "../core/surfaces.ts";
 import type { Paint } from "../core/themes.ts";
 import type { Furniture, Point, WallMaterial } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
+import type { RoomTints } from "../view/plan-view.ts";
 
 const n = (v: number): string => String(Math.round(v * 1000) / 1000);
 const xy = (p: Point): string => `${n(p[0])} ${n(p[1])}`;
@@ -159,6 +161,36 @@ export function renderRooms(
     )}
   </g>`;
 }
+
+/** Hatched, because there is no colour that does not look like a value. */
+const HATCH = 0.24;
+export const renderHatch = (paint: Paint): SVGTemplateResult =>
+  svg`<pattern
+    id="no-value"
+    width=${HATCH}
+    height=${HATCH}
+    patternUnits="userSpaceOnUse"
+    patternTransform="rotate(45)"
+  >
+    <rect width=${HATCH} height=${HATCH} fill=${paint.dark ? "#23262b" : "#f4f5f6"} />
+    <rect width=${HATCH / 4} height=${HATCH} fill=${paint.dark ? "#3b4048" : "#d3d7dc"} />
+  </pattern>`;
+
+/** A heat map: one colour for each room, on top of its floor and below the furniture. */
+export const renderTints = (
+  { floor, rooms }: FloorGeometry,
+  tints: RoomTints,
+  selected: string | null,
+): SVGTemplateResult =>
+  svg`<g class="tints">
+    ${rooms.map(({ room }) => {
+      const color = tints.get(roomKey(floor.id, room.id)) ?? "url(#no-value)";
+      return svg`<path data-tint=${room.id} d=${pathOf(room.points)} fill=${color} />`;
+    })}
+    ${rooms.map(({ room, inner }) =>
+      room.id === selected ? svg`<path class="selected-room" d=${pathOf(inner)} />` : nothing,
+    )}
+  </g>`;
 
 /** One looks through a hole to the floor below, which is a little darker. */
 export function renderHoles(

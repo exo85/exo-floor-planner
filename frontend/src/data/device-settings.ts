@@ -1,4 +1,5 @@
 /** Small choices that belong to this phone or tablet, not to the plan. */
+import type { HeatKind } from "../core/heat.ts";
 import type { WallMode } from "../core/cutaway.ts";
 import type { ViewKind } from "../core/view-choice.ts";
 
@@ -12,6 +13,8 @@ export interface DeviceSettings {
   /** How the 3D view shows walls and floors. */
   readonly walls?: WallMode;
   readonly floors?: "one" | "stacked" | "apart";
+  /** The heat map that somebody looked at last. */
+  readonly heat?: HeatKind;
 }
 
 export function readSettings(): DeviceSettings {

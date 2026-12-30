@@ -1,5 +1,5 @@
 {
-  "schema": 7,
+  "schema": 9,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -13,6 +13,14 @@
           "name": "Living room",
           "name_at": [1.25, 3.4],
           "area_id": null,
+          "sensors": {
+            "temperature": ["sensor.living_room_temperature", "sensor.window_temperature"],
+            "humidity": [],
+            "co2": ["sensor.living_room_co2"],
+            "air": ["sensor.living_room_dust"],
+            "power": ["sensor.tv_power"],
+            "energy": ["sensor.tv_energy"]
+          },
           "points": [
             [0, 0],
             [5, 0],
@@ -200,5 +208,12 @@
   ],
   "theme": "neon",
   "theme_night": "night",
-  "accent": "#ff0088"
+  "accent": "#ff0088",
+  "heat": {
+    "temperature": { "from": 17, "to": 25 },
+    "difference": { "from": -3, "to": 3 },
+    "humidity": { "from": 35, "to": 65 },
+    "co2": { "from": 500, "to": 1800 },
+    "power": { "from": 0, "to": 1500 }
+  }
 }

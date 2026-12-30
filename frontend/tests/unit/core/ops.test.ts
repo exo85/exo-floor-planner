@@ -196,13 +196,16 @@ describe("floors", () => {
 
   test("a copy has the same shape, but no devices and no sensors", () => {
     const { f, left } = twoRooms();
-    const source = addDevice(f, "light.a", [1, 1]).floor;
+    const drawn = addDevice(f, "light.a", [1, 1]).floor;
+    const sensors = { temperature: ["sensor.left"] };
+    const source = { ...drawn, rooms: drawn.rooms.map((r) => ({ ...r, sensors })) };
     const plan = { ...emptyPlan("Home", "Ground"), floors: [source] };
     const { plan: result, id } = addFloor(plan, "Copy", { copyFrom: "ground" });
     const copy = result.floors.find((x) => x.id === id)!;
     expect(copy.walls).toEqual(source.walls);
     expect(copy.rooms.find((r) => r.id === left)?.name).toBe("Left");
     expect(copy.devices).toEqual([]);
+    expect(copy.rooms.map((r) => r.sensors)).toEqual(copy.rooms.map(() => ({})));
   });
 
   test("the last floor can not be removed", () => {

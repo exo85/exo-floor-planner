@@ -22,8 +22,8 @@ Read `docs/PLAN.md` for milestones and decisions, `docs/PLAN_FORMAT.md` for the 
   A code is never stored or logged.
 - No CDN, no external fonts, no telemetry.
 - Every schema change needs a migration on both sides (`schema.py`, `core/schema.ts`) and a test.
-- All visible text is in `frontend/src/i18n/en.json` (card and views), `editor.en.json`, `alarm.en.json` and
-  `energy.en.json` (only loaded when needed) or `translations/en.json` (Python).
+- All visible text is in `frontend/src/i18n/en.json` (card and views), `editor.en.json`, `alarm.en.json`,
+  `energy.en.json` and `heat.en.json` (only loaded when needed) or `translations/en.json` (Python).
 - **The repo is public.** Everybody can read what is pushed, at once and also when it is deleted later. Look for
   personal data before every push, not after it.
 

@@ -27,6 +27,7 @@ export const room = (id: string, points: Point[]): Room => ({
   floor_color: null,
   wall_material: "paint",
   wall_color: null,
+  sensors: {},
 });
 
 export const door = (id: string, wall_id: string, offset: number, width = 0.9): Opening => ({

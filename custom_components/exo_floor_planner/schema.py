@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 8
+SCHEMA_VERSION: Final = 9
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -22,6 +22,7 @@ MAX_COORDINATE: Final = 10000
 MAX_TEXT: Final = 200
 MAX_THRESHOLDS: Final = 10
 MAX_DOORS: Final = 24
+MAX_SENSORS: Final = 50
 
 FLOOR_MATERIALS: Final = (
     "wood",
@@ -82,6 +83,8 @@ THEMES: Final = (
 )
 OPENING_TYPES: Final = ("door", "window", "sliding_door", "garage_door", "opening")
 DEVICE_DISPLAYS: Final = ("auto", "icon", "label", "picture", "hidden")
+MEASURES: Final = ("temperature", "humidity", "co2", "air", "power", "energy")
+HEAT_SCALES: Final = ("temperature", "difference", "humidity", "co2", "power")
 ACTIONS: Final = ("toggle", "more-info", "none", "navigate", "perform-action")
 
 
@@ -277,6 +280,16 @@ _background = _object(
     }
 )
 
+
+def _some(names: tuple[str, ...], check: Check) -> Check:
+    """Check each name in the same way. What is missing stays missing."""
+    return _object({name: Field(check) for name in names})
+
+
+_heat_range = _object(
+    {"from": _required(_number(-1e6, 1e6)), "to": _required(_number(-1e6, 1e6))}
+)
+
 _room = _object(
     {
         "id": _required(_id),
@@ -288,6 +301,7 @@ _room = _object(
         "floor_color": _optional(_or_none(_color), None),
         "wall_material": _optional(_one_of(WALL_MATERIALS), "paint"),
         "wall_color": _optional(_or_none(_color), None),
+        "sensors": _optional(_some(MEASURES, _list(_entity_id, MAX_SENSORS)), {}),
     }
 )
 
@@ -421,6 +435,7 @@ _plan = _object(
         "theme_night": _optional(_or_none(_one_of(THEMES)), None),
         "accent": _optional(_or_none(_color), None),
         "alarm_entity": _optional(_or_none(_entity_id), None),
+        "heat": _optional(_some(HEAT_SCALES, _heat_range), {}),
         "floors": _required(_list(_floor, MAX_FLOORS, 1)),
     }
 )
@@ -494,6 +509,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     6: lambda plan: plan,
     # 8 knows three more themes.
     7: lambda plan: plan,
+    # 9 knows which sensors belong to a room, and the scales of heat maps.
+    8: lambda plan: plan,
 }
 
 
@@ -540,7 +557,7 @@ def parse_plan(data: Any) -> Json:
 
 
 def _check_references(plan: Json, problems: list[Problem]) -> None:
-    """Check that ids are unique and that openings are on a wall."""
+    """Check what belongs together: ids, scales, and openings with their wall."""
 
     def unique(items: list[Json], path: str, taken: list[Json] | None = None) -> None:
         seen: set[str] = {item["id"] for item in taken or []}
@@ -552,6 +569,9 @@ def _check_references(plan: Json, problems: list[Problem]) -> None:
             seen.add(item["id"])
 
     unique(plan["floors"], "floors")
+    for kind, scale in plan["heat"].items():
+        if scale["to"] <= scale["from"]:
+            problems.append(Problem(f"heat.{kind}.to", 'must be more than "from"'))
     for i, floor in enumerate(plan["floors"]):
         at = f"floors[{i}]"
         unique(floor["rooms"], f"{at}.rooms")

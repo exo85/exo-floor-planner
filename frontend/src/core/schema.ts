@@ -9,6 +9,8 @@ import {
   DEVICE_DISPLAYS,
   EMPTY_BACKGROUND,
   FLOOR_MATERIALS,
+  HEAT_SCALES,
+  MEASURES,
   OPENING_TYPES,
   SCHEMA_VERSION,
   THEMES,
@@ -50,6 +52,7 @@ export const LIMITS = {
   text: 200,
   thresholds: 10,
   doors: 24,
+  sensors: 50,
 } as const;
 
 const isObject = (v: unknown): v is Json =>
@@ -168,6 +171,15 @@ const background = object({
   opacity: optional(number(0, 1), EMPTY_BACKGROUND.opacity),
 });
 
+/** The same check for each name. What is missing stays missing. */
+const some = (names: readonly string[], check: Check): Check =>
+  object(Object.fromEntries(names.map((name) => [name, { check }])));
+
+const heatRange = object({
+  from: required(number(-1e6, 1e6)),
+  to: required(number(-1e6, 1e6)),
+});
+
 const room = object({
   id: required(id),
   name: optional(text, ""),
@@ -178,6 +190,7 @@ const room = object({
   floor_color: optional(orNull(color), null),
   wall_material: optional(oneOf(WALL_MATERIALS), "paint"),
   wall_color: optional(orNull(color), null),
+  sensors: optional(some(MEASURES, list(entityId, LIMITS.sensors)), {}),
 });
 
 const wall = object({
@@ -288,6 +301,7 @@ const plan = object({
   theme_night: optional(orNull(oneOf(THEMES)), null),
   accent: optional(orNull(color), null),
   alarm_entity: optional(orNull(entityId), null),
+  heat: optional(some(HEAT_SCALES, heatRange), {}),
   floors: required(list(floor, LIMITS.floors, 1)),
 });
 
@@ -355,6 +369,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   6: (plan) => plan,
   // 8 knows three more themes.
   7: (plan) => plan,
+  // 9 knows which sensors belong to a room, and the scales of heat maps.
+  8: (plan) => plan,
 };
 
 export function migrate(
@@ -414,6 +430,9 @@ function checkReferences(result: Plan, report: Report): void {
     });
   };
   unique(result.floors, "floors");
+  for (const [kind, range] of Object.entries(result.heat)) {
+    if (range.to <= range.from) report(`heat.${kind}.to`, 'must be more than "from"');
+  }
   result.floors.forEach((f, i) => {
     const at = `floors[${i}]`;
     unique(f.rooms, `${at}.rooms`);

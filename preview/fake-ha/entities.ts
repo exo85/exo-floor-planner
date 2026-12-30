@@ -65,6 +65,7 @@ export const AREAS: Readonly<
       sensor("living_room_temperature", "Living room temperature", "21.4", "°C", "temperature"),
       sensor("living_room_humidity", "Living room humidity", "46", "%", "humidity"),
       sensor("living_room_co2", "Living room CO2", "812", "ppm", "carbon_dioxide"),
+      sensor("living_room_pm25", "Living room PM2.5", "7", "µg/m³", "pm25"),
       entity("climate.living_room_thermostat", "Living room thermostat", "heat", {
         current_temperature: 21.4,
         temperature: 21,
@@ -96,6 +97,9 @@ export const AREAS: Readonly<
       entity("switch.coffee_machine", "Coffee machine", "on"),
       contact("kitchen_window", "Kitchen window", true, "window"),
       contact("fridge_door", "Fridge door", false, "door"),
+      sensor("kitchen_temperature", "Kitchen temperature", "22.3", "°C", "temperature"),
+      sensor("kitchen_humidity", "Kitchen humidity", "58", "%", "humidity"),
+      sensor("kitchen_pm25", "Kitchen PM2.5", "28", "µg/m³", "pm25"),
     ],
   },
   hall: {
@@ -106,6 +110,7 @@ export const AREAS: Readonly<
       contact("front_door", "Front door", false, "door"),
       entity("lock.front_door_lock", "Front door lock", "locked"),
       contact("hall_motion", "Hall motion", true, "motion"),
+      sensor("hall_temperature", "Hall temperature", "19.8", "°C", "temperature"),
     ],
   },
   study: {
@@ -118,6 +123,8 @@ export const AREAS: Readonly<
       }),
       sensor("study_temperature", "Study temperature", "20.7", "°C", "temperature"),
       sensor("study_co2", "Study CO2", "1240", "ppm", "carbon_dioxide"),
+      sensor("study_humidity", "Study humidity", "41", "%", "humidity"),
+      sensor("study_pm25", "Study PM2.5", "11", "µg/m³", "pm25"),
     ],
   },
   toilet: {
@@ -168,6 +175,7 @@ export const AREAS: Readonly<
       light("bedside_lamp", "Bedside lamp", true, { color_temp_kelvin: 2200, brightness: 110 }),
       sensor("bedroom_temperature", "Bedroom temperature", "18.9", "°C", "temperature"),
       sensor("bedroom_humidity", "Bedroom humidity", "52", "%", "humidity"),
+      sensor("bedroom_co2", "Bedroom CO2", "640", "ppm", "carbon_dioxide"),
       contact("bedroom_window", "Bedroom window", true, "window"),
       contact("wardrobe_door", "Wardrobe door", true, "door"),
       cover("bedroom_blind", "Bedroom blind", 60, "shutter"),
@@ -197,6 +205,8 @@ export const AREAS: Readonly<
         rgb_color: [70, 140, 255],
         brightness: 210,
       }),
+      sensor("blue_room_temperature", "Blue room temperature", "20.4", "°C", "temperature"),
+      sensor("blue_room_humidity", "Blue room humidity", "49", "%", "humidity"),
     ],
   },
   green_room: {
@@ -208,12 +218,18 @@ export const AREAS: Readonly<
         rgb_color: [110, 235, 120],
         brightness: 160,
       }),
+      sensor("green_room_temperature", "Green room temperature", "21.1", "°C", "temperature"),
+      sensor("green_room_humidity", "Green room humidity", "47", "%", "humidity"),
     ],
   },
   guest_room: {
     name: "Guest room",
     floor: "first_floor",
-    entities: [light("guest_room_lamp", "Guest room lamp", false)],
+    entities: [
+      light("guest_room_lamp", "Guest room lamp", false),
+      sensor("guest_room_temperature", "Guest room temperature", "17.2", "°C", "temperature"),
+      sensor("guest_room_humidity", "Guest room humidity", "63", "%", "humidity"),
+    ],
   },
   landing: {
     name: "Landing",

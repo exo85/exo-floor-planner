@@ -262,6 +262,7 @@ export class ExoPanel extends LitElement {
       viewOptions: true,
       alarm: plan.alarm_entity,
       energy: "button",
+      heatmap: "button",
     };
   }
 

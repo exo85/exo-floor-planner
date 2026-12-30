@@ -73,6 +73,13 @@ export const planStyles = css`
   .glows.dark {
     mix-blend-mode: screen;
   }
+  .tints {
+    stroke: none;
+  }
+  /* The colours of the rooms are what one wants to see. */
+  .heated .furniture {
+    opacity: 0.3;
+  }
   .selected-room {
     fill: var(--ph-accent);
     fill-opacity: 0.1;

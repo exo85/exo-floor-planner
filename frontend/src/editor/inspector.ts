@@ -39,6 +39,8 @@ import {
   type ItemTypes,
 } from "../core/ops.ts";
 import { deviceKind, type DeviceKind } from "../core/device-kinds.ts";
+import { roomKey, type EnergySetup } from "../core/energy.ts";
+import { measureOf } from "../core/heat.ts";
 import { isFence, isGate, isRun, sameLook, wholeFence } from "../core/fences.ts";
 import { floorAbove, isOpen, isStairs, stairwell } from "../core/stairwell.ts";
 import { floorFinish, wallFinish } from "../core/surfaces.ts";
@@ -79,6 +81,7 @@ import {
   usedColors,
   wallField,
 } from "./finish-fields.ts";
+import { heatScaleFields, roomSensorFields, sensorsOf } from "./heat-fields.ts";
 import { button, checkField, linkField, numberField, selectField, textField } from "./fields.ts";
 import { icon } from "./icons.ts";
 import type { Look } from "./tools/room-tools.ts";
@@ -86,6 +89,7 @@ import type { Look } from "./tools/room-tools.ts";
 export interface InspectorHost {
   readonly state: EditorState;
   readonly hass: HomeAssistant;
+  readonly energySetup: EnergySetup;
   /** Opens a list of entities. Returns null when nothing was chosen. */
   pickEntity(options: {
     title: string;
@@ -429,6 +433,12 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
         state.commit({ ...plan, north: normalizeDegrees(north) }, { merge: "plan.north" }),
     })}
     <p class="help">${t("plan.north_help")}</p>
+    ${heatScaleFields({
+      hass,
+      heat: plan.heat,
+      change: (heat, merge) =>
+        state.commit({ ...state.plan, heat }, merge ? { merge: `heat.${merge}` } : {}),
+    })}
     ${selectField({
       label: t("plan.grid"),
       value: String(state.grid),
@@ -533,6 +543,18 @@ function renderRoom(host: InspectorHost, room: Room): TemplateResult {
         : nothing
     }
     ${renderRoomDevices(host, room)}
+    ${roomSensorFields({
+      hass,
+      room,
+      found: sensorsOf(hass, state.plan, host.energySetup).rooms.get(roomKey(floor.id, room.id)),
+      pick: (measure, title) =>
+        host.pickEntity({
+          title,
+          area: room.area_id,
+          filter: (id) => measureOf(hass.states[id]) === measure,
+        }),
+      change: (sensors) => set(host, "room", room.id, { sensors }),
+    })}
     <div class="buttons">${button(t("room.divide"), () => host.divideRoom(room.id))}</div>
     ${renderItemButtons(host, true)}
   `;

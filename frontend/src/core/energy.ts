@@ -339,6 +339,13 @@ export function powerText(watts: number, language?: string): string {
   return `${number(w / 1000, w < 9995 ? 2 : 1, language)} kW`;
 }
 
+/** 95, 340 or 1250: near enough for a room, and it does not change every second. */
+export function roughWatts(watts: number): number {
+  const w = Math.abs(watts);
+  const step = w < 100 ? 5 : w < 1000 ? 10 : 50;
+  return Math.round(watts / step) * step;
+}
+
 /** "0.35 kWh", "12.4 kWh", "310 kWh" */
 export function energyText(kwh: number, language?: string): string {
   const value = Math.abs(kwh);

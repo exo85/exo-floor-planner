@@ -20,11 +20,12 @@ const worker = `assets/${readdirSync(join(root, "assets")).find((f) => f.startsW
 const LIMITS = [
   { name: "Card with 2D view", file: entries.card, limit: 440 },
   { name: "Sidebar page", file: entries.panel, limit: 540 },
-  { name: "Editor", file: chunk("editor"), limit: 760, later: true },
+  { name: "Editor", file: chunk("editor"), limit: 790, later: true },
   { name: "3D view", file: chunk("view3d"), limit: 1100, later: true },
   { name: "Alarm window", file: chunk("alarm"), limit: 455, later: true },
+  { name: "Heat maps", file: chunk("heat"), limit: 465, later: true },
   { name: "Energy window", file: chunk("energy"), limit: 465, later: true },
-  { name: "PDF import", file: chunk("pdf"), limit: 1310, later: true },
+  { name: "PDF import", file: chunk("pdf"), limit: 1340, later: true },
   { name: "Import worker", file: worker, limit: 300, later: true },
 ];
 const later = new Set(LIMITS.filter((l) => l.later).map((l) => l.file));

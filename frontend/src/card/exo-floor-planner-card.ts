@@ -205,6 +205,7 @@ export class ExoCard extends LitElement {
       viewOptions: !kiosk,
       alarm: config?.show_alarm === false ? null : plan.alarm_entity,
       energy: config?.energy ?? "button",
+      heatmap: config?.heatmap ?? "button",
     };
     const manyFloors = plan.floors.length > 1 && !(kiosk && config?.floor);
     return html`

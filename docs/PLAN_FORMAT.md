@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                           | If missing   |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `schema`       | Version of this format. Now `8`.                                                                                                  | **required** |
+| `schema`       | Version of this format. Now `9`.                                                                                                  | **required** |
 | `name`         | Name of the home                                                                                                                  | `"Home"`     |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                            | `0`          |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                          | **required** |
@@ -24,6 +24,11 @@ The smallest plan is:
 | `theme_night`  | Another theme while the sun is down                                                                                               | `null`       |
 | `accent`       | Colour of the lines of some themes                                                                                                | `null`       |
 | `alarm_entity` | The alarm whose shield is on the plan: an `alarm_control_panel`                                                                   | `null`       |
+| `heat`         | Colours of the heat maps, see below                                                                                               | `{}`         |
+
+`heat`: where the colours of the heat maps begin and end, for `temperature` (°C), `difference` (K), `humidity` (%), `co2`
+(ppm) and `power` (W), each with `from` and `to`. What is missing has the usual colours. The units are always these, also
+when Home Assistant shows °F.
 
 ## Floor
 
@@ -55,6 +60,11 @@ first corner at the end.
 | `points`                        | Corners `[x, y]`, at least 3                            | **required**      |
 | `floor_material`, `floor_color` | Finish of the floor                                     | `"wood"`, `null`  |
 | `wall_material`, `wall_color`   | Finish of its walls                                     | `"paint"`, `null` |
+| `sensors`                       | What measures this room, see below                      | `{}`              |
+
+`sensors`: which sensors measure the room. A list of entities for each of `temperature`, `humidity`, `co2`, `air`
+(particles, gases or an air quality index), `power` and `energy`. What is missing is found by itself. An empty list
+means: nothing measures this here.
 
 | Wall                | Meaning                                            | If missing   |
 | ------------------- | -------------------------------------------------- | ------------ |
@@ -172,6 +182,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `6`     | `name_at` for rooms and grounds, `z` for furniture                                                                                                                                   |
 | `7`     | `color_on` and `color_off` for devices, `holes` for floors                                                                                                                           |
 | `8`     | Three more themes: `day`, `focus` and `evening`                                                                                                                                      |
+| `9`     | `sensors` for rooms, and `heat`                                                                                                                                                      |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

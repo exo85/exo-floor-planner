@@ -1,0 +1,83 @@
+{
+  "problems": [
+    "floors[0].rooms[0].sensors.humidity[0]",
+    "floors[0].rooms[0].sensors.co2",
+    "floors[0].rooms[0].sensors.power"
+  ],
+  "plan": {
+    "schema": 9,
+    "name": "Home",
+    "floors": [
+      {
+        "id": "ground",
+        "rooms": [
+          {
+            "id": "r1",
+            "points": [
+              [0, 0],
+              [5, 0],
+              [5, 4]
+            ],
+            "sensors": {
+              "co2": "sensor.co2",
+              "humidity": ["Humidity"],
+              "power": [
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a",
+                "sensor.a"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

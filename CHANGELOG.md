@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.10.0
+
+**Heat maps of your rooms.** A new button on the plan (three waves) gives every room one colour, in 2D and 3D:
+
+- **Temperature** and **temperature differences** between your rooms, **humidity**, **CO₂**, **air quality**, the
+  **power right now**, and **energy for the size** of a room.
+- **Find rooms that use too much energy**: energy for the size compares the kilowatt hours for each square metre with the
+  average of your home, for today, 7 days or 30 days.
+- **A list of all rooms** on all floors, sorted. Tap a room to go there, and to see where its value comes from.
+- **Nothing to set up**: sensors are found on the plan, in the areas of Home Assistant and in its energy settings. In the
+  editor, you can choose other sensors for a room, and where the colours begin and end.
+- **A card can start with a heat map**, for example on a wall tablet: new option `heatmap`.
+- Rooms without a sensor are hatched. A sensor that does not answer says so.
+
+Your plans are updated by themselves. An older version of the integration cannot open them any more, so make a backup
+first if you may want to go back.
+
 ## 0.9.0
 
 **274 new pieces of furniture**, now 771. All of them are in the list of furniture in the editor, and the search finds

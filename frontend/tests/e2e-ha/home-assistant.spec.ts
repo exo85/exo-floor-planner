@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { connect } from "../../../docker/ha-client.mjs";
 import type { Plan } from "../../src/core/types.ts";
 
@@ -485,4 +485,30 @@ test("energy: from the settings of Home Assistant to moving cables on the plan",
   await expect(panel.locator(".rows li").first()).toContainText(/Heat pump\s*\d.*kWh/);
   expect(errors).toEqual([]);
   ha.close();
+});
+
+test("heat maps: sensors of the areas, and energy from the statistics", async ({ page }) => {
+  const errors = watchErrors(page);
+  await login(page, "/plan-demo/0");
+  const card = page.locator("exo-floor-planner-card");
+  const room = (name: string): Locator => card.locator("[data-room]", { hasText: name });
+  await card.getByRole("button", { name: "Heat map of the rooms" }).click();
+  const legend = card.locator("exo-floor-planner-heat-legend");
+  const kind = legend.getByRole("combobox", { name: "What the colours show" });
+  await kind.selectOption({ label: "Temperature" });
+  await expect(room("Garage")).toContainText("11.2 °C");
+  await expect(room("Living room")).toContainText("21.4 °C");
+  await kind.selectOption({ label: "CO₂" });
+  await expect(room("Study")).toContainText("1,240 ppm");
+  await kind.selectOption({ label: "Power right now" });
+  await expect(room("Kitchen")).toContainText(/\d W|\d kW/);
+
+  await kind.selectOption({ label: "Energy for the size" });
+  await expect(room("Kitchen")).toContainText(/\d+(\.\d)? kWh · \d+(\.\d)?×/);
+  await legend.getByRole("button", { name: "Show all rooms" }).click();
+  const list = card.locator("exo-floor-planner-heat");
+  await expect(list.locator(".room").first()).toContainText(/kWh\/m²/);
+  await list.getByRole("button", { name: "30 days" }).click();
+  await expect(list.locator(".room").first()).toContainText(/kWh\/m²/);
+  expect(errors).toEqual([]);
 });

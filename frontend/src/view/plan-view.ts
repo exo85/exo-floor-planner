@@ -41,6 +41,11 @@ const ALSO_AROUND = 0.7;
 /** Small text below the name of a room. Only on a large plan, in pixels for each metre. */
 const NOTE_SIZE = 11;
 const NOTES_FROM = 31;
+/** On a heat map, the second line is what one wants to read. */
+const VALUE_SIZE = 13;
+
+/** The colours of rooms by `roomKey`, on all floors. Null: nobody knows, so it is hatched. */
+export type RoomTints = ReadonlyMap<string, string | null>;
 
 /** The colours of a theme for things around the plan. Nothing for the standard theme. */
 export const stageVars = ({ stage, top, parts }: Paint): Record<string, string> =>
@@ -123,6 +128,8 @@ export abstract class ExoPlanView extends LitElement {
   @property({ attribute: false }) overlay: PlanOverlay | null = null;
   /** A small second line below the name of a room. */
   @property({ attribute: false }) roomNotes: ReadonlyMap<string, string> | null = null;
+  /** A heat map: every room has one colour instead of its floor. */
+  @property({ attribute: false }) tints: RoomTints | null = null;
   /** Places outside of the house that one has to see as well. */
   @property({ attribute: false }) alsoShow: readonly Point[] | null = null;
   /** Start with the whole garden, not only with the house. */
@@ -220,7 +227,7 @@ export abstract class ExoPlanView extends LitElement {
 
   /** A theme brings its own colours for everything on top of the plan. */
   protected get stageClass(): string {
-    return this.paint.stage ? "stage plates" : "stage";
+    return `stage${this.paint.stage ? " plates" : ""}${this.tints ? " heated" : ""}`;
   }
 
   protected get stageStyle(): DirectiveResult | typeof nothing {
@@ -265,7 +272,7 @@ export abstract class ExoPlanView extends LitElement {
     const { geometry, renderRoot: root, stage } = this;
     if (!geometry || !stage || this.size.width === 0) return;
     stage.style.setProperty("--marker", `${this.markerSize}px`);
-    stage.classList.toggle("no-notes", this.pixelsPerMetre < NOTES_FROM);
+    stage.classList.toggle("no-notes", !this.hasNotes);
     for (const element of root.querySelectorAll<HTMLElement>("[data-device]")) {
       const device = geometry.floor.devices.find((d) => d.id === element.dataset["device"]);
       if (device) put(element, this.screenOf([device.x, device.y], device.z));
@@ -295,6 +302,10 @@ export abstract class ExoPlanView extends LitElement {
       () => this.deviceBoxes(geometry),
     );
     this.placeNames(geometry);
+  }
+
+  private get hasNotes(): boolean {
+    return this.tints !== null || this.pixelsPerMetre >= NOTES_FROM;
   }
 
   private get floorPins(): readonly Pin[] {
@@ -360,6 +371,7 @@ export abstract class ExoPlanView extends LitElement {
         label,
       })),
     ].filter((g) => g.room.name);
+    const noteSize = this.tints ? VALUE_SIZE : NOTE_SIZE;
     const labels = spaces.flatMap((g): LabelRequest[] => {
       const corners = g.inner.map((p) => this.screenOf(p, 0));
       const { name_at } = g.room;
@@ -369,14 +381,14 @@ export abstract class ExoPlanView extends LitElement {
       const ys = corners.map((p) => p![1]);
       const x = Math.min(...xs);
       const y = Math.min(...ys);
-      const note = this.pixelsPerMetre < NOTES_FROM ? "" : (this.roomNotes?.get(g.room.id) ?? "");
+      const note = this.hasNotes ? (this.roomNotes?.get(g.room.id) ?? "") : "";
       return [
         {
           id: g.room.id,
           at,
           fixed: name_at !== null,
-          w: Math.max(g.room.name.length * LABEL_SIZE, note.length * NOTE_SIZE) * 0.56 + 8,
-          h: LABEL_SIZE + 6 + (note ? NOTE_SIZE + 2 : 0),
+          w: Math.max(g.room.name.length * LABEL_SIZE, note.length * noteSize) * 0.56 + 8,
+          h: LABEL_SIZE + 6 + (note ? noteSize + 2 : 0),
           room: { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y },
         },
       ];
@@ -592,6 +604,7 @@ export abstract class ExoPlanView extends LitElement {
                   selected: r.id === this.selectedRoom,
                   movable: this.isNameMovable(r.id),
                   above: this.overlay !== null,
+                  measured: this.tints !== null && (this.roomNotes?.has(r.id) ?? false),
                 })}
                 data-room=${r.id}
                 aria-pressed=${r.id === this.selectedRoom}
