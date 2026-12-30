@@ -248,3 +248,25 @@ test.describe("on a phone", () => {
     }
   });
 });
+
+test("on a narrow card, the list does not cover the colours, or they the list", async ({
+  page,
+}) => {
+  for (const [width, height] of [
+    [390, 620],
+    [500, 560],
+    [820, 560],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const card = page.locator("exo-floor-planner-card");
+    await card.getByRole("button", { name: "Heat map of the rooms" }).click();
+    const legend = card.locator("exo-floor-planner-heat-legend");
+    await legend.getByRole("button", { name: "Show all rooms" }).click();
+    const list = card.locator("exo-floor-planner-heat");
+    await expect(list).toBeVisible();
+    const [a, b] = [(await legend.boundingBox())!, (await list.boundingBox())!];
+    const isApart = a.y + a.height <= b.y + 0.5 || a.x + a.width <= b.x + 0.5;
+    expect(isApart, `${width}: ${JSON.stringify([a, b])}`).toBe(true);
+  }
+});

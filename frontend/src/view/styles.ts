@@ -989,7 +989,8 @@ export const switchStyles = css`
     flex: 1;
     flex-direction: column;
     min-width: 0;
-    min-height: 200px;
+    /* Never smaller than the plan with its legend, or they would reach over what is below. */
+    min-height: min-content;
   }
   exo-floor-planner-heat-legend {
     flex: none;

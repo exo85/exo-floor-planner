@@ -11,6 +11,8 @@ can also lie down when you turn the texture.
 **Fixed:** on a card of medium width, the round buttons above the plan covered the title of an open side panel. Now they stay on
 the plan, and use a second row when they need it.
 
+**Fixed:** on a phone, the list of a heat map covered a part of its colour scale.
+
 What Exo Floor Planner can do now:
 
 - **Draw or import**: rooms, walls, doors, windows, stairs and roofs on as many floors as you have, or start with a PDF or DXF file.
