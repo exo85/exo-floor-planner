@@ -45,6 +45,8 @@ export interface ExoCardConfig {
   readonly heatmap?: HeatOption;
   /** Who is in which room: behind a `button` (standard), on the plan `always`, or `hidden`. */
   readonly people?: PeopleOption;
+  /** The button for the electrical installation, if the plan has one. On by default. */
+  readonly show_wiring?: boolean;
   /**
    * Where one looks from in 3D, in degrees. `azimuth` 0 is the bottom of the plan and 90 its
    * right side. `polar` 0 is straight from above.
@@ -58,6 +60,7 @@ export const SWITCHES = [
   "show_view_toggle",
   "show_room_names",
   "show_devices",
+  "show_wiring",
   "show_room_panel",
   "show_alarm",
   "kiosk",

@@ -24,7 +24,7 @@ Read `docs/PLAN.md` for milestones and decisions, `docs/PLAN_FORMAT.md` for the 
 - No CDN, no external fonts, no telemetry.
 - Every schema change needs a migration on both sides (`schema.py`, `core/schema.ts`) and a test.
 - All visible text is in `frontend/src/i18n/en.json` (card and views), `editor.en.json`, `alarm.en.json`,
-  `energy.en.json`, `heat.en.json` and `people.en.json` (only loaded when needed) or `translations/en.json` (Python).
+  `energy.en.json`, `heat.en.json`, `people.en.json`, `wiring.en.json` and `media.en.json` (only loaded when needed) or `translations/en.json` (Python).
 - **The repo is public.** Everybody can read what is pushed, at once and also when it is deleted later. Look for
   personal data before every push, not after it.
 

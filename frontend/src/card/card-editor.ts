@@ -23,6 +23,7 @@ const STANDARD: Readonly<Record<SwitchName, boolean>> = {
   show_view_toggle: true,
   show_room_names: true,
   show_devices: true,
+  show_wiring: true,
   show_room_panel: true,
   show_alarm: true,
   kiosk: false,
@@ -136,6 +137,7 @@ export class ExoCardEditor extends LitElement {
         [
           "show_room_names",
           "show_devices",
+          "show_wiring",
           "show_room_panel",
           ...(plan.alarm_entity ? (["show_alarm"] as const) : []),
           "show_view_toggle",

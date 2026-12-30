@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.12.0
+
+**Media players on the plan.** Televisions, speakers and other players now show what they play, in 2D and in 3D:
+
+- **On the plan**: the cover and the title. When the plan is small, only the cover.
+- **Tap a player** to open its window: play, pause, next, position, volume, source, shuffle, repeat, on and off. Only
+  the buttons that your player understands are there.
+- **In the list of a room**: the title, and a slider for the volume.
+- **Fixed: a player that is linked to furniture was not shown, and nothing happened when you tapped it.** A television or
+  a speaker with a player as **Linked device** now has its button on the plan. You do not have to place it a second time.
+
+**The electrical installation of your home.** A new button on the plan (a flash with a line) shows it in 2D and in 3D,
+and hides it again:
+
+- **Breakers**: every breaker has a number, a name and a colour. Tap one to see what hangs on it, on all floors. Tap a
+  socket or a lamp to see its breaker, and which switch turns it on.
+- **Switches**: lines from every light switch to its lamps, also when the lamp is on another floor.
+- **Network**: network and TV sockets, with their cables to the network cabinet or the router.
+- **Live**: a breaker can have a switch or a power sensor of Home Assistant. Then you see whether it is on, or how much
+  goes through.
+- **Without a breaker**: a list of everything where nobody knows yet what it hangs on.
+- In the editor, the new tool **Electrics** (key L) puts sockets, switches, lamps, fixed appliances, junction boxes,
+  network and TV sockets on the walls. Then tap what hangs on a breaker, or what a switch turns on.
+- New option `show_wiring` for the card, to hide the button.
+
+The cables are only drawn along the walls to show what belongs together. Nobody knows where the real ones are: never
+drill by this plan, and always check that something has no power before you work on it.
+
+Your plans are updated by themselves. An older version of the integration cannot open them any more, so make a backup
+first if you may want to go back.
+
 ## 0.11.0
 
 **People in rooms.** A new button on the plan (a group of people, with how many are at home) shows who is where, in 2D

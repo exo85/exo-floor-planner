@@ -7,8 +7,9 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- Heat maps for each room: temperature, humidity and CO2, with a legend
-- Motion and presence: rooms pulse on motion, and people are shown in their room
+- Walking through the house at eye level
+- Planning the security: what cameras and motion sensors see, and what they do not
+- Saved looks for day, night, away and holidays
 - Alerts for smoke, gas and water, with a jump to that room. Low batteries and devices that are offline
 - Robot vacuum: dock, state, and where it is right now when the entity tells it
 - Kiosk mode for wall tablets: full screen, and darker at night
@@ -19,5 +20,5 @@ One at a time, each in its own release:
 
 ## Later
 
-Replay of the last 24 hours. Weather. Roofs. Walking through at eye level. Saved views. Import from iPhone RoomPlan
+Replay of the last 24 hours. Weather. Roofs. Import from iPhone RoomPlan
 and IFC. Reading walls from scanned pictures. Export as PDF and STL.

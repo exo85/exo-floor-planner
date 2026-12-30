@@ -5,24 +5,29 @@ import { repeat } from "lit/directives/repeat.js";
 import { luminance, parseHex } from "../core/colors.ts";
 import { deviceState, domainOf, isActive, problemOf } from "../core/device-state.ts";
 import type { EntityState } from "../core/entity-state.ts";
+import { canDo, mediaNow, mediaVolume } from "../core/media.ts";
 import { valueColor } from "../core/thresholds.ts";
 import { findPlace } from "../core/floor-geometry.ts";
 import type { Floor, Place } from "../core/types.ts";
-import { callEntity, showMoreInfo } from "../data/actions.ts";
+import { callEntity, openEntity, showMoreInfo } from "../data/actions.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { entityName, nameInRoom, problemName, stateText, valueText } from "../data/names.ts";
 import { roomEntities } from "../data/room-entities.ts";
 import { t } from "../i18n/index.ts";
 import { ICONS, entityIconPath, icon, iconPath, type IconName } from "../ui/icons.ts";
+import { sliders } from "../ui/sliders.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 
 /** Bits of `supported_features`, from the entity models of Home Assistant. */
 const COVER = { open: 1, close: 2, stop: 8 };
-const MEDIA = { pause: 1, turnOn: 128, turnOff: 256, play: 16384 };
 const VACUUM = { returnHome: 16, start: 8192 };
 
 const supports = (entity: EntityState, bit: number): boolean =>
   (Number(entity.attributes["supported_features"] ?? 0) & bit) !== 0;
+
+/** Other devices can have a source or a title as well. */
+const playerOf = (entity: EntityState): EntityState | undefined =>
+  domainOf(entity.entity_id) === "media_player" ? entity : undefined;
 
 const numberOf = (entity: EntityState, name: string): number | null => {
   const value = entity.attributes[name];
@@ -130,7 +135,7 @@ export class ExoRoomPanel extends LitElement {
         entity && !(domainOf(id) in STARTED)
         ? domainOf(id) === "climate"
           ? `${stateText(hass, entity)}, ${valueText(hass, entity)}`
-          : stateText(hass, entity)
+          : [stateText(hass, entity), mediaNow(playerOf(entity)).title].filter(Boolean).join(": ")
         : "";
     const level = entity ? valueColor(placed, entity) : null;
     const color =
@@ -146,12 +151,7 @@ export class ExoRoomPanel extends LitElement {
       look.problem || look.alert ? "problem" : "",
     ];
     return html`<li class=${classes.join(" ")} data-entity=${id} style=${`--on:${color}${text}`}>
-      <button
-        type="button"
-        class="name"
-        ?disabled=${!entity}
-        @click=${() => showMoreInfo(this, id)}
-      >
+      <button type="button" class="name" ?disabled=${!entity} @click=${() => openEntity(this, id)}>
         <i>${iconPath(entity ? entityIconPath(id, entity) : ICONS.missing)}</i>
         <span>
           <b>${name}</b>
@@ -256,10 +256,10 @@ export class ExoRoomPanel extends LitElement {
         return this.renderTemperature(entity);
       case "media_player": {
         if (now === "off" || now === "standby") {
-          return supports(entity, MEDIA.turnOn) ? this.renderSwitch(entity, false) : nothing;
+          return canDo(entity, "turnOn") ? this.renderSwitch(entity, false) : nothing;
         }
         const plays = now === "playing";
-        if (supports(entity, plays ? MEDIA.pause : MEDIA.play)) {
+        if (canDo(entity, plays ? "pause" : "play")) {
           return this.button(
             entity,
             plays ? "pause" : "play",
@@ -267,7 +267,7 @@ export class ExoRoomPanel extends LitElement {
             () => this.call(entity, "media_play_pause"),
           );
         }
-        return supports(entity, MEDIA.turnOff) ? this.renderSwitch(entity, true) : nothing;
+        return canDo(entity, "turnOff") ? this.renderSwitch(entity, true) : nothing;
       }
       case "vacuum": {
         const works = now === "cleaning" || now === "returning";
@@ -320,12 +320,13 @@ export class ExoRoomPanel extends LitElement {
       ${this.button(entity, "plus", t("control.warmer"), () => to(target + step), target >= high)}`;
   }
 
-  /** Brightness of a lamp, speed of a fan. Only while it is on. */
+  /** Brightness of a lamp, speed of a fan, volume of a player. Only while it is on. */
   private renderSlider(entity: EntityState): TemplateResult | typeof nothing {
-    if (entity.state !== "on") return nothing;
     const { entity_id: id } = entity;
     const domain = domainOf(id);
-    let now: number | null = null;
+    const isPlayer = domain === "media_player";
+    if (isPlayer ? !mediaNow(entity).title : entity.state !== "on") return nothing;
+    let now: number | null = isPlayer && canDo(entity, "volumeSet") ? mediaVolume(entity) : null;
     if (domain === "light") {
       const modes = entity.attributes["supported_color_modes"];
       const dims = Array.isArray(modes) && modes.some((m) => m !== "onoff" && m !== "unknown");
@@ -334,11 +335,12 @@ export class ExoRoomPanel extends LitElement {
     } else if (domain === "fan") now = numberOf(entity, "percentage");
     if (now === null) return nothing;
     const value = this.sliding?.id === id ? this.sliding.value : now;
-    const label = `${t(domain === "light" ? "control.brightness" : "control.speed")}: ${entityName(this.hass!, id)}`;
+    const what = isPlayer ? "volume" : domain === "light" ? "brightness" : "speed";
+    const label = `${t(`control.${what}`)}: ${entityName(this.hass!, id)}`;
     return html`<label class="slider">
       <input
         type="range"
-        min="1"
+        min=${isPlayer ? 0 : 1}
         max="100"
         aria-label=${label}
         style=${`--part:${value}%`}
@@ -349,7 +351,8 @@ export class ExoRoomPanel extends LitElement {
         @change=${(event: Event) => {
           const percent = Number((event.target as HTMLInputElement).value);
           this.sliding = null;
-          if (domain === "light") this.call(entity, "turn_on", { brightness_pct: percent });
+          if (isPlayer) this.call(entity, "volume_set", { volume_level: percent / 100 });
+          else if (domain === "light") this.call(entity, "turn_on", { brightness_pct: percent });
           else this.call(entity, "set_percentage", { percentage: percent });
         }}
       />
@@ -360,6 +363,7 @@ export class ExoRoomPanel extends LitElement {
   static override styles = [
     planColors,
     iconButtons,
+    sliders,
     css`
       :host {
         display: block;
@@ -570,59 +574,6 @@ export class ExoRoomPanel extends LitElement {
       }
       .switch[aria-checked="true"]::after {
         transform: translateX(20px);
-      }
-      .slider {
-        display: flex;
-        flex: 1 0 100%;
-        align-items: center;
-        gap: 12px;
-        min-width: 0;
-        margin: -6px 0 4px;
-        box-sizing: border-box;
-        padding-inline: 48px 8px;
-      }
-      .slider span {
-        flex: none;
-        width: 38px;
-        font-size: 12px;
-        color: var(--ph-text-2);
-        text-align: end;
-      }
-      .slider input {
-        flex: 1;
-        min-width: 0;
-        height: 36px;
-        margin: 0;
-        background: none;
-        appearance: none;
-        cursor: pointer;
-      }
-      .slider input::-webkit-slider-runnable-track {
-        height: 8px;
-        border-radius: 4px;
-        background: linear-gradient(to right, var(--on) var(--part), var(--ph-line) var(--part));
-      }
-      .slider input::-moz-range-track {
-        height: 8px;
-        border-radius: 4px;
-        background: linear-gradient(to right, var(--on) var(--part), var(--ph-line) var(--part));
-      }
-      .slider input::-webkit-slider-thumb {
-        width: 22px;
-        height: 22px;
-        margin-top: -7px;
-        border-radius: 50%;
-        background: #fff;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-        appearance: none;
-      }
-      .slider input::-moz-range-thumb {
-        width: 22px;
-        height: 22px;
-        border: none;
-        border-radius: 50%;
-        background: #fff;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
       }
       @media (prefers-reduced-motion: reduce) {
         .switch::before,

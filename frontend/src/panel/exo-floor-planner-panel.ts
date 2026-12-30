@@ -264,6 +264,7 @@ export class ExoPanel extends LitElement {
       energy: "button",
       heatmap: "button",
       people: "button",
+      showWiring: true,
     };
   }
 

@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                           | If missing   |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `schema`       | Version of this format. Now `10`.                                                                                                 | **required** |
+| `schema`       | Version of this format. Now `11`.                                                                                                 | **required** |
 | `name`         | Name of the home                                                                                                                  | `"Home"`     |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                            | `0`          |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                          | **required** |
@@ -26,6 +26,7 @@ The smallest plan is:
 | `alarm_entity` | The alarm whose shield is on the plan: an `alarm_control_panel`                                                                   | `null`       |
 | `heat`         | Colours of the heat maps, see below                                                                                               | `{}`         |
 | `people`       | How people are shown, see below                                                                                                   | `[]`         |
+| `circuits`     | Circuit breakers of the electrical installation, see "Electrical installation"                                                    | `[]`         |
 
 `heat`: where the colours of the heat maps begin and end, for `temperature` (°C), `difference` (K), `humidity` (%), `co2`
 (ppm) and `power` (W), each with `from` and `to`. What is missing has the usual colours. The units are always these, also
@@ -44,16 +45,16 @@ being in it. A `device_tracker` is only shown when it is in the list.
 
 ## Floor
 
-| Field                                                                    | Meaning                                                                                     | If missing        |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | ----------------- |
-| `id`                                                                     | Short id: letters, digits, `_`, `-`. Unique in its list. The same for all other `id` fields | **required**      |
-| `name`                                                                   | Shown in the floor switcher                                                                 | `""`              |
-| `ha_floor_id`                                                            | Floor in Home Assistant                                                                     | `null`            |
-| `elevation`                                                              | Height of this floor above the ground                                                       | `0`               |
-| `height`                                                                 | Height of the rooms                                                                         | `2.5`             |
-| `background`                                                             | Picture to trace, see below                                                                 | none              |
-| `outside_color`, `outside_material`                                      | Finish of the walls outside, see "Finishes"                                                 | `null`, `"paint"` |
-| `rooms`, `walls`, `openings`, `grounds`, `holes`, `furniture`, `devices` | Lists, see below                                                                            | `[]`              |
+| Field                                                                              | Meaning                                                                                     | If missing        |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------- |
+| `id`                                                                               | Short id: letters, digits, `_`, `-`. Unique in its list. The same for all other `id` fields | **required**      |
+| `name`                                                                             | Shown in the floor switcher                                                                 | `""`              |
+| `ha_floor_id`                                                                      | Floor in Home Assistant                                                                     | `null`            |
+| `elevation`                                                                        | Height of this floor above the ground                                                       | `0`               |
+| `height`                                                                           | Height of the rooms                                                                         | `2.5`             |
+| `background`                                                                       | Picture to trace, see below                                                                 | none              |
+| `outside_color`, `outside_material`                                                | Finish of the walls outside, see "Finishes"                                                 | `null`, `"paint"` |
+| `rooms`, `walls`, `openings`, `grounds`, `holes`, `furniture`, `devices`, `wiring` | Lists, see below                                                                            | `[]`              |
 
 `background`: `image_id`, `scale` (metres per picture pixel), `x` and `y` (top left corner of the
 picture), `rotation` (around that corner) and `opacity` (0 to 1).
@@ -183,6 +184,34 @@ and `motion_entity` a sensor that knows when something moves.
 Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and `perform-action` (with
 `perform_action`, `target` and `data`).
 
+## Electrical installation
+
+`circuits` of the plan: the circuit breakers in the fuse box.
+
+| Field      | Meaning                                                                         | If missing   |
+| ---------- | ------------------------------------------------------------------------------- | ------------ |
+| `id`       | Short id                                                                        | **required** |
+| `number`   | As it is written in the fuse box: `"F3"`, `"12"`                                | `""`         |
+| `name`     | What it is for                                                                  | `""`         |
+| `color`    | `null`: every breaker has another one                                           | `null`       |
+| `amps`     | Current in ampere                                                               | `null`       |
+| `rcd`      | The residual current device in front of it, as text                             | `""`         |
+| `entity`   | Tells whether it is on, or how much goes through                                | `null`       |
+| `entities` | Devices of Home Assistant that hang on it. An entity can only be in one of them | `[]`         |
+
+`wiring` of a floor: sockets, switches and so on.
+
+| Field        | Meaning                                                                                                   | If missing   |
+| ------------ | --------------------------------------------------------------------------------------------------------- | ------------ |
+| `id`         | Short id, unique in the whole plan and not only on its floor                                              | **required** |
+| `kind`       | `socket`, `switch`, `light`, `appliance`, `junction`, `network` or `antenna`                              | **required** |
+| `x`, `y`     | Place                                                                                                     | **required** |
+| `z`          | Height above the floor                                                                                    | `0.3`        |
+| `count`      | How many are side by side in one frame, 1 to 12                                                           | `1`          |
+| `label`      | Own name                                                                                                  | `null`       |
+| `circuit_id` | The breaker that it hangs on. It has to be there. `null`: not known                                       | `null`       |
+| `controls`   | What a switch turns on: ids of points on any floor, and entity ids. What is not there any more is ignored | `[]`         |
+
 ## Versions
 
 | Version | What is new                                                                                                                                                                          |
@@ -197,6 +226,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `8`     | Three more themes: `day`, `focus` and `evening`                                                                                                                                      |
 | `9`     | `sensors` for rooms, and `heat`                                                                                                                                                      |
 | `10`    | `people`, and `presence` in the `sensors` of rooms                                                                                                                                   |
+| `11`    | `circuits`, and `wiring` for floors                                                                                                                                                  |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

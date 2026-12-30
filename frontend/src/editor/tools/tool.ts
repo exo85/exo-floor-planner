@@ -12,6 +12,7 @@ export const TOOLS = [
   "ground",
   "furniture",
   "device",
+  "wiring",
   "picture",
 ] as const;
 export type ToolId = (typeof TOOLS)[number];

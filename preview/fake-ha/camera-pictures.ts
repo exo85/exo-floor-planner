@@ -100,13 +100,39 @@ const garage: Paint = (c) => {
   shape(c, "#8a6a4c", 540, 60, 630, 58, 630, 196, 540, 200);
 };
 
-const PAINT = { front_door: frontDoor, garage } as const;
+/** A film: a lighthouse in the evening. */
+const lighthouse: Paint = (c) => {
+  shape(c, "#26365c", 0, 0, W, 0, W, H, 0, H);
+  shape(c, "#e58a5b", 0, 150, W, 150, W, 230, 0, 230);
+  shape(c, "#f5c27a", 0, 200, W, 200, W, 250, 0, 250);
+  shape(c, "#1c4a63", 0, 240, W, 240, W, H, 0, H);
+  shape(c, "rgba(255,240,180,0.45)", 330, 88, W, 10, W, 150);
+  shape(c, "#22303c", 200, H, 270, 262, 390, 258, 470, H);
+  shape(c, "#f3efe6", 300, 270, 310, 110, 350, 110, 360, 270);
+  shape(c, "#c5483d", 304, 210, 307, 165, 353, 165, 356, 210);
+  shape(c, "#ffe9a8", 314, 110, 314, 78, 346, 78, 346, 110);
+  shape(c, "#c5483d", 306, 78, 330, 54, 354, 78);
+};
+
+/** A record: two paper boats. */
+const boats: Paint = (c) => {
+  shape(c, "#f2d5b8", 0, 0, W, 0, W, H, 0, H);
+  oval(c, "#e2674a", 420, 110, 58);
+  shape(c, "#3f7f8c", 0, 235, W, 225, W, H, 0, H);
+  shape(c, "#ffffff", 190, 215, 310, 215, 285, 262, 215, 262);
+  shape(c, "#e9edf0", 220, 215, 250, 140, 280, 215);
+  shape(c, "#ffffff", 350, 262, 460, 262, 438, 304, 372, 304);
+  shape(c, "#dde4e8", 378, 262, 405, 195, 432, 262);
+};
+
+const PAINT = { front_door: frontDoor, garage, lighthouse, boats } as const;
 
 export function cameraPicture(name: keyof typeof PAINT): string {
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [W, H];
   const c = canvas.getContext("2d")!;
   PAINT[name](c);
+  if (name === "lighthouse" || name === "boats") return canvas.toDataURL("image/webp", 0.85);
   c.font = "600 17px system-ui, sans-serif";
   c.fillStyle = "rgba(0,0,0,0.45)";
   c.fillRect(10, 10, 74, 26);

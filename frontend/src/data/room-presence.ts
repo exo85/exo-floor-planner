@@ -1,4 +1,5 @@
 /** Which sensors notice people in which room, and which people there are. */
+import { EIGHT_COLORS } from "../core/colors.ts";
 import { domainOf } from "../core/device-state.ts";
 import { roomKey } from "../core/energy.ts";
 import { entitiesInRoom } from "../core/part.ts";
@@ -39,18 +40,6 @@ export function findPresence(
   );
 }
 
-/** One colour for each person, in this order. */
-const COLORS = [
-  "#257de0",
-  "#f47230",
-  "#00b894",
-  "#f2a600",
-  "#ee7fac",
-  "#008a17",
-  "#6a4ce2",
-  "#ec4647",
-] as const;
-
 export type ShownPerson = Omit<Person, "hidden" | "color"> & { readonly color: string };
 
 /** All people of Home Assistant, then the trackers that somebody added. Without hidden ones. */
@@ -66,7 +55,7 @@ export function peopleOf(hass: HomeAssistant, plan: Plan): ShownPerson[] {
       {
         entity,
         room_entity: own?.room_entity ?? roomSensorOf(hass, entity),
-        color: own?.color ?? COLORS[i % COLORS.length]!,
+        color: own?.color ?? EIGHT_COLORS[i % EIGHT_COLORS.length]!,
         icon: own?.icon ?? null,
       },
     ];

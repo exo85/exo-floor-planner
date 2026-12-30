@@ -14,6 +14,7 @@ import {
   rotate,
   roundMm,
   roundPoint,
+  samePoint,
   scale,
   sub,
 } from "../../core/geometry/vec.ts";
@@ -31,6 +32,7 @@ import {
   updateItem,
   type ItemRef,
 } from "../../core/ops.ts";
+import { placeWiring } from "../../core/wiring.ts";
 import { nearestWall, snapFurnitureToWall, snapPoint, type SnapGuide } from "../../core/snap.ts";
 import { edgeKey, normalizeFloor } from "../../core/topology.ts";
 import type { Floor, Point } from "../../core/types.ts";
@@ -87,7 +89,9 @@ const AIM_GAP = 74;
 export class SelectTool implements Tool {
   private active: Drag | null = null;
   private guides: readonly SnapGuide[] = [];
-  private readonly host: ToolHost;
+  protected readonly host: ToolHost;
+  /** Only sockets, switches and devices. The house around them stays as it is. */
+  protected readonly wiring: boolean = false;
   /** Whether the room of the name under the pointer was selected before this press. */
   private nameWasSelected = false;
   /** Set by the last drawing, because handles have a size in pixels. */
@@ -186,6 +190,8 @@ export class SelectTool implements Tool {
           ...(angle < 340 ? [{ kind: "aim-side" as const, at: at(angle / 2, AIM_GAP) }] : []),
         ];
       }
+      case "wiring":
+        return [];
     }
   }
 
@@ -209,8 +215,12 @@ export class SelectTool implements Tool {
   }
 
   /** Names lie on everything but devices. */
-  private hit(p: Pointer, through = false): ItemRef | null {
-    const ref = hitTest(this.host.state.floor, p.at, p.tolerance, { deviceRadius: 18 / this.zoom });
+  protected hit(p: Pointer, through = false): ItemRef | null {
+    const ref = hitTest(this.host.state.floor, p.at, p.tolerance, {
+      deviceRadius: 18 / this.zoom,
+      wiring: this.wiring,
+    });
+    if (this.wiring) return ref;
     return p.name && !through && ref?.kind !== "device" ? p.name.ref : ref;
   }
 
@@ -307,7 +317,10 @@ export class SelectTool implements Tool {
     this.active = null;
     this.guides = [];
     if (drag?.kind === "box") {
-      state.select([...state.selection, ...itemsInside(state.floor, drag.start, drag.end)]);
+      state.select([
+        ...state.selection,
+        ...itemsInside(state.floor, drag.start, drag.end, this.wiring),
+      ]);
     } else if (drag) {
       state.commitFloor(tidyAreas(normalizeFloor(state.floor)));
     }
@@ -367,6 +380,14 @@ export class SelectTool implements Tool {
           if (!d) return base;
           const [x, y] = this.onGrid(add([d.x, d.y], by), p);
           return updateItem(base, { kind: "device", id: d.id }, { x, y });
+        }
+        case "wiring": {
+          const w = findItem(base, { kind: "wiring", id: single.id });
+          if (!w) return base;
+          const at = add([w.x, w.y], by);
+          const near = placeWiring(base, w.kind, at, p.alt === state.snapping ? 0 : p.tolerance);
+          const [x, y] = samePoint(near, roundPoint(at)) ? this.onGrid(at, p) : near;
+          return updateItem(base, { kind: "wiring", id: w.id }, { x, y });
         }
         case "room":
         case "ground":
@@ -571,7 +592,7 @@ export class SelectTool implements Tool {
 
   private drawSelected(screen: Screen, ref: ItemRef): Drawing {
     // Devices have a ring around their button.
-    if (ref.kind === "device") return nothing;
+    if (ref.kind === "device" || ref.kind === "wiring") return nothing;
     const { floor } = this.host.state;
     const points = outlineOf(floor, ref);
     if (points.length === 0) return nothing;

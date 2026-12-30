@@ -17,6 +17,7 @@ import {
   type Point,
   type Room,
   type Wall,
+  type WiringPoint,
 } from "./types.ts";
 import { edges, labelPoint, pointInPolygon, withoutRepeats } from "./geometry/polygon.ts";
 import {
@@ -49,6 +50,7 @@ export const ITEM_KINDS = [
   "hole",
   "furniture",
   "device",
+  "wiring",
 ] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
@@ -94,6 +96,7 @@ export function emptyFloor(id: string, name: string): Floor {
     holes: [],
     furniture: [],
     devices: [],
+    wiring: [],
   };
 }
 
@@ -107,6 +110,7 @@ export const emptyPlan = (name: string, floorName: string): Plan => ({
   alarm_entity: null,
   heat: {},
   people: [],
+  circuits: [],
   floors: [emptyFloor("floor1", floorName)],
 });
 
@@ -165,6 +169,7 @@ export function addFloor(
           .filter((f) => source.rooms.some((r) => pointInPolygon([f.x, f.y], r.points)))
           .map((f) => ({ ...f, entity: null, door_entities: [] })),
         devices: [],
+        wiring: [],
       }
     : emptyFloor(id, name);
   const at = plan.floors.findIndex((f) => f.id === (options.above ?? options.copyFrom));
@@ -367,6 +372,9 @@ export function moveItems(floor: Floor, refs: readonly ItemRef[], by: Point): Fl
     ),
     devices: floor.devices.map((d) =>
       selected("device", d.id) || comesAlong(d.x, d.y) ? shift(d) : d,
+    ),
+    wiring: floor.wiring.map((w) =>
+      selected("wiring", w.id) || comesAlong(w.x, w.y) ? shift(w) : w,
     ),
   };
 }
@@ -600,6 +608,7 @@ export interface ItemTypes {
   hole: Hole;
   furniture: Furniture;
   device: Device;
+  wiring: WiringPoint;
 }
 
 const LISTS = {
@@ -610,6 +619,7 @@ const LISTS = {
   hole: "holes",
   furniture: "furniture",
   device: "devices",
+  wiring: "wiring",
 } as const satisfies Record<ItemKind, keyof Floor>;
 
 export function findItem<K extends ItemKind>(
@@ -678,6 +688,7 @@ export function deleteItems(floor: Floor, refs: readonly ItemRef[]): Floor {
   };
   const furniture = ids("furniture");
   const devices = ids("device");
+  const wiring = ids("wiring");
   const next = mergeStraightWalls(
     {
       ...floor,
@@ -688,6 +699,7 @@ export function deleteItems(floor: Floor, refs: readonly ItemRef[]): Floor {
       holes: floor.holes.filter((h) => !holes.has(h.id) && isLeft(h)),
       furniture: floor.furniture.filter((f) => !furniture.has(f.id)),
       devices: floor.devices.filter((d) => !devices.has(d.id)),
+      wiring: floor.wiring.filter((w) => !wiring.has(w.id)),
     },
     places,
   );
@@ -702,6 +714,7 @@ export interface Clipboard {
   readonly holes: readonly Hole[];
   readonly furniture: readonly Furniture[];
   readonly devices: readonly Device[];
+  readonly wiring: readonly WiringPoint[];
   /** Middle of everything, so a paste can put it under the pointer. */
   readonly center: Point;
 }
@@ -719,13 +732,14 @@ export function copyItems(floor: Floor, refs: readonly ItemRef[]): Clipboard | n
     rooms.some((r) => pointInPolygon([x, y], r.points));
   const furniture = floor.furniture.filter((f) => has("furniture", f.id) || inside(f.x, f.y));
   const devices = floor.devices.filter((d) => has("device", d.id) || inside(d.x, d.y));
+  const wiring = floor.wiring.filter((w) => has("wiring", w.id) || inside(w.x, w.y));
   const grounds = floor.grounds.filter((g) => has("ground", g.id));
   const holes = floor.holes.filter((h) => has("hole", h.id) || inside(...labelPoint(h.points)));
   const points: Point[] = [
     ...[...grounds, ...holes].flatMap((g) => g.points),
     ...walls.flatMap((w) => [w.a, w.b]),
     ...rooms.flatMap((r) => r.points),
-    ...[...furniture, ...devices].map((i): Point => [i.x, i.y]),
+    ...[...furniture, ...devices, ...wiring].map((i): Point => [i.x, i.y]),
   ];
   if (points.length === 0) return null;
   const xs = points.map((p) => p[0]);
@@ -738,14 +752,20 @@ export function copyItems(floor: Floor, refs: readonly ItemRef[]): Clipboard | n
     holes,
     furniture,
     devices,
+    wiring,
     center: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2],
   };
 }
 
+/**
+ * `wired` are the points of the installation on all floors: their ids are unique in the plan.
+ * When things only move, null keeps the ids, because switches know them.
+ */
 export function pasteItems(
   floor: Floor,
   clip: Clipboard,
   at: Point,
+  wired: readonly { readonly id: string }[] | null = floor.wiring,
 ): { floor: Floor; refs: ItemRef[] } {
   const by = sub(at, clip.center);
   const move = (p: Point): Point => roundPoint(add(p, by));
@@ -772,6 +792,10 @@ export function pasteItems(
   const holes = renew("hole", "h", clip.holes, floor.holes);
   const furniture = renew("furniture", "f", clip.furniture, floor.furniture);
   const devices = renew("device", "d", clip.devices, floor.devices);
+  const wiring = wired
+    ? renew("wiring", "e", clip.wiring, wired)
+    : new Map(clip.wiring.map(({ id }) => [id, id]));
+  if (!wired) refs.push(...clip.wiring.map(({ id }): ItemRef => ({ kind: "wiring", id })));
   const placed = <T extends { x: number; y: number }>(item: T): T => {
     const [x, y] = move([item.x, item.y]);
     return { ...item, x, y };
@@ -820,6 +844,17 @@ export function pasteItems(
       ...floor.devices,
       ...clip.devices.map((d) => placed({ ...d, id: devices.get(d.id)! })),
     ],
+    wiring: [
+      ...floor.wiring,
+      ...clip.wiring.map((w) =>
+        placed({
+          ...w,
+          id: wiring.get(w.id)!,
+          // The copy of a switch controls the copy of its lamp.
+          controls: w.controls.map((ref) => wiring.get(ref) ?? ref),
+        }),
+      ),
+    ],
   });
   // When rooms were pasted, select the rooms and not every single wall and door.
   const main = refs.filter((r) =>
@@ -844,14 +879,12 @@ export function sendToFloor(
   const [source, target] = [findFloor(plan, from), findFloor(plan, to)];
   const clip = source && copyItems(source, refs);
   if (!source || !target || source === target || !clip) return null;
-  const pasted = pasteItems(target, clip, clip.center);
+  const wired = plan.floors.flatMap((f) => f.wiring.flatMap((w) => [w.id, ...w.controls]));
+  const pasted = pasteItems(target, clip, clip.center, keep ? wired.map((id) => ({ id })) : null);
   let next = updateFloor(plan, to, () => pasted.floor);
   if (!keep) {
-    const inside = (["furniture", "devices", "holes"] as const).flatMap((list) =>
-      clip[list].map(({ id }): ItemRef => ({
-        kind: list === "furniture" ? list : list === "devices" ? "device" : "hole",
-        id,
-      })),
+    const inside = (["furniture", "device", "hole", "wiring"] as const).flatMap((kind) =>
+      clip[LISTS[kind]].map(({ id }): ItemRef => ({ kind, id })),
     );
     next = updateFloor(next, from, () => deleteItems(source, [...refs, ...inside]));
   }

@@ -78,6 +78,11 @@ export function moveFloor(floor: Floor, by: Point): Floor {
       const [dx, dy] = move([d.x, d.y]);
       return { ...d, x: dx, y: dy };
     }),
+    holes: floor.holes.map((h) => ({ ...h, points: h.points.map(move) })),
+    wiring: floor.wiring.map((w) => {
+      const [wx, wy] = move([w.x, w.y]);
+      return { ...w, x: wx, y: wy };
+    }),
     background: { ...floor.background, x, y },
   };
 }

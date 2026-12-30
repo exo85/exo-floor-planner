@@ -38,6 +38,8 @@ custom_components/exo_floor_planner           frontend/src
                                                 energy/   cables and energy window, loaded on demand
                                                 heat/     heat maps of the rooms, loaded on demand
                                                 people/   people in rooms, loaded on demand
+                                                wiring/   electrical installation, loaded on demand
+                                                media/    window of a player, loaded on demand
                                                 card/     dashboard card
                                                 panel/    sidebar page
 ```
@@ -237,6 +239,26 @@ Not tested, because there was no way to: a real old wall tablet, the app of Home
   striped, so it does not look like an empty room.
 - **Not tested with real Bermuda or ESPresense devices**, only with sensors that look like theirs.
 - Every icon is an own module (`singleIcons` in `vite.config.ts`), or the card would load the icons of all windows.
+
+## How media players work
+
+- `core/media.ts` decides what a player plays, and which buttons it understands (`supported_features`). Titles that are
+  left over while it is off or idle are ignored.
+- `shownDevices(floor)` are the devices of a floor, and the players that are only linked to furniture. The views use it.
+  The editor does not, because there is nothing to move.
+- `media/media-panel.ts` counts the seconds itself. Home Assistant only tells the position when something changes.
+- **Tested with invented players**, not with real televisions or speakers.
+
+## How the electrical installation works
+
+- `plan.circuits` are the breakers. A socket, switch or lamp (`floor.wiring`) names its breaker, and a breaker names its
+  devices of Home Assistant (`entities`), because a device can be on the plan or not. One device has one breaker.
+- `core/wiring.ts` makes one list of both (`wiringItems`), and the cables: along the walls to the fuse box, with the same
+  way finding as the energy (`core/cables.ts`). They are a drawing, not the truth, and the window says so.
+- What is deleted leaves no hole: without its breaker, a point has none, and a switch ignores lamps that are gone.
+- `wiring/wiring-layer.ts` lies on top of both views. Cables on the same wall get a lane each, so all colours are seen.
+- Eight colours repeat with more breakers. So the number is always there too.
+- The layer never switches anything. While it is open, the buttons of the devices are not there.
 
 ## How the import finds walls
 

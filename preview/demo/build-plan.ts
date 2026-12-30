@@ -2,6 +2,7 @@
  * The invented three-floor demo house, built with the same functions as the editor.
  * Used by the demo page, the test Home Assistant, the tests and the screenshots.
  */
+import { wireDemo } from "./wire.ts";
 import { snapFurnitureToWall, nearestWall } from "../../frontend/src/core/snap.ts";
 import {
   GROUND_KINDS,
@@ -108,233 +109,241 @@ class FloorBuilder {
 }
 
 function groundFloor(empty: Floor): Floor {
-  return new FloorBuilder({ ...empty, name: "Ground floor", ha_floor_id: "ground_floor" })
-    .room("Living room", "living_room", "wood", [
-      [0, 0],
-      [6, 0],
-      [6, 5.2],
-      [0, 5.2],
-    ])
-    .room("Kitchen", "kitchen", "tile", [
-      [6, 0],
-      [11, 0],
-      [11, 4.2],
-      [6, 4.2],
-    ])
-    .room("Hall", "hall", "stone", [
-      [3.6, 5.2],
-      [6, 5.2],
-      [6, 4.2],
-      [8.6, 4.2],
-      [8.6, 8.4],
-      [3.6, 8.4],
-    ])
-    .room("Study", "study", "dark_wood", [
-      [0, 5.2],
-      [3.6, 5.2],
-      [3.6, 8.4],
-      [0, 8.4],
-    ])
-    .room("Toilet", "toilet", "tile", [
-      [8.6, 4.2],
-      [11, 4.2],
-      [11, 6],
-      [8.6, 6],
-    ])
-    .room("Utility room", "utility_room", "tile", [
-      [8.6, 6],
-      [11, 6],
-      [11, 8.4],
-      [8.6, 8.4],
-    ])
-    .room("Garage", "garage", "concrete", [
-      [11, 2.4],
-      [14.8, 2.4],
-      [14.8, 8.4],
-      [11, 8.4],
-    ])
-    .outerWalls()
-    .opening("opening", [6, 2.1], { width: 1.8 })
-    .opening("sliding_door", [3, 0], { width: 2.4, contact_entity: "binary_sensor.terrace_door" })
-    .opening("window", [0, 1.4], { cover_entity: "cover.living_room_blind_left" })
-    .opening("window", [0, 3.8], { cover_entity: "cover.living_room_blind_right" })
-    .opening("door", [5.2, 5.2], { hinge: "right" })
-    .opening("door", [3.6, 5.9])
-    .opening("window", [0, 6.8], { width: 1.4 })
-    .opening("window", [1.8, 8.4], { width: 1.4 })
-    .opening("door", [7.2, 8.4], {
-      width: 1,
-      contact_entity: "binary_sensor.front_door",
-      lock_entity: "lock.front_door_lock",
-    })
-    .opening("door", [8.6, 5.1], { width: 0.8 })
-    .opening("door", [8.6, 6.8], { width: 0.8, hinge: "right" })
-    .opening("door", [11, 7.6], { width: 0.85, swing: "out" })
-    .opening("door", [7.9, 4.2], { swing: "out" })
-    .opening("window", [11, 1.2], { contact_entity: "binary_sensor.kitchen_window" })
-    .opening("window", [8.7, 0], { width: 1.8 })
-    .opening("garage_door", [12.9, 8.4], { width: 2.6, cover_entity: "cover.garage_door" })
-    .look("Living room", { floor_material: "herringbone", wall_color: "#efe7d8" })
-    .look("Kitchen", { floor_material: "large_tile", wall_material: "metro" })
-    .look("Study", { wall_color: "#c9d8d3" })
-    .look("Toilet", { floor_material: "hexagon", wall_material: "wainscot", wall_color: "#a9c3c9" })
-    .look("Utility room", { floor_material: "small_tile" })
-    .put("rug", [2.3, 3.55], { w: 2.8, d: 1.9, color: "#8fa3a8" })
-    .put("corner_sofa", [2.3, 2.2], { free: true, color: "#6d7f8b" })
-    .put("coffee_table", [2.1, 3.6])
-    .put("tv", [2.2, 4.9], { w: 1.8, entity: "media_player.living_room" })
-    .put("armchair", [4.6, 3.7], { rotation: 90, color: "#c2855a" })
-    .put("bookshelf", [0.8, 0.4], { w: 1.1 })
-    .put("plant", [5.5, 0.55])
-    .put("plant", [0.55, 4.7], { w: 0.4, d: 0.4, h: 0.9 })
-    .put("dishwasher", [6.45, 0.5], { entity: "sensor.dishwasher_power" })
-    .put("kitchen_counter", [7.45, 0.5], { w: 1.3 })
-    .put("wall_cabinet", [6.7, 0.3], { w: 1 })
-    .put("hood", [9.4, 0.4], { w: 0.7 })
-    .put("kitchen_sink", [8.6, 0.5])
-    .put("stove", [9.4, 0.5])
-    .put("kitchen_counter", [9.95, 0.5], { w: 0.5 })
-    .put("fridge", [10.5, 0.5], {
-      door_entities: ["binary_sensor.fridge_door"],
-      entity: "sensor.fridge_power",
-    })
-    .put("dining_table", [8.6, 2.5])
-    .put("chair", [8.1, 1.85])
-    .put("chair", [9.1, 1.85])
-    .put("chair", [8.1, 3.15], { rotation: 180 })
-    .put("chair", [9.1, 3.15], { rotation: 180 })
-    .put("stairs", [4.95, 7.7], { rotation: 90, d: 2.4 })
-    .put("desk", [0.5, 6.8])
-    .put("office_chair", [1.15, 6.8], { rotation: 90 })
-    .put("bookshelf", [1.6, 5.45], { w: 1.6 })
-    .put("toilet", [10.6, 5.1])
-    .put("washbasin", [9.9, 4.5], { w: 0.5, d: 0.4 })
-    .put("washing_machine", [9.6, 6.4])
-    .put("washing_machine", [10.3, 6.4])
-    .put("laundry_basket", [10.7, 8])
-    .put("fuse_box", [8.8, 7.85])
-    .put("coat_rack", [7.6, 4.4], { w: 0.9 })
-    .put("car", [12.9, 5.6], { rotation: 0, color: "#7c93a6" })
-    .put("storage_rack", [13.2, 2.75], { w: 2, color: "#7d93a8" })
-    .put("bicycle", [11.65, 5.2], { free: true, color: "#c2553f" })
-    .put("battery", [14.65, 6.3])
-    .put("inverter", [11.2, 2.9])
-    .put("wallbox", [14.7, 4.3], { entity: "sensor.wallbox_power" })
-    .ground(
-      [
-        [-9, -9],
-        [24, -9],
-        [24, 15],
-        [-9, 15],
-      ],
-      GROUND_KINDS.lawn,
-    )
-    .ground(
-      [
-        [0.4, -4.4],
-        [8.4, -4.4],
-        [8.4, 0],
-        [0.4, 0],
-      ],
-      {
-        ...GROUND_KINDS.terrace,
-        name: "Terrace",
-        area_id: "garden",
-      },
-    )
-    .ground(
-      stripAlong(
+  return (
+    new FloorBuilder({ ...empty, name: "Ground floor", ha_floor_id: "ground_floor" })
+      .room("Living room", "living_room", "wood", [
+        [0, 0],
+        [6, 0],
+        [6, 5.2],
+        [0, 5.2],
+      ])
+      .room("Kitchen", "kitchen", "tile", [
+        [6, 0],
+        [11, 0],
+        [11, 4.2],
+        [6, 4.2],
+      ])
+      .room("Hall", "hall", "stone", [
+        [3.6, 5.2],
+        [6, 5.2],
+        [6, 4.2],
+        [8.6, 4.2],
+        [8.6, 8.4],
+        [3.6, 8.4],
+      ])
+      .room("Study", "study", "dark_wood", [
+        [0, 5.2],
+        [3.6, 5.2],
+        [3.6, 8.4],
+        [0, 8.4],
+      ])
+      .room("Toilet", "toilet", "tile", [
+        [8.6, 4.2],
+        [11, 4.2],
+        [11, 6],
+        [8.6, 6],
+      ])
+      .room("Utility room", "utility_room", "tile", [
+        [8.6, 6],
+        [11, 6],
+        [11, 8.4],
+        [8.6, 8.4],
+      ])
+      .room("Garage", "garage", "concrete", [
+        [11, 2.4],
+        [14.8, 2.4],
+        [14.8, 8.4],
+        [11, 8.4],
+      ])
+      .outerWalls()
+      .opening("opening", [6, 2.1], { width: 1.8 })
+      .opening("sliding_door", [3, 0], { width: 2.4, contact_entity: "binary_sensor.terrace_door" })
+      .opening("window", [0, 1.4], { cover_entity: "cover.living_room_blind_left" })
+      .opening("window", [0, 3.8], { cover_entity: "cover.living_room_blind_right" })
+      .opening("door", [5.2, 5.2], { hinge: "right" })
+      .opening("door", [3.6, 5.9])
+      .opening("window", [0, 6.8], { width: 1.4 })
+      .opening("window", [1.8, 8.4], { width: 1.4 })
+      .opening("door", [7.2, 8.4], {
+        width: 1,
+        contact_entity: "binary_sensor.front_door",
+        lock_entity: "lock.front_door_lock",
+      })
+      .opening("door", [8.6, 5.1], { width: 0.8 })
+      .opening("door", [8.6, 6.8], { width: 0.8, hinge: "right" })
+      .opening("door", [11, 7.6], { width: 0.85, swing: "out" })
+      .opening("door", [7.9, 4.2], { swing: "out" })
+      .opening("window", [11, 1.2], { contact_entity: "binary_sensor.kitchen_window" })
+      .opening("window", [8.7, 0], { width: 1.8 })
+      .opening("garage_door", [12.9, 8.4], { width: 2.6, cover_entity: "cover.garage_door" })
+      .look("Living room", { floor_material: "herringbone", wall_color: "#efe7d8" })
+      .look("Kitchen", { floor_material: "large_tile", wall_material: "metro" })
+      .look("Study", { wall_color: "#c9d8d3" })
+      .look("Toilet", {
+        floor_material: "hexagon",
+        wall_material: "wainscot",
+        wall_color: "#a9c3c9",
+      })
+      .look("Utility room", { floor_material: "small_tile" })
+      .put("rug", [2.3, 3.55], { w: 2.8, d: 1.9, color: "#8fa3a8" })
+      .put("corner_sofa", [2.3, 2.2], { free: true, color: "#6d7f8b" })
+      .put("coffee_table", [2.1, 3.6])
+      .put("tv", [2.2, 4.9], { w: 1.8, entity: "media_player.living_room" })
+      .put("armchair", [4.6, 3.7], { rotation: 90, color: "#c2855a" })
+      .put("bookshelf", [0.8, 0.4], { w: 1.1 })
+      .put("plant", [5.5, 0.55])
+      .put("plant", [0.55, 4.7], { w: 0.4, d: 0.4, h: 0.9 })
+      .put("dishwasher", [6.45, 0.5], { entity: "sensor.dishwasher_power" })
+      .put("kitchen_counter", [7.45, 0.5], { w: 1.3 })
+      .put("wall_cabinet", [6.7, 0.3], { w: 1 })
+      .put("hood", [9.4, 0.4], { w: 0.7 })
+      .put("kitchen_sink", [8.6, 0.5])
+      .put("stove", [9.4, 0.5])
+      .put("kitchen_counter", [9.95, 0.5], { w: 0.5 })
+      .put("fridge", [10.5, 0.5], {
+        door_entities: ["binary_sensor.fridge_door"],
+        entity: "sensor.fridge_power",
+      })
+      .put("dining_table", [8.6, 2.5])
+      .put("chair", [8.1, 1.85])
+      .put("chair", [9.1, 1.85])
+      .put("chair", [8.1, 3.15], { rotation: 180 })
+      .put("chair", [9.1, 3.15], { rotation: 180 })
+      .put("stairs", [4.95, 7.7], { rotation: 90, d: 2.4 })
+      .put("desk", [0.5, 6.8])
+      // Only linked to the furniture: the plan shows what it plays.
+      .put("smart_speaker", [0.45, 6.1], { z: 0.74, entity: "media_player.study_speaker" })
+      .put("office_chair", [1.15, 6.8], { rotation: 90 })
+      .put("bookshelf", [1.6, 5.45], { w: 1.6 })
+      .put("toilet", [10.6, 5.1])
+      .put("washbasin", [9.9, 4.5], { w: 0.5, d: 0.4 })
+      .put("washing_machine", [9.6, 6.4])
+      .put("washing_machine", [10.3, 6.4])
+      .put("laundry_basket", [10.7, 8])
+      .put("fuse_box", [8.8, 7.85])
+      .put("coat_rack", [7.6, 4.4], { w: 0.9 })
+      .put("car", [12.9, 5.6], { rotation: 0, color: "#7c93a6" })
+      .put("storage_rack", [13.2, 2.75], { w: 2, color: "#7d93a8" })
+      .put("bicycle", [11.65, 5.2], { free: true, color: "#c2553f" })
+      .put("battery", [14.65, 6.3])
+      .put("inverter", [11.2, 2.9])
+      .put("wallbox", [14.7, 4.3], { entity: "sensor.wallbox_power" })
+      .ground(
         [
-          [7.2, 8.4],
-          [7.2, 11],
-          [8.4, 13],
-          [8.4, 15],
+          [-9, -9],
+          [24, -9],
+          [24, 15],
+          [-9, 15],
         ],
-        1.3,
-      ),
-      GROUND_KINDS.path,
-    )
-    .ground(
-      [
-        [11.15, 8.4],
-        [14.65, 8.4],
-        [14.65, 15],
-        [11.15, 15],
-      ],
-      GROUND_KINDS.driveway,
-    )
-    .ground(
-      [
-        [0.6, 8.7],
-        [5.4, 8.7],
-        [5.4, 9.6],
-        [0.6, 9.6],
-      ],
-      GROUND_KINDS.bed,
-    )
-    .put("garden_set", [2.6, -2.2], { free: true, color: "#8ba0a8" })
-    .put("garden_lounge", [6.8, -2.9], { free: true, color: "#d9cdb8" })
-    .put("parasol", [2.6, -2.2], { free: true, color: "#d98d6f" })
-    .put("bbq", [0.95, -0.6], { free: true, rotation: 0 })
-    .put("heat_pump", [-0.6, 6.2], { free: true, rotation: 90, entity: "sensor.heat_pump_power" })
-    .put("pool", [14.2, -4.6], { free: true, w: 7, d: 3.4 })
-    .put("sun_lounger", [11.4, -1.5], { free: true, color: "#cfe3e8" })
-    .put("sun_lounger", [12.5, -1.5], { free: true, color: "#cfe3e8" })
-    .put("tree", [-5.6, -5.4], { free: true, w: 3.4, d: 3.4 })
-    .put("tree", [-5.2, 11.6], { free: true })
-    .put("tree", [20.6, 4.6], { free: true, w: 3.6, d: 3.6 })
-    .put("conifer", [21.6, -6.2], { free: true })
-    .put("hedge", [-3, -8.6], { free: true, w: 10 })
-    .put("hedge", [17.6, -8.6], { free: true, w: 10 })
-    .put("bush", [-1.4, 1.2], { free: true })
-    .put("bush", [-1.6, 8.2], { free: true })
-    .put("flower_bed", [1.8, 9.15], { free: true, w: 2.2, d: 0.7, color: "#c2557a" })
-    .put("flower_bed", [4.2, 9.15], { free: true, w: 2.2, d: 0.7, color: "#d3a03a" })
-    .put("trampoline", [18.8, 0.4], { free: true, color: "#35677a" })
-    .put("waste_bins", [15.9, 8.9], { free: true, rotation: 0 })
-    .put("mailbox", [9.6, 14.2], {
-      free: true,
-      color: "#a8493c",
-      door_entities: ["binary_sensor.mailbox"],
-    })
-    .put("garden_lamp", [6.2, 10.6], { free: true })
-    .device("light.living_room_ceiling", [2.6, 2.9])
-    .device("light.living_room_floor_lamp", [5.45, 4.65], { z: 1.5 })
-    .device("light.living_room_tv_strip", [0.9, 4.95], { z: 0.6 })
-    .device("sensor.living_room_temperature", [4.6, 1.3])
-    .device("climate.living_room_thermostat", [5.6, 3.4])
-    .device("vacuum.robot_vacuum", [5.55, 1.2])
-    .device("media_player.living_room", [2.9, 4.8])
-    .device("light.kitchen_ceiling", [8.6, 2.5])
-    .device("light.kitchen_counter", [7.2, 0.75], { z: 1.6 })
-    .device("switch.coffee_machine", [6.65, 0.75])
-    .device("light.hall_ceiling", [7.2, 6.2])
-    .device("lock.front_door_lock", [6.4, 8])
-    .device("alarm_control_panel.alarmo", [8.3, 7.7], { z: 1.4 })
-    .device("binary_sensor.hall_motion", [6.4, 4.75])
-    .device("light.study_desk_lamp", [0.7, 7.5], { z: 1.1 })
-    .device("sensor.study_co2", [2.3, 7])
-    .device("light.toilet_light", [9.5, 5.3])
-    .device("light.utility_room_light", [9.7, 7.3])
-    .device("switch.washing_machine", [10.3, 6.5])
-    .device("binary_sensor.utility_room_leak", [9.1, 8])
-    .device("light.garage_light", [12.9, 3.7])
-    .device("sensor.garage_temperature", [14.1, 7.5])
-    .device("camera.demo_camera", [14.3, 2.9], {
-      camera: { direction: 38, angle: 95, range: 6, motion_entity: null },
-    })
-    .device("camera.demo_camera_without_stream", [8.5, 8.75], {
-      z: 2.4,
-      display: "picture",
-      camera: {
-        direction: 12,
-        angle: 100,
-        range: 6.5,
-        motion_entity: "binary_sensor.porch_motion",
-      },
-    })
-    .device("light.terrace_light", [4.6, -0.7], { z: 2.2 })
-    .device("light.path_light", [6.2, 10.6], { z: 0.8 }).floor;
+        GROUND_KINDS.lawn,
+      )
+      .ground(
+        [
+          [0.4, -4.4],
+          [8.4, -4.4],
+          [8.4, 0],
+          [0.4, 0],
+        ],
+        {
+          ...GROUND_KINDS.terrace,
+          name: "Terrace",
+          area_id: "garden",
+        },
+      )
+      .ground(
+        stripAlong(
+          [
+            [7.2, 8.4],
+            [7.2, 11],
+            [8.4, 13],
+            [8.4, 15],
+          ],
+          1.3,
+        ),
+        GROUND_KINDS.path,
+      )
+      .ground(
+        [
+          [11.15, 8.4],
+          [14.65, 8.4],
+          [14.65, 15],
+          [11.15, 15],
+        ],
+        GROUND_KINDS.driveway,
+      )
+      .ground(
+        [
+          [0.6, 8.7],
+          [5.4, 8.7],
+          [5.4, 9.6],
+          [0.6, 9.6],
+        ],
+        GROUND_KINDS.bed,
+      )
+      .put("garden_set", [2.6, -2.2], { free: true, color: "#8ba0a8" })
+      .put("garden_lounge", [6.8, -2.9], { free: true, color: "#d9cdb8" })
+      .put("parasol", [2.6, -2.2], { free: true, color: "#d98d6f" })
+      .put("bbq", [0.95, -0.6], { free: true, rotation: 0 })
+      .put("heat_pump", [-0.6, 6.2], { free: true, rotation: 90, entity: "sensor.heat_pump_power" })
+      .put("pool", [14.2, -4.6], { free: true, w: 7, d: 3.4 })
+      .put("sun_lounger", [11.4, -1.5], { free: true, color: "#cfe3e8" })
+      .put("sun_lounger", [12.5, -1.5], { free: true, color: "#cfe3e8" })
+      .put("tree", [-5.6, -5.4], { free: true, w: 3.4, d: 3.4 })
+      .put("tree", [-5.2, 11.6], { free: true })
+      .put("tree", [20.6, 4.6], { free: true, w: 3.6, d: 3.6 })
+      .put("conifer", [21.6, -6.2], { free: true })
+      .put("hedge", [-3, -8.6], { free: true, w: 10 })
+      .put("hedge", [17.6, -8.6], { free: true, w: 10 })
+      .put("bush", [-1.4, 1.2], { free: true })
+      .put("bush", [-1.6, 8.2], { free: true })
+      .put("flower_bed", [1.8, 9.15], { free: true, w: 2.2, d: 0.7, color: "#c2557a" })
+      .put("flower_bed", [4.2, 9.15], { free: true, w: 2.2, d: 0.7, color: "#d3a03a" })
+      .put("trampoline", [18.8, 0.4], { free: true, color: "#35677a" })
+      .put("waste_bins", [15.9, 8.9], { free: true, rotation: 0 })
+      .put("mailbox", [9.6, 14.2], {
+        free: true,
+        color: "#a8493c",
+        door_entities: ["binary_sensor.mailbox"],
+      })
+      .put("garden_lamp", [6.2, 10.6], { free: true })
+      .device("light.living_room_ceiling", [2.6, 2.9])
+      .device("light.living_room_floor_lamp", [5.45, 4.65], { z: 1.5 })
+      .device("light.living_room_tv_strip", [0.9, 4.95], { z: 0.6 })
+      .device("sensor.living_room_temperature", [4.6, 1.3])
+      .device("climate.living_room_thermostat", [5.6, 3.4])
+      .device("vacuum.robot_vacuum", [5.55, 1.2])
+      .device("media_player.living_room", [2.9, 4.8])
+      .device("light.kitchen_ceiling", [8.6, 2.5])
+      .device("light.kitchen_counter", [7.2, 0.75], { z: 1.6 })
+      .device("switch.coffee_machine", [6.65, 0.75])
+      .device("light.hall_ceiling", [7.2, 6.2])
+      .device("lock.front_door_lock", [6.4, 8])
+      .device("alarm_control_panel.alarmo", [8.3, 7.7], { z: 1.4 })
+      .device("binary_sensor.hall_motion", [6.4, 4.75])
+      .device("light.study_desk_lamp", [0.7, 7.5], { z: 1.1 })
+      .device("sensor.study_co2", [2.3, 7])
+      .device("light.toilet_light", [9.5, 5.3])
+      .device("light.utility_room_light", [9.7, 7.3])
+      .device("switch.washing_machine", [10.3, 6.5])
+      .device("binary_sensor.utility_room_leak", [9.1, 8])
+      .device("light.garage_light", [12.9, 3.7])
+      .device("sensor.garage_temperature", [14.1, 7.5])
+      .device("camera.demo_camera", [14.3, 2.9], {
+        camera: { direction: 38, angle: 95, range: 6, motion_entity: null },
+      })
+      .device("camera.demo_camera_without_stream", [8.5, 8.75], {
+        z: 2.4,
+        display: "picture",
+        camera: {
+          direction: 12,
+          angle: 100,
+          range: 6.5,
+          motion_entity: "binary_sensor.porch_motion",
+        },
+      })
+      .device("light.terrace_light", [4.6, -0.7], { z: 2.2 })
+      .device("light.path_light", [6.2, 10.6], { z: 0.8 }).floor
+  );
 }
 
 function firstFloor(empty: Floor): Floor {
@@ -491,6 +500,7 @@ function attic(empty: Floor): Floor {
     .put("tv", [6.75, 1.9], { w: 2.4 })
     .put("bookshelf", [8.6, 8.1], { w: 2.4 })
     .put("sideboard", [9.4, 5.1])
+    .put("network_rack", [10.7, 5.6])
     .device("light.studio_ceiling", [3.2, 3.6])
     .device("light.studio_desk_lamp", [0.65, 1.5], { z: 1.1 })
     .device("sensor.studio_temperature", [4.8, 2])
@@ -514,5 +524,5 @@ export function buildDemoPlan(): Plan {
     plan,
     plan.floors.map((f) => f.id),
   );
-  return { ...plan, north: 20, alarm_entity: "alarm_control_panel.alarmo" };
+  return wireDemo({ ...plan, north: 20, alarm_entity: "alarm_control_panel.alarmo" });
 }

@@ -113,3 +113,15 @@ export function fromHsl({ h, s, l }: Hsl): string {
 
 /** Brightness as the eye sees it, 0 to 1. */
 export const luminance = ([r, g, b]: Rgb): number => (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+/** Eight colours that also people with colour blindness can tell apart, in this order. */
+export const EIGHT_COLORS = [
+  "#257de0",
+  "#f47230",
+  "#00b894",
+  "#f2a600",
+  "#ee7fac",
+  "#008a17",
+  "#6a4ce2",
+  "#ec4647",
+] as const;

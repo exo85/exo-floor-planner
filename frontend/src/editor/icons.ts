@@ -18,6 +18,7 @@ import {
   mdiFlower,
   mdiFlipHorizontal,
   mdiFlipVertical,
+  mdiFlashOutline,
   mdiHistory,
   mdiHomeOutline,
   mdiInformationOutline,
@@ -80,6 +81,7 @@ const ICONS = {
   undo: mdiUndo,
   up: mdiArrowUp,
   wall: mdiWall,
+  wiring: mdiFlashOutline,
 } as const;
 
 export const icon = (name: keyof typeof ICONS): SVGTemplateResult => iconPath(ICONS[name]);

@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 export type Point = readonly [x: number, y: number];
 
@@ -251,6 +251,50 @@ export interface Hole {
   readonly points: readonly Point[];
 }
 
+/** Parts of the electrical installation. A HA device needs none: it stands for itself. */
+export const WIRING_KINDS = [
+  "socket",
+  "switch",
+  "light",
+  "appliance",
+  "junction",
+  "network",
+  "antenna",
+] as const;
+export type WiringKind = (typeof WIRING_KINDS)[number];
+
+export interface WiringPoint {
+  /** Unique in the whole plan, because a switch can control a lamp on another floor. */
+  readonly id: string;
+  readonly kind: WiringKind;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** Sockets or switches side by side in one frame. */
+  readonly count: number;
+  readonly label: string | null;
+  /** The breaker that this hangs on. */
+  readonly circuit_id: string | null;
+  /** What a switch turns on: ids of points, and entity ids. What is gone is ignored. */
+  readonly controls: readonly string[];
+}
+
+/** A circuit breaker in the fuse box, and the devices of Home Assistant behind it. */
+export interface Circuit {
+  readonly id: string;
+  /** As it is written in the fuse box: "F3", "12". */
+  readonly number: string;
+  readonly name: string;
+  /** `null`: every breaker has another one. */
+  readonly color: string | null;
+  readonly amps: number | null;
+  /** The residual current device in front of it. */
+  readonly rcd: string;
+  /** Tells what goes through, or whether it is on. */
+  readonly entity: string | null;
+  readonly entities: readonly string[];
+}
+
 export interface Floor {
   readonly id: string;
   readonly name: string;
@@ -268,6 +312,7 @@ export interface Floor {
   readonly holes: readonly Hole[];
   readonly furniture: readonly Furniture[];
   readonly devices: readonly Device[];
+  readonly wiring: readonly WiringPoint[];
 }
 
 /** `north` is the direction of north in degrees, clockwise from the top of the plan. */
@@ -314,6 +359,7 @@ export interface Plan {
   /** Where the colours of heat maps begin and end. What is missing has the usual ones. */
   readonly heat: Readonly<Partial<Record<HeatScaleKind, HeatRange>>>;
   readonly people: readonly Person[];
+  readonly circuits: readonly Circuit[];
   readonly floors: readonly Floor[];
 }
 

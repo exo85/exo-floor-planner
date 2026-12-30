@@ -113,8 +113,8 @@ test("every kind of device has its control", async ({ page }) => {
   expect(await lastCall(page)).toMatchObject({ domain: "scene", service: "turn_on" });
 
   // Everything else is in the dialog of Home Assistant.
-  await tv.getByRole("button", { name: /^TV/ }).click();
-  await expect(page.locator("dialog.more-info")).toContainText("Living room TV");
+  await vacuum.getByRole("button", { name: /^Robot vacuum/ }).click();
+  await expect(page.locator("dialog.more-info")).toContainText("Robot vacuum");
   expect(errors).toEqual([]);
 });
 

@@ -20,6 +20,12 @@ export function fireEvent(target: EventTarget, type: string, detail?: unknown): 
 export const showMoreInfo = (target: EventTarget, entityId: string): void =>
   fireEvent(target, "hass-more-info", { entityId });
 
+/** A player has our own window. Everything else has the dialog of Home Assistant. */
+export function openEntity(target: EventTarget, entityId: string): void {
+  if (domainOf(entityId) === "media_player") fireEvent(target, "media-opened", { entityId });
+  else showMoreInfo(target, entityId);
+}
+
 function toggle(hass: HomeAssistant, entityId: string): Promise<unknown> {
   const domain = domainOf(entityId);
   const target = { entity_id: entityId };
@@ -90,6 +96,12 @@ export async function runDeviceAction(
     // Our own window for alarms. It also has the history.
     fireEvent(host, "alarm-opened", { entityId: device.entity_id });
     return;
+  }
+  if (!chosen && gesture === "tap" && hass.states[device.entity_id]) {
+    if (domainOf(device.entity_id) === "media_player") {
+      openEntity(host, device.entity_id);
+      return;
+    }
   }
   // A dialog can explain what is wrong with the entity. A switch can not.
   if (action.action === "more-info" || !hass.states[device.entity_id]) {

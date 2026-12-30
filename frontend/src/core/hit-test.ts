@@ -16,7 +16,7 @@ export function hitTest(
   floor: Floor,
   at: Point,
   tolerance: number,
-  options: { deviceRadius?: number } = {},
+  options: { deviceRadius?: number; wiring?: boolean } = {},
 ): ItemRef | null {
   const geometry = floorGeometry(floor);
 
@@ -28,6 +28,17 @@ export function hitTest(
       best = gap;
       nearest = { kind: "device", id: d.id };
     }
+  }
+  // While somebody works on the installation, nothing else is in the way.
+  if (options.wiring) {
+    for (const w of floor.wiring) {
+      const gap = distance([w.x, w.y], at);
+      if (gap <= best) {
+        best = gap;
+        nearest = { kind: "wiring", id: w.id };
+      }
+    }
+    return nearest;
   }
   if (nearest) return nearest;
 
@@ -100,16 +111,24 @@ export function outlineOf(floor: Floor, { kind, id }: ItemRef): readonly Point[]
       const d = floor.devices.find((i) => i.id === id);
       return d ? [[d.x, d.y]] : [];
     }
+    case "wiring": {
+      const w = floor.wiring.find((i) => i.id === id);
+      return w ? [[w.x, w.y]] : [];
+    }
   }
 }
 
 /** Everything inside a rectangle, for selecting many things at once. */
-export function itemsInside(floor: Floor, a: Point, b: Point): ItemRef[] {
+export function itemsInside(floor: Floor, a: Point, b: Point, wiring = false): ItemRef[] {
   const minX = Math.min(a[0], b[0]);
   const maxX = Math.max(a[0], b[0]);
   const minY = Math.min(a[1], b[1]);
   const maxY = Math.max(a[1], b[1]);
   const inside = ([x, y]: Point): boolean => x >= minX && x <= maxX && y >= minY && y <= maxY;
+  const points = floor.wiring
+    .filter((w) => inside([w.x, w.y]))
+    .map((w): ItemRef => ({ kind: "wiring", id: w.id }));
+  if (wiring) return points;
   return [
     ...floor.rooms
       .filter((r) => r.points.every(inside))

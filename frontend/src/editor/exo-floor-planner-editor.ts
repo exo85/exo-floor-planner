@@ -11,12 +11,13 @@ import {
   addGround,
   copyItems,
   moveItems,
-  pasteItems,
   sendToFloor,
   swapPiece,
+  updateItem,
   type GroundKind,
   type ItemRef,
 } from "../core/ops.ts";
+import { pasteWired } from "../core/wiring.ts";
 import { parsePlan, type PlanProblem } from "../core/schema.ts";
 import { mergeRooms, roomsFromWalls } from "../core/rooms.ts";
 import { normalizeFloor } from "../core/topology.ts";
@@ -28,6 +29,8 @@ import {
   type Plan,
   type Point,
   type Room,
+  type WiringKind,
+  type WiringPoint,
 } from "../core/types.ts";
 import { isBackup } from "../data/backup.ts";
 import { SEARCH_ALL, type DeviceSearch } from "../data/device-search.ts";
@@ -72,7 +75,6 @@ import {
   renderInspector,
   selectionName,
   turnSelection,
-  type InspectorHost,
 } from "./inspector.ts";
 import { loadPicture, uploadPicture, type LoadedPicture } from "./pictures.ts";
 import { Review, type ReviewHost } from "./review.ts";
@@ -96,6 +98,8 @@ import {
 import { LookTool, SelectRoomsTool } from "./tools/room-tools.ts";
 import { aboutStyles, installedVersion, renderAbout } from "./about.ts";
 import { SelectTool } from "./tools/select-tool.ts";
+import { WiringLinkTool, WiringTool, type LinkTarget } from "./tools/wiring-tools.ts";
+import { renderWiringPanel, type WiringHost } from "./wiring-panel.ts";
 import { TOOLS, touchOnly, type Tool, type ToolHost, type ToolId } from "./tools/tool.ts";
 
 type Dialog =
@@ -127,7 +131,7 @@ type Dialog =
   | { readonly kind: "about"; readonly installed: string | null };
 
 /** Tools with a list in the panel, as long as nothing is selected. */
-type ListId = "furniture" | "device";
+type ListId = "furniture" | "device" | "wiring";
 
 const KEY_TOOLS: Readonly<Record<string, ToolId>> = {
   v: "select",
@@ -137,6 +141,7 @@ const KEY_TOOLS: Readonly<Record<string, ToolId>> = {
   g: "ground",
   f: "furniture",
   e: "device",
+  l: "wiring",
   p: "picture",
 };
 
@@ -146,7 +151,7 @@ const KEY_TOOLS: Readonly<Record<string, ToolId>> = {
  * @fires editor-closed when the user is done
  * @fires plan-chosen with `{ id: string | null }` to go to another plan
  */
-export class ExoEditor extends LitElement implements ToolHost, InspectorHost, ReviewHost {
+export class ExoEditor extends LitElement implements ToolHost, WiringHost, ReviewHost {
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) client!: PlanClient;
   /** The newest saved version. */
@@ -162,6 +167,9 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   /** What the tool for the garden draws. Fences and gates are pieces of the catalogue. */
   @state() private groundKind: GroundKind = "lawn";
   @state() private fenceType: string | null = null;
+  /** The breaker whose settings are open. */
+  @state() openCircuit: string | null = null;
+  @state() private lastCircuit: string | null = null;
   @state() private picture: LoadedPicture | null = null;
   @state() private pictureFailed = false;
   @state() private dialog: Dialog | null = null;
@@ -197,7 +205,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
    */
   private furnitureQuery = "";
   private deviceSearch = SEARCH_ALL;
-  private readonly listTop: Record<ListId, number> = { furniture: 0, device: 0 };
+  private readonly listTop: Record<ListId, number> = { furniture: 0, device: 0, wiring: 0 };
   private shownList: ListId | null = null;
 
   // -------------------------------------------------------------------------------------
@@ -360,7 +368,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   /** The list in the panel, if it shows one. */
   private get list(): ListId | null {
     const { toolId, state } = this;
-    const hasList = toolId === "furniture" || toolId === "device";
+    const hasList = toolId === "furniture" || toolId === "device" || toolId === "wiring";
     return hasList && state.selection.length === 0 ? toolId : null;
   }
 
@@ -385,13 +393,17 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   done(): void {
     const { toolId } = this;
     // The list stays open, so the next piece is one tap away.
-    this.useTool(new SelectTool(this), toolId === "picture" ? "picture" : toolId);
+    this.useTool(toolId === "wiring" ? this.wiringTool(null) : new SelectTool(this), toolId);
   }
 
   private useTool(tool: Tool, id: ToolId): void {
     this.tool?.cancel?.();
     this.tool = tool;
     this.toolId = id;
+    // Nobody sees them with the other tools.
+    if (id !== "wiring" && this.state.selection.some((r) => r.kind === "wiring")) {
+      this.state.select(this.state.selection.filter((r) => r.kind !== "wiring"));
+    }
     this.requestUpdate();
   }
 
@@ -416,10 +428,60 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
       case "ground":
         this.useTool(this.gardenTool, id);
         break;
+      case "wiring":
+        this.openCircuit = null;
+        this.useTool(this.wiringTool(null), id);
+        break;
       default:
         this.useTool(new SelectTool(this), id);
     }
     if (id !== "select") this.state.select([]);
+  }
+
+  private wiringTool(kind: WiringKind | null): WiringTool {
+    return new WiringTool(this, kind, () => this.nextCircuit);
+  }
+
+  get wiringKind(): WiringKind | null {
+    return this.tool instanceof WiringTool ? this.tool.kind : null;
+  }
+
+  get linking(): LinkTarget | null {
+    return this.tool instanceof WiringLinkTool ? this.tool.target : null;
+  }
+
+  /** The one that was used last, as long as it is there. */
+  get nextCircuit(): string | null {
+    const { circuits } = this.state.plan;
+    return circuits.some((c) => c.id === this.lastCircuit) ? this.lastCircuit : null;
+  }
+
+  setNextCircuit(id: string | null): void {
+    this.lastCircuit = id;
+  }
+
+  setOpenCircuit(id: string | null): void {
+    this.openCircuit = id;
+    if (id) this.lastCircuit = id;
+  }
+
+  chooseWiring(kind: WiringKind | null): void {
+    this.state.select([]);
+    this.useTool(this.wiringTool(kind), "wiring");
+  }
+
+  link(target: LinkTarget | null): void {
+    const before = this.linking;
+    this.useTool(target ? new WiringLinkTool(this, target) : this.wiringTool(null), "wiring");
+    // Back to the switch where it began.
+    if (before && "switch" in before) this.state.select([{ kind: "wiring", id: before.switch }]);
+  }
+
+  setWiring(id: string, patch: Partial<WiringPoint>): void {
+    const { state } = this;
+    state.commitFloor(updateItem(state.committedFloor, { kind: "wiring", id }, patch), {
+      merge: `wiring.${id}.${Object.keys(patch).join()}`,
+    });
   }
 
   private get openingTool(): Tool {
@@ -699,6 +761,11 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
 
   private selectAll(): void {
     const { floor } = this.state;
+    if (this.toolId === "wiring") {
+      this.useTool(this.wiringTool(null), "wiring");
+      this.state.select(floor.wiring.map(({ id }): ItemRef => ({ kind: "wiring", id })));
+      return;
+    }
     const refs: ItemRef[] = [
       ...floor.rooms.map(({ id }): ItemRef => ({ kind: "room", id })),
       ...floor.walls.map(({ id }): ItemRef => ({ kind: "wall", id })),
@@ -722,8 +789,9 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     if (!clipboard) return;
     const at = this.pointerAt ?? [clipboard.center[0] + 0.5, clipboard.center[1] + 0.5];
     const snapped: Point = [Math.round(at[0] * 20) / 20, Math.round(at[1] * 20) / 20];
-    const { floor, refs } = pasteItems(state.committedFloor, clipboard, snapped);
-    this.useTool(new SelectTool(this), "select");
+    const { floor, refs } = pasteWired(state.plan, state.committedFloor, clipboard, snapped);
+    if (refs.every((r) => r.kind === "wiring")) this.useTool(this.wiringTool(null), "wiring");
+    else this.useTool(new SelectTool(this), "select");
     state.commitFloor(floor, { select: refs });
   }
 
@@ -1370,6 +1438,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
             .plan=${state.plan}
             .floor=${state.floor}
             .tool=${this.tool}
+            .wiring=${this.toolId === "wiring" ? { target: this.linking } : null}
             .picture=${this.picture}
             .pictureOnTop=${this.review !== null}
             .marks=${this.review?.marks ?? []}
@@ -1709,6 +1778,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   private renderPanel(): TemplateResult | null {
     const { state, tool, toolId, compact } = this;
     if (tool instanceof LookTool) return this.renderCopyLook(tool);
+    if (toolId === "wiring") return renderWiringPanel(this);
     const selected = state.selection.length > 0 ? renderInspector(this) : null;
     switch (toolId) {
       case "opening":

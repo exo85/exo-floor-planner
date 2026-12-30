@@ -189,6 +189,59 @@ export const markerStyles = css`
       0 1px 3px rgba(0, 0, 0, 0.28),
       0 0 0 1.5px var(--on);
   }
+  /* What a player plays: its cover, and the title. From far away, only the cover. */
+  .device.media {
+    gap: calc(var(--marker) * 0.16);
+    width: max-content;
+    max-width: calc(var(--marker) * 2.6 + 46px);
+    padding: 0 calc(var(--marker) * 0.3) 0 2px;
+    box-sizing: border-box;
+    background: var(--ph-surface);
+    color: var(--ph-text);
+    box-shadow:
+      0 1px 3px rgba(0, 0, 0, 0.28),
+      0 0 0 1.5px var(--ph-line);
+  }
+  .device.media.on {
+    box-shadow:
+      0 1px 3px rgba(0, 0, 0, 0.28),
+      0 0 0 2px var(--on);
+  }
+  .device.media .cover {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--marker) - 4px);
+    height: calc(var(--marker) - 4px);
+  }
+  .device.media .cover img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--ph-surface);
+  }
+  .device.media img[hidden] {
+    display: none;
+  }
+  .device.media span {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: calc(var(--marker) * 0.14 + 7px);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .no-notes .device.media {
+    width: var(--marker);
+    padding: 0 2px;
+  }
+  .no-notes .device.media span {
+    display: none;
+  }
   .device .level {
     flex: none;
     width: calc(var(--marker) * 0.16 + 4px);

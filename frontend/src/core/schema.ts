@@ -16,6 +16,7 @@ import {
   SCHEMA_VERSION,
   THEMES,
   WALL_MATERIALS,
+  WIRING_KINDS,
   type Plan,
 } from "./types.ts";
 import { distance } from "./geometry/vec.ts";
@@ -55,6 +56,9 @@ export const LIMITS = {
   doors: 24,
   sensors: 50,
   people: 50,
+  circuits: 200,
+  members: 500,
+  points_together: 12,
 } as const;
 
 const isObject = (v: unknown): v is Json =>
@@ -76,6 +80,11 @@ const pattern =
 
 const id = pattern(/^[A-Za-z0-9_-]{1,64}$/, "must be a short id of letters, digits, _ or -");
 const entityId = pattern(/^[a-z0-9_]+\.[a-z0-9_]+$/, "must be an entity id like light.kitchen");
+/** A point of the electrical installation, or a device of Home Assistant. */
+const wiringRef = pattern(
+  /^([A-Za-z0-9_-]{1,64}|[a-z0-9_]+\.[a-z0-9_]+)$/,
+  "must be the id of a point or an entity id",
+);
 const color = pattern(/^#[0-9a-fA-F]{6}$/, "must be a colour like #a1b2c3");
 
 const number =
@@ -84,6 +93,16 @@ const number =
     if (typeof v !== "number" || !Number.isFinite(v)) report(path, "must be a number");
     else if (v < min || v > max) report(path, `must be between ${min} and ${max}`);
     return v;
+  };
+
+const whole =
+  (min: number, max: number): Check =>
+  (v, path, report) => {
+    if (typeof v === "number" && Number.isFinite(v) && !Number.isInteger(v)) {
+      report(path, "must be a whole number");
+      return v;
+    }
+    return number(min, max)(v, path, report);
   };
 
 const coordinate = number(-LIMITS.coordinate, LIMITS.coordinate);
@@ -282,6 +301,29 @@ const device = object({
   camera: optional(orNull(camera), null),
 });
 
+const wiringPoint = object({
+  id: required(id),
+  kind: required(oneOf(WIRING_KINDS)),
+  x: required(coordinate),
+  y: required(coordinate),
+  z: optional(number(-100, 100), 0.3),
+  count: optional(whole(1, LIMITS.points_together), 1),
+  label: optional(orNull(text), null),
+  circuit_id: optional(orNull(id), null),
+  controls: optional(list(wiringRef, LIMITS.members), []),
+});
+
+const circuit = object({
+  id: required(id),
+  number: optional(text, ""),
+  name: optional(text, ""),
+  color: optional(orNull(color), null),
+  amps: optional(orNull(number(0.1, 1000)), null),
+  rcd: optional(text, ""),
+  entity: optional(orNull(entityId), null),
+  entities: optional(list(entityId, LIMITS.members), []),
+});
+
 const floor = object({
   id: required(id),
   name: optional(text, ""),
@@ -298,6 +340,7 @@ const floor = object({
   holes: optional(list(hole, LIMITS.rooms), []),
   furniture: optional(list(furniture, LIMITS.furniture), []),
   devices: optional(list(device, LIMITS.devices), []),
+  wiring: optional(list(wiringPoint, LIMITS.devices), []),
 });
 
 const person = object({
@@ -318,6 +361,7 @@ const plan = object({
   alarm_entity: optional(orNull(entityId), null),
   heat: optional(some(HEAT_SCALES, heatRange), {}),
   people: optional(list(person, LIMITS.people), []),
+  circuits: optional(list(circuit, LIMITS.circuits), []),
   floors: required(list(floor, LIMITS.floors, 1)),
 });
 
@@ -389,6 +433,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   8: (plan) => plan,
   // 10 knows how people are shown, and which sensors notice them.
   9: (plan) => plan,
+  // 11 knows the electrical installation: breakers, and what hangs on them.
+  10: (plan) => plan,
 };
 
 export function migrate(
@@ -456,6 +502,16 @@ function checkReferences(result: Plan, report: Report): void {
       report(`people[${i}].entity`, "is there twice");
     }
   });
+  unique(result.circuits, "circuits");
+  const fed = new Set<string>();
+  result.circuits.forEach((c, i) => {
+    c.entities.forEach((entity, j) => {
+      if (fed.has(entity)) report(`circuits[${i}].entities[${j}]`, "is there twice");
+      fed.add(entity);
+    });
+  });
+  const breakers = new Set(result.circuits.map((c) => c.id));
+  const before: { id: string }[] = [];
   result.floors.forEach((f, i) => {
     const at = `floors[${i}]`;
     unique(f.rooms, `${at}.rooms`);
@@ -466,6 +522,13 @@ function checkReferences(result: Plan, report: Report): void {
     unique(f.openings, `${at}.openings`);
     unique(f.furniture, `${at}.furniture`);
     unique(f.devices, `${at}.devices`);
+    unique(f.wiring, `${at}.wiring`, before);
+    before.push(...f.wiring);
+    f.wiring.forEach(({ circuit_id }, j) => {
+      if (circuit_id !== null && !breakers.has(circuit_id)) {
+        report(`${at}.wiring[${j}].circuit_id`, `there is no breaker "${circuit_id}"`);
+      }
+    });
     const walls = new Map(f.walls.map((w) => [w.id, w]));
     f.openings.forEach((o, j) => {
       const on = walls.get(o.wall_id);

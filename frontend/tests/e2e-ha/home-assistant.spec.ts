@@ -585,3 +585,140 @@ test("people: their room, who is noticed, and the history of Home Assistant", as
   }
   expect(errors).toEqual([]);
 });
+
+test("the electrical installation: a breaker is live, and the server checks it", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  const [{ id }] = (await ha.ws<{ id: string }[]>({ type: "exo_floor_planner/plan/list" })) as [
+    { id: string },
+  ];
+  const load = (): Promise<{ revision: number; plan: Plan }> =>
+    ha.ws({ type: "exo_floor_planner/plan/get", plan_id: id });
+  const save = async (change: (plan: Plan) => Plan): Promise<void> => {
+    const { plan, revision } = await load();
+    await ha.ws({
+      type: "exo_floor_planner/plan/save",
+      plan_id: id,
+      base_revision: revision,
+      plan: change(plan),
+    });
+  };
+  const turn = (state: "on" | "off"): Promise<unknown> =>
+    ha.ws({
+      type: "call_service",
+      domain: "input_boolean",
+      service: `turn_${state}`,
+      service_data: {},
+      target: { entity_id: "input_boolean.demo_hall_motion" },
+    });
+  const { plan: before } = await load();
+  try {
+    await turn("on");
+    await save((plan) => ({
+      ...plan,
+      circuits: [
+        {
+          id: "c1",
+          number: "F1",
+          name: "Test",
+          color: null,
+          amps: 16,
+          rcd: "",
+          entity: "input_boolean.demo_hall_motion",
+          entities: [],
+        },
+      ],
+      floors: plan.floors.map((floor, i) => ({
+        ...floor,
+        wiring:
+          i > 0
+            ? []
+            : [
+                {
+                  id: "w1",
+                  kind: "socket",
+                  x: 1,
+                  y: 1,
+                  z: 0.3,
+                  count: 2,
+                  label: null,
+                  circuit_id: "c1",
+                  controls: [],
+                },
+              ],
+      })),
+    }));
+    await expect(save((plan) => ({ ...plan, circuits: [] }))).rejects.toThrow(/breaker/);
+
+    await login(page, "/plan-demo/0");
+    const card = page.locator("exo-floor-planner-card");
+    await card.getByRole("button", { name: "Electrical installation", exact: true }).click();
+    const breaker = card.locator("exo-floor-planner-wiring").getByTitle("Show F1 Test");
+    await expect(breaker).toContainText("1 connected");
+    await expect(breaker).toContainText("On");
+    await turn("off");
+    await expect(breaker).toContainText("Off");
+    await expect(card.locator("exo-floor-planner-wiring-layer .wire-mark")).toHaveCount(1);
+  } finally {
+    await turn("off");
+    await save((plan) => ({
+      ...plan,
+      circuits: before.circuits,
+      floors: plan.floors.map((floor, i) => ({ ...floor, wiring: before.floors[i]!.wiring })),
+    }));
+    ha.close();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("a player that is only linked to furniture is shown, and opens its window", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  const [{ id }] = (await ha.ws<{ id: string }[]>({ type: "exo_floor_planner/plan/list" })) as [
+    { id: string },
+  ];
+  const link = async (entity: string | null): Promise<void> => {
+    const { plan, revision } = await ha.ws<{ revision: number; plan: Plan }>({
+      type: "exo_floor_planner/plan/get",
+      plan_id: id,
+    });
+    const [first, ...others] = plan.floors;
+    const tv = first!.furniture.find((f) => f.type === "tv")!;
+    const furniture = first!.furniture.map((f) => (f === tv ? { ...f, entity } : f));
+    await ha.ws({
+      type: "exo_floor_planner/plan/save",
+      plan_id: id,
+      base_revision: revision,
+      plan: { ...plan, floors: [{ ...first!, furniture }, ...others] },
+    });
+  };
+  const play = (state: string, media_title: string): Promise<unknown> =>
+    ha.post("/api/states/media_player.test_tv", {
+      state,
+      attributes: { friendly_name: "Test TV", media_title, supported_features: 16385 },
+    });
+  try {
+    await play("playing", "First film");
+    await link("media_player.test_tv");
+    await login(page, "/plan-demo/0");
+    const card = page.locator("exo-floor-planner-card");
+    const button = card.getByRole("button", { name: /^Test TV, / });
+    await expect(button).toContainText("First film");
+    await button.click();
+    const panel = card.locator("exo-floor-planner-media");
+    await expect(panel.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+    await play("paused", "Second film");
+    await expect(panel).toContainText("Second film");
+    await expect(panel.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+    await panel.getByRole("button", { name: "More in Home Assistant" }).click();
+    await expect(page.locator("ha-more-info-dialog")).toContainText("Test TV");
+  } finally {
+    await link("media_player.living_room");
+    ha.close();
+  }
+  expect(errors).toEqual([]);
+});

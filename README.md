@@ -19,6 +19,8 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **Energy**: see the electricity run through your home, along the walls like real cables. Every dot has the colour of its source: sun, battery or grid. With what each device and room uses, now and in the last days.
 - **Heat maps**: every room in one colour for its temperature, humidity, CO₂, air quality or power. Also find the rooms that use too much energy for their size.
 - **People in rooms**: who is in which room, which rooms are in use, when somebody was there last, and the last 24 hours.
+- **Media players**: the cover and title of what plays, on the television or speaker on your plan. Tap it for play, volume, source and more.
+- **Electrical installation**: which breaker feeds which sockets, lamps and devices, which switch turns on which lamp, and where the network sockets are.
 - **Tap to control**: tap a lamp to switch it, or a room to see all of its devices. Locks, gates, garage doors and the alarm always ask first.
 - **For phones, wall tablets and computers**, light and dark.
 
@@ -27,6 +29,10 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 ![A heat map of the ground floor: the kitchen is warm, the garage is cold, and next to it is the list of all rooms](docs/images/heat.webp)
 
 ![People in their rooms, with their letters on the plan, and next to it the last 24 hours of every room](docs/images/people.webp)
+
+![A television and a speaker that show what they play, and next to the plan the window of the television](docs/images/media.webp)
+
+![The electrical installation of the ground floor: cables in the colours of their breakers, and next to it the list of all breakers](docs/images/wiring.webp)
 
 ![The house with its garden, terrace, pool and driveway in 3D](docs/images/garden.webp)
 
@@ -114,6 +120,7 @@ show_alarm: true # the shield of the alarm, if your plan has one
 energy: button # the energy behind a button (standard), on the plan always, or hidden
 heatmap: button # heat maps behind a button (standard), hidden, or the one to start with: temperature, difference, humidity, co2, air, power or efficiency
 people: button # people in the rooms behind a button (standard), on the plan always, or hidden
+show_wiring: true # the button of the electrical installation, if your plan has one
 kiosk: false # only the plan, without buttons
 ```
 
@@ -165,6 +172,34 @@ The button with a group of people shows who is where, in 2D and in 3D. The numbe
 - **The last 24 hours** come from the history of Home Assistant. If you turned it off for a sensor, its room has no bar.
 
 For a wall tablet that always shows everybody, set **People in the rooms** in the form of the card to **Always on the plan**.
+
+## Televisions and speakers
+
+A media player shows its cover and what it plays, right on the plan. Tap it to open its window: play and pause, next, position, volume, source, shuffle and repeat, as far as your player can do that. **More in Home Assistant** opens the usual dialog, for example to browse your music.
+
+There are two ways to put a player on the plan, and one is enough: place it from the list of **Devices**, or tap a television or speaker in the editor and choose the player as its **Linked device**.
+
+Covers are only loaded from your own Home Assistant, never from the internet. When there is none, you see an icon.
+
+## Your electrical installation
+
+The button with a flash and a line shows what is behind your walls, in 2D and in 3D. It is there as soon as your plan has a breaker or a socket. It has three lists:
+
+- **Breakers**: tap one, and only what hangs on it stays bright. A number at a floor tells how much of it is there. Tap a socket, a lamp or a device on the plan to see its breaker.
+- **Switches**: which light switch turns on which lamps.
+- **Network**: network and TV sockets, and the cabinet or router where their cables come from.
+
+To set it up, open the editor and choose the tool **Electrics**:
+
+1. Put a **fuse box** on the plan, from the furniture under **Utility and hall**.
+2. Tap **Add a breaker** for every breaker in it, with its number, name and current.
+3. Choose **Socket**, **Switch** or something else, and tap the plan. It goes to the nearest wall.
+4. Choose a breaker and **Tap what hangs on it**. Devices that are already on the plan count too. For a light switch, choose it and **Tap what it turns on**.
+
+If a breaker has a switch or a power sensor in Home Assistant, choose it as **Sensor or switch of this breaker**, and you see its state. The plan never switches a breaker.
+
+> [!WARNING]
+> The cables are only drawn along the walls to show what belongs together. Nobody knows where the real ones are, so never drill by this plan. Before you work on something, check that it has no power, also when a breaker is off on the plan.
 
 ## Your alarm on the plan
 

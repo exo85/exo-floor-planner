@@ -229,6 +229,22 @@ const PICTURES = {
     await page.waitForTimeout(700);
     await save(page, "people");
   },
+  async media() {
+    const page = await open("", [1180, 720]);
+    await page.getByRole("button", { name: /^Living room TV, / }).click();
+    await page.locator("exo-floor-planner-media .cover img").waitFor();
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(700);
+    await save(page, "media");
+  },
+  async wiring() {
+    const page = await open("", [1180, 720]);
+    await page.getByRole("button", { name: "Electrical installation" }).click();
+    await page.locator("exo-floor-planner-wiring-layer .cable").first().waitFor();
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(700);
+    await save(page, "wiring");
+  },
   async "alarm-history"() {
     const page = await open("", [900, 620]);
     // In the demo, its name also tells the code.

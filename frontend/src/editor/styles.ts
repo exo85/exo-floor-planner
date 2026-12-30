@@ -431,6 +431,91 @@ const layout = css`
     color: var(--ph-accent);
   }
 
+  .wiring-kinds {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+  .compact .wiring-kinds {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .wiring-kinds button {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 84px;
+    min-height: 44px;
+    padding: 8px 4px;
+    border: 1px solid var(--ph-line);
+    border-radius: 12px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .wiring-kinds button[aria-checked="true"] {
+    border-color: var(--ph-accent);
+    box-shadow: inset 0 0 0 1px var(--ph-accent);
+  }
+  .wiring-kinds svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+  }
+  .breakers {
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+  }
+  .breaker {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 4px 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .breaker i {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+  }
+  .breaker span,
+  .wired span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .breaker small {
+    color: var(--ph-text-2);
+  }
+  .breaker[aria-expanded="true"] span {
+    font-weight: 600;
+  }
+  .breaker-fields {
+    margin: 0 0 12px;
+    padding: 8px 0 0 12px;
+    border-inline-start: 2px solid var(--ph-line);
+  }
+  .wired {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
   .fences {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));

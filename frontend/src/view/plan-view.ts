@@ -4,7 +4,7 @@ import type { DirectiveResult } from "lit/directive.js";
 import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { openingState, pieceDoorState } from "../core/device-state.ts";
+import { domainOf, openingState, pieceDoorState } from "../core/device-state.ts";
 import {
   floorGeometry,
   placeAt,
@@ -20,6 +20,7 @@ import {
 } from "../core/geometry/polygon.ts";
 import { distance } from "../core/geometry/vec.ts";
 import { placeLabels, type Box, type LabelRequest } from "../core/labels.ts";
+import { mediaNow, shownDevices } from "../core/media.ts";
 import { sensorDoors, type SensorDoor } from "../core/piece-doors.ts";
 import { sunIsDown } from "../core/sun.ts";
 import { paintOf, type Paint } from "../core/themes.ts";
@@ -274,7 +275,7 @@ export abstract class ExoPlanView extends LitElement {
     stage.style.setProperty("--marker", `${this.markerSize}px`);
     stage.classList.toggle("no-notes", !this.hasNotes);
     for (const element of root.querySelectorAll<HTMLElement>("[data-device]")) {
-      const device = geometry.floor.devices.find((d) => d.id === element.dataset["device"]);
+      const device = this.shownDevices.find((d) => d.id === element.dataset["device"]);
       if (device) put(element, this.screenOf([device.x, device.y], device.z));
     }
     for (const element of root.querySelectorAll<HTMLElement>("[data-opening]")) {
@@ -299,7 +300,7 @@ export abstract class ExoPlanView extends LitElement {
       this.size,
       (p, z) => this.screenOf(p, z),
       this.pixelsPerMetre,
-      () => this.deviceBoxes(geometry),
+      () => this.deviceBoxes(),
     );
     this.placeNames(geometry);
   }
@@ -345,16 +346,36 @@ export abstract class ExoPlanView extends LitElement {
     }
   }
 
+  /** In the editor, only what one can move. */
+  private get shownDevices(): readonly Device[] {
+    const floor = this.geometry?.floor;
+    if (!floor) return [];
+    return this.editing ? floor.devices : shownDevices(floor);
+  }
+
+  /** What a player shows next to its cover. */
+  private titleOf({ entity_id, display }: Device): string | null {
+    if (domainOf(entity_id) !== "media_player" || display === "icon") return null;
+    return mediaNow(this.hass?.states[entity_id]).title;
+  }
+
   /** Where the buttons of devices are on the screen. */
-  private deviceBoxes({ floor }: FloorGeometry): Box[] {
+  private deviceBoxes(): Box[] {
     if (!this.showDevices) return [];
     const marker = this.markerSize;
-    return floor.devices.flatMap((device) => {
+    return this.shownDevices.flatMap((device) => {
       const at = this.screenOf([device.x, device.y], device.z);
       if (!at || device.display === "hidden") return [];
       const isValue = /^(sensor|climate)\./.test(device.entity_id);
       const isPicture = device.display === "picture";
-      const w = isPicture ? marker * 3.2 : isValue ? marker * 1.9 : marker;
+      const title = this.hasNotes && !isPicture ? this.titleOf(device) : null;
+      const w = isPicture
+        ? marker * 3.2
+        : title
+          ? Math.min(marker * 2.6 + 46, marker * 1.4 + title.length * (marker * 0.07 + 3.8))
+          : isValue
+            ? marker * 1.9
+            : marker;
       const h = isPicture ? marker * 1.8 : marker;
       return [{ x: at[0] - w / 2 - 2, y: at[1] - h / 2 - 2, w: w + 4, h: h + 4 }];
     });
@@ -362,7 +383,7 @@ export abstract class ExoPlanView extends LitElement {
 
   /** Returns plan points. */
   private findNamePlaces(geometry: FloorGeometry): Map<string, Point | null> {
-    const devices = [...this.deviceBoxes(geometry), ...(this.overlay?.boxes() ?? [])];
+    const devices = [...this.deviceBoxes(), ...(this.overlay?.boxes() ?? [])];
     const spaces = [
       ...geometry.rooms.map(({ room, inner, label }) => ({ room, inner, label })),
       ...geometry.grounds.map(({ ground, label }) => ({
@@ -447,7 +468,7 @@ export abstract class ExoPlanView extends LitElement {
       const dy = Math.max(r.top - box.top - point[1], 0, point[1] - (r.bottom - box.top));
       const d = Math.hypot(dx, dy);
       if (d <= bestDistance) {
-        const device = geometry.floor.devices.find((i) => i.id === element.dataset["device"]);
+        const device = this.shownDevices.find((i) => i.id === element.dataset["device"]);
         if (device) {
           best = device;
           bestDistance = d - 0.01;
@@ -560,7 +581,7 @@ export abstract class ExoPlanView extends LitElement {
     );
     const { device, opening, pieceDoor, room } = button?.dataset ?? {};
     if (device) {
-      const found = this.geometry?.floor.devices.find((d) => d.id === device);
+      const found = this.shownDevices.find((d) => d.id === device);
       if (found) this.act(found, "tap");
     } else if (opening) {
       const found = this.geometry?.openings.find((o) => o.opening.id === opening);
@@ -576,7 +597,7 @@ export abstract class ExoPlanView extends LitElement {
   /** A button that gets the focus with the keyboard must be visible. */
   protected focusedDevice(event: FocusEvent): Device | null {
     const { device } = (event.target as HTMLElement).dataset;
-    const found = this.geometry?.floor.devices.find((d) => d.id === device);
+    const found = this.shownDevices.find((d) => d.id === device);
     if (!found) return null;
     const at = this.screenOf([found.x, found.y], found.z);
     const { width, height } = this.size;
@@ -632,7 +653,7 @@ export abstract class ExoPlanView extends LitElement {
     ${
       this.showDevices
         ? repeat(
-            floor.devices.filter((d) => d.display !== "hidden"),
+            this.shownDevices.filter((d) => d.display !== "hidden"),
             (d) => d.id,
             (d) => renderDeviceMarker(hass, d, hass.states, this.isSelected(d)),
           )

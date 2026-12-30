@@ -27,7 +27,6 @@ import {
   findItem,
   newCamera,
   OPENING_DEFAULTS,
-  pasteItems,
   removeFloor,
   reorderFloor,
   setFloorHeight,
@@ -46,6 +45,7 @@ import { floorFinish, wallFinish } from "../core/surfaces.ts";
 import { paintOf } from "../core/themes.ts";
 import { THRESHOLD_COLORS, sortThresholds, usualThresholds } from "../core/thresholds.ts";
 import { normalizeFloor, wallLength } from "../core/topology.ts";
+import { pasteWired } from "../core/wiring.ts";
 import {
   ACTIONS,
   DEVICE_DISPLAYS,
@@ -63,11 +63,13 @@ import {
   type Threshold,
   type Wall,
   type Place,
+  type WiringPoint,
 } from "../core/types.ts";
 import { areaName, motionSensorOf, placeableEntities } from "../data/entities.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { deviceName, entityName, twoStates } from "../data/names.ts";
 import { t, type EditorTextKey } from "../i18n/editor.ts";
+import { t as word } from "../i18n/wiring.ts";
 import { confirm } from "../ui/confirm.ts";
 import { entityIconPath, iconPath } from "../ui/icons.ts";
 import type { EditorState } from "./editor-state.ts";
@@ -85,11 +87,14 @@ import { button, checkField, linkField, numberField, selectField, textField } fr
 import { icon } from "./icons.ts";
 import { peopleFields } from "./people-fields.ts";
 import type { Look } from "./tools/room-tools.ts";
+import { deviceBreaker } from "./wiring-panel.ts";
 
 export interface InspectorHost {
   readonly state: EditorState;
   readonly hass: HomeAssistant;
   readonly energySetup: EnergySetup;
+  /** Changes a socket, a switch or a lamp. */
+  setWiring(id: string, patch: Partial<WiringPoint>): void;
   /** Opens a list of entities. Returns null when nothing was chosen. */
   pickEntity(options: {
     title: string;
@@ -167,6 +172,10 @@ export function selectionName({ state, hass }: InspectorHost): string {
       const device = findItem(floor, { kind: "device", id: ref.id });
       return device ? device.label || entityName(hass, device.entity_id) : "";
     }
+    case "wiring": {
+      const point = findItem(floor, { kind: "wiring", id: ref.id });
+      return point ? point.label || word(`kind.${point.kind}`) : "";
+    }
   }
 }
 
@@ -177,7 +186,7 @@ export function duplicateSelection(state: EditorState): void {
   const clip = copyItems(state.committedFloor, state.selection);
   if (!clip) return;
   const at = [clip.center[0] + 0.5, clip.center[1] + 0.5] as const;
-  const { floor, refs } = pasteItems(state.committedFloor, clip, at);
+  const { floor, refs } = pasteWired(state.plan, state.committedFloor, clip, at);
   state.commitFloor(floor, { select: refs });
 }
 
@@ -219,10 +228,13 @@ export function renderInspector(host: InspectorHost): TemplateResult {
       const device = findItem(floor, { kind: "device", id: single.id });
       return device ? renderDevice(host, device) : html``;
     }
+    case "wiring":
+      // These can only be selected with their own tool, which has its own panel.
+      return html``;
   }
 }
 
-const renderItemButtons = (host: InspectorHost, canCopy: boolean): TemplateResult => {
+export const renderItemButtons = (host: InspectorHost, canCopy: boolean): TemplateResult => {
   const { state } = host;
   // A door can not go anywhere without its wall.
   const canGo = state.plan.floors.length > 1 && state.selection.some((r) => r.kind !== "opening");
@@ -1470,6 +1482,7 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
       max: 20,
       change: (z) => change({ z }),
     })}
+    ${host.state.plan.circuits.length > 0 ? deviceBreaker(host, d.entity_id) : nothing}
     ${domainOf(d.entity_id) === "camera" ? renderCamera(host, d, change) : nothing}
     ${renderThresholds(d, hass, change)} ${renderStateColors(host, d, change)}
     ${actionField(t("device.tap"), "tap_action")} ${actionField(t("device.hold"), "hold_action")}

@@ -12,9 +12,12 @@ const files = (kind: string): [string, unknown][] =>
     JSON.parse(readFileSync(`${dir}${kind}/${name}`, "utf8")),
   ]);
 
+/** Before version 11, nobody could draw the electrical installation. */
+const unwired = (old: Plan): Plan["floors"] => old.floors.map((f) => ({ ...f, wiring: [] }));
+
 /** Before version 9, nobody could choose the sensors of a room. */
 const floorsOfVersion8 = (old: Plan): Plan["floors"] =>
-  old.floors.map((f) => ({ ...f, rooms: f.rooms.map((r) => ({ ...r, sensors: {} })) }));
+  unwired(old).map((f) => ({ ...f, rooms: f.rooms.map((r) => ({ ...r, sensors: {} })) }));
 
 /** Before version 7, floors had no holes, and devices that are on and off no colours. */
 const floorsOfVersion6 = (old: Plan): Plan["floors"] =>
@@ -82,6 +85,7 @@ describe("parsePlan", () => {
       alarm_entity: null,
       heat: {},
       people: [],
+      circuits: [],
     });
   });
 
@@ -96,6 +100,7 @@ describe("parsePlan", () => {
         alarm_entity: null,
         heat: {},
         people: [],
+        circuits: [],
       },
     });
   });
@@ -118,6 +123,7 @@ describe("parsePlan", () => {
         floors: [{ ...floor!, furniture }, ...others],
         heat: {},
         people: [],
+        circuits: [],
       },
     });
   });
@@ -126,7 +132,14 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-6.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, floors: floorsOfVersion6(old), heat: {}, people: [] },
+      plan: {
+        ...old,
+        schema: SCHEMA_VERSION,
+        floors: floorsOfVersion6(old),
+        heat: {},
+        people: [],
+        circuits: [],
+      },
     });
   });
 
@@ -134,7 +147,14 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-7.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, floors: floorsOfVersion8(old), heat: {}, people: [] },
+      plan: {
+        ...old,
+        schema: SCHEMA_VERSION,
+        floors: floorsOfVersion8(old),
+        heat: {},
+        people: [],
+        circuits: [],
+      },
     });
   });
 
@@ -142,7 +162,14 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-8.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, floors: floorsOfVersion8(old), heat: {}, people: [] },
+      plan: {
+        ...old,
+        schema: SCHEMA_VERSION,
+        floors: floorsOfVersion8(old),
+        heat: {},
+        people: [],
+        circuits: [],
+      },
     });
   });
 
@@ -150,7 +177,15 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-9.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, people: [] },
+      plan: { ...old, schema: SCHEMA_VERSION, people: [], circuits: [], floors: unwired(old) },
+    });
+  });
+
+  test("a plan of version 10 stays as it is: nothing has a breaker", () => {
+    const old = files("valid").find(([name]) => name === "version-10.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, circuits: [], floors: unwired(old) },
     });
   });
 

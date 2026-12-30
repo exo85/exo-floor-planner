@@ -41,7 +41,9 @@ export class FakeHome {
     for (const [area_id, area] of Object.entries(AREAS)) {
       areas[area_id] = { area_id, name: area.name, floor_id: area.floor };
       for (const entity of area.entities) {
-        const picture = /^camera:(\w+)$/.exec(String(entity.attributes["entity_picture"]))?.[1];
+        const picture = /^(?:camera|cover):(\w+)$/.exec(
+          String(entity.attributes["entity_picture"]),
+        )?.[1];
         const state = picture
           ? {
               ...entity,
@@ -160,6 +162,34 @@ export class FakeHome {
     for (const id of ids) this.apply(id, service, data);
   }
 
+  private play(
+    id: string,
+    { state, attributes }: EntityState,
+    service: string,
+    data: Record<string, unknown>,
+  ): boolean {
+    const { entity_id: _id, ...rest } = data;
+    const at = (media_position: number): Record<string, unknown> => ({
+      media_position,
+      media_position_updated_at: new Date().toISOString(),
+    });
+    const since = Date.parse(String(attributes["media_position_updated_at"]));
+    const now =
+      Number(attributes["media_position"] ?? 0) +
+      (state === "playing" ? (Date.now() - since) / 1000 : 0);
+    if (/^media_(play|pause|play_pause)$/.test(service)) {
+      const plays = service === "media_play_pause" ? state !== "playing" : service === "media_play";
+      this.set(id, plays ? "playing" : "paused", at(now));
+    } else if (service === "media_seek") this.set(id, state, at(Number(data["seek_position"])));
+    else if (service.endsWith("_track")) this.set(id, state, at(0));
+    else if (service === "turn_off") this.set(id, "off");
+    else if (service === "turn_on") this.set(id, "playing", at(0));
+    else if (/^(volume_(set|mute)|select_source|shuffle_set|repeat_set)$/.test(service)) {
+      this.set(id, state, rest);
+    } else return /^volume_(up|down)$/.test(service);
+    return true;
+  }
+
   private apply(id: string, service: string, data: Record<string, unknown>): void {
     const state = this.hass.states[id];
     if (!state || state.state === "unavailable") return;
@@ -180,6 +210,7 @@ export class FakeHome {
       this.set(id, service === "unlock" ? "unlocked" : "locked");
       return;
     }
+    if (domain === "media_player" && this.play(id, state, service, data)) return;
     const states: Record<string, string | undefined> = {
       media_play_pause: state.state === "playing" ? "paused" : "playing",
       start: "cleaning",

@@ -1,0 +1,41 @@
+{
+  "problems": ["circuits[1].id", "circuits[1].entities[0]", "floors[1].wiring[0].id"],
+  "plan": {
+    "schema": 11,
+    "name": "Home",
+    "circuits": [
+      {
+        "id": "c1",
+        "entities": ["light.kitchen"]
+      },
+      {
+        "id": "c1",
+        "entities": ["light.kitchen"]
+      }
+    ],
+    "floors": [
+      {
+        "id": "ground",
+        "wiring": [
+          {
+            "id": "e1",
+            "kind": "socket",
+            "x": 1,
+            "y": 1
+          }
+        ]
+      },
+      {
+        "id": "first",
+        "wiring": [
+          {
+            "id": "e1",
+            "kind": "socket",
+            "x": 1,
+            "y": 1
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "problems": [
+    "circuits[0].amps",
+    "circuits[0].entities[0]",
+    "floors[0].wiring[0].kind",
+    "floors[0].wiring[0].count",
+    "floors[0].wiring[0].controls[0]"
+  ],
+  "plan": {
+    "schema": 11,
+    "name": "Home",
+    "circuits": [
+      {
+        "id": "c1",
+        "amps": 0,
+        "entities": ["kitchen"]
+      }
+    ],
+    "floors": [
+      {
+        "id": "ground",
+        "wiring": [
+          {
+            "id": "e1",
+            "kind": "plug",
+            "x": 1,
+            "y": 1,
+            "count": 1.5,
+            "controls": ["not an id"]
+          }
+        ]
+      }
+    ]
+  }
+}

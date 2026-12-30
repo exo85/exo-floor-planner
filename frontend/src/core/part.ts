@@ -75,6 +75,7 @@ export function onlyRooms(floor: Floor, ids: readonly string[]): Floor {
       }),
       furniture: floor.furniture.filter(inside),
       devices: floor.devices.filter(inside),
+      wiring: floor.wiring.filter(inside),
     };
     known.set(key, part);
   }
@@ -99,6 +100,7 @@ export function withoutSurroundings(floor: Floor): Floor {
       // A fence stands on the edge of the garden.
       furniture: floor.furniture.filter((f) => !outside(f) && !(isRun(f) && !indoors(f))),
       devices: floor.devices.filter((d) => !outside(d) && !free.has(d)),
+      wiring: floor.wiring.filter((w) => !outside(w)),
     };
     inner.set(floor, house);
   }

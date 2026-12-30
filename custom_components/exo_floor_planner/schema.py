@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 10
+SCHEMA_VERSION: Final = 11
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -24,6 +24,9 @@ MAX_THRESHOLDS: Final = 10
 MAX_DOORS: Final = 24
 MAX_SENSORS: Final = 50
 MAX_PEOPLE: Final = 50
+MAX_CIRCUITS: Final = 200
+MAX_MEMBERS: Final = 500
+MAX_POINTS_TOGETHER: Final = 12
 
 FLOOR_MATERIALS: Final = (
     "wood",
@@ -99,6 +102,15 @@ PERSON_ICONS: Final = (
     "star",
     "heart",
 )
+WIRING_KINDS: Final = (
+    "socket",
+    "switch",
+    "light",
+    "appliance",
+    "junction",
+    "network",
+    "antenna",
+)
 HEAT_SCALES: Final = ("temperature", "difference", "humidity", "co2", "power")
 ACTIONS: Final = ("toggle", "more-info", "none", "navigate", "perform-action")
 
@@ -171,6 +183,11 @@ _id = _pattern(r"[A-Za-z0-9_-]{1,64}", "must be a short id of letters, digits, _
 _entity_id = _pattern(
     r"[a-z0-9_]+\.[a-z0-9_]+", "must be an entity id like light.kitchen"
 )
+# A point of the electrical installation, or a device of Home Assistant.
+_wiring_ref = _pattern(
+    r"[A-Za-z0-9_-]{1,64}|[a-z0-9_]+\.[a-z0-9_]+",
+    "must be the id of a point or an entity id",
+)
 _color = _pattern(r"#[0-9a-fA-F]{6}", "must be a colour like #a1b2c3")
 
 
@@ -188,6 +205,18 @@ def _number(minimum: float, maximum: float) -> Check:
                 Problem(path, f"must be between {minimum:g} and {maximum:g}")
             )
         return value
+
+    return check
+
+
+def _whole(minimum: int, maximum: int) -> Check:
+    in_range = _number(minimum, maximum)
+
+    def check(value: Any, path: str, problems: list[Problem]) -> Any:
+        if isinstance(value, float) and math.isfinite(value) and value % 1:
+            problems.append(Problem(path, "must be a whole number"))
+            return value
+        return in_range(value, path, problems)
 
     return check
 
@@ -427,6 +456,33 @@ _device = _object(
     }
 )
 
+_wiring_point = _object(
+    {
+        "id": _required(_id),
+        "kind": _required(_one_of(WIRING_KINDS)),
+        "x": _required(_coordinate),
+        "y": _required(_coordinate),
+        "z": _optional(_number(-100, 100), 0.3),
+        "count": _optional(_whole(1, MAX_POINTS_TOGETHER), 1),
+        "label": _optional(_or_none(_text), None),
+        "circuit_id": _optional(_or_none(_id), None),
+        "controls": _optional(_list(_wiring_ref, MAX_MEMBERS), []),
+    }
+)
+
+_circuit = _object(
+    {
+        "id": _required(_id),
+        "number": _optional(_text, ""),
+        "name": _optional(_text, ""),
+        "color": _optional(_or_none(_color), None),
+        "amps": _optional(_or_none(_number(0.1, 1000)), None),
+        "rcd": _optional(_text, ""),
+        "entity": _optional(_or_none(_entity_id), None),
+        "entities": _optional(_list(_entity_id, MAX_MEMBERS), []),
+    }
+)
+
 _floor = _object(
     {
         "id": _required(_id),
@@ -444,6 +500,7 @@ _floor = _object(
         "holes": _optional(_list(_hole, MAX_ROOMS), []),
         "furniture": _optional(_list(_furniture, MAX_ITEMS), []),
         "devices": _optional(_list(_device, MAX_ITEMS), []),
+        "wiring": _optional(_list(_wiring_point, MAX_ITEMS), []),
     }
 )
 
@@ -468,6 +525,7 @@ _plan = _object(
         "alarm_entity": _optional(_or_none(_entity_id), None),
         "heat": _optional(_some(HEAT_SCALES, _heat_range), {}),
         "people": _optional(_list(_person, MAX_PEOPLE), []),
+        "circuits": _optional(_list(_circuit, MAX_CIRCUITS), []),
         "floors": _required(_list(_floor, MAX_FLOORS, 1)),
     }
 )
@@ -545,6 +603,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     8: lambda plan: plan,
     # 10 knows how people are shown, and which sensors notice them.
     9: lambda plan: plan,
+    # 11 knows the electrical installation: breakers, and what hangs on them.
+    10: lambda plan: plan,
 }
 
 
@@ -611,6 +671,9 @@ def _check_references(plan: Json, problems: list[Problem]) -> None:
         if person["entity"] in shown:
             problems.append(Problem(f"people[{i}].entity", "is there twice"))
         shown.add(person["entity"])
+    unique(plan["circuits"], "circuits")
+    _check_circuits(plan, problems)
+    wired: list[Json] = []
     for i, floor in enumerate(plan["floors"]):
         at = f"floors[{i}]"
         unique(floor["rooms"], f"{at}.rooms")
@@ -619,6 +682,9 @@ def _check_references(plan: Json, problems: list[Problem]) -> None:
         unique(floor["holes"], f"{at}.holes")
         for name in ("walls", "openings", "furniture", "devices"):
             unique(floor[name], f"{at}.{name}")
+        # A switch can control a lamp on another floor.
+        unique(floor["wiring"], f"{at}.wiring", wired)
+        wired.extend(floor["wiring"])
         lengths = {
             wall["id"]: math.dist(wall["a"], wall["b"]) for wall in floor["walls"]
         }
@@ -637,6 +703,24 @@ def _check_references(plan: Json, problems: list[Problem]) -> None:
                         f"{at}.openings[{j}].offset", "lies past the end of the wall"
                     )
                 )
+
+
+def _check_circuits(plan: Json, problems: list[Problem]) -> None:
+    """Check that a device has one breaker, and that the breaker of a point exists."""
+    fed: set[str] = set()
+    for i, circuit in enumerate(plan["circuits"]):
+        for j, entity in enumerate(circuit["entities"]):
+            if entity in fed:
+                path = f"circuits[{i}].entities[{j}]"
+                problems.append(Problem(path, "is there twice"))
+            fed.add(entity)
+    breakers = {circuit["id"] for circuit in plan["circuits"]}
+    for i, floor in enumerate(plan["floors"]):
+        for j, point in enumerate(floor["wiring"]):
+            breaker = point["circuit_id"]
+            if breaker is not None and breaker not in breakers:
+                path = f"floors[{i}].wiring[{j}].circuit_id"
+                problems.append(Problem(path, f'there is no breaker "{breaker}"'))
 
 
 def image_ids(plan: Any) -> set[str]:

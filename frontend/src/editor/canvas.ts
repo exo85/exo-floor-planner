@@ -8,14 +8,17 @@ import { rotate } from "../core/geometry/vec.ts";
 import { outlineOf } from "../core/hit-test.ts";
 import type { ItemRef } from "../core/ops.ts";
 import type { Device, Point } from "../core/types.ts";
+import { circuitColor, linksOf, wiringItems, type WiringItem } from "../core/wiring.ts";
 import { svgTransform, toPlan, toScreen } from "../core/view.ts";
 import { pathOf } from "../view2d/layers.ts";
+import { markStyles, wiringMark } from "../wiring/marks.ts";
 import { ExoView2d } from "../view2d/exo-floor-planner-view-2d.ts";
 import { buttonPlace } from "./button-place.ts";
 import type { EditorState } from "./editor-state.ts";
 import { icon } from "./icons.ts";
 import type { LoadedPicture } from "./pictures.ts";
 import type { Pointer, Tool } from "./tools/tool.ts";
+import type { LinkTarget } from "./tools/wiring-tools.ts";
 
 export interface Mark {
   readonly at: Point;
@@ -44,6 +47,8 @@ export class ExoEditorCanvas extends ExoView2d {
   /** Says what the delete button on the plan deletes. */
   @property({ attribute: false }) deleteLabel = "";
   /** Numbered places to look at, for the review of an import. */
+  /** Shows sockets and switches, and marks what is on this breaker or switch. */
+  @property({ attribute: false }) wiring: { readonly target: LinkTarget | null } | null = null;
   @property({ attribute: false }) marks: readonly Mark[] = [];
 
   protected override get editing(): boolean {
@@ -236,6 +241,7 @@ export class ExoEditorCanvas extends ExoView2d {
         <g transform=${svgTransform(view, size)}>
           ${this.pictureOnTop ? this.renderPicture() : nothing} ${tool.drawInPlan?.(this.dark)}
         </g>
+        ${this.renderWiring()}
         ${tool.draw?.({ zoom: view.zoom, to: (p) => toScreen(view, size, p) })}
         ${this.marks.map(({ at, below }, i) => {
           const [x, y] = toScreen(view, size, at);
@@ -244,6 +250,50 @@ export class ExoEditorCanvas extends ExoView2d {
         </g>`;
         })}</svg
       >${this.renderDelete()}`;
+  }
+
+  /** Breakers have a colour and a number. Devices keep their button and get a small sign. */
+  private renderWiring(): unknown {
+    if (!this.wiring) return nothing;
+    const { view, size, editor } = this;
+    const { plan, floor } = editor;
+    const { target } = this.wiring;
+    // While something is dragged, the plan does not know its new place yet.
+    const items = wiringItems({
+      ...plan,
+      floors: plan.floors.map((f) => (f.id === floor.id ? floor : f)),
+    }).filter((i) => i.floorId === floor.id);
+    const at = (item: WiringItem): Point => toScreen(view, size, item.at);
+    const from = target && "switch" in target ? items.find((i) => i.id === target.switch) : null;
+    const belongs = (i: WiringItem): boolean =>
+      !target ||
+      ("circuit" in target
+        ? i.circuitId === target.circuit
+        : i.id === target.switch || Boolean(from?.controls.includes(i.ref)));
+    return svg`${linksOf(items).map((link) => {
+      const [a, b] = [at(link.from), at(link.to)];
+      const isOther = target && link.from !== from;
+      return svg`<path class=${isOther ? "wire-link dim" : "wire-link"} d=${`M${a.join(" ")}L${b.join(" ")}`} />`;
+    })}
+    ${items.map((item) => {
+      const color = circuitColor(plan, item.circuitId);
+      const number = plan.circuits.find((c) => c.id === item.circuitId)?.number ?? "";
+      const look = belongs(item) ? "" : "dim";
+      if (item.kind !== "device") {
+        const isSelected = editor.isSelected({ kind: "wiring", id: item.id });
+        return wiringMark(item, at(item), {
+          color,
+          number: view.zoom > 45 ? number : "",
+          look: isSelected ? `${look} selected` : look,
+        });
+      }
+      const [x, y] = at(item);
+      return color
+        ? svg`<g class=${`wire-mark ${look}`} data-wire=${item.id} transform="translate(${x} ${y})">
+            <circle cx="-15" cy="-15" r="6" stroke=${color} style=${`fill:${color}`} />
+            ${view.zoom > 45 ? svg`<text class="number" y="32">${number}</text>` : nothing}</g>`
+        : nothing;
+    })}`;
   }
 
   /** A button next to what is selected, so that nobody has to look for it at the side. */
@@ -300,6 +350,7 @@ export class ExoEditorCanvas extends ExoView2d {
 
   static override styles = [
     ExoView2d.styles,
+    markStyles,
     css`
       .grid {
         pointer-events: none;

@@ -4,6 +4,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { luminance, parseHex, toHex } from "../core/colors.ts";
 import { deviceState, type States } from "../core/device-state.ts";
+import { mediaNow } from "../core/media.ts";
 import { valueColor } from "../core/thresholds.ts";
 import type { Device } from "../core/types.ts";
 import type { HomeAssistant } from "../data/hass.ts";
@@ -22,12 +23,18 @@ export function renderDeviceMarker(
   const view = deviceState(device, states);
   const name = deviceName(hass, device);
   const now = view.problem ? problemName(view.problem) : state ? stateText(hass, state) : "";
-  const words = view.motion ? `${now}, ${t("state.motion")}` : now;
+  const isPlayer = view.domain === "media_player" && !view.problem;
+  const media = mediaNow(isPlayer ? state : undefined);
+  const words = [now, view.motion ? t("state.motion") : null, media.title, media.detail]
+    .filter(Boolean)
+    .join(", ");
+  const showMedia = media.title !== null && /^(auto|label)$/.test(device.display);
+  const cover = showMedia ? ownPicture(hass, media.picture) : null;
   const showPicture =
     device.display === "picture" &&
     !view.problem &&
     ownPicture(hass, state?.attributes["entity_picture"]) !== null;
-  const showValue = view.asLabel && !view.problem && state;
+  const showValue = view.asLabel && !view.problem && !showMedia && state;
   const level = showValue ? valueColor(device, state) : null;
   const color = view.tint ? parseHex(view.tint) : (view.light?.color ?? null);
 
@@ -37,6 +44,7 @@ export function renderDeviceMarker(
       device: true,
       value: Boolean(showValue),
       picture: showPicture,
+      media: showMedia,
       motion: view.motion,
       on: view.active,
       tinted: view.tint !== null,
@@ -69,13 +77,31 @@ export function renderDeviceMarker(
             .entityId=${device.entity_id}
             .pixels=${320}
           ></exo-floor-planner-camera>`
-        : showValue
-          ? html`<span>${valueText(hass, state)}</span>`
-          : renderIcon(hass, device, states)
+        : showMedia
+          ? html`${renderCover(cover, renderIcon(hass, device, states))}<span>${media.title}</span>`
+          : showValue
+            ? html`<span>${valueText(hass, state)}</span>`
+            : renderIcon(hass, device, states)
     }
     ${view.problem ? html`<i class="badge">${iconPath(ICONS.alert)}</i>` : nothing}
   </button>`;
 }
+
+/** The icon is below the cover, for the case that the cover can not be loaded. */
+const renderCover = (url: string | null, under: TemplateResult): TemplateResult =>
+  html`<i class="cover"
+    >${under}${
+      url
+        ? html`<img
+            src=${url}
+            alt=""
+            draggable="false"
+            @load=${(event: Event) => ((event.target as HTMLElement).hidden = false)}
+            @error=${(event: Event) => ((event.target as HTMLElement).hidden = true)}
+          />`
+        : nothing
+    }</i
+  >`;
 
 function renderIcon(hass: HomeAssistant, device: Device, states: States): TemplateResult {
   const state = states[device.entity_id];

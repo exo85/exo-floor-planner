@@ -1,5 +1,5 @@
 {
-  "schema": 10,
+  "schema": 11,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -204,6 +204,30 @@
           "color": "#8a6a4c",
           "height": 0.05
         }
+      ],
+      "wiring": [
+        {
+          "id": "e1",
+          "kind": "switch",
+          "x": 1,
+          "y": 2,
+          "z": 1.05,
+          "count": 2,
+          "label": "By the door",
+          "circuit_id": "c1",
+          "controls": ["e2", "light.kitchen"]
+        },
+        {
+          "id": "e2",
+          "kind": "light",
+          "x": 2,
+          "y": 2,
+          "z": 2.5,
+          "count": 1,
+          "label": null,
+          "circuit_id": null,
+          "controls": []
+        }
       ]
     }
   ],
@@ -211,11 +235,26 @@
   "theme_night": "night",
   "accent": "#ff0088",
   "heat": {
-    "temperature": { "from": 17, "to": 25 },
-    "difference": { "from": -3, "to": 3 },
-    "humidity": { "from": 35, "to": 65 },
-    "co2": { "from": 500, "to": 1800 },
-    "power": { "from": 0, "to": 1500 }
+    "temperature": {
+      "from": 17,
+      "to": 25
+    },
+    "difference": {
+      "from": -3,
+      "to": 3
+    },
+    "humidity": {
+      "from": 35,
+      "to": 65
+    },
+    "co2": {
+      "from": 500,
+      "to": 1800
+    },
+    "power": {
+      "from": 0,
+      "to": 1500
+    }
   },
   "people": [
     {
@@ -225,6 +264,34 @@
       "icon": "woman",
       "hidden": false
     },
-    { "entity": "person.guest", "room_entity": null, "color": null, "icon": null, "hidden": true }
+    {
+      "entity": "person.guest",
+      "room_entity": null,
+      "color": null,
+      "icon": null,
+      "hidden": true
+    }
+  ],
+  "circuits": [
+    {
+      "id": "c1",
+      "number": "F1",
+      "name": "Kitchen sockets",
+      "color": "#2a78d6",
+      "amps": 16,
+      "rcd": "RCD 1",
+      "entity": "sensor.kitchen_power",
+      "entities": ["switch.coffee"]
+    },
+    {
+      "id": "c2",
+      "number": "",
+      "name": "",
+      "color": null,
+      "amps": null,
+      "rcd": "",
+      "entity": null,
+      "entities": []
+    }
   ]
 }
