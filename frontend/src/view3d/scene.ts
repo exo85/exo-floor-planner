@@ -22,6 +22,7 @@ import {
   WebGLRenderer,
   type Texture,
 } from "three";
+import type { LoadedModel } from "./own-models.ts";
 import { FIELD_OF_VIEW, cameraAxes, type Box3, type Camera, type Point3 } from "../core/camera.ts";
 import { toHex } from "../core/colors.ts";
 import { wallLooks, type WallStyle } from "../core/cutaway.ts";
@@ -121,6 +122,7 @@ export class PlanScene {
   );
   /** Floors and walls with the same finish share their picture. */
   private readonly textures = new Map<string, Texture>();
+  private readonly ownModels = new Map<string, LoadedModel>();
   private models: { floor: ShownFloor; model: FloorModel }[] = [];
   private size: Size = { width: 0, height: 0 };
   private camera: Camera | null = null;
@@ -177,7 +179,11 @@ export class PlanScene {
       const found = reusable.get(floor.geometry);
       const known = found?.isBehind === isBehind ? found : undefined;
       if (known) reusable.delete(floor.geometry);
-      const model = known ?? new FloorModel(floor.geometry, paint, this.textureOf, isBehind);
+      const model =
+        known ??
+        new FloorModel(floor.geometry, paint, this.textureOf, isBehind, (id) =>
+          this.ownModels.get(id),
+        );
       model.group.position.set(0, floor.z, 0);
       model.setRoof(floor.roof?.faces ?? null, floor.roof?.color ?? null);
       model.setFromOutside(floor.fromOutside ?? false);
@@ -197,6 +203,14 @@ export class PlanScene {
     this.updateWalls(before.length === 0);
     this.fitSun();
     this.redrawShadows();
+  }
+
+  /** An own 3D model of the plan has arrived. */
+  setModel(id: string, model: LoadedModel): void {
+    if (this.ownModels.get(id) === model) return;
+    this.ownModels.set(id, model);
+    const shown = this.models.filter(({ model: floor }) => floor.showModel(id, model));
+    if (shown.length > 0) this.redrawShadows();
   }
 
   /** Marks the pixels where one looks through a hole. The floor below is only drawn there. */

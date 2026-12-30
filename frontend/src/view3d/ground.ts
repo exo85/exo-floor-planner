@@ -139,9 +139,10 @@ const trace = (c: CanvasRenderingContext2D, points: readonly Point[]): void => {
 };
 
 /** Of a part of a piece, on the plan. Always in the same direction, so that they add up. */
-function footprint(f: Furniture, { x, y, w, d, turn, shape }: Part): Point[] {
-  const outline =
-    shape === "box"
+function footprint(f: Furniture, { x, y, w, d, turn, shape, outline: own }: Part): Point[] {
+  const outline = own
+    ? own.map((p) => add([x, y], rotate(p, turn)))
+    : shape === "box"
       ? rectangle([x, y], w, d, turn)
       : Array.from({ length: 14 }, (_, i): Point => {
           const angle = (i / 14) * Math.PI * 2;

@@ -28,9 +28,19 @@ export class FurnitureTool implements Tool {
   private ghost: { point: Point; rotation: number } | null = null;
   private last: Pointer | null = null;
 
-  constructor(host: ToolHost, type: string) {
+  constructor(
+    host: ToolHost,
+    type: string,
+    /** For own 3D models: the model and its size. */
+    readonly own: Partial<Furniture> = {},
+  ) {
     this.host = host;
     this.type = type;
+  }
+
+  private get size(): Pick<Furniture, "w" | "d" | "h" | "z"> {
+    const { w = 1, d = 1, h = 1, z = 0 } = { ...furnitureType(this.type), ...this.own };
+    return { w, d, h, z };
   }
 
   get hint(): string {
@@ -62,7 +72,7 @@ export class FurnitureTool implements Tool {
   tap(p: Pointer): void {
     const { state } = this.host;
     const { point, rotation } = this.place(p);
-    const { floor, id } = addFurniture(state.committedFloor, this.type, point, rotation);
+    const { floor, id } = addFurniture(state.committedFloor, this.type, point, rotation, this.own);
     this.ghost = null;
     state.commitFloor(floor, { select: [{ kind: "furniture", id }] });
     if (!p.more) this.host.done();
@@ -82,7 +92,7 @@ export class FurnitureTool implements Tool {
   drawInPlan(dark: boolean): Drawing {
     const { ghost, type } = this;
     if (!ghost) return nothing;
-    const { w, d, h, z } = furnitureType(type)!;
+    const { w, d, h, z } = this.size;
     const [x, y] = ghost.point;
     const piece: Furniture = {
       id: "ghost",
@@ -98,14 +108,15 @@ export class FurnitureTool implements Tool {
       wood_color: null,
       ...USUAL_LOOK,
       ...NO_LINKS,
+      ...this.own,
     };
     return svg`<g class="ghost">${renderPiece(piece, paintOf("home", null, dark))}</g>`;
   }
 
   draw(screen: Screen): Drawing {
-    const { ghost, type } = this;
+    const { ghost } = this;
     if (!ghost) return nothing;
-    const { w, d } = furnitureType(type)!;
+    const { w, d } = this.size;
     return outline(screen, rectangle(ghost.point, w, d, ghost.rotation), "selected");
   }
 }

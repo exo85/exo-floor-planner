@@ -1,3 +1,5 @@
+import { inProportion } from "../../core/model-shape.ts";
+import { resizing } from "../own-models.ts";
 import { nothing, svg } from "lit";
 import { shiftWall, snapMove, wallNormal, wallRun } from "../../core/arrange.ts";
 import { endsOf, fenceEnds, isRun, moveJoint, moveRun } from "../../core/fences.ts";
@@ -534,13 +536,16 @@ export class SelectTool implements Tool {
         const { grid } = snapOptions(state, p);
         const size = (v: number): number =>
           Math.max(0.1, grid > 0 ? Math.round(v / grid) * grid : roundMm(v));
-        const w = roundMm(size(x));
-        const d = roundMm(size(y));
+        let [w, d, h] = [roundMm(size(x)), roundMm(size(y)), f.h];
+        if (f.model && resizing.keepsShape) {
+          // As large as the pointer wants it in one of the two directions.
+          ({ w, d, h } = inProportion(f, w / f.w > d / f.d ? { w } : { d }));
+        }
         const center = roundPoint(add(fixed, rotate([w / 2, d / 2], f.rotation)));
         return updateItem(
           base,
           { kind: "furniture", id: f.id },
-          { w, d, x: center[0], y: center[1] },
+          { w, d, h, x: center[0], y: center[1] },
         );
       }
     }

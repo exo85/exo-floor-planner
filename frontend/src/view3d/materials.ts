@@ -11,6 +11,7 @@ import {
   DataTexture,
   DoubleSide,
   FloatType,
+  FrontSide,
   LineBasicMaterial,
   MeshLambertMaterial,
   NearestFilter,
@@ -274,6 +275,36 @@ export const glassMaterial = (
       opacity,
       depthWrite: false,
       side: DoubleSide,
+    }),
+    uniforms,
+    look,
+    ["IS_CUT"],
+  );
+
+/** A group of triangles of an own 3D model. */
+export const modelMaterial = (
+  uniforms: FloorUniforms,
+  look: Look,
+  {
+    map,
+    opacity,
+    alphaTest,
+    double,
+  }: {
+    readonly map: Texture | null;
+    readonly opacity: number;
+    readonly alphaTest: number;
+    readonly double: boolean;
+  },
+): MeshLambertMaterial =>
+  patch(
+    new MeshLambertMaterial({
+      vertexColors: true,
+      map,
+      alphaTest: map ? alphaTest : 0,
+      side: double ? DoubleSide : FrontSide,
+      shadowSide: DoubleSide,
+      ...(opacity < 1 ? { transparent: true, opacity, depthWrite: false } : behindLines(look)),
     }),
     uniforms,
     look,

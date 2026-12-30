@@ -13,6 +13,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **Inside and outside**: 853 pieces of furniture, 100 of them lamps, textures for floors and walls, awnings that open and roll up, and a garden with terrace, pool, paths, driveway, and fences with gates.
 - **More than one floor**: stairs have a real hole in the floor above, and furniture can move from one floor to another.
 - **As it is built**: stairs with your number of steps and your railing, and a kitchen from single units, also around corners. In metres, or in feet and inches.
+- **Your own 3D models**: drop a `.glb` file on the plan, and it stands there in 2D and 3D.
 - **Your look**: own colours for walls and floors, for the background and the outline of every button, on or off, and for the top, the sides, the fronts and the handles of furniture. Textures can be turned, and cabinets have as many doors and drawers as yours. 14 themes, from a neon sign to a blueprint or an evening at home, and another one for the night.
 - **Import a PDF or DXF plan**: walls, doors, windows, rooms, names and much of the furniture are found for you. You check them before anything is saved.
 - **Cameras**: see where they look and what they see, on the plan and in the list of a room. Red while something moves.
@@ -366,6 +367,7 @@ The backups of Home Assistant itself have your plans as well.
 ## Known limits
 
 - Walls are straight. No round or sloping walls. A roof is only drawn from outside, and it does not cut the walls below it.
+- An own 3D model needs a `.glb` file with up to 15 MB and 300,000 triangles, without Draco, Meshopt or KTX2 compression. It stands still: animations and things that shine are not shown.
 - An import finds the usual furniture, stairs, kitchens and bathrooms of a drawing, but not every shape. What it is not sure about, it asks.
 - Without WebGL 2, the card stays in 2D and says so.
 - 3D has not been tried on many old wall tablets yet. If yours is slow, choose 2D for that card, and please tell us.

@@ -1,3 +1,5 @@
+import { OWN_MODEL, ownModels } from "../core/own-model.ts";
+import { bringModel, isModelFile, ModelProblem, sameModel, type OwnPiece } from "./own-models.ts";
 import { gridSteps, lengthUnit } from "../core/lengths.ts";
 import { readMetres, setLengthUnit } from "./lengths.ts";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
@@ -630,6 +632,27 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
     void this.updateComplete.then(() => this.canvas?.fit());
   };
 
+  private chooseModel(own: OwnPiece): void {
+    this.state.select([]);
+    const tool = new FurnitureTool(this, OWN_MODEL, own);
+    this.useTool(tool, "furniture");
+    if (touchOnly()) this.putInTheMiddle(tool);
+  }
+
+  /** An own 3D model. Then somebody taps where it stands. */
+  private async addModel(file: File): Promise<void> {
+    if (this.busy || this.source || this.review) return;
+    this.busy = t("picture.busy", { name: file.name });
+    try {
+      this.chooseModel(await bringModel(this.hass, file));
+    } catch (error) {
+      if (!(error instanceof ModelProblem)) console.warn("Exo Floor Planner:", error);
+      this.say(error instanceof ModelProblem ? error.message : t("model.damaged"), true);
+    } finally {
+      this.busy = null;
+    }
+  }
+
   private chooseFurniture(type: string): void {
     if (isRun({ type })) {
       this.chooseFence(type);
@@ -1140,7 +1163,8 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
     const file = event.dataTransfer?.files[0];
     if (!file) return;
     event.preventDefault();
-    if (/\.(json|zip)$/i.test(file.name)) void this.importPlan(file);
+    if (isModelFile(file)) void this.addModel(file);
+    else if (/\.(json|zip)$/i.test(file.name)) void this.importPlan(file);
     else void this.importFile(file);
   };
 
@@ -1611,6 +1635,18 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
         @change=${this.onFileChosen}
       />
       <input
+        id="model-file"
+        type="file"
+        hidden
+        accept=".glb,model/gltf-binary"
+        @change=${(event: Event) => {
+          const input = event.target as HTMLInputElement;
+          const file = input.files?.[0];
+          input.value = "";
+          if (file) void this.addModel(file);
+        }}
+      />
+      <input
         id="plan-file"
         type="file"
         hidden
@@ -1637,7 +1673,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
     this.openFile("picture-file");
   }
 
-  private openFile(id: "picture-file" | "plan-file"): void {
+  private openFile(id: "picture-file" | "plan-file" | "model-file"): void {
     this.renderRoot.querySelector<HTMLInputElement>(`#${id}`)?.click();
   }
 
@@ -1877,7 +1913,15 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
           selected ??
           html`<exo-floor-planner-catalog
             class="list"
-            .chosen=${this.tool instanceof FurnitureTool ? this.tool.type : null}
+            .chosen=${
+              this.tool instanceof FurnitureTool
+                ? (this.tool.own.model?.id ?? this.tool.type)
+                : null
+            }
+            .own=${ownModels(state.plan.floors)}
+            @own-model-wanted=${() => this.openFile("model-file")}
+            @own-model-picked=${(event: CustomEvent<{ piece: Furniture }>) =>
+              this.chooseModel(sameModel(event.detail.piece))}
             .dark=${this.dark}
             .query=${this.furnitureQuery}
             @query-changed=${(event: CustomEvent<{ query: string }>) => {

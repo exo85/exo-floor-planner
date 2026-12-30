@@ -10,7 +10,9 @@ import {
   FURNITURE_GROUPS,
   type FurnitureGroup,
   type FurnitureType,
+  furnitureParts,
 } from "../core/furniture.ts";
+import type { Furniture } from "../core/types.ts";
 import { pictureOf, type Picture } from "../core/furniture/picture.ts";
 import { t } from "../i18n/editor.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
@@ -53,12 +55,28 @@ export function piecePicture(
     picture = pictureOf(parts(w, d, h));
     pictures.set(type, picture);
   }
+  return drawn(picture, dark);
+}
+
+const modelPictures = new Map<string, Picture>();
+
+function modelPicture(piece: Furniture, dark: boolean): TemplateResult {
+  const { id } = piece.model!;
+  let picture = modelPictures.get(id);
+  if (!picture) {
+    picture = pictureOf(furnitureParts(piece));
+    modelPictures.set(id, picture);
+  }
+  return drawn(picture, dark, piece.model!.color);
+}
+
+function drawn(picture: Picture, dark: boolean, main: string | null = null): TemplateResult {
   const [left, top, width, height] = picture.box;
   const edge = Math.max(width, height) * 0.03;
   const box = [left - edge, top - edge, width + 2 * edge, height + 2 * edge];
   return html`<svg viewBox=${box.join(" ")} aria-hidden="true">
     ${picture.faces.map(({ points, tone, light, opacity }) => {
-      const color = darken(toneColor(tone, null, null), 1 - light * (dark ? 0.82 : 1));
+      const color = darken(toneColor(tone, main, null), 1 - light * (dark ? 0.82 : 1));
       return svg`<path fill=${color} stroke=${darken(color, 0.18)}
         fill-opacity=${opacity}
         d=${`M${points.map((p) => `${p[0].toFixed(3)} ${p[1].toFixed(3)}`).join("L")}Z`} />`;
@@ -69,6 +87,8 @@ export function piecePicture(
 /**
  * All furniture, by group or by a search word.
  * @fires piece-picked with `{ type: string }`
+ * @fires own-model-picked with `{ piece: Furniture }`
+ * @fires own-model-wanted to choose a file
  * @fires query-changed with `{ query: string }`
  */
 export class ExoCatalog extends LitElement {
@@ -76,6 +96,9 @@ export class ExoCatalog extends LitElement {
   @property({ type: Boolean, reflect: true }) dark = false;
   /** What is searched for. */
   @property({ attribute: false }) query = "";
+
+  /** Pieces with own 3D models, each model once. Null where there is no place for new ones. */
+  @property({ attribute: false }) own: readonly Furniture[] | null = null;
 
   @state() private group = lastGroup;
   @state() private filter = lastFilter;
@@ -209,6 +232,49 @@ export class ExoCatalog extends LitElement {
       }`;
   }
 
+  /** Models that somebody brought, and the button for the next one. */
+  private renderOwn(): TemplateResult | typeof nothing {
+    const words = this.query.toLowerCase().split(/\s+/).filter(Boolean);
+    const about = `${t("model.title")} ${t("words.own_model")}`.toLowerCase();
+    const found = (this.own ?? []).filter(({ model }) =>
+      words.every((word) => `${model!.name.toLowerCase()} ${about}`.includes(word)),
+    );
+    const isWanted = words.every((word) => about.includes(word));
+    if (!this.own || (!isWanted && found.length === 0)) return nothing;
+    return html`<section class="own" aria-label=${t("model.title")}>
+      <button
+        type="button"
+        class="add"
+        title=${t("model.help")}
+        @click=${() => this.dispatchEvent(new CustomEvent("own-model-wanted"))}
+      >
+        ${icon("plus")}<span>${t("model.add")}</span>
+      </button>
+      ${
+        found.length === 0
+          ? nothing
+          : html`<div class="own-pieces">
+              ${repeat(
+                found,
+                (f) => f.model!.id,
+                (f) =>
+                  html`<button
+                    type="button"
+                    aria-pressed=${f.model!.id === this.chosen}
+                    @click=${() =>
+                      this.dispatchEvent(
+                        new CustomEvent("own-model-picked", { detail: { piece: f } }),
+                      )}
+                  >
+                    ${modelPicture(f, this.dark)}
+                    <span>${f.model!.name || pieceName(f.type)}</span>
+                  </button>`,
+              )}
+            </div>`
+      }
+    </section>`;
+  }
+
   private renderTile(piece: FurnitureType): TemplateResult {
     const { type, w, d } = piece;
     const name = pieceName(type);
@@ -252,7 +318,7 @@ export class ExoCatalog extends LitElement {
           this.dispatchEvent(new CustomEvent("query-changed", { detail: { query: value } }));
         },
       })}
-      ${isModern ? this.renderModern() : nothing}
+      ${this.renderOwn()} ${isModern ? this.renderModern() : nothing}
       ${
         isModern || query.trim()
           ? nothing
@@ -337,13 +403,35 @@ export class ExoCatalog extends LitElement {
         color: var(--ph-accent);
         box-shadow: inset 0 0 0 1px var(--ph-accent);
       }
-      .pieces {
+      .own {
+        margin: 12px 0;
+      }
+      .own .add {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        min-height: 44px;
+        border: 1px dashed var(--ph-line);
+        border-radius: 12px;
+        background: none;
+        font-size: 14px;
+      }
+      .own .add svg {
+        width: 22px;
+        height: 22px;
+        fill: currentColor;
+      }
+      .pieces,
+      .own-pieces {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
         gap: 6px;
         margin-top: 12px;
       }
-      .pieces button {
+      .pieces button,
+      .own-pieces button {
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -363,20 +451,24 @@ export class ExoCatalog extends LitElement {
           background: var(--ph-line);
         }
       }
-      .pieces button[aria-pressed="true"] {
+      .pieces button[aria-pressed="true"],
+      .own-pieces button[aria-pressed="true"] {
         border-color: var(--ph-accent);
         box-shadow: inset 0 0 0 1px var(--ph-accent);
       }
-      .pieces span {
+      .pieces span,
+      .own-pieces span {
         margin: auto 0;
       }
-      .pieces svg {
+      .pieces svg,
+      .own-pieces svg {
         width: 62px;
         height: 62px;
         stroke-width: 0.5;
         stroke-linejoin: round;
       }
-      .pieces path {
+      .pieces path,
+      .own-pieces path {
         vector-effect: non-scaling-stroke;
       }
       p {

@@ -11,8 +11,11 @@ import {
   Mesh,
   MeshBasicMaterial,
   type Material,
+  type Object3D,
   type Texture,
 } from "three";
+import { furnitureParts } from "../core/furniture.ts";
+import { placeModel, type LoadedModel } from "./own-models.ts";
 import { darken, mixRgb, toHex } from "../core/colors.ts";
 import { outsideFences, type OutsideFence, type WallLook } from "../core/cutaway.ts";
 import {
@@ -195,6 +198,11 @@ export class FloorModel {
   private wanted: readonly WallLook[] = [];
   private looksTo: readonly WallLook[] = [];
   private statesKnown = false;
+  /** Pieces with an own 3D model, by their id. */
+  private readonly own = new Map<
+    string,
+    { objects: readonly (Mesh | LineSegments)[]; materials: readonly Material[] }
+  >();
 
   constructor(
     geometry: FloorGeometry,
@@ -202,6 +210,7 @@ export class FloorModel {
     textureOf: (finish: Finish) => Texture,
     /** One only sees it through the holes of the floor above. */
     readonly isBehind = false,
+    modelOf: (id: string) => LoadedModel | undefined = () => undefined,
   ) {
     this.textureOf = (finish) => {
       this.finishes.add(finish.picture);
@@ -289,19 +298,68 @@ export class FloorModel {
     this.selected = this.add(new BufferGeometry(), this.selection);
     this.selected.visible = false;
     this.selected.renderOrder = 1;
-    if (isBehind) this.hideBehindHoles();
+    if (isBehind) this.group.traverse(hideBehindHole);
+    for (const piece of geometry.floor.furniture) {
+      if (piece.model) this.placeOwn(piece, modelOf(piece.model.id) ?? null);
+    }
   }
 
-  /** Draws it after the floor above, and only where that one has a hole. */
-  private hideBehindHoles(): void {
-    this.group.traverse((child) => {
-      if (!(child instanceof Mesh || child instanceof LineSegments)) return;
-      child.renderOrder += MASK_ORDER + 1;
-      const material = child.material as Material;
-      material.stencilWrite = true;
-      material.stencilRef = HOLE;
-      material.stencilFunc = EqualStencilFunc;
-    });
+  /** The file of an own 3D model is there. Returns whether a piece on this floor has it. */
+  showModel(id: string, model: LoadedModel): boolean {
+    const pieces = this.geometry.floor.furniture.filter((f) => f.model?.id === id);
+    for (const piece of pieces) this.placeOwn(piece, model);
+    return pieces.length > 0;
+  }
+
+  /** A piece with an own 3D model. Without its file, one sees its shape on the plan, as a block. */
+  private placeOwn(piece: Furniture, model: LoadedModel | null): void {
+    const before = this.own.get(piece.id);
+    for (const thing of before?.objects ?? []) {
+      thing.geometry.dispose();
+      thing.removeFromParent();
+    }
+    for (const material of before?.materials ?? []) material.dispose();
+
+    const { paint, uniforms } = this;
+    const at: Point = [piece.x, piece.y];
+    const objects: (Mesh | LineSegments)[] = [];
+    const materials: Material[] = [];
+    const lines = new LineBuilder(paint.lines?.strength[3]);
+    if (model) {
+      const placed = placeModel(model, piece, paint, uniforms);
+      objects.push(...placed.meshes);
+      materials.push(...placed.materials);
+      const edges = placed.edges ?? [];
+      for (let i = 0; i < edges.length; i += 6) {
+        const [a, b] = [i, i + 3].map((k): Vertex => [edges[k]!, edges[k + 2]!, edges[k + 1]!]);
+        lines.line(a!, b!, paint.lines!.pieces, -1, piece.z);
+      }
+    } else {
+      const block = new MeshBuilder();
+      for (const part of furnitureParts(piece)) {
+        const lifted = raised(part, piece.z);
+        block.part(at, piece.rotation, lifted, this.colorOf(part, piece));
+        if (paint.lines) lines.part(at, piece.rotation, lifted, paint.lines.pieces);
+      }
+      const mesh = new Mesh(block.build(), this.solid);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      objects.push(mesh);
+    }
+    if (!lines.isEmpty) {
+      const material = lineMaterial(uniforms, paint);
+      materials.push(material);
+      const mesh = new LineSegments(lines.build(), material);
+      mesh.renderOrder = 4;
+      objects.push(mesh);
+    }
+    for (const thing of objects) {
+      thing.frustumCulled = false;
+      thing.matrixAutoUpdate = false;
+      if (this.isBehind) hideBehindHole(thing);
+      this.group.add(thing);
+    }
+    this.own.set(piece.id, { objects, materials });
   }
 
   private add(geometry: BufferGeometry, material: Material, shadows = false): Mesh {
@@ -423,6 +481,7 @@ export class FloorModel {
       lines.loop(ground.points, groundHeight(ground, i) + 0.004, thin);
     });
     for (const f of floor.furniture) {
+      if (f.model) continue;
       const wall = this.fenceNumber(f);
       for (const part of stillParts(f)) {
         lines.part([f.x, f.y], f.rotation, raised(part, f.z), thin, wall);
@@ -485,6 +544,7 @@ export class FloorModel {
   private addFurniture(solids: MeshBuilder, glass: MeshBuilder, sheer: MeshBuilder): void {
     const fences = new MeshBuilder();
     for (const f of this.geometry.floor.furniture) {
+      if (f.model) continue;
       const wall = this.fenceNumber(f);
       const solid = wall >= 0 ? fences : solids;
       for (const part of stillParts(f)) {
@@ -969,6 +1029,7 @@ export class FloorModel {
     for (const thing of [...materials, ...this.others]) {
       thing.dispose();
     }
+    for (const { materials: own } of this.own.values()) for (const one of own) one.dispose();
     this.tiles?.dispose();
     this.lampMap.dispose();
     this.uniforms.cuts.value.dispose();
@@ -1073,6 +1134,16 @@ function behindDoor(door: PieceDoor, depth: number, open: number): Part[] {
   const way = drawerWay(depth) * open;
   const box = { ...plain, tone: "wood" as const, w: own.w * 0.92, d: way, y: own.y + way / 2 };
   return [hole, { ...box, z: own.z + own.h * 0.1, h: own.h * 0.62 }];
+}
+
+/** Draws it after the floor above, and only where that one has a hole. */
+function hideBehindHole(child: Object3D): void {
+  if (!(child instanceof Mesh || child instanceof LineSegments)) return;
+  child.renderOrder += MASK_ORDER + 1;
+  const material = child.material as Material;
+  material.stencilWrite = true;
+  material.stencilRef = HOLE;
+  material.stencilFunc = EqualStencilFunc;
 }
 
 function replace(mesh: Mesh, builder: MeshBuilder): void {

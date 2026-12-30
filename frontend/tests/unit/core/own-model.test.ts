@@ -2,7 +2,8 @@ import { describe, expect, test } from "vitest";
 import { furnitureParts, furnitureType } from "../../../src/core/furniture.ts";
 import { area, isSimplePolygon } from "../../../src/core/geometry/polygon.ts";
 import { addFurniture, emptyFloor, swapPiece } from "../../../src/core/ops.ts";
-import { OWN_MODEL, layersOf, metresOf, ownModels } from "../../../src/core/own-model.ts";
+import { OWN_MODEL, ownModels } from "../../../src/core/own-model.ts";
+import { inProportion, layersOf, metresOf } from "../../../src/core/model-shape.ts";
 import type { Furniture, OwnModel } from "../../../src/core/types.ts";
 import { boxes } from "../../make-glb.ts";
 
@@ -76,8 +77,17 @@ describe("the size of an own model", () => {
     expect(metresOf([2100, 900, 800])).toEqual([2.1, 0.9, 0.8]);
     expect(metresOf([210, 90, 80])).toEqual([2.1, 0.9, 0.8]);
     expect(metresOf([0.0021, 0.0009, 0.0008])).toEqual([2.1, 0.9, 0.8]);
+    // Some programs write a hundredth of the real size.
+    expect(metresOf([0.021, 0.009, 0.008])).toEqual([2.1, 0.9, 0.8]);
     // A flat picture still has a thickness.
     expect(metresOf([1, 0, 1])).toEqual([1, 0.01, 1]);
+  });
+
+  test("with one new measure, the others follow", () => {
+    expect(inProportion({ w: 2, d: 1, h: 0.8 }, { d: 0.5 })).toEqual({ w: 1, d: 0.5, h: 0.4 });
+    expect(inProportion({ w: 2, d: 1, h: 0.8 }, { h: 1.6 })).toEqual({ w: 4, d: 2, h: 1.6 });
+    // Not larger than a plan allows.
+    expect(inProportion({ w: 1, d: 1, h: 1 }, { w: 50 })).toEqual({ w: 20, d: 20, h: 20 });
   });
 });
 

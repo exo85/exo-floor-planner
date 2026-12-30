@@ -1,4 +1,6 @@
 /** The properties of what is selected, or of the floor when nothing is. */
+import { resizing } from "./own-models.ts";
+import { inProportion } from "../core/model-shape.ts";
 import { isCloth } from "../core/furniture/rolled.ts";
 import { OWN_KITCHEN, START_KITCHEN } from "../core/furniture/own-kitchen.ts";
 import { LENGTH_SYSTEMS, gridSteps } from "../core/lengths.ts";
@@ -208,7 +210,7 @@ export function selectionName({ state, hass }: InspectorHost): string {
       return t("hole.title");
     case "furniture": {
       const piece = findItem(floor, { kind: "furniture", id: ref.id });
-      return piece ? pieceName(piece.type) : "";
+      return piece ? nameOfPiece(piece) : "";
     }
     case "device": {
       const device = findItem(floor, { kind: "device", id: ref.id });
@@ -1233,6 +1235,9 @@ export function turnSelection(state: EditorState, by: number): void {
   state.commitFloor(floor);
 }
 
+/** Own 3D models have the name of their file. */
+export const nameOfPiece = ({ type, model }: Pick<Furniture, "type" | "model">): string =>
+  model?.name || pieceName(type);
 export const pieceName = (type: string): string => t(`piece.${type}` as EditorTextKey);
 /** Other words that people may look for. */
 export const pieceWords = (type: string): string => {
@@ -1624,29 +1629,42 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
   // What the colour of the piece changes: the thing itself, or else its flowers or its leaves.
   const ownTone = (["main", "soft", "bloom", "leaf"] as const).find((tone) => tones.has(tone));
   const parts = renderPartColors(f, state.plan, change);
+  const resize = (patch: Partial<Pick<Furniture, "w" | "d" | "h">>): void =>
+    change(f.model && resizing.keepsShape ? inProportion(f, patch) : patch);
   const size = html`<div class="row three">
       ${numberField({
         label: t(isRun(f) ? "fence.length" : "furniture.width"),
         value: f.w,
         min: 0.05,
         max: 50,
-        change: (w) => change({ w }),
+        change: (w) => resize({ w }),
       })}
       ${numberField({
         label: t("furniture.depth"),
         value: f.d,
         min: 0.05,
         max: 50,
-        change: (d) => change({ d }),
+        change: (d) => resize({ d }),
       })}
       ${numberField({
         label: t("furniture.height"),
         value: f.h,
         min: 0.01,
         max: 20,
-        change: (h) => change({ h }),
+        change: (h) => resize({ h }),
       })}
     </div>
+    ${
+      f.model
+        ? checkField({
+            label: t("model.keep_shape"),
+            value: resizing.keepsShape,
+            change: (value) => {
+              resizing.keepsShape = value;
+            },
+          })
+        : nothing
+    }
     <div class="row">
       ${numberField({
         label: t("device.z"),
@@ -1674,7 +1692,7 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
       ? colorField({
           label: t("furniture.color"),
           value: f.color,
-          standard: toneColor(ownTone, null, null),
+          standard: f.model?.color ?? toneColor(ownTone, null, null),
           used: usedColors(state.plan),
           change: (color) => change({ color }),
         })
@@ -1693,7 +1711,7 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
   }
   ${parts}`;
   return html`
-    ${panelHead(pieceName(f.type))} ${f.type === "fuse_box" ? renderMainBox(state, f) : nothing}
+    ${panelHead(nameOfPiece(f))} ${f.type === "fuse_box" ? renderMainBox(state, f) : nothing}
     ${renderStairwell(host, f)} ${isRun(f) ? renderRun(host, f) : nothing}
     ${isLampPiece(f.type) ? renderPieceLink(host, f, change) : nothing}
     ${section("size", t("furniture.size"), size, {

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.30.0
+
+**Your own 3D models.** Open **Furniture** in the editor and choose **Add a 3D model**, or drop a `.glb` file on the plan. Then
+tap where it stands. In 3D you see the model with its colours and pictures, and in 2D its shape from above.
+
+- The size comes from the file. Change one measure, and the others follow. You can switch that off.
+- Models of your plan are in the furniture list, ready for the next place.
+- Another colour, a device, values and "who sees it" work as for all other furniture. Themes with own colours change it too.
+- Models are stored in your Home Assistant, and they are part of the backup.
+- A file can have up to 15 MB and 300,000 triangles. Compressed models (Draco, Meshopt, KTX2) can not be used; the editor
+  says so.
+
 ## 0.29.0
 
 **Awnings open and roll up.** Select an awning in the editor and open the box **In and out**:

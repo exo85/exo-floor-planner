@@ -1,3 +1,5 @@
+import { ownModels } from "../core/own-model.ts";
+import { loadModel } from "./own-models.ts";
 import {
   css,
   html,
@@ -353,12 +355,26 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     scene.setDaylight(this.light);
     scene.setSnow(this.sky.falls === "snow" ? 1 : 0);
     scene.showSights(this.showDevices && this.showsInside);
-    scene.setFloors((this.house = this.shownFloors()), this.hass?.states ?? null, this.paint);
+    this.showFloors(scene);
     this.applyTints();
     this.applySelection();
     if (this.size.width > 0) {
       scene.setSize(this.size);
       this.setCamera(this.camera, false);
+    }
+  }
+
+  private showFloors(scene: PlanScene): void {
+    this.house = this.shownFloors();
+    scene.setFloors(this.house, this.hass?.states ?? null, this.paint);
+    const { hass } = this;
+    if (!hass) return;
+    for (const { model } of ownModels(this.house.map(({ geometry }) => geometry.floor))) {
+      void loadModel(hass, model!.id).then(
+        // The scene can be another one by now.
+        (loaded) => this.scene?.setModel(model!.id, loaded),
+        (error: unknown) => console.warn("Exo Floor Planner: a 3D model is missing.", error),
+      );
     }
   }
 
@@ -389,7 +405,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
       otherMode ||
       ["floor", "plan", "walls", "floorMode"].some((key) => own.has(key))
     ) {
-      scene.setFloors((this.house = this.shownFloors()), this.hass?.states ?? null, this.paint);
+      this.showFloors(scene);
       this.applyTints();
       this.applySelection();
     } else if (changed.has("tints")) this.applyTints();

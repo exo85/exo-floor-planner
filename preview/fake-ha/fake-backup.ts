@@ -23,8 +23,13 @@ export interface BackupHome {
 const encode = (data: unknown): Uint8Array<ArrayBuffer> =>
   new TextEncoder().encode(JSON.stringify(data, null, 2));
 
+/** Also own 3D models. */
 const picturesOf = (plan: Plan): string[] =>
-  plan.floors.flatMap((f) => (f.background.image_id ? [f.background.image_id] : []));
+  plan.floors.flatMap((f) => [
+    ...(f.background.image_id ? [f.background.image_id] : []),
+    ...f.furniture.flatMap((p) => (p.model ? [p.model.id] : [])),
+  ]);
+const MODEL_TYPE = "model/gltf-binary";
 
 export async function makeBackup(home: BackupHome): Promise<Blob> {
   const plans = home.current();
@@ -40,7 +45,10 @@ export async function makeBackup(home: BackupHome): Promise<Blob> {
     const url = home.images.get(id);
     if (!url) continue;
     const picture = await (await fetch(url)).blob();
-    const extension = picture.type.replace("image/", "").replace("jpeg", "jpg");
+    const extension =
+      picture.type === MODEL_TYPE
+        ? "glb"
+        : picture.type.replace("image/", "").replace("jpeg", "jpg");
     files.set(`pictures/${id}.${extension}`, new Uint8Array(await picture.arrayBuffer()));
   }
   return writeZip(files);
@@ -109,7 +117,8 @@ export async function restoreBackup(
       if (home.images.has(picture)) continue;
       const name = pictureIn(files, picture);
       if (name) {
-        const type = `image/${name.split(".").pop()!.replace("jpg", "jpeg")}`;
+        const extension = name.split(".").pop()!;
+        const type = extension === "glb" ? MODEL_TYPE : `image/${extension.replace("jpg", "jpeg")}`;
         const data = new Blob([new Uint8Array(files.get(name)!)], { type });
         home.images.set(picture, URL.createObjectURL(data));
       } else missing_pictures++;

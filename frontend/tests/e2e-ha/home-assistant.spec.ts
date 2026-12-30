@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { connect } from "../../../docker/ha-client.mjs";
+import { armchair } from "../make-glb.ts";
 import type { Plan } from "../../src/core/types.ts";
 
 const sample = (name: string): string =>
@@ -129,6 +130,59 @@ test("import a DXF as a new floor, keep the drawing, and save", async ({ page })
   // Rooms with the name of an area are linked to it.
   expect(floor.rooms.find((r) => r.name === "Kitchen")!.area_id).toBe("kitchen");
   expect(floor.background.image_id).toMatch(/^[0-9a-f]{32}$/);
+  expect(errors).toEqual([]);
+
+  // Leave the test system as it was.
+  await ha.ws({
+    type: "exo_floor_planner/plan/restore",
+    plan_id: before!.id,
+    revision: before!.revision,
+    base_revision: saved.revision,
+  });
+  ha.close();
+});
+
+test("an own 3D model is stored by Home Assistant, and comes back in 3D", async ({ page }) => {
+  test.slow();
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  type Summary = { id: string; revision: number };
+  type Saved = { revision: number; plan: Plan };
+  const [before] = await ha.ws<Summary[]>({ type: "exo_floor_planner/plan/list" });
+
+  await login(page, "/exo-floor-planner");
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.locator("nav.tools").getByRole("button", { name: "Furniture" }).click();
+  await page.locator("#model-file").setInputFiles({
+    name: "Reading chair.glb",
+    mimeType: "model/gltf-binary",
+    buffer: Buffer.from(armchair()),
+  });
+  await expect(page.getByText(/Tap to put it down/)).toBeVisible();
+  await page.locator("exo-floor-planner-editor-canvas").click();
+  await expect(page.getByRole("heading", { name: "Reading chair" })).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+  const saved = await ha.ws<Saved>({ type: "exo_floor_planner/plan/get", plan_id: before!.id });
+  const piece = saved.plan.floors[0]!.furniture.find((f) => f.model)!;
+  expect(piece).toMatchObject({ type: "own_model", w: 0.9, d: 0.8, h: 0.9 });
+
+  // After loading the page again, the file has to come from the server.
+  await page.reload();
+  const file = page.waitForResponse((r) => r.url().endsWith(`/images/${piece.model!.id}`));
+  await page.getByRole("button", { name: "Show in 3D" }).click();
+  expect((await file).status()).toBe(200);
+  await expect
+    .poll(() =>
+      page
+        .locator("exo-floor-planner-view-3d")
+        .evaluate(
+          (view) =>
+            (view as unknown as { scene: { ownModels: Map<string, unknown> } | null }).scene
+              ?.ownModels.size,
+        ),
+    )
+    .toBe(1);
   expect(errors).toEqual([]);
 
   // Leave the test system as it was.

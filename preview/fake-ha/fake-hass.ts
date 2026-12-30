@@ -122,6 +122,10 @@ export class FakeHome {
       callService: (domain, service, data = {}, target = {}) =>
         this.service(domain, service, data, target.entity_id),
       fetchWithAuth: (path, init) => {
+        if (path.startsWith(`${IMAGE_PATH}/`)) {
+          const url = backend.images.get(path.slice(IMAGE_PATH.length + 1));
+          return url ? fetch(url) : Promise.resolve(new Response(null, { status: 404 }));
+        }
         if (!(init?.body instanceof FormData)) return fetch(path, init);
         return path === IMAGE_PATH
           ? backend.upload(init.body)

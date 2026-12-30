@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { armchair } from "../make-glb.ts";
 import { Editor, open, sample, savedPlan } from "./helpers.ts";
 
 const dialog = (page: Page): Locator => page.locator("exo-floor-planner-backup");
@@ -80,8 +81,16 @@ test("a new home gets everything back on its start page, also the pictures", asy
   await page.locator("#picture-file").setInputFiles(sample("scan.pdf"));
   await page.getByRole("button", { name: "Use as a picture to trace" }).click();
   await expect(page.locator("image.picture")).toHaveCount(1, { timeout: 10_000 });
+  await page.locator("#model-file").setInputFiles({
+    name: "Chair.glb",
+    mimeType: "model/gltf-binary",
+    buffer: Buffer.from(armchair()),
+  });
+  await expect(page.getByText(/Tap to put it down/)).toBeVisible();
+  await editor.tap(2, 2);
   const before = await editor.save();
   expect(before.floors[0]!.background.image_id).toBeTruthy();
+  expect(before.floors[0]!.furniture[0]!.model).toBeTruthy();
   const backup = await download(page);
 
   const other = await context.newPage();
@@ -92,6 +101,18 @@ test("a new home gets everything back on its start page, also the pictures", asy
   await dialog(other).getByRole("button", { name: "Restore" }).click();
   await expect(other.locator("exo-floor-planner-view-2d")).toBeVisible();
   expect(await savedPlan(other)).toEqual(before);
+  await other.getByRole("button", { name: "Show in 3D" }).click();
+  await expect
+    .poll(() =>
+      other
+        .locator("exo-floor-planner-view-3d")
+        .evaluate(
+          (view) =>
+            (view as unknown as { scene: { ownModels: Map<string, unknown> } | null }).scene
+              ?.ownModels.size,
+        ),
+    )
+    .toBe(1);
   expect(errors).toEqual([]);
 });
 

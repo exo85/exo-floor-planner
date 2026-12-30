@@ -260,10 +260,16 @@ export class FakeBackend implements BackupHome {
     }
     if (!(file instanceof File))
       return Response.json({ message: "The form has no file" }, { status: 400 });
-    const bitmap = await createImageBitmap(file);
     const image_id = Array.from({ length: 32 }, () => ((Math.random() * 16) | 0).toString(16)).join(
       "",
     );
+    const head = await file.slice(0, 4).text();
+    if (head === "glTF") {
+      const model = new Blob([file], { type: "model/gltf-binary" });
+      this.images.set(image_id, URL.createObjectURL(model));
+      return Response.json({ image_id });
+    }
+    const bitmap = await createImageBitmap(file);
     this.images.set(image_id, URL.createObjectURL(file));
     return Response.json({ image_id, width: bitmap.width, height: bitmap.height });
   }

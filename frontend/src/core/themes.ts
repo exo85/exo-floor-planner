@@ -668,8 +668,14 @@ type PaintFloor = (
 export const pieceColor = (
   paint: Paint,
   { tone, role }: Pick<Part, "tone" | "role">,
-  f: Pick<Furniture, "color" | "wood_color" | "part_colors">,
-): string => paint.piece(tone, f.color, f.wood_color, role ? (f.part_colors[role] ?? null) : null);
+  f: Pick<Furniture, "color" | "wood_color" | "part_colors"> & Partial<Pick<Furniture, "model">>,
+): string =>
+  paint.piece(
+    tone,
+    f.color ?? f.model?.color ?? null,
+    f.wood_color,
+    role ? (f.part_colors[role] ?? null) : null,
+  );
 
 const same = (color: string): string => color;
 

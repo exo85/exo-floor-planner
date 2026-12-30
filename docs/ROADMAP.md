@@ -7,7 +7,6 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- An own `.glb` file for a piece of furniture or for the whole house
 - Pictures on screens, energy that flows through the cables, and the household: bins, post, plants, appliances
 - The robot vacuum and the car on the plan
 - Kiosk mode for wall tablets: full screen, and darker at night
