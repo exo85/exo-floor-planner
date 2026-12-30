@@ -6,6 +6,13 @@ export interface TapHost {
   onDoubleTap(point: Point, event: PointerEvent): void;
   /** Return true when something happened, so that no tap follows. */
   onHold(point: Point, event: PointerEvent): boolean;
+  /**
+   * One finger started to move. Return true to take it, for example to dim a lamp. Then `onSwipe`
+   * follows, and `onSwipeEnd`, with false when a second finger came.
+   */
+  onSwipeStart?(start: Point, now: Point): boolean;
+  onSwipe?(point: Point): void;
+  onSwipeEnd?(isDone: boolean): void;
 }
 
 const HOLD_MS = 500;
@@ -27,6 +34,34 @@ export function swallowClick(event: TouchEvent): void {
   event.preventDefault();
   // Without the click, a field that somebody was typing in would keep the keyboard.
   (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+}
+
+/** One finger that changes something instead of moving the plan. */
+export class Swipe {
+  private readonly host: TapHost;
+  private pointer: number | null = null;
+
+  constructor(host: TapHost) {
+    this.host = host;
+  }
+
+  /** The finger moved for the first time. */
+  begin(start: Point, now: Point, { pointerId }: PointerEvent): void {
+    if (this.host.onSwipeStart?.(start, now)) this.pointer = pointerId;
+  }
+
+  /** Returns whether the finger belongs to it. */
+  move(point: Point, { pointerId }: PointerEvent): boolean {
+    if (this.pointer !== pointerId) return false;
+    this.host.onSwipe?.(point);
+    return true;
+  }
+
+  end(isDone: boolean): void {
+    if (this.pointer === null) return;
+    this.pointer = null;
+    this.host.onSwipeEnd?.(isDone);
+  }
 }
 
 export class Taps {

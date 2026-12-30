@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.23.0
+
+**Find and switch things faster.**
+
+- **Where is…?** The new button with the magnifier finds every device and every room, on all floors. Tap one: the plan goes
+  to its floor and puts a ring around it. Lamps, plugs and fans have their switch right in the list.
+- **Favourites.** Tap the star next to a device or a room, and it is at the top as soon as you open the search. Home
+  Assistant keeps your stars for you: everybody has their own, on every phone and tablet.
+- **Dim a lamp with a swipe.** Put the finger on a lamp and move it to the right or to the left. You see how bright it will be,
+  and the lamp follows when you let go. All the way to the left turns it off.
+- **All lights of a room with two quick taps.** They go off, or on when none was on. In a room without lamps, and
+  outside of the rooms, two quick taps still show the whole house.
+
+A card can hide the button of the search with `show_search: false`. The README now also says **what your devices need** to
+show the plan, in 2D and in 3D.
+
 ## 0.22.0
 
 **Buttons on the plan look the way you want.**

@@ -56,6 +56,8 @@ export interface DeviceSettings {
   readonly floors?: "one" | "stacked" | "apart";
   /** Kinds of furniture with a star. */
   readonly favourites?: readonly string[];
+  /** Rooms and devices with a star, only when Home Assistant cannot keep them. */
+  readonly places?: readonly string[];
   /** The heat map that somebody looked at last. */
   readonly heat?: HeatKind;
   /** Players that only show their title on the plan, and not their card. */

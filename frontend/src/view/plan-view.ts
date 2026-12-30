@@ -5,6 +5,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { deviceState, domainOf, openingState, pieceDoorState } from "../core/device-state.ts";
+import { brightnessOf, canDim, dimCall, swipedTo } from "../core/dimming.ts";
 import {
   floorGeometry,
   placeAt,
@@ -37,7 +38,7 @@ import {
   type ThemeId,
 } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
-import { fireEvent, runDeviceAction, showMoreInfo } from "../data/actions.ts";
+import { callEntity, fireEvent, runDeviceAction, showMoreInfo } from "../data/actions.ts";
 import { CountedValues } from "../data/counted-values.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { countedText, deviceName, entityName, problemName, stateText } from "../data/names.ts";
@@ -138,6 +139,7 @@ export interface PlayerCards extends HTMLElement {
  * point of the plan is on the screen.
  *
  * @fires room-selected with `{ roomId: string | null }`
+ * @fires room-double-tapped with `{ roomId: string }`. Prevented when it did something.
  */
 export abstract class ExoPlanView extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
@@ -178,6 +180,7 @@ export abstract class ExoPlanView extends LitElement {
   private readonly places = new Map<string, number>();
   private readonly widths = new Map<string, Point>();
   private widthsFor = "";
+  private dimming: { entity: string; start: Point; from: number; to: number } | null = null;
   private roomTimer: ReturnType<typeof setTimeout> | undefined;
   size: Size = { width: 0, height: 0 };
   protected geometry?: FloorGeometry;
@@ -779,8 +782,65 @@ export abstract class ExoPlanView extends LitElement {
   onDoubleTap(point: Point, _event?: PointerEvent): void {
     clearTimeout(this.roomTimer);
     const device = this.targetAt(point);
-    if (device) this.act(device, "tap");
-    else this.fitNext();
+    if (device) {
+      this.act(device, "tap");
+      return;
+    }
+    const at = this.floorPoint(point);
+    const place = !this.editing && at && this.geometry ? placeAt(this.geometry, at) : null;
+    // Whoever shows the plan can use it for the lights of a room. Otherwise, it shows everything.
+    const event = new CustomEvent("room-double-tapped", {
+      detail: { roomId: place?.id },
+      cancelable: true,
+    });
+    if (!place || this.dispatchEvent(event)) this.fitNext();
+  }
+
+  /** From one side to the other, starting at a lamp: it gets darker or brighter. */
+  onSwipeStart(start: Point, now: Point): boolean {
+    if (this.editing || Math.abs(now[0] - start[0]) <= Math.abs(now[1] - start[1])) return false;
+    const device = this.deviceAt(start, 0) ?? this.pieceAt(start, 0);
+    const lamp = device && this.hass?.states[device.entity_id];
+    if (!device || device.tap_action?.action === "none" || !canDim(lamp ?? undefined)) return false;
+    const from = brightnessOf(lamp!);
+    this.dimming = { entity: device.entity_id, start, from, to: from };
+    this.onSwipe(now);
+    return true;
+  }
+
+  onSwipe(point: Point): void {
+    const { dimming } = this;
+    if (!dimming) return;
+    const { start, from } = dimming;
+    dimming.to = swipedTo(from, point[0] - start[0]);
+    this.showDimming();
+  }
+
+  /** Home Assistant only hears about the end. Some lamps would not follow. */
+  onSwipeEnd(isDone: boolean): void {
+    const { dimming, hass } = this;
+    this.dimming = null;
+    this.showDimming();
+    if (!isDone || !dimming || !hass || dimming.to === dimming.from) return;
+    const { service, data } = dimCall(dimming.to);
+    callEntity(hass, dimming.entity, service, data).catch(() => {
+      // Home Assistant already shows a message when an action fails.
+    });
+  }
+
+  /** Not a part of the rendering: it changes with every move of the finger. */
+  private showDimming(): void {
+    const bubble = this.renderRoot.querySelector<HTMLElement>(".dimming");
+    if (!bubble) return;
+    const { dimming, size } = this;
+    bubble.hidden = dimming === null;
+    if (!dimming) return;
+    const [x, y] = dimming.start;
+    const half = 70;
+    // Above the finger, or below it at the top of the plan.
+    put(bubble, [Math.min(size.width - half, Math.max(half, x)), y < 90 ? y + 62 : y - 62]);
+    bubble.style.setProperty("--part", `${dimming.to}%`);
+    bubble.querySelector("b")!.textContent = dimming.to > 0 ? `${dimming.to} %` : t("dim.off");
   }
 
   onHold(point: Point, _event?: PointerEvent): boolean {
@@ -914,7 +974,8 @@ export abstract class ExoPlanView extends LitElement {
               ),
           )
         : nothing
-    }`;
+    }
+    ${this.editing ? nothing : html`<div class="dimming" aria-hidden="true" hidden><b></b><i></i></div>`}`;
   }
 
   /** They are not in the stage, because it takes every touch to move the plan. */

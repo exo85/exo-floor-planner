@@ -30,6 +30,8 @@ export class FakeHome {
   installed = EXO_VERSION;
   /** Every action that was called, for the tests. */
   readonly calls: ServiceCall[] = [];
+  /** What Home Assistant keeps for the user. */
+  userData: unknown = null;
   hass: HomeAssistant;
   onChange: (hass: HomeAssistant) => void = () => undefined;
 
@@ -71,6 +73,11 @@ export class FakeHome {
         return this.alarm.history(message) as T;
       }
       if (message.type.startsWith("alarmo/")) return this.alarm.answer(message.type) as T;
+      if (message.type === "frontend/get_user_data") return { value: this.userData } as T;
+      if (message.type === "frontend/set_user_data") {
+        this.userData = (message as unknown as { value: unknown }).value;
+        return null as T;
+      }
       if (message.type === "logbook/get_events") return [] as T;
       if (message.type === "manifest/get") return { version: this.installed } as T;
       if (message.type === "energy/get_prefs" && options.energy === false) {

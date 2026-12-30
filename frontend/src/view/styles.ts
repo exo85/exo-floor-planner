@@ -138,6 +138,39 @@ export const markerStyles = css`
     display: none;
   }
   .opening-button,
+  /* From side to side, one dims a lamp. Otherwise, the browser would take the finger. */
+  .device,
+  .piece-button i {
+    touch-action: pan-y;
+  }
+  .dimming {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 5;
+    display: grid;
+    gap: 7px;
+    width: 116px;
+    padding: 8px 12px 11px;
+    border-radius: 16px;
+    background: var(--ph-surface);
+    color: var(--ph-text);
+    font-size: 17px;
+    text-align: center;
+    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+  }
+  .dimming[hidden] {
+    display: none;
+  }
+  .dimming b {
+    font-weight: 600;
+  }
+  .dimming i {
+    height: 8px;
+    border-radius: 4px;
+    background: linear-gradient(to right, var(--ph-on) var(--part), var(--ph-line) var(--part));
+  }
   .piece-button {
     border-radius: 8px;
     pointer-events: none;

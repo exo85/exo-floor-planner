@@ -7,9 +7,13 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- Saved looks for day, night, away and holidays
+- Rights for each person: who may edit the plan, and which rooms, devices and buttons somebody sees
+- What happened while nobody was at home
+- The robot vacuum and the car on the plan
+- Weather, sun and shadow, windows that glow at night, and roofs
+- Building stairs and kitchens from parts
+- Feet and inches
 - Low batteries and devices that are offline
-- Robot vacuum: dock, state, and where it is right now when the entity tells it
 - Kiosk mode for wall tablets: full screen, and darker at night
 - An own `.glb` file for a piece of furniture, or for the whole house instead of the drawn one
 - Import from Sweet Home 3D (`.sh3d`)
@@ -19,5 +23,5 @@ One at a time, each in its own release:
 
 ## Later
 
-Replay of the last 24 hours. Weather. Roofs. Import from iPhone RoomPlan
+Replay of the last 24 hours. Import from iPhone RoomPlan
 and IFC. Reading walls from scanned pictures. Export as PDF and STL.

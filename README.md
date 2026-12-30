@@ -27,6 +27,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **Presets**: a look with a name, for example Night, Away or Security. It can start a scene, and appear by itself at the right moment.
 - **Warnings**: smoke, gas and water at once, and open windows when nobody is at home, when the alarm is on, or when it rains.
 - **Tap to control**: tap a lamp to switch it, or a room to see all of its devices. Locks, gates, garage doors and the alarm always ask first.
+- **Quick**: find any device or room and see where it is, dim a lamp with a swipe, and turn off all lights of a room with two quick taps.
 - **For phones, wall tablets and computers**, light and dark.
 
 ![The energy of the house in 3D: the sun feeds the dishwasher and the heat pump, fills the battery, and the rest goes back to the grid](docs/images/energy.webp)
@@ -132,6 +133,7 @@ energy: button # the energy behind a button (standard), on the plan always, or h
 heatmap: button # heat maps behind a button (standard), hidden, or the one to start with: temperature, difference, humidity, co2, air, power or efficiency
 people: button # people in the rooms behind a button (standard), on the plan always, or hidden
 show_wiring: true # the button of the electrical installation, if your plan has one
+show_search: true # the button for "Where is…?"
 show_security: true # the button for cameras, doors and windows, the alarm and smoke
 preset: button # the presets of your plan behind a button (standard), hidden, or the id of the one to start with
 show_player_cards: true # what plays, with its buttons, on the plan. Without: only the title
@@ -226,6 +228,12 @@ Covers are only loaded from your own Home Assistant, never from the internet. Wh
 ## Buttons that look the way you want
 
 Select a device in the editor. In the box **Text and icon**, you can write your own text in its button (press Enter for a new line), choose the size of the text and an icon of Home Assistant, and put everything below each other. In **Colours of the button**, there is a background and an outline for on and for off, a second colour for a gradient, and a slider for a see-through background. The values on furniture have the same choices.
+
+## Find and switch quickly
+
+- **Where is…?** The button with the magnifier finds devices and rooms on all floors. Tap one, and the plan shows it with a ring around it. With the star, it becomes a favourite: those are there as soon as you open the search. Everybody has their own, and Home Assistant keeps them for all of your devices.
+- **Swipe over a lamp** to make it brighter (to the right) or darker (to the left). This also works on a lamp of your furniture, in 2D and in 3D. It needs a light that can be dimmed.
+- **Two quick taps on a room** turn all of its lights off, or on when none was on. It is the same list of lights that you see when you tap the room once.
 
 ## Lamps and furniture as buttons
 

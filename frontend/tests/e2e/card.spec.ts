@@ -218,6 +218,10 @@ test("the wheel zooms where the mouse is, and a double click shows everything ag
   const after = await middleOf(lamp);
   expect(Math.hypot(after.x - x, after.y - y)).toBeLessThan(2);
 
+  // Where no lamp can be switched, two clicks show everything.
+  for (const id of await page.evaluate(() => Object.keys(window.demo.home.hass.states))) {
+    if (id.startsWith("light.")) await setState(page, id, "unavailable");
+  }
   const { x: hallX, y: hallY } = await middleOf(page.locator("exo-floor-planner-view-2d"));
   await page.mouse.dblclick(hallX, hallY + 5);
   await expect(world).toHaveAttribute("transform", before!);

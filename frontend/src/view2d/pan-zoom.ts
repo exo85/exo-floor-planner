@@ -8,7 +8,7 @@
 import type { Point } from "../core/types.ts";
 import { clampView, panBy, toPlan, zoomAt, type Size, type View } from "../core/view.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
-import { Taps, isFar, swallowClick, type TapHost } from "../view/taps.ts";
+import { Swipe, Taps, isFar, swallowClick, type TapHost } from "../view/taps.ts";
 
 export interface PanZoomHost extends TapHost {
   readonly view: View;
@@ -35,6 +35,7 @@ export class PanZoom {
   private start: Point = [0, 0];
   private moved = false;
   private readonly taps: Taps;
+  private readonly swipe: Swipe;
   private lastWheelOutside = 0;
   private readonly element: HTMLElement;
   private readonly host: PanZoomHost;
@@ -43,6 +44,7 @@ export class PanZoom {
     this.element = element;
     this.host = host;
     this.taps = new Taps(host);
+    this.swipe = new Swipe(host);
   }
 
   connect(): void {
@@ -60,6 +62,7 @@ export class PanZoom {
   disconnect(): void {
     const { element } = this;
     this.taps.stop();
+    this.swipe.end(false);
     this.pointers.clear();
     element.removeEventListener("pointerdown", this.down);
     element.removeEventListener("pointermove", this.move);
@@ -101,6 +104,7 @@ export class PanZoom {
     } else {
       this.moved = true;
       this.taps.stop();
+      this.swipe.end(false);
     }
     this.pointers.set(event.pointerId, point);
     this.capture(event);
@@ -126,8 +130,13 @@ export class PanZoom {
     if (!before) return;
     const point = this.point(event);
     if (!this.moved && !isFar(this.start, point, event)) return;
-    this.moved = true;
     this.taps.stop();
+    if (!this.moved) this.swipe.begin(this.start, point, event);
+    this.moved = true;
+    if (this.swipe.move(point, event)) {
+      this.pointers.set(event.pointerId, point);
+      return;
+    }
     const { host } = this;
 
     if (this.pointers.size === 1) {
@@ -159,6 +168,7 @@ export class PanZoom {
       this.host.onDragCancel?.();
     } else {
       if (!this.pointers.delete(event.pointerId)) return;
+      this.swipe.end(true);
       if (this.pointers.size > 0 || this.moved) {
         this.taps.stop();
         return;
@@ -174,6 +184,7 @@ export class PanZoom {
     }
     this.pointers.delete(event.pointerId);
     this.taps.stop();
+    this.swipe.end(false);
   };
 
   private readonly pageWheel = (event: WheelEvent): void => {

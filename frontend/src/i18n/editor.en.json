@@ -935,6 +935,7 @@
   "card_editor.show_devices": "Devices and values",
   "card_editor.show_wiring": "Button for the electrical installation",
   "card_editor.show_security": "Button for security",
+  "card_editor.show_search": "Button for the search",
   "card_editor.show_player_cards": "Player with buttons while music or television plays",
   "card_editor.show_room_panel": "Open the devices of a room when it is tapped",
   "card_editor.show_view_toggle": "Button to switch between 2D and 3D",

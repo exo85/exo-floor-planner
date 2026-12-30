@@ -697,6 +697,44 @@ test("the electrical installation: a breaker is live, and the server checks it",
   expect(errors).toEqual([]);
 });
 
+test("the search shows a lamp, and Home Assistant keeps the favourites", async ({ page }) => {
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  const key = "exo_floor_planner";
+  const kept = (): Promise<{ value: { favourites?: string[] } | null }> =>
+    ha.ws({ type: "frontend/get_user_data", key });
+  try {
+    await login(page, "/exo-floor-planner");
+    const open = page.getByRole("button", { name: "Where is…?", exact: true });
+    const search = page.getByRole("region", { name: "Where is…?" });
+    await open.click();
+    // Letters must stay in the field. Home Assistant opens its own search with "e" and others.
+    await search.getByRole("textbox").click();
+    await page.keyboard.type("ce");
+    await expect(page.locator("ha-quick-bar[open], ha-adaptive-dialog[open]")).toHaveCount(0);
+    await expect(search.getByRole("textbox")).toHaveValue("ce");
+    await search.getByRole("textbox").fill("light.");
+    await search
+      .getByRole("button", { name: /^Favourite: / })
+      .first()
+      .click();
+    await expect.poll(async () => (await kept()).value?.favourites?.length).toBe(1);
+    await page.reload();
+    await open.click();
+    const first = search.getByRole("listitem").first();
+    await expect(first.getByRole("button", { name: /^Favourite: / })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await first.getByRole("button", { name: /^Show / }).click();
+    await expect(page.locator(".pin")).toHaveCount(1);
+    expect(errors).toEqual([]);
+  } finally {
+    await ha.ws({ type: "frontend/set_user_data", key, value: null });
+    ha.close();
+  }
+});
+
 test("a button gets an icon from the search of Home Assistant", async ({ page }) => {
   const errors = watchErrors(page);
   const ha = await connect(url);

@@ -267,6 +267,7 @@ export class ExoPanel extends LitElement {
       people: "button",
       showWiring: true,
       showSecurity: true,
+      showSearch: true,
       showPlayerCards: true,
       preset: "button",
       isKiosk: false,

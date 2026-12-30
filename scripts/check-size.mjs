@@ -18,19 +18,20 @@ const chunk = (name) => {
 const worker = `assets/${readdirSync(join(root, "assets")).find((f) => f.startsWith("worker-"))}`;
 
 const LIMITS = [
-  { name: "Card with 2D view", file: entries.card, limit: 535 },
-  { name: "Sidebar page", file: entries.panel, limit: 660 },
-  { name: "Editor", file: chunk("editor"), limit: 985, later: true },
-  { name: "3D view", file: chunk("view3d"), limit: 1150, later: true },
-  { name: "Alarm window", file: chunk("alarm"), limit: 560, later: true },
-  { name: "Heat maps", file: chunk("heat"), limit: 545, later: true },
-  { name: "People in rooms", file: chunk("people"), limit: 560, later: true },
-  { name: "Electrical installation", file: chunk("wiring"), limit: 570, later: true },
-  { name: "Security window", file: chunk("security"), limit: 560, later: true },
-  { name: "List of presets", file: chunk("presets"), limit: 535, later: true },
-  { name: "Media player", file: chunk("media"), limit: 550, later: true },
-  { name: "Energy window", file: chunk("energy"), limit: 560, later: true },
-  { name: "PDF import", file: chunk("pdf"), limit: 1530, later: true },
+  { name: "Card with 2D view", file: entries.card, limit: 545 },
+  { name: "Sidebar page", file: entries.panel, limit: 670 },
+  { name: "Editor", file: chunk("editor"), limit: 995, later: true },
+  { name: "3D view", file: chunk("view3d"), limit: 1160, later: true },
+  { name: "Alarm window", file: chunk("alarm"), limit: 570, later: true },
+  { name: "Heat maps", file: chunk("heat"), limit: 555, later: true },
+  { name: "People in rooms", file: chunk("people"), limit: 570, later: true },
+  { name: "Electrical installation", file: chunk("wiring"), limit: 580, later: true },
+  { name: "Security window", file: chunk("security"), limit: 570, later: true },
+  { name: "List of presets", file: chunk("presets"), limit: 545, later: true },
+  { name: "Search", file: chunk("find"), limit: 550, later: true },
+  { name: "Media player", file: chunk("media"), limit: 560, later: true },
+  { name: "Energy window", file: chunk("energy"), limit: 570, later: true },
+  { name: "PDF import", file: chunk("pdf"), limit: 1540, later: true },
   { name: "Import worker", file: worker, limit: 305, later: true },
 ];
 const later = new Set(LIMITS.filter((l) => l.later).map((l) => l.file));

@@ -14,7 +14,7 @@ import {
 } from "../core/camera.ts";
 import type { Point } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
-import { Taps, isFar, swallowClick, type TapHost } from "../view/taps.ts";
+import { Swipe, Taps, isFar, swallowClick, type TapHost } from "../view/taps.ts";
 
 export interface OrbitHost extends TapHost {
   readonly camera: Camera;
@@ -31,6 +31,7 @@ export class Orbit {
   private readonly element: HTMLElement;
   private readonly host: OrbitHost;
   private readonly taps: Taps;
+  private readonly swipe: Swipe;
   private readonly pointers = new Map<number, Point>();
   private start: Point = [0, 0];
   private moved = false;
@@ -41,6 +42,7 @@ export class Orbit {
     this.element = element;
     this.host = host;
     this.taps = new Taps(host);
+    this.swipe = new Swipe(host);
   }
 
   connect(): void {
@@ -58,6 +60,7 @@ export class Orbit {
   disconnect(): void {
     const { element } = this;
     this.taps.stop();
+    this.swipe.end(false);
     this.pointers.clear();
     element.removeEventListener("pointerdown", this.down);
     element.removeEventListener("pointermove", this.move);
@@ -91,6 +94,7 @@ export class Orbit {
     } else {
       this.moved = true;
       this.taps.stop();
+      this.swipe.end(false);
     }
     this.pointers.set(event.pointerId, point);
     try {
@@ -105,10 +109,12 @@ export class Orbit {
     if (!before) return;
     const point = this.point(event);
     if (!this.moved && !isFar(this.start, point, event)) return;
-    this.moved = true;
     this.taps.stop();
+    if (!this.moved && !this.pans) this.swipe.begin(this.start, point, event);
+    this.moved = true;
     const { host } = this;
     this.pointers.set(event.pointerId, point);
+    if (this.swipe.move(point, event)) return;
     if (this.pointers.size === 1) {
       if (this.pans) this.set(panCamera(host.camera, host.size, before, point));
       else {
@@ -137,6 +143,7 @@ export class Orbit {
 
   private readonly up = (event: PointerEvent): void => {
     if (!this.pointers.delete(event.pointerId)) return;
+    this.swipe.end(true);
     if (this.pointers.size > 0 || this.moved || event.button > 0) this.taps.stop();
     else this.taps.release(this.point(event), event);
   };
@@ -144,6 +151,7 @@ export class Orbit {
   private readonly cancel = (event: PointerEvent): void => {
     this.pointers.delete(event.pointerId);
     this.taps.stop();
+    this.swipe.end(false);
   };
 
   private readonly pageWheel = (event: WheelEvent): void => {

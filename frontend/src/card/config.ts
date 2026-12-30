@@ -60,6 +60,8 @@ export interface ExoCardConfig {
   readonly show_wiring?: boolean;
   /** The button for cameras, doors and windows, the alarm and smoke. On by default. */
   readonly show_security?: boolean;
+  /** The button for "Where is…?". On by default. */
+  readonly show_search?: boolean;
   /** Cards on the plan with what plays, and its buttons. Without them, only the title. */
   readonly show_player_cards?: boolean;
   /**
@@ -77,6 +79,7 @@ export const SWITCHES = [
   "show_devices",
   "show_wiring",
   "show_security",
+  "show_search",
   "show_player_cards",
   "show_room_panel",
   "show_alarm",

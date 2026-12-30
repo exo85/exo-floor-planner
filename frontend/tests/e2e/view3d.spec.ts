@@ -235,7 +235,8 @@ test("one finger or the mouse turns, the wheel zooms, keys work as well", async 
   await show3d(page);
   const start = await camera(page);
   const box = (await view(page).boundingBox())!;
-  const [x, y] = [box.x + box.width * 0.5, box.y + box.height * 0.12];
+  // Next to the lamp of the terrace: on it, the finger would dim it.
+  const [x, y] = [box.x + box.width * 0.45, box.y + box.height * 0.12];
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x - 100, y, { steps: 4 });

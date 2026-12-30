@@ -16,7 +16,7 @@ import type { HeatOption } from "../core/heat.ts";
 import type { PeopleOption } from "../core/people-option.ts";
 import type { PresetOption } from "../core/presets.ts";
 import { findPlace } from "../core/floor-geometry.ts";
-import { watchedEntities } from "../core/device-state.ts";
+import { domainOf, isActive, problemOf, watchedEntities } from "../core/device-state.ts";
 import { chooseView, type ViewKind, type ViewOption } from "../core/view-choice.ts";
 import { isDark as showsNight } from "../core/sun.ts";
 import { paintOf, themeNow, type Paint } from "../core/themes.ts";
@@ -38,6 +38,7 @@ import { t } from "../i18n/index.ts";
 import { fixedMenus, menuLook, onMenus } from "../ui/menus.ts";
 import { AlarmView } from "./alarm-view.ts";
 import { EnergyView } from "./energy-view.ts";
+import { FindView } from "./find-view.ts";
 import { HeatView } from "./heat-view.ts";
 import type { LayerHost, LayerView } from "./layer-view.ts";
 import { MediaView } from "./media-view.ts";
@@ -88,6 +89,8 @@ export interface ShownPlan {
   readonly showWiring: boolean;
   /** The button for cameras, doors, the alarm and smoke. */
   readonly showSecurity: boolean;
+  /** The button for "Where is…?". */
+  readonly showSearch: boolean;
   /** What plays has a card on the plan, with its buttons. */
   readonly showPlayerCards: boolean;
   /** The button for presets, the one that this card starts with, or none of them. */
@@ -130,6 +133,7 @@ export class ViewSwitch implements ReactiveController {
   private readonly warnings: WarningView;
   private readonly media: MediaView;
   private readonly presets: PresetView;
+  private readonly find: FindView;
   private events: PlanEvents | null = null;
   private stopMenus: (() => void) | null = null;
   private floorId = "";
@@ -203,6 +207,14 @@ export class ViewSwitch implements ReactiveController {
       },
       onProblem,
     });
+    this.find = new FindView(host, {
+      onOpen: () => {
+        this.closeAllBut(this.find);
+        makeSpace();
+      },
+      onProblem,
+      onPlace: ({ floorId, area }) => void this.showPlaces(floorId, area),
+    });
     host.addController(this);
   }
 
@@ -235,8 +247,9 @@ export class ViewSwitch implements ReactiveController {
   }
 
   private closeAllBut(...open: readonly { close(): void }[]): void {
-    const { alarm, energy, heat, people, wiring, security, media, presets } = this;
-    for (const window of [alarm, energy, heat, people, wiring, security, media, presets]) {
+    const { alarm, energy, heat, people, wiring, security, media, presets, find } = this;
+    const all = [alarm, energy, heat, people, wiring, security, media, presets, find];
+    for (const window of all) {
       if (!open.includes(window)) window.close();
     }
   }
@@ -250,6 +263,37 @@ export class ViewSwitch implements ReactiveController {
     const { energy, heat, people } = this;
     if (energy.isOpen || heat.hidesDevices || people.isWindowOpen) return null;
     return views.find((v) => v.isOpen) ?? null;
+  }
+
+  /** All lamps of a room off, or on when none is. Returns false without lamps. */
+  private turnLights(hass: HomeAssistant, floor: Floor, roomId: string): boolean {
+    const room = findPlace(floor, roomId);
+    if (!room) return false;
+    const lamps = roomEntities(hass, floor, room)
+      .map((id) => hass.states[id])
+      .filter((e) => e && domainOf(e.entity_id) === "light" && !problemOf(e));
+    if (lamps.length === 0) return false;
+    const on = lamps.filter((e) => isActive(e));
+    const [service, which] = on.length > 0 ? ["turn_off", on] : ["turn_on", lamps];
+    hass
+      .callService(
+        "light",
+        service as string,
+        {},
+        {
+          entity_id: (which as typeof lamps).map((e) => e!.entity_id),
+        },
+      )
+      .catch(() => {
+        // Home Assistant already shows a message when an action fails.
+      });
+    this.say(
+      t(on.length > 0 ? "room.lights_now_off" : "room.lights_now_on", {
+        name: room.name || t("room.no_name"),
+      }),
+      2500,
+    );
+    return true;
   }
 
   private showRoom({ floorId, roomId }: PlanRoom): Promise<void> {
@@ -286,6 +330,7 @@ export class ViewSwitch implements ReactiveController {
     this.warnings.follow(hass);
     this.media.follow(hass);
     this.presets.follow(hass);
+    this.find.follow(hass);
   }
 
   hostConnected(): void {
@@ -380,16 +425,13 @@ export class ViewSwitch implements ReactiveController {
   };
 
   /** A message over the plan that goes away by itself. */
-  private say(message: string): void {
+  private say(message: string, ms = 6000 + message.length * 30): void {
     this.message = message;
     clearTimeout(this.timer);
-    this.timer = setTimeout(
-      () => {
-        this.message = null;
-        this.host.requestUpdate();
-      },
-      6000 + message.length * 30,
-    );
+    this.timer = setTimeout(() => {
+      this.message = null;
+      this.host.requestUpdate();
+    }, ms);
     this.host.requestUpdate();
   }
 
@@ -457,7 +499,7 @@ export class ViewSwitch implements ReactiveController {
     const { plan, floor, hass, roomId, rotation, scrollPage } = shown;
     const { theme, dark: isDark } = this.paint(shown);
     const daytime = this.daytime(shown);
-    const { alarm, energy, heat, people, wiring, security, warnings, media, presets } = this;
+    const { alarm, energy, heat, people, wiring, security, warnings, media, presets, find } = this;
     this.floorId = floor.id;
     this.events = { onRoom, onFloor };
     const vars = stageVars(this.paint(shown));
@@ -488,6 +530,7 @@ export class ViewSwitch implements ReactiveController {
       vars,
     });
     warnings.prepare(hass, plan, shown.alarm);
+    find.prepare(hass, plan, shown.showSearch);
     const { layerView } = this;
     const isLayer = layerView !== null;
     const showDevices = shown.showDevices && !energy.hidesDevices && !heat.hidesDevices && !isLayer;
@@ -511,6 +554,7 @@ export class ViewSwitch implements ReactiveController {
         layerView?.close();
         media.close();
         presets.close();
+        find.close();
       }
       onRoom(event.detail.roomId);
     };
@@ -535,10 +579,17 @@ export class ViewSwitch implements ReactiveController {
       people.closeWindow();
       layerView?.close();
       presets.close();
+      find.close();
       onRoom(null);
       media.open(event.detail.entityId);
     };
-    const pins = [...alarm.pins(plan, hass, shown.alarm), ...warnings.pins];
+    // Only where one sees the lamps, or at least the usual plan.
+    const lights = (event: CustomEvent<{ roomId: string }>): void => {
+      if (hass && showDevices && this.turnLights(hass, floor, event.detail.roomId)) {
+        event.preventDefault();
+      }
+    };
+    const pins = [...alarm.pins(plan, hass, shown.alarm), ...warnings.pins, ...find.pins];
     const phase = hass && shown.alarm ? alarmOf(shown.alarm, hass.states).phase : null;
     const before = this.showing;
     this.showing = this.kind(shown);
@@ -581,6 +632,7 @@ export class ViewSwitch implements ReactiveController {
                 @daytime-chosen=${(event: CustomEvent<Daytime>) =>
                   this.chooseDaytime(shown, event.detail)}
                 @room-selected=${select}
+                @room-double-tapped=${lights}
                 @view-failed=${this.fail}
               ></exo-floor-planner-view-3d>`
             : html`<exo-floor-planner-view-2d
@@ -604,18 +656,20 @@ export class ViewSwitch implements ReactiveController {
                 .tints=${heat.tints}
                 .alsoShow=${alsoShow}
                 @room-selected=${select}
+                @room-double-tapped=${lights}
               ></exo-floor-planner-view-2d>`
         }${heat.renderLegend()}
       </div>
       <div class="chips" style=${colors}>
         ${hass && shown.alarm ? alarm.renderChip(plan, floor.id, hass, shown.alarm, around) : nothing}
         ${energy.renderChip()} ${heat.renderChip()} ${people.renderChip()} ${wiring.renderChip()}
-        ${security.renderChip()} ${presets.renderChip()}
+        ${security.renderChip()} ${presets.renderChip()} ${find.renderChip()}
         ${warnings.render(floor.id, (id, places) => void this.showPlaces(id, places))}
       </div>
       ${hass ? alarm.renderPanel(plan, floor.id, hass, isDark, colors, around) : nothing}
       ${energy.renderPanel()} ${heat.renderPanel()} ${people.renderPanel()}
       ${layerView?.renderPanel() ?? nothing} ${presets.renderPanel(isDark, colors)}
+      ${find.renderPanel(isDark, colors)}
       ${media.renderPanel(isDark, colors, shown.showPlayerCards && shown.showDevices ? floor : null)}
       ${
         shown.roomPanel &&
@@ -626,6 +680,7 @@ export class ViewSwitch implements ReactiveController {
         !layerView?.isWindowOpen &&
         !media.isOpen &&
         !presets.isOpen &&
+        !find.isOpen &&
         findPlace(floor, roomId)
           ? html`<exo-floor-planner-room-panel
               .hass=${hass}

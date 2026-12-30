@@ -413,6 +413,16 @@ to [hacs/default](https://github.com/hacs/default). The
 **Since 0.11.0 this is not possible:** the catalog only takes licences that the Open Source Initiative approves, and the
 PolyForm Noncommercial License is not one of them. Installing from the link works with any licence.
 
+## Finding and swiping
+
+- `core/find.ts` lists every room and device with its place. An entity is there once, also when a door and a button have it.
+- `view/find-view.ts` is the button and the ring, `find/` the window, which only loads when somebody opens it.
+- `data/favourites.ts` keeps the stars with `frontend/set_user_data`, so Home Assistant has them for each user. When that
+  does not answer, the device remembers them.
+- `Swipe` in `view/taps.ts` gives one finger to the lamp under it, for both views. It only starts on a light that can be
+  dimmed, when the finger moves more to the side than up. Home Assistant hears about the end only.
+- `room-double-tapped` is cancelled by `ViewSwitch` when the room has lights. Otherwise the view shows everything.
+
 ## The repository is public
 
 It is public since 30 December 2026. On that day, all files and the whole history were searched for personal data: names,

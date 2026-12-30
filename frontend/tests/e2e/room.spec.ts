@@ -59,8 +59,8 @@ test("one tap opens a room, a second one closes it, and two quick ones show ever
     view.evaluate((element) => (element as unknown as { view: { zoom: number } }).view.zoom);
   const start = await zoom();
   const stairs = [4.9, 7.6] as const;
-  // To the whole garden, and back to the house.
-  await page.mouse.dblclick(...(await onPlan(page, ...stairs)));
+  // Outside of the rooms: to the whole garden, and back to the house.
+  await page.mouse.dblclick(...(await onPlan(page, 11, 0.5)));
   await expect.poll(zoom).toBeLessThan(start * 0.7);
   await page.waitForTimeout(400);
   await expect(panel(page)).toHaveCount(0);

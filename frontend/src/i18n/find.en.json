@@ -1,0 +1,15 @@
+{
+  "title": "Where is…?",
+  "close": "Close",
+  "search": "Search for a device or a room",
+  "clear": "Delete the words",
+  "favourites": "Favourites",
+  "no_favourites": "Tap a star to have something here at once.",
+  "rooms": "Rooms",
+  "found": "Found: {count}",
+  "nothing": "Nothing on the plan has these words.",
+  "more": "And {count} more. Another word helps.",
+  "show": "Show {name} on the plan",
+  "star": "Favourite: {name}",
+  "room": "Room"
+}
