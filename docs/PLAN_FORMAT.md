@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                           | If missing            |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `19`.                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `20`.                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                          | **required**          |
@@ -255,12 +255,18 @@ An unknown type is shown as a box.
 | Field                 | Meaning                                                                                                                              | If missing |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
 | `text`                | Own words in the button, up to 4 lines                                                                                               | `null`     |
+| `rows`                | Every line one by one, up to 8, instead of `text` and what the button says by itself, see below                                      | `null`     |
+| `show_icon`           | With `rows`: whether the large icon of the device is there                                                                           | `true`     |
 | `stacked`             | Everything in it is one below the other                                                                                              | `false`    |
 | `size`                | Of its text, in percent, 50 to 300                                                                                                   | `100`      |
 | `icon`                | An icon of Home Assistant, such as `mdi:water-boiler`. `null` for the one of the device                                              | `null`     |
 | `fill_on`, `fill_off` | A second colour: the background goes from `color_on` to `fill_on`, and from `color_off` to `fill_off`. Nothing without the first one | `null`     |
 | `turn`                | Where it goes, in degrees: 0 is up, 90 to the right                                                                                  | `180`      |
 | `opacity`             | Of the background, in percent. Problems and alerts are never see-through                                                             | `100`      |
+
+Each of the `rows` is one line: `{ "icon": "mdi:flash", "text": "Now", "shows": ["state", "sensor.power"], "size": 100 }`.
+`icon` stands in front, then `text`, then what `shows` names: `state` is the state of the device, everything else has to be
+one of its `values`. `size` is in percent of the text of the button. A line without anything is an empty line.
 
 `camera` is where a camera looks, or `null`: `{ "direction": 45, "angle": 90, "range": 6, "motion_entity": null }`.
 `direction` 0 looks down the plan, clockwise. `angle` is how wide it sees, `range` how many metres the plan shows,
@@ -325,6 +331,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `17`    | `values` and `show_period` for devices and furniture; `tap_action` and `show_state` for furniture; `daytime`                                                                         |
 | `18`    | `style` for devices and furniture, and `plate_colors` for furniture                                                                                                                  |
 | `19`    | `rights`, and `seen_by` for floors, rooms, grounds, openings, furniture and devices                                                                                                  |
+| `20`    | `rows` and `show_icon` in the `style` of a button                                                                                                                                    |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

@@ -258,6 +258,8 @@ def _forget(plan: Json, hidden: set[str], buttons: set[str]) -> None:
             ]
         for item in (*floor["furniture"], *floor["devices"]):
             item["values"] = [v for v in item["values"] if v["entity"] not in hidden]
+            for row in (item.get("style") or {}).get("rows") or ():
+                row["shows"] = [e for e in row["shows"] if e not in hidden]
             if item.get("camera"):
                 without(item["camera"], "motion_entity")
             for action in ("tap_action", "hold_action"):

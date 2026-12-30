@@ -12,7 +12,7 @@ import {
 } from "../core/arrange.ts";
 import { live } from "lit/directives/live.js";
 import { toneColor } from "../core/colors.ts";
-import { defaultTap, domainOf } from "../core/device-state.ts";
+import { defaultTap, deviceState, domainOf } from "../core/device-state.ts";
 import { givesLight, isLampPiece, pieceButtons } from "../core/piece-buttons.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
 import { furnitureParts, rolesOf } from "../core/furniture.ts";
@@ -1505,6 +1505,9 @@ function renderPlateLook(
     device: null,
     entity: f.entity,
     style: f.style,
+    values: f.values,
+    saysState: f.show_state,
+    name: entityName(host.hass, f.entity),
     colors: { ...NO_COLORS, ...f.plate_colors },
     change: ({ colors, ...rest }) => {
       const all = Object.entries({ ...f.plate_colors, ...colors });
@@ -1933,6 +1936,9 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
     device: d,
     entity: d.entity_id,
     style: d.style,
+    values: d.values,
+    saysState: deviceState(d, hass.states).asLabel,
+    name: deviceName(hass, d),
     colors: d,
     change: ({ colors, ...rest }) => change({ ...colors, ...rest }),
   };

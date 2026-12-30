@@ -44,7 +44,14 @@ import type { HomeAssistant } from "../data/hass.ts";
 import { countedText, deviceName, entityName, problemName, stateText } from "../data/names.ts";
 import { t } from "../i18n/index.ts";
 import { renderDeviceMarker } from "./device-marker.ts";
-import { countedOf, extraLines, lettersOf, type ExtraLine } from "./extra-values.ts";
+import {
+  countedOf,
+  extraLines,
+  lettersOf,
+  rowLetters,
+  textRows,
+  type ExtraLine,
+} from "./extra-values.ts";
 import { DOUBLE_TAP_MS } from "./taps.ts";
 
 /** A tap this close to a device still counts, so small icons are easy to hit. */
@@ -541,6 +548,18 @@ export abstract class ExoPlanView extends LitElement {
     const { markerSize: marker } = this;
     const style = device.style ?? PLAIN_BUTTON;
     const size = style.size / 100;
+    if (style.rows && this.hass && device.display !== "picture") {
+      const { hass } = this;
+      const counted = this.counted.of(device, hass);
+      const rows = textRows(hass, device, style.rows, this.extrasOf(device), counted);
+      const wide = this.letterWidth * size * Math.max(0, ...rows.map(rowLetters));
+      const high =
+        rows.reduce((sum, row) => sum + row.size, 0) * (marker * 0.2 + 6) * 1.25 * size + 6;
+      const icon = style.show_icon ? marker : 0;
+      return style.stacked
+        ? [Math.max(icon, wide + marker * 0.6), icon + high]
+        : [icon + marker * 0.6 + wide, Math.max(marker, high)];
+    }
     const [width, h] = this.mainSizeOf(device);
     const w = width > marker ? width * size : width;
     const lines = this.linesNow(device);

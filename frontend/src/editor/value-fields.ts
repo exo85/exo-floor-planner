@@ -1,11 +1,13 @@
 /** More values in one button, and what a piece of furniture tells about its device. */
 import { html, nothing, type TemplateResult } from "lit";
+import { followValues } from "../core/button-look.ts";
 import { domainOf } from "../core/device-state.ts";
 import { takeOver, updateItem, type ItemRef } from "../core/ops.ts";
 import { isCounter } from "../core/periods.ts";
 import {
   COUNT_PERIODS,
   MOST_VALUES,
+  type ButtonStyle,
   type CountPeriod,
   type Device,
   type ExtraValue,
@@ -21,6 +23,7 @@ import type { InspectorHost } from "./inspector.ts";
 /** A device, or a piece of furniture. */
 interface Values {
   readonly values: readonly ExtraValue[];
+  readonly style: ButtonStyle | null;
   readonly show_period: boolean;
 }
 type Target = ItemRef & { readonly kind: "device" | "furniture" };
@@ -51,9 +54,13 @@ export function valueFields(
   const { hass, state } = host;
   const { values } = item;
   const change = (patch: Partial<Values>): void =>
-    state.commitFloor(updateItem(state.committedFloor, into, patch), {
-      merge: `${into.kind}.${into.id}.${Object.keys(patch).join()}`,
-    });
+    state.commitFloor(
+      updateItem(state.committedFloor, into, {
+        ...patch,
+        ...(patch.values ? { style: followValues(item.style, values, patch.values) } : {}),
+      }),
+      { merge: `${into.kind}.${into.id}.${Object.keys(patch).join()}` },
+    );
   const setValue = (index: number, patch: Partial<ExtraValue>): void =>
     change({ values: values.map((v, i) => (i === index ? { ...v, ...patch } : v)) });
   const add = (entity: string): void => {

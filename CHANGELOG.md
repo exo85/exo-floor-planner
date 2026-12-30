@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.25.0
+
+**Every line of a button is yours.**
+
+- Select a device, open the box **Text and icon**, and tap **Decide about every line**. It starts with what the button says now.
+- Each line has its own icon, its own text, its own size, and the values that you tick for it: the state of the device, its
+  power, its temperature, or any other value. Several of them can stand in one line.
+- A new line starts only where you want it. Move lines up and down, add empty ones, or delete them. Up to eight lines.
+- The large icon of the device can go, so that only your lines are left.
+- It works for devices and for what furniture shows, in 2D and in 3D.
+
+Buttons that you do not change look as before. **Back to one text** brings your old text back.
+
 ## 0.24.0
 
 **You choose who sees what, and who can edit.**

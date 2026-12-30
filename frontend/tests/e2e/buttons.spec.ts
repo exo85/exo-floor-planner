@@ -197,3 +197,90 @@ test("keys in the icon search of Home Assistant are not shortcuts of the editor"
   });
   await expect(machine(page).locator('ha-icon[data-icon="mdi:bed"]')).toBeVisible();
 });
+
+test("a button made of lines: breaks where one wants them, and an icon for each line", async ({
+  page,
+}) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("");
+  await editor.tap(...(await at(page, MACHINE)));
+  const side = inspector(page);
+  await side.getByLabel("Own text in the button").fill("Laundry\ncellar");
+  await side.getByRole("button", { name: "Decide about every line" }).click();
+  const lines = machine(page).locator(".line");
+  const texts = async (): Promise<string[]> =>
+    (await lines.allInnerTexts()).map((text) => text.replace(/\s+/g, " ").trim());
+  // It starts with what the button says already.
+  expect((await texts()).slice(0, 2)).toEqual(["Laundry", "cellar"]);
+  const before = await lines.count();
+
+  const line = (number: number): Locator => side.getByRole("group", { name: `Line ${number}` });
+  await line(1).getByLabel("Text of this line").fill("<b>Now</b>");
+  await line(1).getByRole("checkbox", { name: "The state of the device" }).check();
+  await line(1).getByLabel("Icon of this line").fill("mdi:flash");
+  await line(1).getByLabel("Icon of this line").press("Tab");
+  // Text and state stand in one line, and do not break.
+  await expect.poll(texts).toContain("<b>Now</b> Off");
+  await expect(lines.first().locator('ha-icon[data-icon="mdi:flash"]')).toBeVisible();
+  const [text, state] = await Promise.all([
+    lines.first().locator("span").boundingBox(),
+    lines.first().locator("b").boundingBox(),
+  ]);
+  expect(Math.abs(text!.y + text!.height / 2 - state!.y - state!.height / 2)).toBeLessThan(2);
+
+  await line(2).getByLabel("Icon of this line").fill("mdi:star");
+  await line(2).getByLabel("Icon of this line").press("Tab");
+  await expect(lines.nth(1).locator('ha-icon[data-icon="mdi:star"]')).toBeVisible();
+  const small = await sizeOf(lines.nth(1).locator("span"));
+  await line(2).getByLabel("Size of this line").fill("200");
+  await expect
+    .poll(async () => (await sizeOf(lines.nth(1).locator("span"))).height)
+    .toBeGreaterThan(small.height * 1.7);
+
+  await side.getByRole("button", { name: "Move line 2 up" }).click();
+  expect((await texts()).slice(0, 2)).toEqual(["cellar", "<b>Now</b> Off"]);
+  await side.getByRole("button", { name: "Add a line" }).click();
+  await expect(lines).toHaveCount(before + 1);
+  await side.getByRole("button", { name: `Delete line ${before + 1}` }).click();
+  await expect(lines).toHaveCount(before);
+  await side.getByRole("checkbox", { name: "Large icon of the device" }).uncheck();
+  await expect(machine(page).locator(".core")).toHaveCount(0);
+
+  const saved = await editor.save();
+  const { style } = saved.floors[0]!.devices.find((d) => d.entity_id === MACHINE)!;
+  expect(style!.show_icon).toBe(false);
+  expect(style!.rows!.slice(0, 2)).toEqual([
+    { icon: "mdi:star", text: "cellar", shows: [], size: 200 },
+    { icon: "mdi:flash", text: "<b>Now</b>", shows: ["state"], size: 100 },
+  ]);
+
+  await editor.button("Close the editor").click();
+  await setState(page, MACHINE, "on");
+  await expect.poll(texts).toContain("<b>Now</b> On");
+  await setState(page, MACHINE, "unavailable");
+  await expect(lines.nth(1).locator(".wrong")).toHaveText("Unavailable");
+  await setState(page, MACHINE, "off");
+  await page.getByRole("button", { name: "Show in 3D" }).click();
+  await expect(page.locator("exo-floor-planner-view-3d canvas")).toBeVisible();
+  await expect.poll(texts).toContain("<b>Now</b> Off");
+  expect(errors).toEqual([]);
+});
+
+test("another value goes straight into a line, and the old text comes back", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("");
+  await editor.tap(...(await at(page, MACHINE)));
+  const side = inspector(page);
+  await side.getByLabel("Own text in the button").fill("Laundry");
+  await side.getByRole("button", { name: "Decide about every line" }).click();
+  const first = side.getByRole("group", { name: "Line 1" });
+  await first.getByRole("button", { name: "Add another value" }).click();
+  await page.getByRole("searchbox", { name: /^Search/ }).fill("kitchen temp");
+  await page.getByRole("button", { name: /sensor.kitchen_temperature/ }).click();
+  await expect(machine(page).locator(".line").first()).toContainText(/Laundry\s*-?\d.*°C/);
+
+  await side.getByRole("button", { name: "Back to one text" }).click();
+  await expect(machine(page).locator(".line")).toHaveCount(0);
+  await expect(machine(page).locator("u")).toHaveText(["Laundry"]);
+  expect(errors).toEqual([]);
+});

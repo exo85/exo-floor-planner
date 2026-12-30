@@ -1,5 +1,5 @@
 {
-  "schema": 19,
+  "schema": 20,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -162,7 +162,9 @@
             "fill_on": "#ff7043",
             "fill_off": "#263238",
             "turn": 45,
-            "opacity": 0
+            "opacity": 0,
+            "rows": null,
+            "show_icon": true
           },
           "plate_colors": {
             "color_on": "#224466",
@@ -217,7 +219,22 @@
             "fill_on": "#ff7043",
             "fill_off": "#263238",
             "turn": 45,
-            "opacity": 60
+            "opacity": 60,
+            "rows": [
+              {
+                "icon": "mdi:flash",
+                "text": "<b>Now</b>",
+                "shows": ["state", "sensor.example_energy"],
+                "size": 150
+              },
+              {
+                "icon": null,
+                "text": "",
+                "shows": [],
+                "size": 50
+              }
+            ],
+            "show_icon": false
           },
           "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"]
         },

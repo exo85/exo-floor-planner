@@ -1,22 +1,29 @@
 /** What a button on the plan looks like: words, icon, size, colours. For devices and for furniture. */
 import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
+import { EMPTY_ROW, rowsToStart } from "../core/button-look.ts";
+import { isCounter } from "../core/periods.ts";
 import { deviceKind, type DeviceKind } from "../core/device-kinds.ts";
 import { domainOf, hasTwoStates } from "../core/device-state.ts";
 import {
   BUTTON_COLORS,
   MOST_LINES,
+  MOST_ROWS,
+  MOST_VALUES,
   PLAIN_BUTTON,
+  ROW_STATE,
   TEXT_RANGE,
   type ButtonColor,
+  type ButtonRow,
   type ButtonStyle,
   type Device,
   type Plan,
 } from "../core/types.ts";
 import type { HomeAssistant } from "../data/hass.ts";
-import { twoStates } from "../data/names.ts";
+import { entityName, nameInRoom, twoStates } from "../data/names.ts";
 import { t } from "../i18n/editor.ts";
-import { button, checkField, rangeField, selectField } from "./fields.ts";
+import { icon } from "./icons.ts";
+import { button, checkField, rangeField, selectField, textField } from "./fields.ts";
 import { colorField, SIGNALS, usedColors } from "./finish-fields.ts";
 import type { InspectorHost } from "./inspector.ts";
 import { section } from "./section.ts";
@@ -30,7 +37,15 @@ export interface StyledButton {
   readonly entity: string;
   readonly style: ButtonStyle | null;
   readonly colors: Colors;
-  readonly change: (patch: { colors?: Partial<Colors>; style?: ButtonStyle | null }) => void;
+  readonly values: Device["values"];
+  /** Its state stands in the button, and not only its icon. */
+  readonly saysState: boolean;
+  readonly name: string;
+  readonly change: (patch: {
+    colors?: Partial<Colors>;
+    style?: ButtonStyle | null;
+    values?: Device["values"];
+  }) => void;
 }
 
 const isPlain = (style: ButtonStyle): boolean =>
@@ -51,6 +66,7 @@ function iconField(
   hass: HomeAssistant,
   value: string | null,
   change: (icon: string | null) => void,
+  label = t("button.icon"),
 ): TemplateResult {
   const take = (name: unknown): boolean => {
     const icon = typeof name === "string" ? name.trim() : "";
@@ -63,7 +79,7 @@ function iconField(
       <ha-selector
         .hass=${hass}
         .selector=${ICON_SELECTOR}
-        .label=${t("button.icon")}
+        .label=${label}
         .value=${value ?? ""}
         .required=${false}
         @value-changed=${(event: CustomEvent<{ value?: unknown }>) => {
@@ -74,7 +90,7 @@ function iconField(
     </div>`;
   }
   return html`<label class="field">
-    <span>${t("button.icon")}</span>
+    <span>${label}</span>
     <input
       type="text"
       autocomplete="off"
@@ -108,35 +124,180 @@ const linesField = (value: string, change: (text: string) => void): TemplateResu
     ></textarea>
   </label>`;
 
+/** Every line of a button one by one: its icon, its words, and what it shows. */
+function lineFields(
+  host: InspectorHost,
+  b: StyledButton,
+  rows: readonly ButtonRow[],
+  change: (patch: Partial<ButtonStyle>) => void,
+): TemplateResult {
+  const { hass } = host;
+  const set = (index: number, patch: Partial<ButtonRow>): void =>
+    change({ rows: rows.map((row, i) => (i === index ? { ...row, ...patch } : row)) });
+  const move = (index: number, by: -1 | 1): void => {
+    const next = [...rows];
+    next.splice(index + by, 0, ...next.splice(index, 1));
+    change({ rows: next });
+  };
+  const values = [
+    { id: ROW_STATE, label: t("line.state") },
+    ...b.values.map(({ entity }) => ({
+      id: entity,
+      label: nameInRoom(entityName(hass, entity), b.name),
+    })),
+  ];
+  const addValue = async (index: number): Promise<void> => {
+    const filter = (id: string): boolean =>
+      id !== b.entity && !b.values.some((v) => v.entity === id);
+    const title = t("values.add");
+    const entity = await host.pickEntity({ title, area: null, filter, everything: true });
+    if (!entity) return;
+    const period = isCounter(hass.states[entity]) ? ("month" as const) : null;
+    const shown = rows.map((row, i) =>
+      i === index ? { ...row, shows: [...row.shows, entity] } : row,
+    );
+    b.change({
+      values: [...b.values, { entity, name: null, period }],
+      style: withStyle(b.style, { rows: shown }),
+    });
+  };
+  const act = (
+    label: string,
+    name: "up" | "down" | "delete",
+    click: () => void,
+    disabled = false,
+  ): TemplateResult =>
+    html`<button
+      type="button"
+      class="icon-button"
+      aria-label=${label}
+      title=${label}
+      ?disabled=${disabled}
+      @click=${click}
+    >
+      ${icon(name)}
+    </button>`;
+  return html`<p class="help">${t("line.help")}</p>
+    ${rows.map((row, i) => {
+      const number = i + 1;
+      const last = rows.length - 1;
+      return html`<fieldset class="line">
+        <legend>${t("line.title", { number })}</legend>
+        <div class="acts">
+          ${act(t("line.up", { number }), "up", () => move(i, -1), i === 0)}
+          ${act(t("line.down", { number }), "down", () => move(i, 1), i === last)}
+          ${act(t("line.delete", { number }), "delete", () =>
+            change({ rows: rows.filter((_, other) => other !== i) }),
+          )}
+        </div>
+        ${iconField(hass, row.icon, (name) => set(i, { icon: name }), t("line.icon"))}
+        ${textField({
+          label: t("line.text"),
+          value: row.text,
+          placeholder: t("button.no_text"),
+          change: (text) => set(i, { text }),
+        })}
+        <div class="shows">
+          <span>${t("line.shows")}</span>
+          ${values.map(({ id, label }) =>
+            checkField({
+              label,
+              value: row.shows.includes(id),
+              change: (on) =>
+                set(i, { shows: on ? [...row.shows, id] : row.shows.filter((o) => o !== id) }),
+            }),
+          )}
+        </div>
+        ${
+          b.values.length < MOST_VALUES
+            ? html`<div class="buttons">
+                ${button(t("values.add"), () => void addValue(i), { icon: "device" })}
+              </div>`
+            : nothing
+        }
+        ${rangeField({
+          label: t("line.size"),
+          value: row.size,
+          min: TEXT_RANGE[0],
+          max: TEXT_RANGE[1],
+          step: 5,
+          shown: `${row.size} %`,
+          change: (size) => set(i, { size }),
+        })}
+      </fieldset>`;
+    })}
+    <div class="buttons">
+      ${
+        rows.length < MOST_ROWS
+          ? button(t("line.add"), () => change({ rows: [...rows, EMPTY_ROW] }), { icon: "plus" })
+          : nothing
+      }
+      ${button(t("line.stop"), () => change({ rows: null, show_icon: true }), { icon: "undo" })}
+    </div>
+    ${checkField({
+      label: t("line.show_icon"),
+      value: (b.style ?? PLAIN_BUTTON).show_icon,
+      change: (show_icon) => change({ show_icon }),
+    })}`;
+}
+
 /** Words, icon and size. */
 export function buttonTextSection(host: InspectorHost, b: StyledButton): TemplateResult {
   const style = b.style ?? PLAIN_BUTTON;
   const change = (patch: Partial<ButtonStyle>): void =>
     b.change({ style: withStyle(b.style, patch) });
   const isPicture = b.device?.display === "picture";
-  const hint = [style.text?.replace(/\s*\n\s*/g, " "), style.size === 100 ? "" : `${style.size} %`]
-    .filter(Boolean)
-    .join(", ");
+  const { rows } = style;
+  const words = rows
+    ? t("line.count", { count: rows.length })
+    : style.text?.replace(/\s*\n\s*/g, " ");
+  const hint = [words, style.size === 100 ? "" : `${style.size} %`].filter(Boolean).join(", ");
   const content = isPicture
     ? html`<p class="help">${t("button.picture_help")}</p>`
-    : html`${linesField(style.text ?? "", (text) => change({ text: text || null }))}
-        <p class="help">${t("button.text_help", { count: MOST_LINES })}</p>
-        ${iconField(host.hass, style.icon, (icon) => change({ icon }))}
-        ${rangeField({
-          label: t("button.size"),
-          value: style.size,
-          min: TEXT_RANGE[0],
-          max: TEXT_RANGE[1],
-          step: 5,
-          shown: `${style.size} %`,
-          change: (size) => change({ size }),
-        })}
-        ${checkField({
-          label: t("button.stacked"),
-          value: style.stacked,
-          change: (stacked) => change({ stacked }),
-        })}
-        ${sameForAll(host, b, ["size", "stacked"], [])}`;
+    : html`${
+        rows
+          ? lineFields(host, b, rows, change)
+          : html`${linesField(style.text ?? "", (text) => change({ text: text || null }))}
+              <p class="help">${t("button.text_help", { count: MOST_LINES })}</p>
+              <div class="buttons">
+                ${button(
+                  t("line.start"),
+                  () =>
+                    change({
+                      rows: rowsToStart(style, b.saysState, b.values),
+                      // A button that only shows a number has no icon, and does not get one now.
+                      show_icon: Boolean(style.icon) || !(b.saysState || !b.device),
+                    }),
+                  { icon: "text" },
+                )}
+              </div>
+              <p class="help">${t("line.start_help")}</p>`
+      }
+      ${
+        rows && !style.show_icon
+          ? nothing
+          : iconField(
+              host.hass,
+              style.icon,
+              (icon) => change({ icon }),
+              rows ? t("line.large_icon") : t("button.icon"),
+            )
+      }
+      ${rangeField({
+        label: t("button.size"),
+        value: style.size,
+        min: TEXT_RANGE[0],
+        max: TEXT_RANGE[1],
+        step: 5,
+        shown: `${style.size} %`,
+        change: (size) => change({ size }),
+      })}
+      ${checkField({
+        label: t("button.stacked"),
+        value: style.stacked,
+        change: (stacked) => change({ stacked }),
+      })}
+      ${sameForAll(host, b, ["size", "stacked"], [])}`;
   return section("button_text", t("button.title"), content, { icon: "text", hint });
 }
 
@@ -299,6 +460,31 @@ export const buttonFieldStyles = css`
     font: inherit;
     line-height: 1.35;
     resize: vertical;
+  }
+  fieldset.line {
+    position: relative;
+    margin: 0 0 12px;
+    padding: 8px 10px 4px;
+    border: 1px solid var(--ph-line);
+    border-radius: 8px;
+  }
+  fieldset.line legend {
+    padding: 0 6px;
+    font-weight: 500;
+  }
+  fieldset.line .acts {
+    display: flex;
+    justify-content: flex-end;
+  }
+  fieldset.line .shows {
+    margin-bottom: 12px;
+  }
+  fieldset.line .shows > span {
+    color: var(--ph-text-2);
+    font-size: 12px;
+  }
+  :host([modern]) fieldset.line {
+    border-radius: 12px;
   }
   :host([modern]) .field textarea {
     border-radius: 12px;

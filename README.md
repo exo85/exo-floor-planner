@@ -229,6 +229,8 @@ Covers are only loaded from your own Home Assistant, never from the internet. Wh
 
 Select a device in the editor. In the box **Text and icon**, you can write your own text in its button (press Enter for a new line), choose the size of the text and an icon of Home Assistant, and put everything below each other. In **Colours of the button**, there is a background and an outline for on and for off, a second colour for a gradient, and a slider for a see-through background. The values on furniture have the same choices.
 
+To say exactly what stands where, tap **Decide about every line** in the same box. Every line then has its own icon, its own text, its own size, and the values that you tick for it, up to eight lines. A new line starts only where you add one. The arrows move a line up or down, and you can hide the large icon of the device.
+
 ## Find and switch quickly
 
 - **Where is…?** The button with the magnifier finds devices and rooms on all floors. Tap one, and the plan shows it with a ring around it. With the star, it becomes a favourite: those are there as soon as you open the search. Everybody has their own, and Home Assistant keeps them for all of your devices.

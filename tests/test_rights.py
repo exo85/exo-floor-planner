@@ -157,6 +157,18 @@ def test_a_plan_for_some_people() -> None:
     assert not can_edit(plan, ANNA, False)
 
 
+def test_lines_of_a_button() -> None:
+    """A line does not name what somebody may not see."""
+    plan = small()
+    part(plan, "devices", "d1")["seen_by"] = [ANNA]
+    row = {"icon": None, "text": "Bed", "shows": ["state", "sensor.bed"], "size": 100}
+    part(plan, "furniture", "shelf")["style"] = {"rows": [row]}
+    got, _ = seen(plan)
+    rows = part(got, "furniture", "shelf")["style"]["rows"]
+    assert rows == [{**row, "shows": ["state"]}]
+    assert '"sensor.bed"' not in json.dumps(got)
+
+
 def test_a_device_for_some_people() -> None:
     """For all others it is not there, wherever it is used."""
     plan = small()

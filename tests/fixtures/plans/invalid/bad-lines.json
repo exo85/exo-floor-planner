@@ -1,0 +1,48 @@
+{
+  "problems": [
+    "floors[0].devices[0].style.rows[0].icon",
+    "floors[0].devices[0].style.rows[0].text",
+    "floors[0].devices[0].style.rows[0].shows[1]",
+    "floors[0].devices[0].style.rows[0].size",
+    "floors[0].devices[0].style.rows[1]",
+    "floors[0].devices[0].style.show_icon",
+    "floors[0].devices[1].style.rows"
+  ],
+  "plan": {
+    "schema": 20,
+    "floors": [
+      {
+        "id": "a",
+        "devices": [
+          {
+            "id": "d",
+            "entity_id": "switch.plug",
+            "x": 0,
+            "y": 0,
+            "style": {
+              "rows": [
+                {
+                  "icon": "<svg onload=alert(1)>",
+                  "text": 5,
+                  "shows": ["state", "<b>"],
+                  "size": 1000
+                },
+                "text"
+              ],
+              "show_icon": "yes"
+            }
+          },
+          {
+            "id": "e",
+            "entity_id": "switch.other",
+            "x": 0,
+            "y": 0,
+            "style": {
+              "rows": [{}, {}, {}, {}, {}, {}, {}, {}, {}]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

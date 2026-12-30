@@ -1,4 +1,4 @@
-import { mdiBed, mdiCoffee, mdiStar, mdiWashingMachine, mdiWaterBoiler } from "@mdi/js";
+import { mdiBed, mdiCoffee, mdiFlash, mdiStar, mdiWashingMachine, mdiWaterBoiler } from "@mdi/js";
 
 /** Stand-ins for the Home Assistant elements that the card uses. */
 class HaCard extends HTMLElement {
@@ -22,6 +22,7 @@ if (!customElements.get("ha-card")) customElements.define("ha-card", HaCard);
 const PATHS: Readonly<Record<string, string>> = {
   "mdi:bed": mdiBed,
   "mdi:coffee": mdiCoffee,
+  "mdi:flash": mdiFlash,
   "mdi:star": mdiStar,
   "mdi:washing-machine": mdiWashingMachine,
   "mdi:water-boiler": mdiWaterBoiler,

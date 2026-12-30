@@ -28,7 +28,9 @@ import {
   OPEN_WARNINGS,
   BUTTON_COLORS,
   MOST_LINES,
+  MOST_ROWS,
   PLAIN_BUTTON,
+  ROW_STATE,
   SCHEMA_VERSION,
   TEXT_RANGE,
   THEMES,
@@ -332,10 +334,22 @@ const icon = pattern(
   "must be the name of an icon like mdi:water-boiler",
 );
 
+const row = object({
+  icon: optional(orNull(icon), null),
+  text: optional(text, ""),
+  shows: optional(
+    list((v, path, report) => (v === ROW_STATE ? v : entityId(v, path, report)), MOST_VALUES + 1),
+    [],
+  ),
+  size: optional(number(TEXT_RANGE[0], TEXT_RANGE[1]), 100),
+});
+
 const style = optional(
   orNull(
     object({
       text: optional(orNull(lines), PLAIN_BUTTON.text),
+      rows: optional(orNull(list(row, MOST_ROWS)), PLAIN_BUTTON.rows),
+      show_icon: optional(yesOrNo, PLAIN_BUTTON.show_icon),
       stacked: optional(yesOrNo, PLAIN_BUTTON.stacked),
       size: optional(number(TEXT_RANGE[0], TEXT_RANGE[1]), PLAIN_BUTTON.size),
       icon: optional(orNull(icon), PLAIN_BUTTON.icon),
@@ -600,6 +614,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   17: (plan) => plan,
   // 19 knows who sees what, and who may edit the plan.
   18: (plan) => plan,
+  // 20 knows every line of a button.
+  19: (plan) => plan,
 };
 
 export function migrate(

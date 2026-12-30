@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 20;
 
 export type Point = readonly [x: number, y: number];
 
@@ -283,9 +283,26 @@ export const BUTTON_COLORS = ["color_on", "outline_on", "color_off", "outline_of
 export type ButtonColor = (typeof BUTTON_COLORS)[number];
 
 /** What else somebody can choose about a button on the plan. */
+/** One line in a button. A new line starts only here, and nowhere by itself. */
+export interface ButtonRow {
+  /** In front of the line, such as `mdi:flash`. */
+  readonly icon: string | null;
+  readonly text: string;
+  /** What follows the text: `state` is the state of the device, everything else one of its `values`. */
+  readonly shows: readonly string[];
+  /** Compared with the other lines, in percent. */
+  readonly size: number;
+}
+export const ROW_STATE = "state";
+export const MOST_ROWS = 8;
+
 export interface ButtonStyle {
   /** Own words in the button, in up to 4 lines. */
   readonly text: string | null;
+  /** Every line one by one, instead of `text` and what the button says by itself. */
+  readonly rows: readonly ButtonRow[] | null;
+  /** With `rows`: whether the large icon of the device is there as well. */
+  readonly show_icon: boolean;
   /** Everything in it is one below the other. */
   readonly stacked: boolean;
   /** Of its text, in percent. */
@@ -303,6 +320,8 @@ export interface ButtonStyle {
 
 export const PLAIN_BUTTON: ButtonStyle = {
   text: null,
+  rows: null,
+  show_icon: true,
   stacked: false,
   size: 100,
   icon: null,

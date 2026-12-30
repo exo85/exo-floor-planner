@@ -77,8 +77,18 @@ def test_migrate() -> None:
     }
 
 
+def _drop_version_20(plan: dict[str, Any]) -> None:
+    """Before version 20, nobody could decide about each line of a button."""
+    for floor in plan["floors"]:
+        for item in [*floor["devices"], *floor["furniture"]]:
+            if item.get("style"):
+                assert item["style"].pop("rows") is None
+                assert item["style"].pop("show_icon") is True
+
+
 def _drop_version_19(plan: dict[str, Any]) -> None:
     """Before version 19, everybody saw everything."""
+    _drop_version_20(plan)
     assert plan.pop("rights") == {"open": None, "edit": [], "buttons": {}}
     for floor in plan["floors"]:
         assert floor.pop("seen_by") is None
@@ -210,7 +220,7 @@ def test_old_plan_becomes_the_current_version() -> None:
     """Nothing of an old plan is lost, and what is new looks as before."""
     old = json.loads((PLANS / "valid" / "version-1.json").read_text())
     plan = parse_plan(old)
-    assert plan["schema"] == SCHEMA_VERSION == 19
+    assert plan["schema"] == SCHEMA_VERSION == 20
     assert plan.pop("alarm_entity") is None
     floor = plan["floors"][0]
     assert floor["devices"][0].pop("thresholds") is None
@@ -381,6 +391,14 @@ def test_version_18_stays_as_it_is() -> None:
     old = json.loads((PLANS / "valid" / "version-18.json").read_text())
     plan = parse_plan(old)
     _drop_version_19(plan)
+    assert plan == {**old, "schema": SCHEMA_VERSION}
+
+
+def test_version_19_stays_as_it_is() -> None:
+    """All buttons keep their text."""
+    old = json.loads((PLANS / "valid" / "version-19.json").read_text())
+    plan = parse_plan(old)
+    _drop_version_20(plan)
     assert plan == {**old, "schema": SCHEMA_VERSION}
 
 

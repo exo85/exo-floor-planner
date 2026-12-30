@@ -38,6 +38,7 @@ import {
   sub,
   unit,
 } from "./geometry/vec.ts";
+import { followValues } from "./button-look.ts";
 import { closeGaps, isRun } from "./fences.ts";
 import { furnitureType } from "./furniture.ts";
 import { idMaker } from "./ids.ts";
@@ -941,5 +942,11 @@ export function takeOver(
   const less = updateFloor(plan, from.floorId, (f) =>
     deleteItems(f, [{ kind: "device", id: from.id }]),
   );
-  return updateFloor(less, floorId, (f) => updateItem(f, into, { values, show_period }));
+  return updateFloor(less, floorId, (f) =>
+    updateItem(f, into, {
+      values,
+      show_period,
+      style: followValues(item.style, item.values, values),
+    }),
+  );
 }

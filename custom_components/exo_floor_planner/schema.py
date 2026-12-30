@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 19
+SCHEMA_VERSION: Final = 20
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -27,6 +27,7 @@ MAX_DOORS: Final = 40
 MAX_VALUES: Final = 4
 # Own words in one button.
 MAX_LINES: Final = 4
+MAX_ROWS: Final = 8
 # Doors, or drawers, of one piece of furniture.
 MAX_FRONT: Final = 12
 MAX_SENSORS: Final = 50
@@ -510,12 +511,29 @@ _icon = _pattern(
     "must be the name of an icon like mdi:water-boiler",
 )
 
+
 # What somebody has chosen about a button, next to its colours.
+def _shown(value: Any, path: str, problems: list[Problem]) -> Any:
+    """Check what a line of a button says: the state of the device, or a value."""
+    return value if value == "state" else _entity_id(value, path, problems)
+
+
+_row = _object(
+    {
+        "icon": _optional(_or_none(_icon), None),
+        "text": _optional(_text, ""),
+        "shows": _optional(_list(_shown, MAX_VALUES + 1), []),
+        "size": _optional(_number(50, 300), 100),
+    }
+)
+
 _style = _optional(
     _or_none(
         _object(
             {
                 "text": _optional(_or_none(_lines), None),
+                "rows": _optional(_or_none(_list(_row, MAX_ROWS)), None),
+                "show_icon": _optional(_yes_or_no, True),
                 "stacked": _optional(_yes_or_no, False),
                 "size": _optional(_number(50, 300), 100),
                 "icon": _optional(_or_none(_icon), None),
@@ -815,6 +833,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     17: lambda plan: plan,
     # 19 knows who sees what, and who may edit the plan.
     18: lambda plan: plan,
+    # 20 knows every line of a button.
+    19: lambda plan: plan,
 }
 
 

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { buildDemoPlan } from "../../../../preview/demo/build-plan.ts";
 import { migrate, parsePlan } from "../../../src/core/schema.ts";
-import { SCHEMA_VERSION, type Plan } from "../../../src/core/types.ts";
+import { SCHEMA_VERSION, type ButtonStyle, type Plan } from "../../../src/core/types.ts";
 import { normalizeFloor } from "../../../src/core/topology.ts";
 
 const dir = new URL("../../../../tests/fixtures/plans/", import.meta.url).pathname;
@@ -14,6 +14,19 @@ const files = (kind: string): [string, unknown][] =>
 
 const all = { seen_by: null };
 /** Before version 19, everybody saw everything. */
+/** Before version 20, nobody could decide about each line of a button. */
+const noLines = (floors: Plan["floors"]): Plan["floors"] => {
+  const add = <T extends { readonly style: ButtonStyle | null }>(item: T): T => ({
+    ...item,
+    style: item.style && { ...item.style, rows: null, show_icon: true },
+  });
+  return floors.map((f) => ({
+    ...f,
+    devices: f.devices.map(add),
+    furniture: f.furniture.map(add),
+  }));
+};
+
 const forAll = (old: Plan): Plan["floors"] =>
   old.floors.map((f) => ({
     ...f,
@@ -429,8 +442,14 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-18.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, rights: NO_RIGHTS, floors: forAll(old) },
+      plan: { ...old, schema: SCHEMA_VERSION, rights: NO_RIGHTS, floors: noLines(forAll(old)) },
     });
+  });
+
+  test("a plan of version 19 stays as it is: all buttons keep their text", () => {
+    const old = files("valid").find(([name]) => name === "version-19.json")![1] as Plan;
+    const floors = noLines(old.floors);
+    expect(parsePlan(old)).toEqual({ ok: true, plan: { ...old, schema: SCHEMA_VERSION, floors } });
   });
 
   test("what is wrong in an old plan is found, and nothing breaks before that", () => {

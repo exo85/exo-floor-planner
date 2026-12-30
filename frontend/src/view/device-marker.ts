@@ -15,7 +15,13 @@ import { countedText, deviceName, problemName, stateText, valueText } from "../d
 import { t } from "../i18n/index.ts";
 import { ICONS, entityIconPath, iconPath } from "../ui/icons.ts";
 import { ownPicture } from "./camera-picture.ts";
-import { renderCaption, renderExtras, type ExtraLine } from "./extra-values.ts";
+import {
+  renderCaption,
+  renderExtras,
+  renderRows,
+  textRows,
+  type ExtraLine,
+} from "./extra-values.ts";
 
 export function renderDeviceMarker(
   hass: HomeAssistant,
@@ -42,6 +48,10 @@ export function renderDeviceMarker(
   const look = buttonLook(device, view);
   const words = [
     look.lines.join(" "),
+    look.rows
+      ?.map((row) => row.text)
+      .filter(Boolean)
+      .join(" "),
     now,
     view.motion ? t("state.motion") : null,
     media.title,
@@ -53,22 +63,30 @@ export function renderDeviceMarker(
   const playing = isPlayer && isPlaying(state);
   // Many players do not tell what they play. Then one sees at least that they are on.
   const title = media.title ?? (playing ? now : null);
-  const showMedia = title !== null && /^(auto|label)$/.test(device.display);
+  // Somebody has decided about every line. A picture still covers all of them.
+  const rows =
+    look.rows && device.display !== "picture"
+      ? textRows(hass, device, look.rows, extras, counted)
+      : null;
+  const showMedia = !rows && title !== null && /^(auto|label)$/.test(device.display);
   const cover = showMedia ? ownPicture(hass, media.picture) : null;
   const showPicture =
     device.display === "picture" &&
     !view.problem &&
     ownPicture(hass, state?.attributes["entity_picture"]) !== null;
-  const showValue = view.asLabel && !view.problem && !showMedia && state;
-  const onlyExtras = device.plate === "values" && !view.problem;
+  const showValue = !rows && view.asLabel && !view.problem && !showMedia && state;
+  const onlyExtras = rows ? !look.showIcon : device.plate === "values" && !view.problem;
   const caption = showPicture ? [] : look.lines;
-  const isRich = (extras.length > 0 || caption.length > 0) && !showPicture;
+  const isRich = (rows !== null || extras.length > 0 || caption.length > 0) && !showPicture;
   // An own icon also stands in front of a value.
   const mark =
-    look.icon && (showValue || onlyExtras)
+    !rows && look.icon && (showValue || onlyExtras)
       ? html`<i class="mark">${renderIcon(hass, device, states, look.icon)}</i>`
       : nothing;
-  const level = showValue ? valueColor(device, count?.state ?? state) : null;
+  const level =
+    showValue || (rows && view.asLabel && !view.problem)
+      ? valueColor(device, count?.state ?? state)
+      : null;
   const color = look.fill ? null : (view.light?.color ?? null);
   const isStyled = look.fill?.startsWith("linear") || look.opacity < 1;
 
@@ -146,7 +164,7 @@ export function renderDeviceMarker(
                 ? html`<i class="core">${renderIcon(hass, device, states, look.icon)}</i>`
                 : renderIcon(hass, device, states, look.icon)
     }
-    ${isRich ? renderExtras(extras, showValue ? [] : caption) : nothing}
+    ${rows ? renderRows(rows) : isRich ? renderExtras(extras, showValue ? [] : caption) : nothing}
     ${view.problem ? html`<i class="badge">${iconPath(ICONS.alert)}</i>` : nothing}
   </button>`;
 }

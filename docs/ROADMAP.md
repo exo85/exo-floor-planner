@@ -7,7 +7,6 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- Buttons made of lines: line breaks exactly where one wants them, and an own icon for each line
 - A better view for phones, what happened while nobody was at home, low batteries and devices that are offline
 - Weather, sun and shadow, windows that glow at night, and roofs
 - The robot vacuum and the car on the plan

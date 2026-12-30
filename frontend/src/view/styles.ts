@@ -332,6 +332,17 @@ export const markerStyles = css`
     font-weight: 500;
     text-decoration: none;
   }
+  /* Lines that somebody has put together. A line never breaks by itself. */
+  .device .extras .line {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    --mdc-icon-size: 1.25em;
+  }
+  .device.on.tinted .extras .line b,
+  .device .extras .line b {
+    font-weight: 700;
+  }
   .device .mark {
     display: flex;
     flex: none;
