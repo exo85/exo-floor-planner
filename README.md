@@ -297,6 +297,29 @@ In the editor, open **Options** at the top and choose **Backup of all plans**. Y
 
 The backups of Home Assistant itself have your plans as well.
 
+## What you need
+
+**For Home Assistant:** version 2026.12 or newer, and about 10 MB of free space. If your Home Assistant runs well now, it is strong enough: the plan is drawn by the phone, tablet or computer that shows it, not by Home Assistant.
+
+**For the device that shows the plan:**
+
+|                     | 2D                                                | 3D                                                      |
+| ------------------- | ------------------------------------------------- | ------------------------------------------------------- |
+| Browser             | Chrome, Edge or Firefox 90, Safari 15 (all 2021)  | The same, with WebGL 2                                  |
+| Memory              | 2 GB                                              | 3 GB, better 4 GB                                       |
+| Processor, graphics | Nearly everything that shows Home Assistant today | A phone or tablet from about 2018, or any PC since 2015 |
+
+**Measured** with the demo house (3 floors, 100 pieces of furniture, 45 devices):
+
+- Home Assistant with and without Exo Floor Planner: no difference in memory or processor load that is larger than the usual one between two starts (about 3 MB).
+- A saved plan has about 0.2 MB, and the installed files 8 MB.
+- In the browser, the 2D plan takes about 3 MB of memory and 3D another 3 MB. 3D also puts about 35 MB of shapes and surfaces into the graphics memory, plus the picture itself.
+- On a computer that was slowed down to a sixth of its speed, like a weak tablet, the dashboard with the plan was there after 4 seconds, and 3D 3 seconds later.
+- While nothing changes, the plan does next to nothing, in 2D and in 3D.
+- Chrome 90 from April 2021 shows Home Assistant 2026.12 with the plan in 2D and 3D, and the editor works.
+
+**Estimated,** because we do not have these devices: the memory and the years in the table, Firefox 90 and Safari 15, and how smoothly 3D turns on a real graphics chip. If 3D is slow, it lowers its own quality first. When that is not enough, choose 2D for that card.
+
 ## Privacy
 
 - Your plan is stored in your Home Assistant, and nowhere else.
@@ -308,7 +331,7 @@ The backups of Home Assistant itself have your plans as well.
 
 - Walls are straight. No round or sloping walls, and no roofs yet.
 - An import finds the usual furniture, stairs, kitchens and bathrooms of a drawing, but not every shape. What it is not sure about, it asks.
-- 3D needs WebGL 2. Without it, the card stays in 2D and says so.
+- Without WebGL 2, the card stays in 2D and says so.
 - 3D has not been tried on many old wall tablets yet. If yours is slow, choose 2D for that card, and please tell us.
 
 More in [docs/PLAN.md](docs/PLAN.md).
