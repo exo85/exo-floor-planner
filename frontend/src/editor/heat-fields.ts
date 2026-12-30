@@ -20,6 +20,7 @@ import { findRoomSensors } from "../data/room-sensors.ts";
 import { degreesOf } from "../heat/rooms.ts";
 import { t } from "../i18n/editor.ts";
 import { button, numberField, selectField } from "./fields.ts";
+import { section } from "./section.ts";
 import { icon } from "./icons.ts";
 
 /** Many entities, and this is drawn again with every new state of the home. */
@@ -72,9 +73,8 @@ export function roomSensorFields(options: {
   const names = (ids: readonly string[]): string =>
     ids.map((id) => entityName(hass, id)).join(", ");
 
-  return html`<details class="more-fields">
-    <summary>${t("heat.sensors")}</summary>
-    <p class="help">${t("heat.sensors_help")}</p>
+  const chosen = ROOM_SENSORS.filter((m) => room.sensors[m]).map((m) => t(`heat.${m}`));
+  const content = html`<p class="help">${t("heat.sensors_help")}</p>
     ${ROOM_SENSORS.filter((m) => exists.has(m) || room.sensors[m]).map((measure) => {
       const own = room.sensors[measure];
       const now = found?.[measure] ?? [];
@@ -130,8 +130,11 @@ export function roomSensorFields(options: {
               </div>`
           : nothing
       }`;
-    })}
-  </details>`;
+    })}`;
+  return section("sensors", t("heat.sensors"), content, {
+    icon: "sensor",
+    hint: chosen.join(", "),
+  });
 }
 
 const UNITS = { humidity: "%", co2: "ppm", power: "W" } as const;
@@ -149,9 +152,7 @@ export function heatScaleFields(options: {
     kind === "temperature" || kind === "difference" ? (fahrenheit ? "°F" : "°C") : UNITS[kind];
   const usualOf = (kind: HeatScaleKind): HeatRange =>
     kind === "power" ? POWER : USUAL_RANGE[kind];
-  return html`<details class="more-fields">
-    <summary>${t("heat.scales")}</summary>
-    <p class="help">${t("heat.scales_help")}</p>
+  const content = html`<p class="help">${t("heat.scales_help")}</p>
     ${HEAT_SCALES.map((kind) => {
       const own = heat[kind];
       const unit = unitOf(kind);
@@ -193,44 +194,11 @@ export function heatScaleFields(options: {
         },
       })}
       ${own ? html`<div class="row">${field("from")} ${field("to")}</div>` : nothing}`;
-    })}
-  </details>`;
+    })}`;
+  return section("heat", t("heat.scales"), content, { icon: "heat" });
 }
 
 export const heatFieldStyles = css`
-  .more-fields {
-    margin: 0 0 16px;
-    border: 1px solid var(--ph-line);
-    border-radius: 12px;
-  }
-  .more-fields summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 44px;
-    padding: 0 12px;
-    font-weight: 500;
-    cursor: pointer;
-  }
-  .more-fields summary::-webkit-details-marker {
-    display: none;
-  }
-  .more-fields summary::after {
-    content: "";
-    width: 8px;
-    height: 8px;
-    margin: 0 4px 4px 0;
-    border: solid var(--ph-text-2);
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
-  }
-  .more-fields[open] summary::after {
-    margin-bottom: -4px;
-    transform: rotate(225deg);
-  }
-  .more-fields > :not(summary) {
-    margin-inline: 12px;
-  }
   .person {
     margin-block: 0 14px;
     padding-top: 4px;

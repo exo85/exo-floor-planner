@@ -105,6 +105,8 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 - **The check after an import is the normal editor.** The found floors are open in it like a draft,
   together with the rest of the plan, so every tool, undo and the inspector work there. The plan itself
   only changes when the user says yes, in one step.
+- **The panel of the editor is made of boxes** (`editor/section.ts`). A new setting goes into one of them, never loose
+  below the title. Which ones are open belongs to the browser (`sections` in `data/device-settings.ts`), not to the plan.
 - **Our own small DXF reader**, because `dxf-parser` does not read hatches. Ours reads what a floor plan
   needs and stops at 300,000 lines.
 - **DXF files are read and walls are found in a web worker**, so the page never freezes, and stopping works

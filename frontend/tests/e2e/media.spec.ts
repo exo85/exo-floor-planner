@@ -261,7 +261,10 @@ test.describe("a card on the plan", () => {
       await expect(panel(page)).toHaveCount(0);
 
       const film = card(page, "Living room TV");
-      expect(overlap((await film.boundingBox())!, (await music.boundingBox())!)).toBe(0);
+      // In 3D they move for a moment, until everything has its place.
+      await expect
+        .poll(async () => overlap((await film.boundingBox())!, (await music.boundingBox())!))
+        .toBe(0);
       await film.getByTitle("Open the player").click();
       await expect(panel(page)).toContainText("The last lighthouse");
       expect(errors).toEqual([]);

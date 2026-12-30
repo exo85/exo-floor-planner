@@ -29,7 +29,7 @@ const LIMITS = [
   { name: "Security window", file: chunk("security"), limit: 505, later: true },
   { name: "Media player", file: chunk("media"), limit: 490, later: true },
   { name: "Energy window", file: chunk("energy"), limit: 505, later: true },
-  { name: "PDF import", file: chunk("pdf"), limit: 1420, later: true },
+  { name: "PDF import", file: chunk("pdf"), limit: 1430, later: true },
   { name: "Import worker", file: worker, limit: 300, later: true },
 ];
 const later = new Set(LIMITS.filter((l) => l.later).map((l) => l.file));

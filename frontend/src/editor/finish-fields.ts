@@ -586,32 +586,6 @@ export const finishStyles = css`
     margin-bottom: 12px;
     white-space: nowrap;
   }
-  .part-colors {
-    margin: 12px 0;
-  }
-  .part-colors summary {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    font-weight: 500;
-    cursor: pointer;
-  }
-  .part-colors summary::before {
-    content: "";
-    width: 8px;
-    height: 8px;
-    margin: 0 12px 0 4px;
-    border: solid currentColor;
-    border-width: 0 2px 2px 0;
-    transform: rotate(-45deg);
-  }
-  .part-colors[open] summary::before {
-    transform: rotate(45deg);
-  }
-  .part-colors summary:focus-visible {
-    outline: 2px solid var(--ph-accent);
-    outline-offset: 2px;
-  }
   .materials {
     margin: 12px 0;
   }

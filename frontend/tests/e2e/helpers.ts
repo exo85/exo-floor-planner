@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { Plan } from "../../src/core/types.ts";
+import { SECTIONS } from "../../src/data/device-settings.ts";
 import type { FakeHome, ServiceCall } from "../../../preview/fake-ha/fake-hass.ts";
 
 declare global {
@@ -8,6 +9,20 @@ declare global {
   }
 }
 
+/** As if somebody had opened all boxes of the editor before, so that a test finds every field. */
+const openBoxes = (page: Page): Promise<unknown> =>
+  page.addInitScript((names) => {
+    const key = "exo-floor-planner";
+    try {
+      const old = JSON.parse(localStorage.getItem(key) ?? "{}") as { sections?: unknown };
+      if (old.sections) return;
+      const sections = Object.fromEntries(names.map((name) => [name, true]));
+      localStorage.setItem(key, JSON.stringify({ ...old, sections }));
+    } catch {
+      // A page without a place to store something.
+    }
+  }, SECTIONS);
+
 /** Opens the demo page and fails the test on any error in the page. */
 export async function open(page: Page, query = ""): Promise<string[]> {
   const errors: string[] = [];
@@ -15,6 +30,7 @@ export async function open(page: Page, query = ""): Promise<string[]> {
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
+  await openBoxes(page);
   await page.goto(`/?nobar&${query}`);
   return errors;
 }

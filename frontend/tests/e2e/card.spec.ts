@@ -338,6 +338,7 @@ test("the demo page remembers what was drawn, until it is told to start over", a
   await page.goto("/");
   await page.getByRole("button", { name: "Draw your own" }).click();
   await page.getByRole("button", { name: "Start drawing" }).click();
+  await page.locator("summary", { hasText: "Name, direction and grid" }).click();
   await page.getByLabel("Name").nth(1).fill("My home");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible();

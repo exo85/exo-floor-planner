@@ -26,6 +26,7 @@ import { button, linkField, numberField, selectField, textField } from "./fields
 import { colorField } from "./finish-fields.ts";
 import { icon } from "./icons.ts";
 import { renderItemButtons, type InspectorHost } from "./inspector.ts";
+import { panelHead, section } from "./section.ts";
 import { renderSupply } from "./supply-fields.ts";
 import type { LinkTarget } from "./tools/wiring-tools.ts";
 
@@ -84,8 +85,8 @@ export const deviceBreaker = (host: InspectorHost, entityId: string): TemplateRe
 export function renderWiringPanel(host: WiringHost): TemplateResult {
   const { state, linking } = host;
   if (linking) return renderLinking(host, linking);
-  return html`<h2>${word("title")}</h2>
-    ${renderKinds(host)} ${state.selection.length > 0 ? renderSelected(host) : renderBreakers(host)}`;
+  return html`${panelHead(word("title"))} ${renderKinds(host)}
+  ${state.selection.length > 0 ? renderSelected(host) : renderBreakers(host)}`;
 }
 
 function renderKinds(host: WiringHost): TemplateResult {
@@ -233,8 +234,7 @@ function renderSwitches({ state, hass }: InspectorHost, ref: string): unknown {
 function renderBreakers(host: WiringHost): TemplateResult {
   const { state } = host;
   const { plan } = state;
-  return html`<h3>${word("tab.power")}</h3>
-    ${plan.circuits.length === 0 ? html`<p class="help">${t("wiring.help")}</p>` : nothing}
+  const content = html`${plan.circuits.length === 0 ? html`<p class="help">${t("wiring.help")}</p>` : nothing}
     <ul class="breakers">
       ${repeat(
         plan.circuits,
@@ -253,8 +253,13 @@ function renderBreakers(host: WiringHost): TemplateResult {
         },
         { icon: "plus" },
       )}
-    </div>
-    ${renderSupply(host)}`;
+    </div>`;
+  return html`${section("breakers", word("tab.power"), content, {
+    icon: "wiring",
+    open: true,
+    hint: plan.circuits.map(circuitName).join(", "),
+  })}
+  ${renderSupply(host)}`;
 }
 
 function renderBreaker(host: WiringHost, circuit: Circuit): TemplateResult {

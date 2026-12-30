@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.17.0
+
+**The settings in the editor are easier to read.** The long list on the right is now a few boxes that open and close:
+
+- **One frame for each subject**, with an icon and a clear title: size and place, colours, doors and drawers, sensors,
+  tap and hold, theme, alarm and so on. An open box has a coloured frame, like the chosen tool on the left.
+- **Closed boxes say the most important thing**, for example “1.3 × 0.62 × 0.9 m” or “11 of 16 on the plan”.
+- **It remembers what you open.** Open the colours once, and they are open for the next piece too, also after a new start.
+  Your computer and your tablet each remember their own choice.
+- The button next to the title opens or closes everything.
+- Names of fields are larger and darker.
+
+The colours of single parts are now together with the other colours of a piece.
+
 ## 0.16.0
 
 **Your furniture is the button.** Tap a lamp on the plan and its light goes on or off, in 2D and in 3D. It needs no icon.

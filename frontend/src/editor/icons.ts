@@ -38,6 +38,22 @@ import {
   mdiUndo,
   mdiVectorSquare,
   mdiWall,
+  mdiShieldHomeOutline,
+  mdiCctv,
+  mdiCupboardOutline,
+  mdiThermometer,
+  mdiLink,
+  mdiLightbulbOutline,
+  mdiHomeExportOutline,
+  mdiPalette,
+  mdiAccountMultipleOutline,
+  mdiRuler,
+  mdiLeak,
+  mdiGestureTap,
+  mdiTextureBox,
+  mdiThemeLightDark,
+  mdiUnfoldMoreHorizontal,
+  mdiNumeric,
 } from "@mdi/js";
 import type { SVGTemplateResult } from "lit";
 import { iconPath } from "../ui/icons.ts";
@@ -82,6 +98,23 @@ const ICONS = {
   up: mdiArrowUp,
   wall: mdiWall,
   wiring: mdiFlashOutline,
+  alarm: mdiShieldHomeOutline,
+  camera: mdiCctv,
+  front: mdiCupboardOutline,
+  heat: mdiThermometer,
+  link: mdiLink,
+  light: mdiLightbulbOutline,
+  outside: mdiHomeExportOutline,
+  palette: mdiPalette,
+  people: mdiAccountMultipleOutline,
+  ruler: mdiRuler,
+  sensor: mdiLeak,
+  tap: mdiGestureTap,
+  texture: mdiTextureBox,
+  theme: mdiThemeLightDark,
+  unfold: mdiUnfoldMoreHorizontal,
+  value: mdiNumeric,
 } as const;
+export type IconName = keyof typeof ICONS;
 
-export const icon = (name: keyof typeof ICONS): SVGTemplateResult => iconPath(ICONS[name]);
+export const icon = (name: IconName): SVGTemplateResult => iconPath(ICONS[name]);

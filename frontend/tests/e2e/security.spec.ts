@@ -164,7 +164,6 @@ test.describe("in the editor", () => {
     const editor = new Editor(page);
     const errors = await editor.start();
     await editor.tool("Devices");
-    await page.getByText("Plan something you do not have yet").click();
     await page.getByRole("button", { name: "Camera", exact: true }).click();
     await editor.tap(3, 3);
     const side = page.locator("exo-floor-planner-editor");
@@ -202,7 +201,6 @@ test.describe("in the editor", () => {
     const editor = new Editor(page);
     await editor.start();
     await editor.tool("Devices");
-    await page.getByText("Plan something you do not have yet").click();
     await page.getByRole("button", { name: "Smoke detector", exact: true }).click();
     await editor.tap(3, 3);
     await editor.save();

@@ -106,6 +106,7 @@ import {
 } from "./fields.ts";
 import { icon } from "./icons.ts";
 import { peopleFields } from "./people-fields.ts";
+import { panelHead, section } from "./section.ts";
 import type { Look } from "./tools/room-tools.ts";
 import { renderMainBox, renderSupply } from "./supply-fields.ts";
 import { deviceBreaker } from "./wiring-panel.ts";
@@ -274,6 +275,10 @@ export const renderItemButtons = (host: InspectorHost, canCopy: boolean): Templa
   </div>`;
 };
 
+const metres = (value: number): string => `${Number(value.toFixed(2))} m`;
+const sizeText = (...sizes: readonly number[]): string =>
+  `${sizes.map((value) => Number(value.toFixed(2))).join(" × ")} m`;
+
 // ---------------------------------------------------------------------------------------
 // Floor and plan
 
@@ -318,17 +323,7 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
     if (by) state.commitFloor(moveFloor(state.committedFloor, by));
   };
   const hasBelow = Boolean(state.floorBelow?.walls.length);
-  return html`
-    ${
-      isEmptyFloor(floor)
-        ? html`<p class="help">${t("floor.empty_text")}</p>
-            <div class="buttons">
-              ${button(t("picture.add"), () => host.chooseImport(), { icon: "picture" })}
-            </div>`
-        : nothing
-    }
-    <h2>${t("floor.title")}</h2>
-    ${textField({
+  const basics = html`${textField({
       label: t("floor.name"),
       value: floor.name,
       change: (name) => change({ name }, "name"),
@@ -365,63 +360,57 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
             change: (showBelow) => state.set({ showBelow }),
           })
         : nothing
-    }
-    ${
-      floor.walls.length > 0
-        ? html`<div class="buttons">
-            ${button(t("rooms.find"), () => host.findRooms())}
-            ${hasBelow ? button(t("floor.line_up"), lineUpWithBelow) : nothing}
-            ${plan.floors.length > 1 ? button(t("floor.move_all"), () => host.moveFloor()) : nothing}
-          </div>`
-        : nothing
-    }
-    ${
-      plan.floors.length > 1
-        ? html`<div class="buttons">
-            ${button(t("floor.up"), () => state.commit(reorderFloor(plan, floor.id, 1)), {
-              icon: "up",
-              disabled: index === plan.floors.length - 1,
-            })}
-            ${button(t("floor.down"), () => state.commit(reorderFloor(plan, floor.id, -1)), {
-              icon: "down",
-              disabled: index === 0,
-            })}
-            ${button(t("floor.delete"), () => void remove(), { icon: "delete", look: "danger" })}
-          </div>`
-        : nothing
-    }
-    ${
-      floor.walls.length > 0
-        ? html`<h3>${t("floor.outside")}</h3>
-            ${wallField(
-              t("floor.outside_material"),
-              floor.outside_material,
-              floor.outside_color,
-              (outside_material) => change({ outside_material, outside_color: null }, "outside"),
-            )}
-            ${colorField({
-              label: t("floor.outside_color"),
-              value: floor.outside_color,
-              standard: wallFinish(floor.outside_material, null).base,
-              used: usedColors(plan),
-              change: (outside_color) => change({ outside_color }, "outside_color"),
-            })}
-            ${
-              canTurn("wall", floor.outside_material)
-                ? turnField(t("texture.turn"), floor.outside_turn, (outside_turn) =>
-                    change({ outside_turn }, "outside_turn"),
-                  )
-                : nothing
-            }`
-        : nothing
-    }
-    <h2 id="home-settings">${t("plan.title")}</h2>
-    ${textField({
+    }`;
+  const arrange = html`${
+    floor.walls.length > 0
+      ? html`<div class="buttons">
+          ${button(t("rooms.find"), () => host.findRooms())}
+          ${hasBelow ? button(t("floor.line_up"), lineUpWithBelow) : nothing}
+          ${plan.floors.length > 1 ? button(t("floor.move_all"), () => host.moveFloor()) : nothing}
+        </div>`
+      : nothing
+  }
+  ${
+    plan.floors.length > 1
+      ? html`<div class="buttons">
+          ${button(t("floor.up"), () => state.commit(reorderFloor(plan, floor.id, 1)), {
+            icon: "up",
+            disabled: index === plan.floors.length - 1,
+          })}
+          ${button(t("floor.down"), () => state.commit(reorderFloor(plan, floor.id, -1)), {
+            icon: "down",
+            disabled: index === 0,
+          })}
+          ${button(t("floor.delete"), () => void remove(), { icon: "delete", look: "danger" })}
+        </div>`
+      : nothing
+  }`;
+  const home = html`${textField({
       label: t("plan.name"),
       value: plan.name,
       change: (name) => state.commit({ ...plan, name }, { merge: "plan.name" }),
     })}
-    ${linkField({
+    ${numberField({
+      label: t("plan.north"),
+      value: plan.north,
+      unit: "°",
+      digits: 0,
+      min: -360,
+      max: 360,
+      change: (north) =>
+        state.commit({ ...plan, north: normalizeDegrees(north) }, { merge: "plan.north" }),
+    })}
+    <p class="help">${t("plan.north_help")}</p>
+    ${selectField({
+      label: t("plan.grid"),
+      value: String(state.grid),
+      options: [0.01, 0.05, 0.1, 0.25, 0.5].map((v) => ({
+        value: String(v),
+        label: `${Math.round(v * 100)} cm`,
+      })),
+      change: (grid) => state.set({ grid: Number(grid) }),
+    })}`;
+  const alarm = html`${linkField({
       label: t("plan.alarm"),
       value: plan.alarm_entity ? entityName(hass, plan.alarm_entity) : null,
       placeholder: t("field.choose"),
@@ -449,8 +438,8 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
       options: OPEN_WARNINGS.map((value) => ({ value, label: t(`warn_open.${value}`) })),
       change: (warn_open) => state.commit({ ...plan, warn_open }, { merge: "plan.warn_open" }),
     })}
-    <p class="help">${t("plan.warn_open_help")}</p>
-    ${themeField(plan.theme, (theme) => state.commit({ ...plan, theme }, { merge: "plan.theme" }))}
+    <p class="help">${t("plan.warn_open_help")}</p>`;
+  const theme = html`${themeField(plan.theme, (theme) => state.commit({ ...plan, theme }, { merge: "plan.theme" }))}
     ${selectField({
       label: t("plan.theme_night"),
       value: plan.theme_night ?? "",
@@ -474,18 +463,69 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
           })
         : nothing
     }
-    <p class="help">${t("plan.theme_help")}</p>
-    ${numberField({
-      label: t("plan.north"),
-      value: plan.north,
-      unit: "°",
-      digits: 0,
-      min: -360,
-      max: 360,
-      change: (north) =>
-        state.commit({ ...plan, north: normalizeDegrees(north) }, { merge: "plan.north" }),
+    <p class="help">${t("plan.theme_help")}</p>`;
+  return html`
+    ${
+      isEmptyFloor(floor)
+        ? html`<p class="help">${t("floor.empty_text")}</p>
+            <div class="buttons">
+              ${button(t("picture.add"), () => host.chooseImport(), { icon: "picture" })}
+            </div>`
+        : nothing
+    }
+    ${panelHead(t("floor.title"))}
+    ${section("floor", t("floor.basics"), basics, {
+      icon: "ruler",
+      open: true,
+      hint: `${floor.name}, ${metres(floor.height)}`,
     })}
-    <p class="help">${t("plan.north_help")}</p>
+    ${
+      floor.walls.length > 0 || plan.floors.length > 1
+        ? section("arrange", t("floor.arrange"), arrange, { icon: "floors" })
+        : nothing
+    }
+    ${
+      floor.walls.length > 0
+        ? section(
+            "outside",
+            t("floor.outside"),
+            html`${wallField(
+              t("floor.outside_material"),
+              floor.outside_material,
+              floor.outside_color,
+              (outside_material) => change({ outside_material, outside_color: null }, "outside"),
+            )}
+            ${colorField({
+              label: t("floor.outside_color"),
+              value: floor.outside_color,
+              standard: wallFinish(floor.outside_material, null).base,
+              used: usedColors(plan),
+              change: (outside_color) => change({ outside_color }, "outside_color"),
+            })}
+            ${
+              canTurn("wall", floor.outside_material)
+                ? turnField(t("texture.turn"), floor.outside_turn, (outside_turn) =>
+                    change({ outside_turn }, "outside_turn"),
+                  )
+                : nothing
+            }`,
+            { icon: "outside", hint: t(`wall_material.${floor.outside_material}`) },
+          )
+        : nothing
+    }
+    <h2 id="home-settings">${t("plan.title")}</h2>
+    ${section("home", t("plan.basics"), home, {
+      icon: "home",
+      hint: `${plan.name}, ${plan.north}°`,
+    })}
+    ${section("theme", t("plan.theme"), theme, {
+      icon: "theme",
+      hint: t(`theme.${plan.theme}`),
+    })}
+    ${section("alarm", t("plan.alarm_box"), alarm, {
+      icon: "alarm",
+      hint: plan.alarm_entity ? entityName(hass, plan.alarm_entity) : null,
+    })}
     ${renderSupply(host)}
     ${peopleFields({
       hass,
@@ -500,15 +540,6 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
       heat: plan.heat,
       change: (heat, merge) =>
         state.commit({ ...state.plan, heat }, merge ? { merge: `heat.${merge}` } : {}),
-    })}
-    ${selectField({
-      label: t("plan.grid"),
-      value: String(state.grid),
-      options: [0.01, 0.05, 0.1, 0.25, 0.5].map((v) => ({
-        value: String(v),
-        label: `${Math.round(v * 100)} cm`,
-      })),
-      change: (grid) => state.set({ grid: Number(grid) }),
     })}
   `;
 }
@@ -535,9 +566,7 @@ function renderRoom(host: InspectorHost, room: Room): TemplateResult {
       ...(name && !room.name ? { name } : {}),
     });
   };
-  return html`
-    <h2>${t("room.title")}</h2>
-    ${
+  const basics = html`${
       areas.length > 0
         ? selectField({
             label: t("room.area"),
@@ -576,40 +605,45 @@ function renderRoom(host: InspectorHost, room: Room): TemplateResult {
           </div>`
         : nothing
     }
-    <p class="help">${t("room.surface")}: ${space.toFixed(1)} m²</p>
-    ${renderLook(host, [room], (patch) => set(host, "room", room.id, patch))}
-    ${
-      floor.rooms.length > 1
-        ? html`<div class="buttons">
-            ${button(t("room.copy_look"), () => host.copyLook(room), { icon: "copy" })}
-            ${button(t("rooms.select_more"), () => host.selectRooms(), { icon: "plus" })}
-            ${button(t("room.floor_everywhere"), () => {
-              const { floor_material, floor_color, floor_turn } = room;
-              state.commitFloor({
-                ...state.committedFloor,
-                rooms: state.committedFloor.rooms.map((r) => ({
-                  ...r,
-                  floor_material,
-                  floor_color,
-                  floor_turn,
-                })),
-              });
-            })}
-            ${button(t("room.walls_everywhere"), () => {
-              const { wall_material, wall_color, wall_turn } = room;
-              state.commitFloor({
-                ...state.committedFloor,
-                rooms: state.committedFloor.rooms.map((r) => ({
-                  ...r,
-                  wall_material,
-                  wall_color,
-                  wall_turn,
-                })),
-              });
-            })}
-          </div>`
-        : nothing
-    }
+    <p class="help">${t("room.surface")}: ${space.toFixed(1)} m²</p>`;
+  const copy =
+    floor.rooms.length > 1
+      ? html`<div class="buttons">
+          ${button(t("room.copy_look"), () => host.copyLook(room), { icon: "copy" })}
+          ${button(t("room.floor_everywhere"), () => {
+            const { floor_material, floor_color, floor_turn } = room;
+            state.commitFloor({
+              ...state.committedFloor,
+              rooms: state.committedFloor.rooms.map((r) => ({
+                ...r,
+                floor_material,
+                floor_color,
+                floor_turn,
+              })),
+            });
+          })}
+          ${button(t("room.walls_everywhere"), () => {
+            const { wall_material, wall_color, wall_turn } = room;
+            state.commitFloor({
+              ...state.committedFloor,
+              rooms: state.committedFloor.rooms.map((r) => ({
+                ...r,
+                wall_material,
+                wall_color,
+                wall_turn,
+              })),
+            });
+          })}
+        </div>`
+      : nothing;
+  return html`
+    ${panelHead(t("room.title"))}
+    ${section("room", t("room.basics"), basics, {
+      icon: "room",
+      open: true,
+      hint: [room.name, `${space.toFixed(1)} m²`].filter(Boolean).join(", "),
+    })}
+    ${renderLook(host, [room], (patch) => set(host, "room", room.id, patch), copy)}
     ${renderRoomDevices(host, room)}
     ${roomSensorFields({
       hass,
@@ -623,7 +657,14 @@ function renderRoom(host: InspectorHost, room: Room): TemplateResult {
         }),
       change: (sensors) => set(host, "room", room.id, { sensors }),
     })}
-    <div class="buttons">${button(t("room.divide"), () => host.divideRoom(room.id))}</div>
+    <div class="buttons">
+      ${button(t("room.divide"), () => host.divideRoom(room.id))}
+      ${
+        floor.rooms.length > 1
+          ? button(t("rooms.select_more"), () => host.selectRooms(), { icon: "plus" })
+          : nothing
+      }
+    </div>
     ${renderItemButtons(host, true)}
   `;
 }
@@ -633,6 +674,8 @@ function renderLook(
   { state }: InspectorHost,
   rooms: readonly Room[],
   change: (patch: Partial<Look>) => void,
+  /** Buttons for the look of other rooms. */
+  more: unknown = nothing,
 ): TemplateResult {
   const [first] = rooms;
   /** Undefined when not all of them have the same. */
@@ -648,34 +691,39 @@ function renderLook(
     common(`${what}_turn`) === undefined
       ? `${t(`texture.turn_${what}`)} (${t("rooms.different")})`
       : t(`texture.turn_${what}`);
-  return html`
-    <h3>${t("room.look")}</h3>
-    ${floorField(floor ?? null, floorColor ?? null, (floor_material) =>
-      // Another floor starts with its usual colour.
-      change({ floor_material, floor_color: null }),
-    )}
-    ${colorField({
-      label: t("room.floor_color"),
-      value: floorColor ?? null,
-      mixed: floorColor === undefined,
-      standard: floorFinish(floor ?? first!.floor_material, null).base,
-      used,
-      change: (floor_color) => change({ floor_color }),
-    })}
-    ${rooms.some((r) => canTurn("floor", r.floor_material)) ? turnField(turnLabel("floor"), turnOf("floor_turn"), (floor_turn) => change({ floor_turn })) : nothing}
-    ${wallField(t("room.walls"), wall ?? null, wallColor ?? null, (wall_material) =>
-      change({ wall_material, wall_color: null }),
-    )}
-    ${colorField({
-      label: t("room.wall_color"),
-      value: wallColor ?? null,
-      mixed: wallColor === undefined,
-      standard: wallFinish(wall ?? first!.wall_material, null).base,
-      used,
-      change: (wall_color) => change({ wall_color }),
-    })}
-    ${rooms.some((r) => canTurn("wall", r.wall_material)) ? turnField(turnLabel("wall"), turnOf("wall_turn"), (wall_turn) => change({ wall_turn })) : nothing}
-  `;
+  const content = html`${floorField(floor ?? null, floorColor ?? null, (floor_material) =>
+    // Another floor starts with its usual colour.
+    change({ floor_material, floor_color: null }),
+  )}
+  ${colorField({
+    label: t("room.floor_color"),
+    value: floorColor ?? null,
+    mixed: floorColor === undefined,
+    standard: floorFinish(floor ?? first!.floor_material, null).base,
+    used,
+    change: (floor_color) => change({ floor_color }),
+  })}
+  ${rooms.some((r) => canTurn("floor", r.floor_material)) ? turnField(turnLabel("floor"), turnOf("floor_turn"), (floor_turn) => change({ floor_turn })) : nothing}
+  ${wallField(t("room.walls"), wall ?? null, wallColor ?? null, (wall_material) =>
+    change({ wall_material, wall_color: null }),
+  )}
+  ${colorField({
+    label: t("room.wall_color"),
+    value: wallColor ?? null,
+    mixed: wallColor === undefined,
+    standard: wallFinish(wall ?? first!.wall_material, null).base,
+    used,
+    change: (wall_color) => change({ wall_color }),
+  })}
+  ${rooms.some((r) => canTurn("wall", r.wall_material)) ? turnField(turnLabel("wall"), turnOf("wall_turn"), (wall_turn) => change({ wall_turn })) : nothing}
+  ${more}`;
+  return section("look", t("room.look"), content, {
+    icon: "texture",
+    open: rooms.length > 1,
+    hint: [floor && t(`material.${floor}`), wall && t(`wall_material.${wall}`)]
+      .filter(Boolean)
+      .join(", "),
+  });
 }
 
 /** What several rooms have in common can be changed in one go. */
@@ -689,7 +737,7 @@ function renderRooms(host: InspectorHost): TemplateResult {
       merge: `rooms.${rooms.map((r) => r.id).join()}.${Object.keys(patch).join()}`,
     });
   };
-  return html`<h2>${t("rooms.title", { count: rooms.length })}</h2>
+  return html`${panelHead(t("rooms.title", { count: rooms.length }))}
     <p class="help">${rooms.map((r) => r.name || t("room.title")).join(", ")}</p>
     <div class="buttons">
       ${
@@ -717,8 +765,14 @@ const renderNamePlace = (place: Place, reset: () => void): TemplateResult | type
 function renderRoomDevices(host: InspectorHost, room: Room): TemplateResult {
   const { state, hass } = host;
   if (!room.area_id) {
-    return html`<h3>${t("room.devices")}</h3>
-      <p class="help">${t("room.link_first")}</p>`;
+    return section(
+      "devices",
+      t("room.devices"),
+      html`<p class="help">${t("room.link_first")}</p>`,
+      {
+        icon: "device",
+      },
+    );
   }
   const placed = entitiesOnPlan(state.plan);
   const options = placeableEntities(hass).filter((o) => o.areaId === room.area_id);
@@ -732,9 +786,7 @@ function renderRoomDevices(host: InspectorHost, room: Room): TemplateResult {
     }
     state.commitFloor(floor);
   };
-  return html`
-    <h3>${t("room.devices")}</h3>
-    ${options.length === 0 ? html`<p class="help">${t("room.no_devices")}</p>` : nothing}
+  const content = html`${options.length === 0 ? html`<p class="help">${t("room.no_devices")}</p>` : nothing}
     <ul class="devices">
       ${options.map((o) => {
         const done = placed.has(o.id);
@@ -765,8 +817,11 @@ function renderRoomDevices(host: InspectorHost, room: Room): TemplateResult {
             ${button(t("room.place_all"), () => place(open.map((o) => o.id)), { icon: "plus" })}
           </div>`
         : nothing
-    }
-  `;
+    }`;
+  return section("devices", t("room.devices"), content, {
+    icon: "device",
+    hint: t("room.devices_placed", { count: options.length - open.length, all: options.length }),
+  });
 }
 
 // ---------------------------------------------------------------------------------------
@@ -776,9 +831,7 @@ function renderGround(host: InspectorHost, ground: Ground): TemplateResult {
   const { state, hass } = host;
   const change = (patch: Partial<Ground>): void => set(host, "ground", ground.id, patch);
   const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
-  return html`
-    <h2>${t("ground.title")}</h2>
-    ${textField({
+  const basics = html`${textField({
       label: t("room.name"),
       value: ground.name,
       change: (name) => change({ name }),
@@ -798,20 +851,6 @@ function renderGround(host: InspectorHost, ground: Ground): TemplateResult {
         : nothing
     }
     <p class="help">${t("room.surface")}: ${area(ground.points).toFixed(1)} m²</p>
-    ${floorField(
-      ground.material,
-      ground.color,
-      (material) => change({ material, color: null }),
-      t("ground.surface"),
-    )}
-    ${colorField({
-      label: t("color.title"),
-      value: ground.color,
-      standard: floorFinish(ground.material, null).base,
-      used: usedColors(state.plan),
-      change: (color) => change({ color }),
-    })}
-    ${canTurn("floor", ground.material) ? turnField(t("texture.turn"), ground.turn, (turn) => change({ turn })) : nothing}
     ${numberField({
       label: t("ground.height"),
       value: ground.height * 100,
@@ -821,7 +860,32 @@ function renderGround(host: InspectorHost, ground: Ground): TemplateResult {
       max: 300,
       change: (cm) => change({ height: cm / 100 }),
     })}
-    <p class="help">${t("ground.corners_help")}</p>
+    <p class="help">${t("ground.corners_help")}</p>`;
+  const look = html`${floorField(
+    ground.material,
+    ground.color,
+    (material) => change({ material, color: null }),
+    t("ground.surface"),
+  )}
+  ${colorField({
+    label: t("color.title"),
+    value: ground.color,
+    standard: floorFinish(ground.material, null).base,
+    used: usedColors(state.plan),
+    change: (color) => change({ color }),
+  })}
+  ${canTurn("floor", ground.material) ? turnField(t("texture.turn"), ground.turn, (turn) => change({ turn })) : nothing}`;
+  return html`
+    ${panelHead(t("ground.title"))}
+    ${section("room", t("ground.basics"), basics, {
+      icon: "ground",
+      open: true,
+      hint: [ground.name, `${area(ground.points).toFixed(1)} m²`].filter(Boolean).join(", "),
+    })}
+    ${section("look", t("ground.look"), look, {
+      icon: "texture",
+      hint: t(`material.${ground.material}`),
+    })}
     ${renderItemButtons(host, true)}
   `;
 }
@@ -863,9 +927,7 @@ function renderWall(host: InspectorHost, wall: Wall): TemplateResult {
     }
     state.commitFloor(floor);
   };
-  return html`
-    <h2>${t("wall.title")}</h2>
-    <div class="row">
+  const size = html`<div class="row">
       ${numberField({
         label: t("wall.length"),
         value: wallLength(wall),
@@ -902,9 +964,8 @@ function renderWall(host: InspectorHost, wall: Wall): TemplateResult {
             max: 50,
             change: (height) => set(host, "wall", wall.id, { height }),
           })
-    }
-    <h3>${t("wall.look")}</h3>
-    ${oneWallField(wall.material, wall.color, (material) => {
+    }`;
+  const look = html`${oneWallField(wall.material, wall.color, (material) => {
       set(host, "wall", wall.id, { material, color: null });
     })}
     ${colorField({
@@ -916,7 +977,18 @@ function renderWall(host: InspectorHost, wall: Wall): TemplateResult {
       change: (color) => set(host, "wall", wall.id, { color }),
     })}
     ${wall.material && canTurn("wall", wall.material) ? turnField(t("texture.turn"), wall.turn, (turn) => set(host, "wall", wall.id, { turn })) : nothing}
-    <p class="help">${t("wall.look_help")}</p>
+    <p class="help">${t("wall.look_help")}</p>`;
+  return html`
+    ${panelHead(t("wall.title"))}
+    ${section("size", t("wall.size"), size, {
+      icon: "ruler",
+      open: true,
+      hint: sizeText(wallLength(wall), wall.thickness),
+    })}
+    ${section("look", t("wall.look"), look, {
+      icon: "texture",
+      hint: wall.material ? t(`wall_material.${wall.material}`) : t("wall.as_room"),
+    })}
     <div class="buttons">
       ${
         wallRun(state.floor, wall.id).length > 1
@@ -962,9 +1034,7 @@ function renderOpening(host: InspectorHost, o: Opening): TemplateResult {
     CONTACT_CLASSES.has(String(hass.states[id]?.attributes["device_class"]));
   const swings = o.type === "door" || o.type === "window";
   const isDrive = o.type === "garage_door" || o.type === "sliding_door";
-  return html`
-    <h2>${t(`type.${o.type}`)}</h2>
-    ${selectField({
+  const size = html`${selectField({
       label: t("door.type"),
       value: o.type,
       options: OPENING_TYPES.map((value) => ({ value, label: t(`type.${value}`) })),
@@ -1015,19 +1085,31 @@ function renderOpening(host: InspectorHost, o: Opening): TemplateResult {
                 : button(t("door.flip_swing"), () => flipSwing(state), { icon: "flipSwing" })
             }
           </div>`
-    }
+    }`;
+  const links = html`${link("contact_entity", t("door.contact"), isContact)}
+  ${link(
+    "cover_entity",
+    t(isDrive ? "door.cover" : "door.blind"),
+    (id) => domainOf(id) === "cover",
+  )}
+  ${link("lock_entity", t("door.lock"), (id) => domainOf(id) === "lock")}`;
+  return html`
+    ${panelHead(t(`type.${o.type}`))}
+    ${section("size", t("door.size"), size, {
+      icon: "opening",
+      open: true,
+      hint: sizeText(o.width, o.height),
+    })}
     ${
       o.type === "opening"
         ? nothing
-        : html`
-            ${link("contact_entity", t("door.contact"), isContact)}
-            ${link(
-              "cover_entity",
-              t(isDrive ? "door.cover" : "door.blind"),
-              (id) => domainOf(id) === "cover",
-            )}
-            ${link("lock_entity", t("door.lock"), (id) => domainOf(id) === "lock")}
-          `
+        : section("links", t("door.links"), links, {
+            icon: "sensor",
+            open: true,
+            hint: [o.contact_entity, o.cover_entity, o.lock_entity]
+              .flatMap((id) => (id ? [entityName(hass, id)] : []))
+              .join(", "),
+          })
     }
     ${renderItemButtons(host, false)}
   `;
@@ -1107,8 +1189,7 @@ function renderPartColors(
   const roles = rolesOf(parts);
   if (roles.length === 0) return nothing;
   const used = usedColors(plan);
-  return html`<details class="part-colors" ?open=${Object.keys(f.part_colors).length > 0}>
-    <summary>${t("part_color.title")}</summary>
+  return html`<h4>${t("part_color.title")}</h4>
     ${roles.map((role) => {
       const { tone } = parts.find((p) => p.role === role)!;
       return colorField({
@@ -1122,8 +1203,7 @@ function renderPartColors(
           change({ part_colors: color ? { ...others, [role]: color } : others });
         },
       });
-    })}
-  </details>`;
+    })}`;
 }
 
 /** How many doors and drawers a cabinet has. */
@@ -1141,8 +1221,7 @@ function renderFront(
       change: (value) => change(changeFront(f, { [name]: value })),
     });
   const isChosen = f.doors !== null || f.drawers !== null || f.drawers_at !== null;
-  return html`<h3>${t("furniture.front")}</h3>
-    ${FRONTS[f.type]!.low ? html`<p class="help">${t("furniture.front_help")}</p>` : nothing}
+  const content = html`${FRONTS[f.type]!.low ? html`<p class="help">${t("furniture.front_help")}</p>` : nothing}
     <div class="row">${front.canHaveDoors ? count("doors") : nothing} ${count("drawers")}</div>
     ${
       front.doors > 0 && front.drawers > 0
@@ -1174,6 +1253,13 @@ function renderFront(
           </div>`
         : nothing
     }`;
+  const counts = (["doors", "drawers"] as const)
+    .filter((name) => front[name] > 0)
+    .map((name) => `${t(`furniture.${name}_count`)}: ${front[name]}`);
+  return section("front", t("furniture.front"), content, {
+    icon: "front",
+    hint: counts.join(", "),
+  });
 }
 
 /** One sensor for each door that has one. */
@@ -1196,8 +1282,9 @@ function renderPieceDoors(
   // The cloth of an awning. Its motor also tells how far it is out.
   const rolls = doors[0]!.kind === "roll";
   const domains = rolls ? ["cover"] : ["binary_sensor", "cover"];
-  return html`<h3>${rolls ? pieceName(f.type) : t("furniture.doors")}</h3>
-    <p class="help">${t(rolls ? "furniture.roll_help" : "furniture.doors_help")}</p>
+  const content = html`<p class="help">
+      ${t(rolls ? "furniture.roll_help" : "furniture.doors_help")}
+    </p>
     ${doors.map((_, i) => {
       const sensor = f.door_entities[i] ?? null;
       const label = doorName(doors, i);
@@ -1221,6 +1308,10 @@ function renderPieceDoors(
         },
       });
     })}`;
+  return section("piece_doors", t(rolls ? "furniture.roll" : "furniture.doors"), content, {
+    icon: "sensor",
+    hint: f.door_entities.flatMap((id) => (id ? [entityName(hass, id)] : [])).join(", "),
+  });
 }
 
 /** For a fence, a hedge or a gate in it. */
@@ -1264,7 +1355,7 @@ function renderPieceLink(
   const show = (display: Device["display"]): void => {
     for (const { id } of icons) set(host, "device", id, { display });
   };
-  return html`${linkField({
+  const content = html`${linkField({
     label,
     value: f.entity ? name : null,
     placeholder: t("field.choose"),
@@ -1301,6 +1392,11 @@ function renderPieceLink(
         ? html`<p class="help">${t("furniture.light_help")}</p>`
         : nothing
   }`;
+  return section("link", label, content, {
+    icon: isLamp ? "light" : "link",
+    open: isLamp,
+    hint: name,
+  });
 }
 
 function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
@@ -1309,10 +1405,8 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
   const tones = new Set(furnitureParts(f).map((p) => p.tone));
   // What the colour of the piece changes: the thing itself, or else its flowers or its leaves.
   const ownTone = (["main", "soft", "bloom", "leaf"] as const).find((tone) => tones.has(tone));
-  return html`
-    <h2>${pieceName(f.type)}</h2>
-    ${isLampPiece(f.type) ? renderPieceLink(host, f, change) : nothing}
-    <div class="row three">
+  const parts = renderPartColors(f, state.plan, change);
+  const size = html`<div class="row three">
       ${numberField({
         label: t(isRun(f) ? "fence.length" : "furniture.width"),
         value: f.w,
@@ -1356,33 +1450,45 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
     <div class="buttons">
       ${button(t("furniture.turn"), () => turnSelection(state, 90), { icon: "turn" })}
       ${button(t("furniture.swap"), () => host.swapPiece(f.id), { icon: "furniture" })}
-    </div>
-    ${f.type === "fuse_box" ? renderMainBox(state, f) : nothing} ${renderStairwell(host, f)}
-    ${isRun(f) ? renderRun(host, f) : nothing}
+    </div>`;
+  const colors = html`${
+    ownTone
+      ? colorField({
+          label: t("furniture.color"),
+          value: f.color,
+          standard: toneColor(ownTone, null, null),
+          used: usedColors(state.plan),
+          change: (color) => change({ color }),
+        })
+      : nothing
+  }
+  ${
+    tones.has("wood")
+      ? colorField({
+          label: t("furniture.wood_color"),
+          value: f.wood_color,
+          standard: toneColor("wood", null, null),
+          used: usedColors(state.plan),
+          change: (wood_color) => change({ wood_color }),
+        })
+      : nothing
+  }
+  ${parts}`;
+  return html`
+    ${panelHead(pieceName(f.type))} ${f.type === "fuse_box" ? renderMainBox(state, f) : nothing}
+    ${renderStairwell(host, f)} ${isRun(f) ? renderRun(host, f) : nothing}
+    ${isLampPiece(f.type) ? renderPieceLink(host, f, change) : nothing}
+    ${section("size", t("furniture.size"), size, {
+      icon: "ruler",
+      open: true,
+      hint: sizeText(f.w, f.d, f.h),
+    })}
     ${
-      ownTone
-        ? colorField({
-            label: t("furniture.color"),
-            value: f.color,
-            standard: toneColor(ownTone, null, null),
-            used: usedColors(state.plan),
-            change: (color) => change({ color }),
-          })
-        : nothing
+      parts === nothing && !ownTone && !tones.has("wood")
+        ? nothing
+        : section("colors", t("furniture.colors"), colors, { icon: "palette" })
     }
-    ${
-      tones.has("wood")
-        ? colorField({
-            label: t("furniture.wood_color"),
-            value: f.wood_color,
-            standard: toneColor("wood", null, null),
-            used: usedColors(state.plan),
-            change: (wood_color) => change({ wood_color }),
-          })
-        : nothing
-    }
-    ${renderPartColors(f, state.plan, change)} ${renderFront(f, change)}
-    ${renderPieceDoors(host, f, change)}
+    ${renderFront(f, change)} ${renderPieceDoors(host, f, change)}
     ${isLampPiece(f.type) ? nothing : renderPieceLink(host, f, change)}
     ${renderItemButtons(host, true)}
   `;
@@ -1517,19 +1623,19 @@ function renderButtonColors(
     })}`;
   };
   const [on, off] = twoStates(hass, d.entity_id);
-  return html`<h3>${t("device.button_colors")}</h3>
-    ${hasTwo ? html`${fields("on", on)} ${fields("off", off)}` : fields("off", null)}
-    ${
-      others.length > 0 && BUTTON_COLORS.some((name) => d[name] !== null)
-        ? html`<div class="buttons">
-            ${button(
-              t("device.colors_all", { kind: t(`kind.${kind}`), count: others.length }),
-              () => changeDevices(state, others, colors),
-              { icon: "copy" },
-            )}
-          </div>`
-        : nothing
-    }`;
+  const content = html`${hasTwo ? html`${fields("on", on)} ${fields("off", off)}` : fields("off", null)}
+  ${
+    others.length > 0 && BUTTON_COLORS.some((name) => d[name] !== null)
+      ? html`<div class="buttons">
+          ${button(
+            t("device.colors_all", { kind: t(`kind.${kind}`), count: others.length }),
+            () => changeDevices(state, others, colors),
+            { icon: "copy" },
+          )}
+        </div>`
+      : nothing
+  }`;
+  return section("button_colors", t("device.button_colors"), content, { icon: "palette" });
 }
 
 const devicesOf = (plan: Plan): Device[] => plan.floors.flatMap((f) => f.devices);
@@ -1603,68 +1709,71 @@ function renderCamera(
     ...(isCamera ? { motion_entity: motionSensorOf(hass, d.entity_id) } : MOTION_DEFAULTS),
   });
   const sensor = camera?.motion_entity ?? null;
-  return html`<h3>${t(isCamera ? "camera.title" : "motion.title")}</h3>
-    ${checkField({
-      label: t(isCamera ? "camera.shows" : "motion.shows"),
-      value: camera !== null,
-      change: (on) => change({ camera: on ? start() : null }),
-    })}
-    ${
-      camera
-        ? html`<p class="help">${t(isCamera ? "camera.help" : "motion.help")}</p>
-            <div class="row three">
-              ${numberField({
-                label: t("camera.direction"),
-                value: camera.direction,
-                unit: "°",
-                digits: 0,
-                min: -360,
-                max: 360,
-                change: (direction) => set({ direction: normalizeDegrees(direction) }),
-              })}
-              ${numberField({
-                label: t("camera.angle"),
-                value: camera.angle,
-                unit: "°",
-                digits: 0,
-                min: 5,
-                max: 360,
-                change: (angle) => set({ angle }),
-              })}
-              ${numberField({
-                label: t("camera.range"),
-                value: camera.range,
-                digits: 1,
-                min: 0.5,
-                max: 100,
-                change: (range) => set({ range }),
-              })}
-            </div>
-            ${
-              isCamera && !plannedKind(d.entity_id)
-                ? linkField({
-                    label: t("camera.motion"),
-                    value: sensor ? entityName(hass, sensor) : null,
-                    placeholder: t("field.choose"),
-                    clearLabel: t("field.clear", { name: sensor ? entityName(hass, sensor) : "" }),
-                    clear: () => set({ motion_entity: null }),
-                    choose: () => {
-                      void host
-                        .pickEntity({
-                          title: t("camera.motion"),
-                          area: null,
-                          filter: (id) => domainOf(id) === "binary_sensor",
-                        })
-                        .then((entity) => {
-                          if (entity) set({ motion_entity: entity });
-                          return entity;
-                        });
-                    },
-                  })
-                : nothing
-            }`
-        : nothing
-    }`;
+  const content = html`${checkField({
+    label: t(isCamera ? "camera.shows" : "motion.shows"),
+    value: camera !== null,
+    change: (on) => change({ camera: on ? start() : null }),
+  })}
+  ${
+    camera
+      ? html`<p class="help">${t(isCamera ? "camera.help" : "motion.help")}</p>
+          <div class="row three">
+            ${numberField({
+              label: t("camera.direction"),
+              value: camera.direction,
+              unit: "°",
+              digits: 0,
+              min: -360,
+              max: 360,
+              change: (direction) => set({ direction: normalizeDegrees(direction) }),
+            })}
+            ${numberField({
+              label: t("camera.angle"),
+              value: camera.angle,
+              unit: "°",
+              digits: 0,
+              min: 5,
+              max: 360,
+              change: (angle) => set({ angle }),
+            })}
+            ${numberField({
+              label: t("camera.range"),
+              value: camera.range,
+              digits: 1,
+              min: 0.5,
+              max: 100,
+              change: (range) => set({ range }),
+            })}
+          </div>
+          ${
+            isCamera && !plannedKind(d.entity_id)
+              ? linkField({
+                  label: t("camera.motion"),
+                  value: sensor ? entityName(hass, sensor) : null,
+                  placeholder: t("field.choose"),
+                  clearLabel: t("field.clear", { name: sensor ? entityName(hass, sensor) : "" }),
+                  clear: () => set({ motion_entity: null }),
+                  choose: () => {
+                    void host
+                      .pickEntity({
+                        title: t("camera.motion"),
+                        area: null,
+                        filter: (id) => domainOf(id) === "binary_sensor",
+                      })
+                      .then((entity) => {
+                        if (entity) set({ motion_entity: entity });
+                        return entity;
+                      });
+                  },
+                })
+              : nothing
+          }`
+      : nothing
+  }`;
+  return section("camera", t(isCamera ? "camera.title" : "motion.title"), content, {
+    icon: "camera",
+    hint: camera ? t(isCamera ? "camera.shows" : "motion.shows") : null,
+  });
 }
 
 /** Something that is not bought yet: only its place, and later the device that it became. */
@@ -1693,23 +1802,24 @@ function renderPlanned(host: InspectorHost, d: Device, kind: PlannedKind): Templ
         return entity;
       });
   };
+  const basics = html`${textField({
+    label: t("device.label"),
+    value: d.label ?? "",
+    placeholder: entityName(hass, d.entity_id),
+    change: (label) => change({ label: label || null }),
+  })}
+  ${numberField({
+    label: t("device.z"),
+    value: d.z,
+    min: 0,
+    max: 20,
+    change: (z) => change({ z }),
+  })}`;
   return html`
-    <h2>${deviceName(hass, d)}</h2>
+    ${panelHead(deviceName(hass, d))}
     <p class="help">${t("planned.help")}</p>
     <div class="buttons">${button(t("planned.found"), found, { look: "main" })}</div>
-    ${textField({
-      label: t("device.label"),
-      value: d.label ?? "",
-      placeholder: entityName(hass, d.entity_id),
-      change: (label) => change({ label: label || null }),
-    })}
-    ${numberField({
-      label: t("device.z"),
-      value: d.z,
-      min: 0,
-      max: 20,
-      change: (z) => change({ z }),
-    })}
+    ${section("device", t("device.basics"), basics, { icon: "device", open: true })}
     ${renderCamera(host, d, change)} ${renderItemButtons(host, false)}
   `;
 }
@@ -1732,59 +1842,85 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
     })}
     ${now ? renderActionDetails(now, (action) => change({ [field]: action })) : nothing}`;
   };
+  const basics = html`${linkField({
+    label: t("device.entity"),
+    value: entityName(hass, d.entity_id),
+    placeholder: "",
+    clearLabel: t("item.delete"),
+    clear: () => deleteSelection(host.state),
+    choose: () => {
+      void host
+        .pickEntity({ title: t("device.entity"), area: null, filter: () => true })
+        .then((entity) => {
+          if (entity) change({ entity_id: entity });
+          return entity;
+        });
+    },
+  })}
+  ${textField({
+    label: t("device.label"),
+    value: d.label ?? "",
+    placeholder: entityName(hass, d.entity_id),
+    change: (label) => change({ label: label || null }),
+  })}
+  ${selectField({
+    label: t("device.display"),
+    value: d.display,
+    options: DEVICE_DISPLAYS.filter(
+      (v) =>
+        d.display === v ||
+        (v === "hidden"
+          ? domainOf(d.entity_id) === "light"
+          : v !== "picture" || domainOf(d.entity_id) === "camera"),
+    ).map((value) => ({
+      value,
+      label: t(
+        domainOf(d.entity_id) === "media_player" && (value === "auto" || value === "label")
+          ? `display.player_${value}`
+          : `display.${value}`,
+      ),
+    })),
+    change: (display) => change({ display }),
+  })}
+  ${numberField({
+    label: t("device.z"),
+    value: d.z,
+    min: 0,
+    max: 20,
+    change: (z) => change({ z }),
+  })}
+  ${host.state.plan.circuits.length > 0 ? deviceBreaker(host, d.entity_id) : nothing}`;
+  const period = renderPeriod(host, d, change);
+  const thresholds = renderThresholds(d, hass, change);
   return html`
-    <h2>${deviceName(hass, d)}</h2>
-    ${linkField({
-      label: t("device.entity"),
-      value: entityName(hass, d.entity_id),
-      placeholder: "",
-      clearLabel: t("item.delete"),
-      clear: () => deleteSelection(host.state),
-      choose: () => {
-        void host
-          .pickEntity({ title: t("device.entity"), area: null, filter: () => true })
-          .then((entity) => {
-            if (entity) change({ entity_id: entity });
-            return entity;
-          });
+    ${panelHead(deviceName(hass, d))}
+    ${section("device", t("device.basics"), basics, {
+      icon: "device",
+      open: true,
+      hint: entityName(hass, d.entity_id),
+    })}
+    ${renderCamera(host, d, change)}
+    ${
+      period === nothing && thresholds === nothing
+        ? nothing
+        : section("value", t("device.value"), html`${period} ${thresholds}`, {
+            icon: "value",
+            hint: d.period ? t(`device.period_${d.period}`) : null,
+          })
+    }
+    ${renderButtonColors(host, d, change)}
+    ${section(
+      "actions",
+      t("device.actions"),
+      html`${actionField(t("device.tap"), "tap_action")}
+      ${actionField(t("device.hold"), "hold_action")}`,
+      {
+        icon: "tap",
+        hint: [d.tap_action, d.hold_action]
+          .flatMap((action) => (action ? [t(`action.${action.action}`)] : []))
+          .join(", "),
       },
-    })}
-    ${textField({
-      label: t("device.label"),
-      value: d.label ?? "",
-      placeholder: entityName(hass, d.entity_id),
-      change: (label) => change({ label: label || null }),
-    })}
-    ${selectField({
-      label: t("device.display"),
-      value: d.display,
-      options: DEVICE_DISPLAYS.filter(
-        (v) =>
-          d.display === v ||
-          (v === "hidden"
-            ? domainOf(d.entity_id) === "light"
-            : v !== "picture" || domainOf(d.entity_id) === "camera"),
-      ).map((value) => ({
-        value,
-        label: t(
-          domainOf(d.entity_id) === "media_player" && (value === "auto" || value === "label")
-            ? `display.player_${value}`
-            : `display.${value}`,
-        ),
-      })),
-      change: (display) => change({ display }),
-    })}
-    ${numberField({
-      label: t("device.z"),
-      value: d.z,
-      min: 0,
-      max: 20,
-      change: (z) => change({ z }),
-    })}
-    ${host.state.plan.circuits.length > 0 ? deviceBreaker(host, d.entity_id) : nothing}
-    ${renderCamera(host, d, change)} ${renderPeriod(host, d, change)}
-    ${renderThresholds(d, hass, change)} ${renderButtonColors(host, d, change)}
-    ${actionField(t("device.tap"), "tap_action")} ${actionField(t("device.hold"), "hold_action")}
+    )}
     ${renderItemButtons(host, false)}
   `;
 }
@@ -1845,11 +1981,12 @@ export const inspectorStyles = css`
   }
   h2 {
     margin: 4px 0 12px;
-    font-size: 16px;
+    font-size: 18px;
     font-weight: 500;
   }
-  h3 {
-    margin: 16px 0 4px;
+  h3,
+  h4 {
+    margin: 16px 0 8px;
     font-size: 14px;
     font-weight: 500;
   }

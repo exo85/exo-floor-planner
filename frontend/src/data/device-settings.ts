@@ -5,6 +5,37 @@ import type { ViewKind } from "../core/view-choice.ts";
 
 const KEY = "exo-floor-planner";
 
+/** The boxes in the panel of the editor. */
+export const SECTIONS = [
+  "actions",
+  "alarm",
+  "arrange",
+  "breakers",
+  "button_colors",
+  "camera",
+  "colors",
+  "device",
+  "devices",
+  "floor",
+  "front",
+  "heat",
+  "home",
+  "link",
+  "links",
+  "look",
+  "outside",
+  "people",
+  "piece_doors",
+  "planned",
+  "room",
+  "sensors",
+  "size",
+  "supply",
+  "theme",
+  "value",
+] as const;
+export type SectionId = (typeof SECTIONS)[number];
+
 export interface DeviceSettings {
   /** Quarter turns of the 2D view, by plan. */
   readonly rotation?: Readonly<Record<string, number>>;
@@ -17,6 +48,8 @@ export interface DeviceSettings {
   readonly heat?: HeatKind;
   /** Players that only show their title on the plan, and not their card. */
   readonly smallPlayers?: readonly string[];
+  /** The boxes in the editor that somebody opened or closed. */
+  readonly sections?: Readonly<Partial<Record<SectionId, boolean>>>;
 }
 
 export function readSettings(): DeviceSettings {

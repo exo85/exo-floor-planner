@@ -6,6 +6,7 @@ import type { Furniture } from "../core/types.ts";
 import { t } from "../i18n/editor.ts";
 import { button } from "./fields.ts";
 import type { InspectorHost } from "./inspector.ts";
+import { section } from "./section.ts";
 
 /** Only with several fuse boxes there is something to choose. */
 export function renderMainBox(
@@ -48,8 +49,8 @@ export function renderSupply(host: InspectorHost): TemplateResult {
         }
       </div>`;
   };
-  return html`<h3>${t("supply.title")}</h3>
-    <p class="help">${t("supply.help")}</p>
+  const content = html`<p class="help">${t("supply.help")}</p>
     ${row("box", "fuse_box", mainBoxOf(plan))}
     ${row("connection", "grid_connection", piecesOf(plan, "grid_connection")[0] ?? null)}`;
+  return section("supply", t("supply.title"), content, { icon: "wiring" });
 }

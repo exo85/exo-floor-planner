@@ -514,7 +514,7 @@ test("a room gets a floor, a wall finish and any colour, and all rooms can follo
   const [x, y] = garage.points[0]!;
   await editor.tap(x + 0.4, y + 0.4);
 
-  await page.locator("summary", { hasText: "Floor" }).click();
+  await page.locator(".materials summary", { hasText: "Floor" }).click();
   await page.getByRole("radio", { name: "Herringbone" }).click();
   const color = page.getByRole("group", { name: "Floor colour" });
   await color.getByRole("button", { name: "Standard colour" }).click();
@@ -524,7 +524,7 @@ test("a room gets a floor, a wall finish and any colour, and all rooms can follo
   // One step to undo, however far somebody drags.
   await color.getByLabel("Brightness").focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
-  await page.locator("summary", { hasText: "Walls" }).click();
+  await page.locator(".materials summary", { hasText: "Walls" }).click();
   await page.getByRole("radio", { name: "Metro tiles" }).click();
   await editor.button("These walls in all rooms").click();
 
@@ -707,7 +707,7 @@ test("a garden: lawn, terrace, a path and a corner that is dragged", async ({ pa
   await page.getByRole("radio", { name: "Terrace" }).click();
   await editor.drag(1, 4, 5, 6.5);
   await expect(page.getByLabel("Name")).toHaveValue("Terrace");
-  await page.locator("summary", { hasText: "Surface" }).click();
+  await page.locator(".materials summary", { hasText: "Surface" }).click();
   await page.getByRole("radio", { name: "Stone" }).click();
 
   await page.getByRole("radio", { name: "Path" }).click();
@@ -847,7 +847,7 @@ test("the boards of a floor are turned, and the walls too, and other rooms can f
   await expect(floor).toHaveValue("90");
   await editor.button("This floor in all rooms").click();
 
-  await page.locator("summary", { hasText: "Walls" }).click();
+  await page.locator(".materials summary", { hasText: "Walls" }).click();
   await page.getByRole("radio", { name: "Brick" }).click();
   await wall.fill("30");
   await wall.press("Enter");
@@ -1142,7 +1142,7 @@ test("several rooms are selected, and get the same floor and walls in one go", a
   await editor.button("Done").click();
   await expect(page.getByRole("heading", { name: "2 rooms" })).toBeVisible();
 
-  const floor = page.locator("summary", { hasText: "Floor covering" });
+  const floor = page.locator(".materials summary", { hasText: "Floor covering" });
   await expect(floor).toContainText("Different");
   await floor.click();
   await page.getByRole("radio", { name: "Dark wood" }).first().click();

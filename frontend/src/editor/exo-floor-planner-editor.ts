@@ -80,6 +80,7 @@ import {
 } from "./inspector.ts";
 import { loadPicture, uploadPicture, type LoadedPicture } from "./pictures.ts";
 import { Review, type ReviewHost } from "./review.ts";
+import { section } from "./section.ts";
 import { editorStyles } from "./styles.ts";
 import {
   FenceTool,
@@ -1863,9 +1864,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
 
   /** For things that somebody only thinks about buying. */
   private renderPlannedKinds(): TemplateResult {
-    return html`<details class="planned">
-      <summary>${t("planned.title")}</summary>
-      <p class="help">${t("planned.list_help")}</p>
+    const content = html`<p class="help">${t("planned.list_help")}</p>
       <div class="wiring-kinds">
         ${PLANNED_KINDS.map((kind) => {
           const id = plannedId(kind);
@@ -1873,8 +1872,8 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
             ${iconPath(entityIconPath(id))}<span>${t(`planned.${kind}`)}</span>
           </button>`;
         })}
-      </div>
-    </details>`;
+      </div>`;
+    return section("planned", t("planned.title"), content, { icon: "camera" });
   }
 
   private get placedEntities(): ReadonlySet<string> {

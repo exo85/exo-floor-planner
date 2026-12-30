@@ -7,6 +7,7 @@ import { entityName } from "../data/names.ts";
 import { peopleOf, roomSensorOf } from "../data/room-presence.ts";
 import { t } from "../i18n/editor.ts";
 import { button, checkField, linkField, selectField } from "./fields.ts";
+import { section } from "./section.ts";
 import { colorField } from "./finish-fields.ts";
 
 const usual = (entity: string): Person => ({
@@ -44,9 +45,7 @@ export function peopleFields(options: {
       merge && `${entity}.${merge}`,
     );
   };
-  return html`<details class="more-fields">
-    <summary>${t("people.title")}</summary>
-    <p class="help">${t("people.help")}</p>
+  const content = html`<p class="help">${t("people.help")}</p>
     ${all.map(({ entity, color }) => {
       const own = plan.people.find((p) => p.entity === entity) ?? usual(entity);
       const name = entityName(hass, entity);
@@ -128,6 +127,9 @@ export function peopleFields(options: {
         },
         { icon: "plus" },
       )}
-    </div>
-  </details>`;
+    </div>`;
+  return section("people", t("people.title"), content, {
+    icon: "people",
+    hint: all.map(({ entity }) => entityName(hass, entity)).join(", "),
+  });
 }

@@ -184,8 +184,8 @@ export const fieldStyles = css`
   .field > span:first-child {
     display: block;
     margin-bottom: 4px;
-    font-size: 12px;
-    color: var(--ph-text-2);
+    font-size: 13px;
+    color: var(--ph-text);
   }
   .field input,
   .field select,
@@ -238,6 +238,7 @@ export const fieldStyles = css`
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0 8px;
+    align-items: end;
   }
   .row.three {
     grid-template-columns: repeat(3, minmax(0, 1fr));

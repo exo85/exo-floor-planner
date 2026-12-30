@@ -199,7 +199,6 @@ test("in the editor, one chooses the sensors of a room and the colours", async (
   const errors = await editor.start();
   const aside = page.locator("exo-floor-planner-editor aside");
   await editor.tap(2, 1);
-  await aside.getByText("Sensors of this room").click();
   const humidity = aside.getByRole("combobox", { name: "Humidity", exact: true });
   await expect(humidity.locator("option").first()).toHaveText(/^By itself: .+/);
   await humidity.selectOption({ label: "Nothing, leave this room out" });
@@ -214,7 +213,6 @@ test("in the editor, one chooses the sensors of a room and the colours", async (
   await expect(aside.locator(".sensors li")).toHaveCount(2);
 
   await page.keyboard.press("Escape");
-  await aside.getByText("Colours of the heat maps").click();
   await aside
     .getByRole("combobox", { name: "CO₂", exact: true })
     .selectOption({ label: "Own numbers" });

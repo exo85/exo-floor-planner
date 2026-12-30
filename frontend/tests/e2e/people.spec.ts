@@ -160,7 +160,6 @@ test("in the editor, people get a colour, a picture and a sensor", async ({ page
   const editor = new Editor(page);
   await editor.start();
   const aside = page.locator("aside.inspector, aside").last();
-  await aside.getByText("People", { exact: true }).click();
   const anna = aside.getByRole("region", { name: "Anna" });
   await expect(anna).toContainText("By itself: Anna phone area");
   await anna.getByLabel("Picture").selectOption({ label: "Woman" });
