@@ -55,6 +55,25 @@ const layout = css`
   .compact header .icon-button {
     width: 40px;
   }
+  header .options {
+    gap: 6px;
+    padding: 0 8px 0 12px;
+  }
+  header .options[aria-expanded="true"] {
+    border-color: var(--ph-accent);
+    color: var(--ph-accent);
+  }
+  header .options svg:last-child {
+    width: 20px;
+  }
+  .compact header .options {
+    gap: 0;
+    margin-inline-start: 4px;
+    padding: 0 4px 0 8px;
+  }
+  .compact header .options span {
+    display: none;
+  }
 
   .tools {
     grid-area: tools;
@@ -316,6 +335,18 @@ const layout = css`
   .menu-anchor {
     position: relative;
   }
+  /* On a phone, there is only space for it from side to side of the window. */
+  .compact header {
+    position: relative;
+  }
+  .compact .menu-anchor {
+    position: static;
+  }
+  .compact .menu {
+    top: 52px;
+    inset-inline-end: 8px;
+    max-width: calc(100% - 16px);
+  }
   .backdrop {
     position: fixed;
     inset: 0;
@@ -334,15 +365,34 @@ const layout = css`
     background: var(--ph-surface);
     box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
   }
+  .menu hr {
+    width: 100%;
+    margin: 6px 0;
+    border: none;
+    border-top: 1px solid var(--ph-line);
+  }
   .menu button {
+    display: flex;
+    align-items: center;
+    gap: 14px;
     min-height: 44px;
-    padding: 0 20px;
+    padding: 0 20px 0 16px;
     border: none;
     background: none;
     color: inherit;
     font: inherit;
     text-align: start;
     cursor: pointer;
+  }
+  .menu svg {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+    color: var(--ph-text-2);
+  }
+  .menu .danger svg {
+    color: inherit;
   }
   .menu button:hover {
     background: var(--ph-line);

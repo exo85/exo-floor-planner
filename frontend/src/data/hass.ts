@@ -54,6 +54,7 @@ export interface HassConnection {
 
 export interface HomeAssistant {
   states: Record<string, EntityState>;
+  config?: { readonly version?: string };
   entities?: Record<string, EntityRegistryEntry>;
   devices?: Record<string, DeviceRegistryEntry>;
   areas?: Record<string, AreaRegistryEntry>;

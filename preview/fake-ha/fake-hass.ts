@@ -25,6 +25,8 @@ export class FakeHome {
   readonly backend = new FakeBackend();
   private readonly alarm = new FakeAlarm(this);
   readonly energy = new FakeEnergy(this);
+  /** The version that Home Assistant has installed. */
+  installed = EXO_VERSION;
   /** Every action that was called, for the tests. */
   readonly calls: ServiceCall[] = [];
   hass: HomeAssistant;
@@ -66,6 +68,7 @@ export class FakeHome {
       }
       if (message.type.startsWith("alarmo/")) return this.alarm.answer(message.type) as T;
       if (message.type === "logbook/get_events") return [] as T;
+      if (message.type === "manifest/get") return { version: this.installed } as T;
       if (message.type === "energy/get_prefs" && options.energy === false) {
         throw new Error("No prefs");
       }
@@ -86,6 +89,7 @@ export class FakeHome {
         ]),
       ),
       user: { id: "demo", name: "Demo", is_admin: options.admin },
+      config: { version: "2026.12.4" },
       language: "en",
       themes: { darkMode: options.dark },
       connected: true,

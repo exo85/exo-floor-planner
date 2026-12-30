@@ -314,7 +314,7 @@ test("a backup is downloaded, and brings back the plan from before", async ({ pa
   await login(page, "/exo-floor-planner");
   await page.getByRole("button", { name: "Edit" }).click();
   const openDialog = async (): Promise<void> => {
-    await page.locator("exo-floor-planner-editor").getByRole("button", { name: "More" }).click();
+    await page.locator("exo-floor-planner-editor").getByRole("button", { name: "Options" }).click();
     await page.getByRole("menuitem", { name: "Backup of all plans" }).click();
   };
   await openDialog();

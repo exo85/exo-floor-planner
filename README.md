@@ -147,7 +147,7 @@ The plan only shows what Home Assistant knows. Keep the siren and the messages o
 
 ## Keep a copy of your plans
 
-In the editor, open the menu with the three dots and choose **Backup of all plans**. You get one file with all plans and their pictures. The same window brings them back, also in another Home Assistant: there you can open the file on the start page. You see what is in it and choose what you want, before anything changes. A plan that is replaced stays under **Earlier versions**.
+In the editor, open **Options** at the top and choose **Backup of all plans**. You get one file with all plans and their pictures. The same window brings them back, also in another Home Assistant: there you can open the file on the start page. You see what is in it and choose what you want, before anything changes. A plan that is replaced stays under **Earlier versions**.
 
 The backups of Home Assistant itself have your plans as well.
 

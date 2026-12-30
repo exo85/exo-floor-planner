@@ -5,7 +5,7 @@ import { Editor, open, sample, savedPlan } from "./helpers.ts";
 const dialog = (page: Page): Locator => page.locator("exo-floor-planner-backup");
 
 async function menu(page: Page, entry: string): Promise<void> {
-  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Options" }).click();
   await page.getByRole("menuitem", { name: entry }).click();
 }
 

@@ -92,6 +92,7 @@ import {
   ScaleTool,
 } from "./tools/place-tools.ts";
 import { LookTool, SelectRoomsTool } from "./tools/room-tools.ts";
+import { aboutStyles, installedVersion, renderAbout } from "./about.ts";
 import { SelectTool } from "./tools/select-tool.ts";
 import { TOOLS, touchOnly, type Tool, type ToolHost, type ToolId } from "./tools/tool.ts";
 
@@ -119,7 +120,8 @@ type Dialog =
     }
   | { readonly kind: "versions"; readonly versions: readonly PlanVersion[] }
   | { readonly kind: "problems"; readonly problems: readonly PlanProblem[] }
-  | { readonly kind: "shortcuts" };
+  | { readonly kind: "shortcuts" }
+  | { readonly kind: "about"; readonly installed: string | null };
 
 /** Tools with a list in the panel, as long as nothing is selected. */
 type ListId = "furniture" | "device";
@@ -1516,11 +1518,10 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
       ${iconButton("undo", t("editor.undo"), () => state.undo(), { disabled: !state.canUndo })}
       ${iconButton("redo", t("editor.redo"), () => state.redo(), { disabled: !state.canRedo })}
       ${
-        review && this.compact
+        // On a phone, the name of the plan needs the space. The menu has it as well.
+        this.compact
           ? nothing
-          : iconButton("snap", t("editor.snap"), () => state.set({ snapping: !state.snapping }), {
-              pressed: state.snapping,
-            })
+          : iconButton("snap", t("editor.snap"), this.toggleSnapping, { pressed: state.snapping })
       }
       <button
         type="button"
@@ -1534,9 +1535,19 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
         3D
       </button>
       <div class="menu-anchor" ?hidden=${review !== null}>
-        ${iconButton("more", t("editor.more"), () => {
-          this.menuOpen = !this.menuOpen;
-        })}
+        <button
+          type="button"
+          class="button options"
+          title=${t("editor.more")}
+          aria-label=${t("editor.more")}
+          aria-haspopup="menu"
+          aria-expanded=${this.menuOpen}
+          @click=${() => {
+            this.menuOpen = !this.menuOpen;
+          }}
+        >
+          ${icon("settings")}<span>${t("editor.more")}</span>${icon("opens")}
+        </button>
         ${this.menuOpen ? this.renderMenu() : nothing}
       </div>
       ${
@@ -1550,6 +1561,10 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     </header>`;
   }
 
+  private readonly toggleSnapping = (): void => {
+    this.state.set({ snapping: !this.state.snapping });
+  };
+
   private renderSave(): TemplateResult {
     const { state } = this;
     return button(
@@ -1560,7 +1575,13 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   }
 
   private renderMenu(): TemplateResult {
-    const entry = (key: EditorTextKey, action: () => void, look = ""): TemplateResult =>
+    const { state } = this;
+    const entry = (
+      name: Parameters<typeof icon>[0],
+      key: EditorTextKey,
+      action: () => void,
+      look = "",
+    ): TemplateResult =>
       html`<button
         type="button"
         role="menuitem"
@@ -1570,7 +1591,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
           action();
         }}
       >
-        ${t(key)}
+        ${icon(name)}<span>${t(key)}</span>
       </button>`;
     return html`<div
         class="backdrop"
@@ -1579,16 +1600,26 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
         }}
       ></div>
       <div class="menu" role="menu">
-        ${entry("menu.versions", () => void this.showVersions())}
-        ${entry("menu.export", () => this.exportPlan())}
-        ${entry("menu.import", () => this.openFile("plan-file"))}
-        ${entry("menu.backup", () => {
+        ${
+          this.compact
+            ? entry(state.snapping ? "check" : "snap", "editor.snap", this.toggleSnapping)
+            : nothing
+        }
+        ${entry("home", "menu.home", () => void this.showHome())}
+        <hr />
+        ${entry("versions", "menu.versions", () => void this.showVersions())}
+        ${entry("backup", "menu.backup", () => {
           this.dialog = { kind: "backup", file: null };
         })}
-        ${entry("menu.shortcuts", () => {
+        ${entry("export", "menu.export", () => this.exportPlan())}
+        ${entry("import", "menu.import", () => this.openFile("plan-file"))}
+        <hr />
+        ${entry("keyboard", "menu.shortcuts", () => {
           this.dialog = { kind: "shortcuts" };
         })}
-        ${entry("menu.delete_plan", () => void this.deletePlan(), "danger")}
+        ${entry("about", "menu.about", () => void this.showAbout())}
+        <hr />
+        ${entry("delete", "menu.delete_plan", () => void this.deletePlan(), "danger")}
       </div>`;
   }
 
@@ -1639,6 +1670,19 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     this.state.select([]);
     this.settingsOpen = true;
   };
+
+  private async showAbout(): Promise<void> {
+    this.dialog = { kind: "about", installed: null };
+    const installed = await installedVersion(this.hass);
+    if (this.dialog?.kind === "about") this.dialog = { kind: "about", installed };
+  }
+
+  /** What belongs to the whole home, below the settings of the floor. */
+  private async showHome(): Promise<void> {
+    this.showSettings();
+    await this.updateComplete;
+    this.renderRoot.querySelector("#home-settings")?.scrollIntoView({ block: "start" });
+  }
 
   private readonly hidePanel = (): void => {
     this.settingsOpen = false;
@@ -1995,6 +2039,8 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
         );
       case "shortcuts":
         return frame(t("keys.title"), renderShortcuts());
+      case "about":
+        return frame(t("menu.about"), renderAbout(this.hass, this.state.plan, dialog.installed));
     }
   }
 
@@ -2016,7 +2062,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
       </div>`;
   }
 
-  static override styles = editorStyles;
+  static override styles = [editorStyles, aboutStyles];
 }
 
 function renderShortcuts(): TemplateResult {

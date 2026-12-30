@@ -365,7 +365,7 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
             })}`
         : nothing
     }
-    <h2>${t("plan.title")}</h2>
+    <h2 id="home-settings">${t("plan.title")}</h2>
     ${textField({
       label: t("plan.name"),
       value: plan.name,

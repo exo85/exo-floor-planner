@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import { FURNITURE } from "../../src/core/furniture.ts";
 import { area } from "../../src/core/geometry/polygon.ts";
@@ -635,6 +636,47 @@ test("the list of furniture shows all that is found, first a part and then the r
   await editor.button("Cherry tree in bloom").click();
   await editor.tap(2, 2);
   await expect(page.getByRole("heading", { name: "Cherry tree in bloom" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("the options say what is installed, and lead to the settings of the home", async ({
+  page,
+}) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  const options = editor.button("Options");
+  const choose = async (name: string): Promise<void> => {
+    await options.click();
+    await expect(options).toHaveAttribute("aria-expanded", "true");
+    await page.getByRole("menuitem", { name }).click();
+  };
+  await expect(options).toHaveText("Options");
+  await choose("About");
+  const { version } = JSON.parse(await readFile("package.json", "utf8")) as { version: string };
+  const about = page.locator(".about");
+  await expect(about).toContainText(`Exo Floor Planner ${version}`);
+  await expect(about).toContainText("2026.12.4");
+  await expect(about.getByRole("button", { name: "Load again" })).toHaveCount(0);
+  await expect(about.getByRole("link", { name: "What is new" })).toHaveAttribute(
+    "href",
+    /CHANGELOG/,
+  );
+  await page.keyboard.press("Escape");
+  await expect(about).toHaveCount(0);
+
+  // After an update, the browser can still have the old page.
+  await page.evaluate(() => {
+    window.demo.home.installed = "99.0.0";
+  });
+  await choose("About");
+  await expect(about).toContainText("Exo Floor Planner 99.0.0");
+  await expect(about).toContainText(`this page is still from version ${version}`);
+  await expect(about.getByRole("button", { name: "Load again" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await choose("Home: name, theme and alarm");
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeInViewport();
+  await expect(page.getByRole("radio", { name: "Synthwave", exact: true })).toBeInViewport();
   expect(errors).toEqual([]);
 });
 
