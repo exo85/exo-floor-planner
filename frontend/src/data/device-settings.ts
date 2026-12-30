@@ -20,6 +20,7 @@ export const SECTIONS = [
   "front",
   "heat",
   "home",
+  "light",
   "link",
   "links",
   "look",

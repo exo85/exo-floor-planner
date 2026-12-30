@@ -25,7 +25,10 @@ const PLAIN =
 
 /** Outside there are lamps, houses for birds and so on. Only tables have a top there. */
 const hasTop = (group: FurnitureGroup, type: string): boolean =>
-  !SEAT.test(type) && (group !== "outdoor" || /table|garden_set|garden_lounge|kitchen/.test(type));
+  !SEAT.test(type) &&
+  group !== "lamps" &&
+  group !== "outdoor_lamps" &&
+  (group !== "outdoor" || /table|garden_set|garden_lounge|kitchen/.test(type));
 
 function frontRole(part: Part, isDoor: boolean): PartRole | null {
   if (isDoor) return PAINTED.has(part.tone) ? "front" : null;

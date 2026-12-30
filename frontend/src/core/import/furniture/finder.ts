@@ -180,6 +180,7 @@ export class Finder {
       ...USUAL_LOOK,
       entity: null,
       door_entities: [],
+      light: null,
     });
     if (!sure) this.unsure.push(id);
   }

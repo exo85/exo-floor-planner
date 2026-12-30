@@ -9,6 +9,7 @@ import {
   ACTIONS,
   DEVICE_DISPLAYS,
   DRAWER_PLACES,
+  LIGHT_RANGE,
   EMPTY_BACKGROUND,
   FLOOR_MATERIALS,
   HEAT_SCALES,
@@ -285,6 +286,9 @@ const hole = object({
   points: required(list(point, LIMITS.points, 3)),
 });
 
+/** How strong its light is on the plan, in percent of the usual one. */
+const light = optional(orNull(number(LIGHT_RANGE[0], LIGHT_RANGE[1])), null);
+
 const furniture = object({
   id: required(id),
   type: required(id),
@@ -303,6 +307,7 @@ const furniture = object({
   drawers_at: optional(orNull(oneOf(DRAWER_PLACES)), null),
   entity: optional(orNull(entityId), null),
   door_entities: optional(list(orNull(entityId), LIMITS.doors), []),
+  light,
 });
 
 const threshold = object({ from: required(number(-1e9, 1e9)), color: required(color) });
@@ -330,6 +335,7 @@ const device = object({
   outline_on: optional(orNull(color), null),
   outline_off: optional(orNull(color), null),
   period: optional(orNull(oneOf(COUNT_PERIODS)), null),
+  light,
   camera: optional(orNull(camera), null),
 });
 
@@ -506,6 +512,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   13: (plan) => plan,
   // 15 has presets.
   14: (plan) => plan,
+  // 16 knows how strong the light of a lamp is on the plan.
+  15: (plan) => plan,
 };
 
 export function migrate(

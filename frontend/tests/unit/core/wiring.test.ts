@@ -47,6 +47,7 @@ const device = (id: string, entity_id: string, x: number, y: number): Device => 
   outline_on: null,
   outline_off: null,
   period: null,
+  light: null,
   camera: null,
 });
 
@@ -68,6 +69,7 @@ const piece = (id: string, type: string, x: number, y: number): Furniture => ({
   drawers_at: null,
   entity: null,
   door_entities: [],
+  light: null,
 });
 
 /** One room of 6 × 4 m, with a fuse box in the corner. */

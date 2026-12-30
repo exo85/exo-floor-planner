@@ -170,7 +170,15 @@ if (uLampPower > 0.0 && vLit > 0.0) {
   vec2 at = (vPlace.xz + vFacing.xz * 0.2 - uLampArea.xy) * uLampArea.zw;
   vec3 lamp = texture2D(uLamps, at).rgb;
   vec3 back = diffuseColor.rgb * uLampMix.x + uLampMix.y;
-  outgoingLight += lamp * back * (uLampPower * vLit * (0.8 + 0.2 * vFacing.y));
+  vec3 more = lamp * back * (uLampPower * vLit * (0.8 + 0.2 * vFacing.y));
+  // Up to its own colour and a little more. A white cupboard keeps its shape next to a lamp.
+  vec3 full = back * 1.4;
+  #ifdef IS_DRAWN
+    full *= mix(1.0, shade, 0.7);
+  #endif
+  vec3 left = max(full - outgoingLight, full * 0.25) + 1e-4;
+  float share = max(more.r / left.r, max(more.g / left.g, more.b / left.b));
+  outgoingLight += share > 1e-3 ? more * (1.0 - exp(-share)) / share : more;
 }
 ${FRAGMENT_CLEAR}
 outgoingLight = mix(outgoingLight, diffuseColor.rgb, vShine);

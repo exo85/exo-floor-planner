@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 15
+SCHEMA_VERSION: Final = 16
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -454,6 +454,9 @@ _hole = _object(
     }
 )
 
+# How strong its light is on the plan, in percent of the usual one.
+_light = _optional(_or_none(_number(5, 400)), None)
+
 _furniture = _object(
     {
         "id": _required(_id),
@@ -473,6 +476,7 @@ _furniture = _object(
         "drawers_at": _optional(_or_none(_one_of(DRAWER_PLACES)), None),
         "entity": _optional(_or_none(_entity_id), None),
         "door_entities": _optional(_list(_or_none(_entity_id), MAX_DOORS), []),
+        "light": _light,
     }
 )
 
@@ -509,6 +513,7 @@ _device = _object(
         "outline_on": _optional(_or_none(_color), None),
         "outline_off": _optional(_or_none(_color), None),
         "period": _optional(_or_none(_one_of(COUNT_PERIODS)), None),
+        "light": _light,
         "camera": _optional(_or_none(_camera), None),
     }
 )
@@ -707,6 +712,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     13: lambda plan: plan,
     # 15 has presets.
     14: lambda plan: plan,
+    # 16 knows how strong the light of a lamp is on the plan.
+    15: lambda plan: plan,
 }
 
 

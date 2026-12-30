@@ -133,6 +133,7 @@ function find(floor: Floor): { linked: readonly Device[]; all: readonly Device[]
           outline_on: null,
           outline_off: null,
           period: null,
+          light: null,
           camera: null,
         },
       ];

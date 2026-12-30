@@ -3,7 +3,7 @@
  * every piece that is linked to something one can switch.
  */
 import { lightState, defaultTap, domainOf, type Rgb, type States } from "./device-state.ts";
-import { furnitureParts, type Part, type Tone } from "./furniture.ts";
+import { furnitureParts, furnitureType, type Part, type Tone } from "./furniture.ts";
 import { box } from "./furniture/parts.ts";
 import { rotate } from "./geometry/vec.ts";
 import type { Device, Floor, Furniture } from "./types.ts";
@@ -16,31 +16,22 @@ export interface PieceButton {
   readonly hasIcon: boolean;
 }
 
-/** What of a lamp is bright. Most have a shade. */
+/** What of a lamp is bright, when it is no shade. */
 const BRIGHT: Readonly<Record<string, Tone>> = {
-  table_lamp: "shade",
-  pendant_lamp: "shade",
-  pendant_row: "shade",
-  chandelier: "shade",
-  ceiling_lamp: "shade",
-  track_lights: "shade",
-  wall_lamp: "shade",
-  desk_lamp: "shade",
-  floor_lamp: "shade",
-  arc_lamp: "shade",
-  side_table_lamp: "shade",
-  garden_lamp: "shade",
-  bollard_lamp: "shade",
-  string_lights: "shade",
   candles: "fire",
+  salt_lamp: "fire",
   garden_torches: "fire",
   lantern_group: "fire",
   stone_lantern: "yellow",
   spot_light: "yellow",
   ball_lamps: "white",
+  grow_light: "violet",
 };
 
-export const isLampPiece = (type: string): boolean => type in BRIGHT;
+export const isLampPiece = (type: string): boolean => {
+  const group = furnitureType(type)?.group;
+  return group === "lamps" || group === "outdoor_lamps";
+};
 
 /** The parts that shine. A cabinet has none, but a mirror can have a lamp. */
 export function litParts(f: Furniture): Part[] {
@@ -74,6 +65,7 @@ export function pieceButtons(floor: Floor): readonly PieceButton[] {
         outline_on: null,
         outline_off: null,
         period: null,
+        light: piece.light ?? own?.light ?? null,
         camera: null,
       };
       return [{ piece, device, hasIcon: own !== undefined && own.display !== "hidden" }];

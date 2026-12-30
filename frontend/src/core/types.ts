@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 export type Point = readonly [x: number, y: number];
 
@@ -231,7 +231,12 @@ export interface Furniture {
   /** Sensors of its doors, drawers and lids: from the top down, and from left to right. */
   readonly door_entities: readonly (string | null)[];
   readonly entity: string | null;
+  /** For lamps: see `light` of a device. */
+  readonly light: number | null;
 }
+
+/** How strong the light of a lamp can be on the plan, in percent. */
+export const LIGHT_RANGE = [5, 400] as const;
 
 /** A piece where nobody has chosen anything about its parts. */
 export const USUAL_LOOK = {
@@ -286,6 +291,8 @@ export interface Device {
   readonly outline_off: string | null;
   /** For counters: what they have counted in this time. `null`: what the sensor itself shows. */
   readonly period: CountPeriod | null;
+  /** For lamps: how strong their light is on the plan, in percent. `null`: 100, the usual one. */
+  readonly light: number | null;
   /** Null for everything that is not a camera, and for a camera without a direction. */
   readonly camera: DeviceCamera | null;
 }

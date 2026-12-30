@@ -10,7 +10,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 
 - **Live**: lamps shine in their colour and stop at walls. Doors, windows and blinds move with their sensors, and so do the doors of a fridge, a wardrobe or a mailbox. Day and night follow the sun.
 - **One plan**: change a wall once, and both views have it.
-- **Inside and outside**: 772 pieces of furniture, textures for floors and walls, awnings that follow their motor, and a garden with terrace, pool, paths, driveway, and fences with gates.
+- **Inside and outside**: 852 pieces of furniture, 100 of them lamps, textures for floors and walls, awnings that follow their motor, and a garden with terrace, pool, paths, driveway, and fences with gates.
 - **More than one floor**: stairs have a real hole in the floor above, and furniture can move from one floor to another.
 - **Your look**: own colours for walls and floors, for the background and the outline of every button, on or off, and for the top, the sides, the fronts and the handles of furniture. Textures can be turned, and cabinets have as many doors and drawers as yours. 14 themes, from a neon sign to a blueprint or an evening at home, and another one for the night.
 - **Import a PDF or DXF plan**: walls, doors, windows, rooms, names and much of the furniture are found for you. You check them before anything is saved.
@@ -216,6 +216,8 @@ Covers are only loaded from your own Home Assistant, never from the internet. Wh
 A lamp on your plan can be the button for its own light. In the editor, tap the lamp and choose **Its light**: a light, or the smart plug that it hangs on. From then on, a tap on the lamp switches it, in 2D and in 3D, and it glows while it is on. Hold it for brightness and colour.
 
 This works for all furniture. Choose the light or the switch as its **Linked device**, for example for a cabinet with a strip of light. If the light has an icon as well, **Hide the icon** takes it away from the plan.
+
+Is a room too dark or too bright on the plan? Select the light or the lamp in the editor and move **Brightness on the plan**. You see the result at once. This only changes the picture, not your lamp.
 
 ## Your electrical installation
 

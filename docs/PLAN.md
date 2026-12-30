@@ -274,10 +274,18 @@ angle is the other way round there.
 - `core/piece-buttons.ts` finds every piece whose `entity` is something that a tap switches (`defaultTap`). It makes a
   `Device` for it that is not in the plan, so that tap, hold and names work as for an icon. If the entity has an icon,
   its own actions count.
-- `litParts` is what of a piece shines. A new lamp in the furniture list needs a line in `BRIGHT`. Without such a part,
-  `glowsOf` gives a rim around the piece. Both views draw exactly these parts.
+- `litParts` is what of a piece shines. Every piece in the groups `lamps` and `outdoor_lamps` (`furniture/lamps.ts`) is a
+  lamp. What shines has the tone `shade`; others need a line in `BRIGHT`. Without such a part, a line around the piece
+  glows.
 - `lampsOf` puts the light on the floor where the lamp is, but only when no icon for it is shown. A lamp on a `switch`
   gives light as well, a coffee machine does not.
+- **How far and how strong**: a light reaches to the corners of its room, at least 5 metres. Lamps in `SMALL_LIGHTS` have
+  their own reach. `light` of a device or a piece is what somebody has chosen, in percent; `fades` turns it into the
+  strength from the middle to the edge, for 2D and 3D. More than 100 brings light to dark corners, and is never more than
+  full light close to the lamp.
+- **Nothing burns out in 3D**: the light of lamps is added up to a little more than the own colour of a thing
+  (`FRAGMENT_LIGHT` in `materials.ts`). Lamps that overlap are mixed with `screen`, so together they stay below full light.
+- In the editor lamps are off, except the one that is selected (`trialOf`).
 - A tap goes to what is exactly there: first icons, then the outline of a piece on the screen, then what is close
   (`targetAt` in `view/plan-view.ts`). The buttons `[data-piece]` are for the keyboard, screen readers and the mouse.
 

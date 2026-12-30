@@ -13,7 +13,7 @@ import {
 import { live } from "lit/directives/live.js";
 import { toneColor } from "../core/colors.ts";
 import { defaultTap, domainOf, hasTwoStates } from "../core/device-state.ts";
-import { isLampPiece } from "../core/piece-buttons.ts";
+import { givesLight, isLampPiece, pieceButtons } from "../core/piece-buttons.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
 import { furnitureParts, rolesOf } from "../core/furniture.ts";
 import { FRONTS } from "../core/furniture/fronts.ts";
@@ -56,6 +56,7 @@ import {
   ACTIONS,
   COUNT_PERIODS,
   DEVICE_DISPLAYS,
+  LIGHT_RANGE,
   DRAWER_PLACES,
   MOST_DOORS,
   OPENING_TYPES,
@@ -101,6 +102,7 @@ import {
   checkField,
   linkField,
   numberField,
+  rangeField,
   selectField,
   textField,
 } from "./fields.ts";
@@ -1349,6 +1351,42 @@ function renderRun(host: InspectorHost, f: Furniture): TemplateResult {
     </div>`;
 }
 
+/** In the middle of the slider is the usual light, on the left nearly none, on the right a lot. */
+const [LEAST, MOST] = LIGHT_RANGE;
+const toSlider = (light: number): number =>
+  light <= 100 ? ((light - LEAST) / (100 - LEAST)) * 50 : 50 + ((light - 100) / (MOST - 100)) * 50;
+const fromSlider = (at: number): number => {
+  const light =
+    at <= 50 ? LEAST + (at / 50) * (100 - LEAST) : 100 + ((at - 50) / 50) * (MOST - 100);
+  return Math.round(light / 5) * 5;
+};
+
+/** How bright a light is drawn. */
+const lightField = (
+  light: number | null,
+  change: (light: number | null) => void,
+): TemplateResult => {
+  const value = light ?? 100;
+  return html`${rangeField({
+      label: t("light.brightness"),
+      value: toSlider(value),
+      min: 0,
+      max: 100,
+      step: 1,
+      shown: t("light.value", { value }),
+      change: (at) => {
+        const next = fromSlider(at);
+        change(next === 100 ? null : next);
+      },
+    })}
+    <p class="help">${t("light.help")}</p>
+    ${
+      value === 100
+        ? nothing
+        : html`<div class="buttons">${button(t("light.usual"), () => change(null))}</div>`
+    }`;
+};
+
 /** Its device. Whatever one can switch, the piece itself is the button for it. */
 function renderPieceLink(
   host: InspectorHost,
@@ -1365,6 +1403,15 @@ function renderPieceLink(
   const isShown = icons.some((d) => d.display !== "hidden");
   const show = (display: Device["display"]): void => {
     for (const { id } of icons) set(host, "device", id, { display });
+  };
+  const isLight = pieceButtons(state.committedFloor).some(
+    (b) => b.piece.id === f.id && givesLight(b),
+  );
+  // With an icon, the light comes from there.
+  const light = (isShown ? null : f.light) ?? icons[0]?.light ?? null;
+  const setLight = (next: number | null): void => {
+    if (!isShown) change({ light: next ?? (icons[0]?.light ? 100 : null) });
+    else for (const { id } of icons) set(host, "device", id, { light: next });
   };
   const content = html`${linkField({
     label,
@@ -1402,7 +1449,8 @@ function renderPieceLink(
       : isLamp
         ? html`<p class="help">${t("furniture.light_help")}</p>`
         : nothing
-  }`;
+  }
+  ${isLight ? lightField(light, setLight) : nothing}`;
   return section("link", label, content, {
     icon: isLamp ? "light" : "link",
     open: isLamp,
@@ -1918,6 +1966,19 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
             icon: "value",
             hint: d.period ? t(`device.period_${d.period}`) : null,
           })
+    }
+    ${
+      domainOf(d.entity_id) === "light"
+        ? section(
+            "light",
+            t("light.title"),
+            lightField(d.light, (light) => change({ light })),
+            {
+              icon: "light",
+              hint: d.light === null ? null : t("light.value", { value: d.light }),
+            },
+          )
+        : nothing
     }
     ${renderButtonColors(host, d, change)}
     ${section(

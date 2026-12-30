@@ -268,8 +268,13 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
     return this.hass?.states ?? {};
   }
 
+  /** Lamps shine as these say. */
+  protected get litStates(): States | null {
+    return this.planStates;
+  }
+
   override render(): TemplateResult | typeof nothing {
-    const { geometry, hass, paint, floor, planStates, below } = this;
+    const { geometry, hass, paint, floor, planStates, litStates, below } = this;
     if (!geometry || !hass || !floor) return nothing;
     return html`<div
         class=${this.stageClass}
@@ -300,8 +305,8 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
             ${guard([geometry, paint, below], () => renderHoles(geometry, below, paint))}
             ${guard([geometry, paint], () => renderFurniture(geometry, paint))}
             ${renderPieceDoors(geometry, planStates, paint)}
-            ${planStates && !this.tints ? renderGlows(lampsOf(geometry, planStates), paint) : nothing}
-            ${planStates && !this.tints ? renderPieceGlows(glowsOf(floor, planStates)) : nothing}
+            ${litStates && !this.tints ? renderGlows(lampsOf(geometry, litStates), paint) : nothing}
+            ${litStates && !this.tints ? renderPieceGlows(glowsOf(floor, litStates)) : nothing}
             ${this.showDevices ? renderSights(sightsOf(geometry, planStates, this.editing)) : nothing}
             ${guard([geometry, paint], () => renderWalls(geometry, paint))}
             ${renderOpenings(geometry, planStates, this.view.rotation)}

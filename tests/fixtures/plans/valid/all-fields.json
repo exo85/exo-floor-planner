@@ -1,5 +1,5 @@
 {
-  "schema": 15,
+  "schema": 16,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -123,6 +123,7 @@
           "rotation": 90,
           "color": "#336699",
           "entity": "switch.sofa",
+          "light": 40,
           "wood_color": "#8a5a33",
           "door_entities": ["binary_sensor.left_door", null, "cover.hatch"],
           "part_colors": {
@@ -162,6 +163,7 @@
           "outline_on": "#ffffff",
           "outline_off": "#101010",
           "period": null,
+          "light": 250,
           "camera": null
         },
         {
@@ -189,6 +191,7 @@
           "outline_on": null,
           "outline_off": "#43a047",
           "period": "month",
+          "light": null,
           "camera": null
         },
         {
@@ -207,6 +210,7 @@
           "outline_on": "#3b82f6",
           "outline_off": null,
           "period": null,
+          "light": null,
           "camera": {
             "direction": 45,
             "angle": 110,

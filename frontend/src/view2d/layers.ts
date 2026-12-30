@@ -20,7 +20,7 @@ import { type Part, type Tone } from "../core/furniture.ts";
 import { sharedArea } from "../core/geometry/cut.ts";
 import { rectangle } from "../core/geometry/polygon.ts";
 import { add, along, cross, distance, scale, sub } from "../core/geometry/vec.ts";
-import type { Lamp } from "../core/lamps.ts";
+import { fades, type Lamp } from "../core/lamps.ts";
 import type { PieceGlow } from "../core/piece-buttons.ts";
 import { doorOutline, doorsOf, sensorDoors, stillParts } from "../core/piece-doors.ts";
 import type { Sight } from "../core/sights.ts";
@@ -387,30 +387,22 @@ export function renderPieceDoors(
 // ---------------------------------------------------------------------------------------
 // Light
 
-/** Soft towards the edge, like a real lamp on a floor. */
-const FALLOFF: readonly (readonly [offset: number, strength: number])[] = [
-  [0, 1],
-  [0.18, 0.84],
-  [0.4, 0.5],
-  [0.65, 0.2],
-  [0.85, 0.05],
-  [1, 0],
-];
-
 export function renderGlows(
   lamps: readonly Lamp[],
   { dark, lamps: power }: Paint,
 ): SVGTemplateResult {
   return svg`<g class=${dark ? "glows dark" : "glows"}>
-    ${lamps.map(({ device, glow, brightness, radius, area }) => {
-      const strength = Math.min(1, ((dark ? 0.2 : 0.3) + (dark ? 0.5 : 0.55) * brightness) * power);
+    ${lamps.map((lamp) => {
+      const { device, glow, radius, area } = lamp;
+      // One always sees the floor and the furniture below the light, also when it is strong.
+      const most = Math.min(0.75, (dark ? 0.66 : 0.6) * power) / Math.max(1, lamp.power) ** 0.2;
       const shown = toHex(glow);
       return svg`
         <radialGradient id="lamp-${device.id}" gradientUnits="userSpaceOnUse"
           cx=${n(device.x)} cy=${n(device.y)} r=${radius}>
-          ${FALLOFF.map(
+          ${fades(lamp, "flat").map(
             ([offset, k]) =>
-              svg`<stop offset=${offset} stop-color=${shown} stop-opacity=${n(k * strength)} />`,
+              svg`<stop offset=${offset} stop-color=${shown} stop-opacity=${n(k * most)} />`,
           )}
         </radialGradient>
         <path d=${pathOf(area)} fill="url(#lamp-${device.id})" />`;
@@ -418,13 +410,16 @@ export function renderGlows(
   </g>`;
 }
 
+/** The same on all sides, also around a long strip. */
+const haloOf = ({ w, d }: Part): number => Math.min(0.26, Math.max(0.06, Math.min(w, d) * 0.5));
+
 /** Lamps that are on, and a line around other furniture that is switched on. */
 export function renderPieceGlows(glows: readonly PieceGlow[]): SVGTemplateResult {
   return svg`<g class="piece-glows">
     ${glows.map(({ piece: f, parts, color, isRim }) => {
       const [halo, fill] = [toHex(color), toHex(mixRgb(color, [255, 255, 255], 0.4))];
-      const shape = (p: Part, size: number, style: string): SVGTemplateResult => {
-        const [w, d] = [p.w * size, p.d * size];
+      const shape = (p: Part, more: number, style: string): SVGTemplateResult => {
+        const [w, d] = [p.w + more, p.d + more];
         const turn = `rotate(${n(p.turn)} ${n(p.x)} ${n(p.y)})`;
         return p.shape === "box"
           ? svg`<rect x=${n(p.x - w / 2)} y=${n(p.y - d / 2)} width=${n(w)} height=${n(d)}
@@ -433,8 +428,8 @@ export function renderPieceGlows(glows: readonly PieceGlow[]): SVGTemplateResult
               transform=${turn} style=${style} />`;
       };
       return svg`<g transform="translate(${n(f.x)} ${n(f.y)}) rotate(${n(f.rotation)})">
-        ${isRim ? nothing : parts.map((p) => shape(p, 1.5, `fill:${halo};fill-opacity:0.35`))}
-        ${parts.map((p) => shape(p, 1, `fill:${isRim ? halo : fill};stroke:${halo}`))}
+        ${isRim ? nothing : parts.map((p) => shape(p, haloOf(p), `fill:${halo};fill-opacity:0.35`))}
+        ${parts.map((p) => shape(p, 0, `fill:${isRim ? halo : fill};stroke:${halo}`))}
       </g>`;
     })}
   </g>`;

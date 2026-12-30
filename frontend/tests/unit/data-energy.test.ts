@@ -282,6 +282,7 @@ function piece(id: string, type: string, x: number, y: number, entity: string | 
     drawers: null,
     drawers_at: null,
     door_entities: [],
+    light: null,
     entity,
   };
 }

@@ -115,3 +115,78 @@ test("in the editor, the light is the first thing of a lamp, and its icon can go
   );
   expect(errors).toEqual([]);
 });
+
+test("in the editor one sets how bright a lamp is on the plan, and sees it at once", async ({
+  page,
+}) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  const inspector = page.getByRole("complementary", { name: "Properties" });
+  const slider = inspector.getByRole("slider", { name: "Brightness on the plan" });
+  const middle = page.locator(".glows stop").first();
+
+  // Lamps are off in the editor, until one is selected.
+  await expect(page.locator(".glows path")).toHaveCount(0);
+  await editor.tap(4.15, 2.35);
+  await expect(page.locator(".glows path")).toHaveCount(1);
+  await expect(slider).toHaveAttribute("aria-valuetext", "100 %");
+  const usual = Number(await middle.getAttribute("stop-opacity"));
+
+  await slider.focus();
+  await page.keyboard.press("Home");
+  await expect(slider).toHaveAttribute("aria-valuetext", "5 %");
+  expect(Number(await middle.getAttribute("stop-opacity"))).toBeLessThan(usual / 5);
+  await page.keyboard.press("End");
+  await expect(slider).toHaveAttribute("aria-valuetext", "400 %");
+  let plan = await editor.save();
+  expect(plan.floors[0]!.furniture.find((f) => f.type === "floor_lamp")!.light).toBe(400);
+  await inspector.getByRole("button", { name: "Back to usual" }).click();
+  await expect(slider).toHaveAttribute("aria-valuetext", "100 %");
+
+  // The same for a light with an icon.
+  const icon = device(page, /^Living room ceiling, /);
+  const { x, y } = await middleOf(icon);
+  await page.mouse.click(x, y);
+  await expect(inspector.getByRole("heading", { name: "Living room ceiling" })).toBeVisible();
+  await expect(page.locator(".glows path")).toHaveCount(1);
+  await slider.focus();
+  await page.keyboard.press("Home");
+  plan = await editor.save();
+  const { devices, furniture } = plan.floors[0]!;
+  expect(devices.find((d) => d.entity_id === "light.living_room_ceiling")!.light).toBe(5);
+  expect(furniture.find((f) => f.type === "floor_lamp")!.light).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("all lamps are in groups of their own, and a new one shines once it has a light", async ({
+  page,
+}) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  await editor.tool("Furniture");
+  for (const [group, lamps] of [
+    ["Lamps outside", ["Lamp post", "Deck lights"]],
+    ["Lamps", ["Floor lamp", "LED strip", "Ring pendant"]],
+  ] as const) {
+    await page.getByRole("button", { name: group, exact: true }).click();
+    for (const name of lamps) {
+      await expect(
+        page.locator(".pieces").getByRole("button", { name, exact: true }),
+      ).toBeVisible();
+    }
+  }
+  await page.locator(".pieces").getByRole("button", { name: "Ring pendant", exact: true }).click();
+  await editor.tap(2.2, 1.6);
+  const inspector = page.getByRole("complementary", { name: "Properties" });
+  await expect(inspector.getByRole("heading", { name: "Ring pendant" })).toBeVisible();
+  await expect(page.locator(".glows path")).toHaveCount(0);
+  await inspector.locator(".chooser").first().click();
+  await page
+    .locator("exo-floor-planner-entity-list .option")
+    .filter({ hasText: "Reading lamp" })
+    .click();
+  // The floor lamp has the same light, so both shine.
+  await expect(page.locator(".glows path")).toHaveCount(2);
+  await expect(page.locator(".piece-glows > g")).toHaveCount(2);
+  expect(errors).toEqual([]);
+});

@@ -12,12 +12,20 @@ const files = (kind: string): [string, unknown][] =>
     JSON.parse(readFileSync(`${dir}${kind}/${name}`, "utf8")),
   ]);
 
+/** Before version 16, all lamps gave the usual light. */
+const usualLight = (old: Plan): Plan["floors"] =>
+  old.floors.map((f) => ({
+    ...f,
+    devices: f.devices.map((d) => ({ ...d, light: null })),
+    furniture: f.furniture.map((piece) => ({ ...piece, light: null })),
+  }));
+
 /**
  * Before version 13, counters had no period, and the colours of a button that shows its value were
  * the line around it.
  */
 const uncounted = (old: Plan): Plan["floors"] =>
-  old.floors.map((f) => ({
+  usualLight(old).map((f) => ({
     ...f,
     devices: f.devices.map((d) => {
       const isLine = d.display === "label";
@@ -303,7 +311,15 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-14.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, presets: [] },
+      plan: { ...old, schema: SCHEMA_VERSION, presets: [], floors: usualLight(old) },
+    });
+  });
+
+  test("a plan of version 15 stays as it is: its lamps give the usual light", () => {
+    const old = files("valid").find(([name]) => name === "version-15.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, floors: usualLight(old) },
     });
   });
 

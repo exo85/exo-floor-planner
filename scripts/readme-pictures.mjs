@@ -46,6 +46,14 @@ async function show3d(page) {
   return best3d(page);
 }
 
+/** The cards of players would hide half of a small picture. */
+const withoutCards = (page) =>
+  page.evaluate(() =>
+    document
+      .querySelector("exo-floor-planner-card")
+      .setConfig({ type: "custom:exo-floor-planner-card", show_player_cards: false }),
+  );
+
 /** Only the picture: no buttons, no names, no devices. */
 const only3d = (page, config = {}) =>
   page.evaluate(
@@ -93,11 +101,13 @@ const save = async (page, name) => {
 const PICTURES = {
   async "plan-2d"() {
     const page = await open("", [1100, 700]);
+    await withoutCards(page);
     await page.waitForTimeout(600);
     await save(page, "plan-2d");
   },
   async "plan-3d"() {
     const page = await open("", [1100, 700]);
+    await withoutCards(page);
     await show3d(page);
     await save(page, "plan-3d");
   },
@@ -144,6 +154,7 @@ const PICTURES = {
     await page.evaluate(() =>
       window.demo.home.set("sun.sun", "below_horizon", { elevation: -14, azimuth: 300 }),
     );
+    await withoutCards(page);
     await show3d(page);
     await save(page, "night");
   },

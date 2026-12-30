@@ -544,6 +544,7 @@ export function addFurniture(
     ...USUAL_LOOK,
     entity: null,
     door_entities: [],
+    light: null,
   };
   return { id, floor: { ...floor, furniture: [...floor.furniture, piece] } };
 }
@@ -615,6 +616,7 @@ export function addDevice(
     outline_on: null,
     outline_off: null,
     period: null,
+    light: null,
     camera:
       domain === "camera" || planned === "camera"
         ? { ...newCamera(floor, [x, y]), motion_entity: motion }

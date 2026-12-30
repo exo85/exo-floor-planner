@@ -4,22 +4,12 @@
  */
 import { CanvasTexture, ClampToEdgeWrapping, LinearFilter, SRGBColorSpace } from "three";
 import type { Bounds } from "../core/geometry/polygon.ts";
-import type { Lamp } from "../core/lamps.ts";
+import { fades, type Lamp } from "../core/lamps.ts";
 import type { FloorUniforms } from "./materials.ts";
 
 /** For each metre, but never less or more than this. A large garden needs a larger picture. */
 const PIXELS_PER_METRE = 26;
 const [MIN_PIXELS, MAX_PIXELS] = [512, 2048];
-/** Light gets weaker with the distance. Softer than in 2D, because walls catch it as well. */
-const FALLOFF: readonly (readonly [offset: number, strength: number])[] = [
-  [0, 1],
-  [0.2, 0.86],
-  [0.45, 0.5],
-  [0.7, 0.2],
-  [0.88, 0.05],
-  [1, 0],
-];
-
 export class LampMap {
   readonly texture: CanvasTexture;
   private readonly canvas = document.createElement("canvas");
@@ -55,7 +45,10 @@ export class LampMap {
   /** Returns whether something changed. */
   paint(lamps: readonly Lamp[]): boolean {
     const key = lamps
-      .map((l) => `${l.device.id}:${l.color.join()}:${l.brightness.toFixed(2)}:${l.area.length}`)
+      .map(
+        (l) =>
+          `${l.device.id}:${l.color.join()}:${l.brightness.toFixed(2)}:${l.power}:${l.radius}:${l.area.length}`,
+      )
       .join("|");
     if (key === this.painted) return false;
     this.painted = key;
@@ -66,9 +59,10 @@ export class LampMap {
     context.fillStyle = "#000";
     context.fillRect(0, 0, this.canvas.width, this.canvas.height);
     context.setTransform(scale, 0, 0, scale, -bounds.minX * scale, -bounds.minY * scale);
-    // Light of several lamps adds up.
-    context.globalCompositeOperation = "lighter";
-    for (const { device, glow, brightness, radius, area } of lamps) {
+    // Light of several lamps adds up, but never to more than full light.
+    context.globalCompositeOperation = "screen";
+    for (const lamp of lamps) {
+      const { device, glow, radius, area } = lamp;
       const gradient = context.createRadialGradient(
         device.x,
         device.y,
@@ -77,9 +71,8 @@ export class LampMap {
         device.y,
         radius,
       );
-      const strength = 0.35 + 0.65 * brightness;
-      for (const [offset, k] of FALLOFF) {
-        const c = glow.map((v) => Math.round(v * k * strength));
+      for (const [offset, k] of fades(lamp, "solid")) {
+        const c = glow.map((v) => Math.round(v * k));
         gradient.addColorStop(offset, `rgb(${c.join()})`);
       }
       context.fillStyle = gradient;

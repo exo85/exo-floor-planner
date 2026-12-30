@@ -922,11 +922,6 @@ export const OUTDOOR: readonly FurnitureType[] = [
     ]),
     box(0, d / 2, h * 0.92, w * 0.7, 0.02, 0.03, "dark", 0),
   ]),
-  outdoor.free("garden_lamp", [0.2, 0.2, 0.9], (w, d, h) => [
-    round(0, 0, 0, w * 0.4, d * 0.4, h * 0.78, "dark"),
-    round(0, 0, h * 0.78, w * 0.8, d * 0.8, h * 0.16, "shade"),
-    round(0, 0, h * 0.94, w, d, h * 0.06, "dark"),
-  ]),
   outdoor.wall("heat_pump", [1.1, 0.45, 1], (w, d, h) => [
     box(0, 0, 0.08, w, d, h - 0.08, "white", 0.03),
     ...[-1, 1].map((i) => box(i * w * 0.36, 0, 0, 0.08, d, 0.08, "dark", 0)),

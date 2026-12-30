@@ -62,6 +62,7 @@ const lamp = (id: string, x: number, y: number): Device => ({
   outline_on: null,
   outline_off: null,
   period: null,
+  light: null,
   camera: null,
 });
 

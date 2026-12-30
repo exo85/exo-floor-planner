@@ -46,6 +46,7 @@ const device = (entity_id: string): Device => ({
   outline_on: null,
   outline_off: null,
   period: null,
+  light: null,
   camera: null,
 });
 

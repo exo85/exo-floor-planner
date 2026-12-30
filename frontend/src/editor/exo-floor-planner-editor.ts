@@ -48,6 +48,7 @@ import { fenceAround, gateFor, insertGate, isGate, isRun } from "../core/fences.
 import type { FurnitureType } from "../core/furniture.ts";
 import { FENCES, GATES } from "../core/furniture/fences.ts";
 import type { Check } from "../core/import/review.ts";
+import { trialOf } from "../core/lamps.ts";
 import { isOpen, isStairs, openAbove, stairwell } from "../core/stairwell.ts";
 import { ImportError, MAX_FILE_MB, fileKind, type FileKind } from "../import/files.ts";
 import type { PdfFile } from "../import/pdf.ts";
@@ -360,6 +361,22 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
     this.preview = "off";
     this.say(t("editor.no_3d"), true);
   };
+
+  private trial: { hass: HomeAssistant; key: string; shown: HomeAssistant } | null = null;
+
+  /** The small 3D picture shows the selected light as if it were on, like the plan. */
+  private previewHass(): HomeAssistant {
+    const { hass, state } = this;
+    const [ref, ...more] = state.selection;
+    const lit = ref && more.length === 0 ? trialOf(state.committedFloor, ref, hass.states) : null;
+    if (!lit) return hass;
+    const key = Object.keys(lit).join();
+    if (this.trial?.hass !== hass || this.trial.key !== key) {
+      const states = { ...hass.states, ...lit } as HomeAssistant["states"];
+      this.trial = { hass, key, shown: { ...hass, states } };
+    }
+    return this.trial.shown;
+  }
 
   // -------------------------------------------------------------------------------------
   // Panel
@@ -1465,7 +1482,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
             this.preview === "on"
               ? html`<exo-floor-planner-view-3d
                   preview
-                  .hass=${this.hass}
+                  .hass=${this.previewHass()}
                   .plan=${state.plan}
                   .floor=${state.committedFloor}
                   .dark=${this.dark}

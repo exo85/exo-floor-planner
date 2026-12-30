@@ -18,6 +18,7 @@ import {
   MORE_VEHICLES,
   MORE_WORK,
 } from "./furniture/more-rooms.ts";
+import { LAMPS, OUTDOOR_LAMPS } from "./furniture/lamps.ts";
 import { box, type FurnitureType, type Part } from "./furniture/parts.ts";
 import { PLANTS } from "./furniture/plants.ts";
 import { ROOFS } from "./furniture/roofs.ts";
@@ -34,6 +35,7 @@ export type { FurnitureGroup, FurnitureType, Part, Tone } from "./furniture/part
 export const FURNITURE: readonly FurnitureType[] = [
   ...LIVING,
   ...MORE_LIVING,
+  ...LAMPS,
   ...DINING,
   ...MORE_DINING,
   ...WORK,
@@ -55,6 +57,7 @@ export const FURNITURE: readonly FurnitureType[] = [
   ...OUTDOOR,
   ...GARDEN,
   ...DECOR,
+  ...OUTDOOR_LAMPS,
   ...ROOFS,
   ...PLANTS,
   ...WATER,

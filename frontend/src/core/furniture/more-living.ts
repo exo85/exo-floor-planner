@@ -439,89 +439,6 @@ export const MORE_LIVING: readonly FurnitureType[] = [
 
   // Light
   living.free(
-    "table_lamp",
-    [0.36, 0.36, 0.58],
-    (w, d, h) => [
-      round(0, 0, 0, w * 0.44, d * 0.44, h * 0.06, "main"),
-      ball(0, 0, h * 0.04, w * 0.5, d * 0.5, h * 0.4, "main"),
-      rod(0, 0, h * 0.4, h * 0.2, 0.025),
-      round(0, 0, h * 0.54, w, d, h * 0.46, "shade", 0.66),
-    ],
-    0.75,
-  ),
-  living.free(
-    "pendant_lamp",
-    [0.45, 0.45, 0.9],
-    (w, d, h) => [
-      round(0, 0, h - 0.03, 0.12, 0.12, 0.03, "main"),
-      rod(0, 0, h * 0.4, h * 0.58, 0.012, "dark"),
-      round(0, 0, h * 0.06, w, d, h * 0.34, "main", 0.3),
-      ball(0, 0, 0, w * 0.4, d * 0.4, h * 0.2, "shade"),
-    ],
-    1.6,
-  ),
-  living.free(
-    "pendant_row",
-    [1.2, 0.24, 0.9],
-    (w, d, h) => [
-      box(0, 0, h - 0.04, w, 0.07, 0.04, "dark", 0.01),
-      ...row(3, w * 0.94, (x) => [
-        rod(x, 0, h * 0.32, h * 0.66, 0.012, "dark"),
-        round(x, 0, h * 0.04, d, d, h * 0.28, "main", 0.4),
-        ball(x, 0, 0, d * 0.5, d * 0.5, h * 0.12, "shade"),
-      ]),
-    ],
-    1.55,
-  ),
-  living.free(
-    "chandelier",
-    [0.8, 0.8, 0.8],
-    (w, d, h) => [
-      rod(0, 0, h * 0.4, h * 0.6, 0.02, "main"),
-      ball(0, 0, h * 0.22, 0.12, 0.12, h * 0.24, "main"),
-      ...times(8, (i) => {
-        const turn = i * 45;
-        const a = (turn * Math.PI) / 180;
-        return [
-          {
-            ...box(
-              Math.cos(a) * w * 0.22,
-              Math.sin(a) * d * 0.22,
-              h * 0.26,
-              w * 0.42,
-              0.02,
-              0.02,
-              "main",
-              0,
-            ),
-            turn,
-          },
-          rod(Math.cos(a) * w * 0.43, Math.sin(a) * d * 0.43, h * 0.26, h * 0.16, 0.03, "white"),
-          ball(Math.cos(a) * w * 0.43, Math.sin(a) * d * 0.43, h * 0.41, 0.06, 0.06, 0.1, "shade"),
-          ball(
-            Math.cos(a) * w * 0.3,
-            Math.sin(a) * d * 0.3,
-            h * 0.12,
-            0.04,
-            0.04,
-            h * 0.13,
-            "glass",
-          ),
-        ];
-      }),
-    ],
-    1.7,
-  ),
-  living.free(
-    "ceiling_lamp",
-    [0.5, 0.5, 0.14],
-    (w, d, h) => [
-      round(0, 0, h * 0.5, w, d, h * 0.5, "main"),
-      round(0, 0, 0, w * 0.86, d * 0.86, h * 0.5, "shade", 1.12),
-    ],
-    2.36,
-  ),
-  living.free(
     "ceiling_fan",
     [1.3, 1.3, 0.42],
     (w, d, h) => [
@@ -546,44 +463,6 @@ export const MORE_LIVING: readonly FurnitureType[] = [
       }),
     ],
     2.05,
-  ),
-  living.free(
-    "track_lights",
-    [1.4, 0.2, 0.26],
-    (w, _d, h) => [
-      box(0, 0, h * 0.82, w, 0.04, h * 0.18, "dark", 0),
-      ...row(4, w, (x) => [
-        rod(x, 0, h * 0.6, h * 0.24, 0.02, "dark"),
-        round(x, 0.02, 0.01, 0.09, 0.09, h * 0.6, "main", 0.8),
-        round(x, 0.02, 0, 0.08, 0.08, 0.012, "shade"),
-      ]),
-    ],
-    2.2,
-  ),
-  living.wall(
-    "wall_lamp",
-    [0.2, 0.22, 0.3],
-    (w, d, h) => [
-      box(0, -d / 2 + 0.015, h * 0.2, 0.1, 0.03, h * 0.6, "main", 0.01),
-      box(0, -d * 0.1, h * 0.46, 0.02, d * 0.6, 0.02, "metal", 0),
-      round(0, d * 0.12, h * 0.1, w * 0.8, w * 0.8, h * 0.8, "shade", 0.8),
-    ],
-    1.6,
-  ),
-  living.free(
-    "candles",
-    [0.4, 0.2, 0.32],
-    (w, d, h) => [
-      box(0, 0, 0, w, d, 0.02, "wood", 0.03),
-      ...times(3, (i) => {
-        const [x, high] = [(i - 1) * w * 0.3, h * [0.5, 0.8, 0.34][i]!];
-        return [
-          round(x, 0, 0.02, 0.08, 0.08, high - 0.06, "white"),
-          ball(x, 0, high - 0.04, 0.03, 0.03, 0.07, "fire"),
-        ];
-      }),
-    ],
-    0.45,
   ),
 
   // Clocks and sound

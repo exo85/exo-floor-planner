@@ -622,5 +622,6 @@ const PLAIN_DEVICE = {
   outline_on: null,
   outline_off: null,
   period: null,
+  light: null,
   camera: null,
 } as const;

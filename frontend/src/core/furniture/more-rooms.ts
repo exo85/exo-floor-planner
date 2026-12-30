@@ -846,31 +846,6 @@ export const MORE_WORK: readonly FurnitureType[] = [
     ],
     0.75,
   ),
-  work.free(
-    "desk_lamp",
-    [0.18, 0.42, 0.5],
-    (w, d, h) => [
-      round(0, -d * 0.3, 0, w, w, 0.02, "main"),
-      ...times(6, (i) =>
-        box(
-          0,
-          -d * (0.3 + 0.03 * Math.sin((i / 5) * Math.PI)),
-          0.02 + i * h * 0.15,
-          0.018,
-          0.018,
-          h * 0.16,
-          "metal",
-          0,
-        ),
-      ),
-      ...times(6, (i) =>
-        box(0, -d * 0.26 + i * d * 0.1, h * (0.92 - i * 0.02), 0.018, d * 0.11, 0.018, "metal", 0),
-      ),
-      round(0, d * 0.3, h * 0.68, w * 0.8, w * 0.8, h * 0.16, "main", 0.4),
-      round(0, d * 0.3, h * 0.67, w * 0.66, w * 0.66, 0.008, "shade"),
-    ],
-    0.75,
-  ),
   work.free("shredder", [0.36, 0.26, 0.55], (w, d, h) => [
     box(0, 0, 0, w * 0.92, d * 0.92, h * 0.76, "metal", 0.02),
     box(0, 0, h * 0.76, w, d, h * 0.24, "main", 0.03),

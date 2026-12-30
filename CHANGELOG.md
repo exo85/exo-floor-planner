@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.19.0
+
+**Light that looks right, and 80 more lamps.**
+
+- **You set how bright each lamp is on the plan.** In the editor, select a light or a lamp and move **Brightness on the
+  plan**, from nearly nothing to four times the usual. While it is selected, you see it lit, in 2D and in the small 3D
+  picture. This only changes the plan, never the lamp itself.
+- **One lamp now lights up its whole room**, also a large one. Before, its light ended after 5 metres, and the corners
+  stayed dark.
+- **Small bright rooms are no longer burnt out.** White cupboards next to a lamp keep their shape and their colour.
+- **80 new lamps**, 100 in all, in two groups of their own: **Lamps** and **Lamps outside**. Ceiling spots, LED panels,
+  strips and light around the ceiling, pendants with rings and globes, wall and picture lights, mirrors, shelves and a
+  cabinet with light, light behind the TV and under the bed, salt and lava lamps, a neon sign, and things for the dark
+  season. For outside: wall lanterns, house lights, path and ground spots, deck and step lights, lamp posts, a floodlight,
+  and string lights over a terrace or a tree.
+- Every one of them shines when its light is on, and is a button for it, in 2D and in 3D. Small ones, such as a night light
+  or candles, only light up what is close to them.
+
+Good to know: the lamps that were in **Living**, **Work** and **Garden** are now in the new groups. On your plan, they stay
+where they are.
+
 ## 0.18.0
 
 **Presets: a look with a name**, for example Night, Away, Holiday, Security or Energy. Everybody finds them behind the new

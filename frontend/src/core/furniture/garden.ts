@@ -881,22 +881,6 @@ export const GARDEN: readonly FurnitureType[] = [
     round(0, -d * 0.02, h - 0.1, 0.24, 0.24, 0.03, "metal"),
     round(0, -d / 2 + 0.11, h * 0.48, 0.07, 0.07, 0.05, "metal"),
   ]),
-  outdoor.free("bollard_lamp", [0.18, 0.18, 0.65], (w, d, h) => [
-    box(0, 0, 0, w * 0.8, d * 0.8, h * 0.74, "dark", 0.02),
-    box(0, 0, h * 0.74, w * 0.72, d * 0.72, h * 0.18, "shade", 0.02),
-    box(0, 0, h * 0.92, w, d, h * 0.08, "dark", 0.02),
-  ]),
-  outdoor.free("string_lights", [4, 0.14, 2.4], (w, d, h) => [
-    ...[-1, 1].map((i) => box(i * (w / 2 - 0.04), 0, 0, 0.07, 0.07, h, "wood", 0)),
-    ...row(Math.max(6, Math.round(w / 0.3)), w - 0.1, (x, each) => {
-      const t = (x / w) * 2;
-      const z = h * (0.8 + t * t * 0.17);
-      return [
-        box(x, 0, z, each + 0.01, 0.012, 0.012, "dark", 0),
-        ball(x, 0, z - 0.12, d * 0.7, d * 0.7, 0.12, "shade"),
-      ];
-    }),
-  ]),
   outdoor.free("weather_station", [0.6, 0.6, 2.2], (w, d, h) => [
     round(0, 0, 0, 0.05, 0.05, h * 0.92, "metal"),
     ...times(4, (i) => round(0, 0, h * (0.62 + i * 0.03), w * 0.3, d * 0.3, h * 0.02, "white")),

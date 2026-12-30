@@ -117,12 +117,6 @@ const chaise: MakeParts = (w, d, h) => {
   ];
 };
 
-const lamp: MakeParts = (w, d, h) => [
-  round(0, 0, 0, w * 0.7, d * 0.7, 0.025, "dark"),
-  round(0, 0, 0.02, 0.03, 0.03, h - 0.26, "dark"),
-  round(0, 0, h - 0.28, w, d, 0.28, "shade", 0.62),
-];
-
 export const LIVING: readonly FurnitureType[] = [
   living.wall("sofa", [2.1, 0.9, 0.8], seat),
   living.wall("two_seater", [1.55, 0.88, 0.8], seat),
@@ -174,18 +168,6 @@ export const LIVING: readonly FurnitureType[] = [
     box(0, 0, h - 0.02, w, d, 0.02, "glass", 0.04),
   ]),
   living.free("side_table", [0.45, 0.45, 0.52], roundTable),
-  living.free("side_table_lamp", [0.45, 0.45, 0.98], (w, d, h) => [
-    ...roundTable(w, d, h * 0.53),
-    round(0, 0, h * 0.53, 0.12, 0.12, h * 0.2, "main"),
-    round(0, 0, h * 0.72, w * 0.7, d * 0.7, h * 0.28, "shade", 0.65),
-  ]),
-  living.free("floor_lamp", [0.4, 0.4, 1.6], lamp),
-  living.free("arc_lamp", [0.4, 1.5, 1.95], (w, d, h) => [
-    round(0, -d / 2 + 0.17, 0, 0.34, 0.34, 0.05, "dark"),
-    round(0, -d / 2 + 0.17, 0.05, 0.035, 0.035, h - 0.1, "metal"),
-    box(0, -0.02, h - 0.06, 0.03, d - 0.3, 0.03, "metal", 0),
-    round(0, d / 2 - w / 2, h - 0.3, w, w, 0.24, "shade", 0.4),
-  ]),
   living.wall("tv", [1.4, 0.4, 1.25], (w, d, h) => [
     box(0, 0, 0, w, d, Math.min(0.45, h * 0.4), "main", 0.02),
     box(0, -d * 0.12, h * 0.36, 0.3, 0.12, h * 0.06, "dark", 0.01),

@@ -6,6 +6,7 @@ import { floorGeometry } from "../core/floor-geometry.ts";
 import { boundsOf, type Bounds } from "../core/geometry/polygon.ts";
 import { rotate } from "../core/geometry/vec.ts";
 import { outlineOf } from "../core/hit-test.ts";
+import { trialOf } from "../core/lamps.ts";
 import { pieceOfPlayer } from "../core/media.ts";
 import type { ItemRef } from "../core/ops.ts";
 import type { Device, Point } from "../core/types.ts";
@@ -64,6 +65,14 @@ export class ExoEditorCanvas extends ExoView2d {
   /** Doors are drawn open and lamps off, like on a paper plan. */
   protected override get planStates(): States | null {
     return null;
+  }
+
+  /** Only the light that is selected, to see how bright it is. */
+  protected override get litStates(): States | null {
+    const [ref, ...more] = this.editor.selection;
+    return ref && more.length === 0
+      ? trialOf(this.editor.floor, ref, this.hass?.states ?? null)
+      : null;
   }
 
   protected override isSelected(device: Device): boolean {

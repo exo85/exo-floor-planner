@@ -80,6 +80,7 @@ export interface Part {
 
 export const FURNITURE_GROUPS = [
   "living",
+  "lamps",
   "dining",
   "work",
   "sleeping",
@@ -89,6 +90,7 @@ export const FURNITURE_GROUPS = [
   "utility",
   "hobby",
   "outdoor",
+  "outdoor_lamps",
   "roofs",
   "plants",
   "water",

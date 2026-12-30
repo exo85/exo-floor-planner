@@ -62,7 +62,7 @@ const newPart = (id: string, type: string, a: Point, b: Point): Furniture => {
   const { d, h, z } = furnitureType(type)!;
   const plain = { id, type, x: 0, y: 0, w: 1, d, h, z, rotation: 0 };
   const look = { color: null, wood_color: null, ...USUAL_LOOK };
-  const links = { entity: null, door_entities: [] };
+  const links = { entity: null, door_entities: [], light: null };
   return between({ ...plain, ...look, ...links }, a, b);
 };
 

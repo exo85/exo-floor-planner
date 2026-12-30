@@ -117,6 +117,32 @@ export const selectField = <T extends string>(options: {
     </select>
   </label>`;
 
+/** For values where one looks at the plan, not at the number. */
+export const rangeField = (options: {
+  label: string;
+  /** On the slider */
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  /** What the value means, for example "50 %" */
+  shown: string;
+  change: (value: number) => void;
+}): TemplateResult =>
+  html`<label class="field range">
+    <span>${options.label}</span>
+    <span class="shown" aria-hidden="true">${options.shown}</span>
+    <input
+      type="range"
+      min=${options.min}
+      max=${options.max}
+      step=${options.step}
+      aria-valuetext=${options.shown}
+      .value=${live(String(options.value))}
+      @input=${(event: Event) => options.change(Number((event.target as HTMLInputElement).value))}
+    />
+  </label>`;
+
 export const checkField = (options: {
   label: string;
   value: boolean;
@@ -206,6 +232,23 @@ export const fieldStyles = css`
   .field select:focus {
     outline: 2px solid var(--ph-accent);
     outline-offset: -1px;
+  }
+  .range {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .range .shown {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ph-text-2);
+  }
+  .field.range input {
+    grid-column: 1 / -1;
+    height: 32px;
+    padding: 0;
+    border: none;
+    background: none;
+    accent-color: var(--ph-accent);
   }
   .count > div {
     display: grid;

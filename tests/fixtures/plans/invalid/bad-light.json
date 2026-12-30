@@ -1,0 +1,32 @@
+{
+  "problems": ["floors[0].furniture[0].light", "floors[0].devices[0].light"],
+  "plan": {
+    "schema": 16,
+    "floors": [
+      {
+        "id": "a",
+        "furniture": [
+          {
+            "id": "f",
+            "type": "floor_lamp",
+            "x": 0,
+            "y": 0,
+            "w": 0.4,
+            "d": 0.4,
+            "h": 1.6,
+            "light": 0
+          }
+        ],
+        "devices": [
+          {
+            "id": "d",
+            "entity_id": "light.a",
+            "x": 0,
+            "y": 0,
+            "light": "bright"
+          }
+        ]
+      }
+    ]
+  }
+}

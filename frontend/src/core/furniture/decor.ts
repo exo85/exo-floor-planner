@@ -37,54 +37,6 @@ const hen = (x: number, y: number, turn: number, white: boolean): Part[] =>
 
 export const DECOR: readonly FurnitureType[] = [
   // Light
-  outdoor.free("stone_lantern", [0.5, 0.5, 1.1], (w, d, h) => [
-    round(0, 0, 0, w * 0.8, d * 0.8, h * 0.1, "main"),
-    round(0, 0, h * 0.1, w * 0.3, d * 0.3, h * 0.36, "main"),
-    round(0, 0, h * 0.46, w * 0.36, d * 0.36, h * 0.1, "main", 1.9),
-    box(0, 0, h * 0.56, w * 0.34, d * 0.34, h * 0.18, "yellow", 0),
-    ...four((i, j) =>
-      box(i * w * 0.18, j * d * 0.18, h * 0.56, w * 0.1, d * 0.1, h * 0.18, "main", 0),
-    ),
-    round(0, 0, h * 0.74, w, d, h * 0.14, "main", 0.35),
-    ball(0, 0, h * 0.86, w * 0.18, d * 0.18, h * 0.14, "main"),
-  ]),
-  outdoor.free("garden_torches", [1.2, 0.3, 1.5], (w, d, h) =>
-    row(3, w, (x) => [
-      rod(x, 0, 0, h * 0.76, 0.04, "wood"),
-      round(x, 0, h * 0.72, d * 0.3, d * 0.3, h * 0.14, "dark", 1.4),
-      ball(x, 0, h * 0.84, d * 0.28, d * 0.28, h * 0.16, "fire"),
-    ]),
-  ),
-  outdoor.free("lantern_group", [0.7, 0.5, 0.6], (w, d, h) =>
-    (
-      [
-        [-0.26, -0.1, 1],
-        [0.14, -0.16, 0.74],
-        [0.06, 0.24, 0.5],
-      ] as const
-    ).flatMap(([x, y, k]) => {
-      const size = 0.26 * (0.6 + k * 0.4);
-      const tall = h * k;
-      return [
-        box(x * w, y * d, 0, size, size, tall * 0.08, "main", 0.01),
-        box(x * w, y * d, tall * 0.08, size * 0.84, size * 0.84, tall * 0.64, "glass", 0),
-        round(x * w, y * d, tall * 0.08, size * 0.4, size * 0.4, tall * 0.34, "white"),
-        ball(x * w, y * d, tall * 0.42, size * 0.16, size * 0.16, tall * 0.14, "fire"),
-        box(x * w, y * d, tall * 0.72, size, size, tall * 0.06, "main", 0.01),
-        round(x * w, y * d, tall * 0.78, size * 0.76, size * 0.76, tall * 0.22, "main", 0.3),
-      ];
-    }),
-  ),
-  outdoor.free("ball_lamps", [1.5, 1, 0.5], (w, d, h) => [
-    ball(-w * 0.32, -d * 0.1, 0, h, h, h, "white"),
-    ball(w * 0.12, d * 0.22, 0, h * 0.72, h * 0.72, h * 0.72, "white"),
-    ball(w * 0.34, -d * 0.2, 0, h * 0.54, h * 0.54, h * 0.54, "white"),
-  ]),
-  outdoor.free("spot_light", [0.2, 0.25, 0.35], (w, d, h) => [
-    rod(0, -d * 0.2, 0, h * 0.7, 0.03, "main"),
-    { ...round(0, 0, h * 0.6, w * 0.8, d * 0.9, h * 0.4, "main"), shape: "box" as const, r: 0.03 },
-    box(0, d * 0.44, h * 0.64, w * 0.62, 0.015, h * 0.32, "yellow", 0.03),
-  ]),
 
   // Decoration
   outdoor.free("garden_gnome", [0.3, 0.3, 0.6], (w, d, h) => [
