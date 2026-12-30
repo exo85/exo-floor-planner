@@ -322,6 +322,8 @@ test("a hedge goes down when it is in the way", async ({ page }) => {
 });
 
 test("20 times in and out: everything is given back", async ({ page }) => {
+  // Twenty times a whole house, without a graphics chip.
+  test.slow();
   const errors = await show3d(page);
   const left = await page.evaluate(async () => {
     const card = document.querySelector("exo-floor-planner-card")!;
@@ -514,6 +516,7 @@ test.describe("on a phone", () => {
 });
 
 test("every theme works in 3D, and gives back what the one before used", async ({ page }) => {
+  test.slow();
   test.slow();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
