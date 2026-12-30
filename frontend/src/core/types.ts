@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
 export type Point = readonly [x: number, y: number];
 
@@ -118,6 +118,34 @@ export interface HeatRange {
   readonly to: number;
 }
 
+/**
+ * The users of Home Assistant who see it. `null`: everybody. Administrators and those who may edit
+ * the plan always see it. The server takes it out of the plan for all others.
+ */
+export type SeenBy = readonly string[] | null;
+
+/** What can be there above the plan, and can be for some people only. */
+export const RIGHTS_BUTTONS = [
+  "alarm",
+  "energy",
+  "heat",
+  "people",
+  "wiring",
+  "security",
+  "presets",
+  "search",
+] as const;
+export type RightsButton = (typeof RIGHTS_BUTTONS)[number];
+
+export interface Rights {
+  /** Who can open this plan. */
+  readonly open: SeenBy;
+  /** Who can change it, next to the administrators. */
+  readonly edit: readonly string[];
+  /** Who sees these buttons. What is missing is for everybody. */
+  readonly buttons: Readonly<Partial<Record<RightsButton, readonly string[]>>>;
+}
+
 export interface Room {
   readonly id: string;
   readonly name: string;
@@ -135,6 +163,7 @@ export interface Room {
   readonly wall_turn: number;
   /** The sensors of this room. What is missing is found by itself, an empty list means none. */
   readonly sensors: Readonly<Partial<Record<RoomSensor, readonly string[]>>>;
+  readonly seen_by: SeenBy;
 }
 
 /**
@@ -151,6 +180,7 @@ export interface Ground {
   readonly color: string | null;
   readonly turn: number;
   readonly height: number;
+  readonly seen_by: SeenBy;
 }
 
 /** Something with a name and devices in it: a room, or an area outside. */
@@ -190,6 +220,7 @@ export interface Opening {
   readonly contact_entity: string | null;
   readonly cover_entity: string | null;
   readonly lock_entity: string | null;
+  readonly seen_by: SeenBy;
 }
 
 /** Parts of furniture that can have a colour of their own. */
@@ -244,6 +275,7 @@ export interface Furniture {
   readonly style: ButtonStyle | null;
   /** The colours for that. The same as for a device. */
   readonly plate_colors: Partial<Record<ButtonColor, string>>;
+  readonly seen_by: SeenBy;
 }
 
 /** The background of a button and the line around it, each for on and off. */
@@ -315,6 +347,7 @@ export const NO_LINKS = {
   values: [],
   show_period: true,
   style: null,
+  seen_by: null,
   plate_colors: {},
 } as const satisfies Partial<Furniture>;
 
@@ -372,6 +405,7 @@ export interface Device {
   readonly style: ButtonStyle | null;
   /** Null for everything that is not a camera, and for a camera without a direction. */
   readonly camera: DeviceCamera | null;
+  readonly seen_by: SeenBy;
 }
 
 /** A device where nobody has chosen anything about its button. */
@@ -390,6 +424,7 @@ export const USUAL_BUTTON = {
   values: [],
   light: null,
   style: null,
+  seen_by: null,
   camera: null,
 } as const satisfies Partial<Device>;
 
@@ -462,6 +497,7 @@ export interface Floor {
   readonly furniture: readonly Furniture[];
   readonly devices: readonly Device[];
   readonly wiring: readonly WiringPoint[];
+  readonly seen_by: SeenBy;
 }
 
 /** `north` is the direction of north in degrees, clockwise from the top of the plan. */
@@ -584,6 +620,7 @@ export interface Plan {
   readonly people: readonly Person[];
   readonly circuits: readonly Circuit[];
   readonly presets: readonly Preset[];
+  readonly rights: Rights;
   readonly floors: readonly Floor[];
 }
 

@@ -75,6 +75,7 @@ const lawn = (points: Point[]): Ground => ({
   color: null,
   turn: 0,
   height: 0,
+  seen_by: null,
 });
 
 const watchers = (f: Floor, states: States = {}): Watcher[] => watchersOf(floorGeometry(f), states);

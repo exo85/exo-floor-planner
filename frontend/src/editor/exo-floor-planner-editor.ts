@@ -43,6 +43,8 @@ import {
   type PlanClient,
   type PlanVersion,
 } from "../data/plan-client.ts";
+import { loadUsers, type HomeUser } from "../data/users.ts";
+import { keepRights } from "../core/rights.ts";
 import { t, type EditorTextKey } from "../i18n/editor.ts";
 import { fenceAround, gateFor, insertGate, isGate, isRun } from "../core/fences.ts";
 import type { FurnitureType } from "../core/furniture.ts";
@@ -167,6 +169,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
 
   /** The meter of the home is not a device of one room. */
   @state() energySetup: EnergySetup = NO_ENERGY;
+  @state() users: readonly HomeUser[] | null = null;
   @state() private toolId: ToolId = "select";
   @state() private openingType: OpeningType | "hole" = "door";
   /** What the tool for the garden draws. Fences and gates are pieces of the catalogue. */
@@ -251,6 +254,10 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
     void loadSetup(this.hass).then((setup) => {
       this.energySetup = setup;
       return setup;
+    });
+    void loadUsers(this.hass).then((users) => {
+      this.users = users;
+      return users;
     });
   }
 
@@ -876,7 +883,8 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
         this.say(t("conflict.gone"));
         return true;
       }
-      this.say(t("error.save", { message: message || code }), true);
+      if (code === "unauthorized") this.say(t("error.not_allowed"), true);
+      else this.say(t("error.save", { message: message || code }), true);
       return false;
     } finally {
       this.saving = false;
@@ -1018,7 +1026,10 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
     this.dialog = null;
     try {
       const { plan } = await this.client.loadVersion(this.planId, revision);
-      this.state.commit(plan, { select: [], floorId: plan.floors[0]!.id });
+      this.state.commit(keepRights(this.state.plan, plan), {
+        select: [],
+        floorId: plan.floors[0]!.id,
+      });
     } catch (error) {
       this.say(t("error.general", { message: toApiError(error).message }), true);
     }
@@ -1697,6 +1708,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
 
   private renderMenu(): TemplateResult {
     const { state } = this;
+    const isAdmin = this.hass.user?.is_admin === true;
     const entry = (
       name: Parameters<typeof icon>[0],
       key: EditorTextKey,
@@ -1738,18 +1750,26 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
         </button>
         <hr />
         ${entry("versions", "menu.versions", () => void this.showVersions())}
-        ${entry("backup", "menu.backup", () => {
-          this.dialog = { kind: "backup", file: null };
-        })}
+        ${
+          isAdmin
+            ? entry("backup", "menu.backup", () => {
+                this.dialog = { kind: "backup", file: null };
+              })
+            : nothing
+        }
         ${entry("export", "menu.export", () => this.exportPlan())}
-        ${entry("import", "menu.import", () => this.openFile("plan-file"))}
+        ${isAdmin ? entry("import", "menu.import", () => this.openFile("plan-file")) : nothing}
         <hr />
         ${entry("keyboard", "menu.shortcuts", () => {
           this.dialog = { kind: "shortcuts" };
         })}
         ${entry("about", "menu.about", () => void this.showAbout())}
-        <hr />
-        ${entry("delete", "menu.delete_plan", () => void this.deletePlan(), "danger")}
+        ${
+          isAdmin
+            ? html`<hr />
+                ${entry("delete", "menu.delete_plan", () => void this.deletePlan(), "danger")}`
+            : nothing
+        }
       </div>`;
   }
 

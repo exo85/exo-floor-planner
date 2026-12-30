@@ -406,6 +406,7 @@ function toFloor(
         contact_entity: null,
         cover_entity: null,
         lock_entity: null,
+        seen_by: null,
       };
       openings.push(opening);
       if (!sure) unsure.push(opening.id);
@@ -434,6 +435,7 @@ function toFloor(
       wall_color: null,
       wall_turn: 0,
       sensors: {},
+      seen_by: null,
     };
   });
   floor = { ...floor, rooms };

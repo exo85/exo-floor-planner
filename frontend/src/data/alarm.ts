@@ -2,6 +2,7 @@
 import { modeOf, type AlarmMode, type PastState } from "../core/alarm.ts";
 import { domainOf } from "../core/device-state.ts";
 import type { HomeAssistant } from "./hass.ts";
+import { isHidden } from "./rights.ts";
 
 /** The short form in which Home Assistant sends old states. Times are in seconds. */
 interface ShortState {
@@ -154,7 +155,7 @@ async function askAlarmo(hass: HomeAssistant, entityId: string): Promise<AlarmoA
   // The one for all areas has the area 0.
   const own = panels.find((p) => p.entity_id === entityId)?.area_id;
   const used = Object.entries(sensors).filter(
-    ([, { area, enabled }]) => enabled !== false && (!own || area === own),
+    ([id, { area, enabled }]) => enabled !== false && (!own || area === own) && !isHidden(hass, id),
   );
   return { panels, used };
 }

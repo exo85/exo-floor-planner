@@ -13,6 +13,7 @@ import { AREAS, FLOORS } from "./entities.ts";
 import { FakeAlarm, alarmEntities } from "./fake-alarm.ts";
 import { FakeBackend } from "./fake-backend.ts";
 import { installPeople } from "./fake-people.ts";
+import { USERS } from "./fake-rights.ts";
 import { FakeEnergy } from "./fake-energy.ts";
 
 export interface ServiceCall {
@@ -66,7 +67,10 @@ export class FakeHome {
     }
     FakeEnergy.install(states, entities, devices);
     installPeople(states, entities, devices);
-    this.backend.isAdmin = options.admin;
+    const user = USERS.find((u) => u.is_admin === options.admin)!;
+    this.backend.user = user;
+    this.backend.inArea = (areaId) =>
+      Object.values(entities).flatMap((e) => (areaId && e.area_id === areaId ? e.entity_id : []));
     const { backend } = this;
     const ws = async <T>(message: { type: string }): Promise<T> => {
       if (message.type === "history/history_during_period") {
@@ -99,7 +103,7 @@ export class FakeHome {
           { floor_id, name, level },
         ]),
       ),
-      user: { id: "demo", name: "Demo", is_admin: options.admin },
+      user,
       config: { version: "2026.12.4" },
       language: "en",
       themes: { darkMode: options.dark },

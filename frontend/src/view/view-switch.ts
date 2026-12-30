@@ -31,6 +31,8 @@ import {
 import type { QuarterTurn } from "../core/view.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
 import type { HomeAssistant } from "../data/hass.ts";
+import type { Access } from "../data/plan-client.ts";
+import { withRights } from "../data/rights.ts";
 import { climateEntities } from "../data/room-climate.ts";
 import { roomEntities } from "../data/room-entities.ts";
 import type { PlanRoom } from "../heat/rooms.ts";
@@ -102,6 +104,8 @@ export interface ShownPlan {
   readonly fixedDaytime?: Daytime | null;
   /** From the preset: a layer that stays on the plan without its window. */
   readonly pinned?: "security" | "wiring" | null;
+  /** Rooms and areas that do not open, because somebody may not see what is there. */
+  readonly hiddenPlaces?: readonly string[];
 }
 
 /** What happens to the card or page around the plan. */
@@ -219,8 +223,11 @@ export class ViewSwitch implements ReactiveController {
   }
 
   /** Has to be called first in every rendering: everything else gets what it returns. */
-  dress(shown: ShownPlan): ShownPlan {
-    return this.presets.dress(shown);
+  /** With the preset that counts now, and without what is not for this person. */
+  dress(shown: ShownPlan, access: Access): ShownPlan {
+    // A preset can put something on the plan that has no button here.
+    const dressed = withRights(this.presets.dress(withRights(shown, access)), access);
+    return { ...dressed, hiddenPlaces: access.hidden_places };
   }
 
   /** A small mark for the button of a floor: what the alarm found there, or what it uses. */
@@ -546,6 +553,7 @@ export class ViewSwitch implements ReactiveController {
     const showNames = shown.showNames || isHeat;
     const select = (event: CustomEvent<{ roomId: string | null }>): void => {
       event.stopPropagation();
+      if (shown.hiddenPlaces?.includes(event.detail.roomId ?? "")) return;
       if (event.detail.roomId) {
         alarm.close();
         energy.close();

@@ -1,5 +1,5 @@
 /** Rooms: finds them from the walls, and puts them together. Dividing them is in `divide.ts`. */
-import type { Floor, Point, Room, Wall } from "./types.ts";
+import type { Floor, Point, Room, SeenBy, Wall } from "./types.ts";
 import { area, edges, labelPoint, pointInPolygon, signedArea } from "./geometry/polygon.ts";
 import { distanceToSegment, pointKey, samePoint } from "./geometry/vec.ts";
 import { idMaker } from "./ids.ts";
@@ -132,6 +132,7 @@ export const newRoom = (id: string, points: readonly Point[], name = ""): Room =
   wall_color: null,
   wall_turn: 0,
   sensors: {},
+  seen_by: null,
 });
 
 const sameOutline = (a: readonly Point[], b: readonly Point[]): boolean => {
@@ -191,13 +192,21 @@ export function mergeRooms(floor: Floor, ids: readonly string[]): Floor | null {
       ...floor,
       rooms: floor.rooms
         .filter((r) => r === keep || !rooms.includes(r))
-        .map((r) => (r === keep ? { ...r, points: outline } : r)),
+        .map((r) => (r === keep ? { ...r, points: outline, seen_by: seenByAll(rooms) } : r)),
       walls: left,
       openings: floor.openings.filter((o) => wallIds.has(o.wall_id)),
     },
     gone.flatMap((w) => [w.a, w.b]),
   );
 }
+
+/** Only who has seen all of the rooms sees the new one. */
+const seenByAll = (rooms: readonly Room[]): SeenBy =>
+  rooms.reduce<SeenBy>(
+    (all, { seen_by }) =>
+      all && seen_by ? all.filter((user) => seen_by.includes(user)) : (all ?? seen_by),
+    null,
+  );
 
 const clockwise = (points: readonly Point[]): readonly Point[] =>
   signedArea(points) >= 0 ? points : [...points].reverse();

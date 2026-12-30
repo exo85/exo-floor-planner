@@ -1,5 +1,5 @@
 {
-  "schema": 18,
+  "schema": 19,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -71,7 +71,8 @@
           "floor_color": "#aabbcc",
           "wall_material": "stripes",
           "floor_turn": 45,
-          "wall_turn": 90
+          "wall_turn": 90,
+          "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"]
         }
       ],
       "walls": [
@@ -99,7 +100,8 @@
           "swing": "out",
           "contact_entity": "binary_sensor.door",
           "cover_entity": null,
-          "lock_entity": "lock.door"
+          "lock_entity": "lock.door",
+          "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"]
         }
       ],
       "holes": [
@@ -165,7 +167,8 @@
           "plate_colors": {
             "color_on": "#224466",
             "outline_off": "#abcdef"
-          }
+          },
+          "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"]
         }
       ],
       "devices": [
@@ -215,7 +218,8 @@
             "fill_off": "#263238",
             "turn": 45,
             "opacity": 60
-          }
+          },
+          "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"]
         },
         {
           "id": "d2",
@@ -246,7 +250,8 @@
           "camera": null,
           "show_period": false,
           "values": [],
-          "style": null
+          "style": null,
+          "seen_by": null
         },
         {
           "id": "d3",
@@ -273,7 +278,8 @@
           },
           "show_period": true,
           "values": [],
-          "style": null
+          "style": null,
+          "seen_by": []
         }
       ],
       "ha_floor_id": "ground",
@@ -304,7 +310,8 @@
           "material": "grass",
           "color": null,
           "height": 0,
-          "turn": 30
+          "turn": 30,
+          "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"]
         },
         {
           "id": "g2",
@@ -320,7 +327,8 @@
           "material": "decking",
           "color": "#8a6a4c",
           "height": 0.05,
-          "turn": 30
+          "turn": 30,
+          "seen_by": null
         }
       ],
       "wiring": [
@@ -347,7 +355,8 @@
           "controls": []
         }
       ],
-      "outside_turn": 90
+      "outside_turn": 90,
+      "seen_by": null
     }
   ],
   "theme": "neon",
@@ -413,5 +422,13 @@
       "entity": null,
       "entities": []
     }
-  ]
+  ],
+  "rights": {
+    "open": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f", "user-2"],
+    "edit": ["user-2"],
+    "buttons": {
+      "alarm": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"],
+      "wiring": []
+    }
+  }
 }

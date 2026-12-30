@@ -97,7 +97,7 @@ For a new version, do the same, and replace what is there. Your plans are stored
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | ![The editor with the plan in 2D and 3D](docs/images/editor.webp) | ![The import shows the found walls, doors, windows and rooms on top of the drawing](docs/images/import.webp) |
 
-Only administrators can change a plan. Everybody who can see the dashboard can use the card.
+Administrators, and the people they choose, can change a plan. Everybody who can see the dashboard can use the card, unless [an administrator hides something](#who-sees-and-edits-what).
 
 ### Which files can be imported?
 
@@ -234,6 +234,19 @@ Select a device in the editor. In the box **Text and icon**, you can write your 
 - **Where is…?** The button with the magnifier finds devices and rooms on all floors. Tap one, and the plan shows it with a ring around it. With the star, it becomes a favourite: those are there as soon as you open the search. Everybody has their own, and Home Assistant keeps them for all of your devices.
 - **Swipe over a lamp** to make it brighter (to the right) or darker (to the left). This also works on a lamp of your furniture, in 2D and in 3D. It needs a light that can be dimmed.
 - **Two quick taps on a room** turn all of its lights off, or on when none was on. It is the same list of lights that you see when you tap the room once.
+
+## Who sees and edits what
+
+Not everybody in your home has to see everything. Administrators of Home Assistant choose it in the editor:
+
+- **Who can open and edit the plan:** tap an empty place, then open the box **Who may do what**. There you also choose who sees the buttons above the plan, such as the alarm or the energy.
+- **Who sees a room, an area outside, a floor or a device:** select it and open the box **Who sees it**. For everybody else, a room is an empty space without a name, and its devices are gone from the plan, the lists and the search. Select several rooms to change them together.
+
+Names that you typed somewhere else, such as a circuit breaker "Kitchen sockets", stay. Hide the button of the electrical installation if they should not be seen.
+
+Administrators and people who can edit the plan always see all of it. Only administrators can change who sees what.
+
+Your Home Assistant checks this itself, so what is hidden is not in the plan that such a person gets. But this is only about the plan: Home Assistant tells every person who is logged in about every device, and somebody who knows it well can still find and switch it there, for example with its own search or on another dashboard. Use this for a tidy plan, not to protect something dangerous.
 
 ## Lamps and furniture as buttons
 

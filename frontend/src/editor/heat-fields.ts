@@ -209,6 +209,19 @@ export const heatFieldStyles = css`
     font-size: 14px;
     font-weight: 500;
   }
+  .who {
+    margin-block: 0 10px;
+    padding-bottom: 2px;
+  }
+  .who h3,
+  .content > h3 {
+    margin: 12px 0 4px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .who .check {
+    margin-left: 4px;
+  }
   .sensors {
     margin-block: -4px 4px;
     padding: 0;

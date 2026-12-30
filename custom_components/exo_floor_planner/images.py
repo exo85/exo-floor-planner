@@ -17,6 +17,7 @@ from homeassistant.exceptions import Unauthorized
 from PIL import Image, UnidentifiedImageError
 
 from .const import DOMAIN
+from .storage import async_loaded_plans
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -120,7 +121,7 @@ class ImageStore:
 
 
 class ImageUploadView(HomeAssistantView):
-    """Receives a picture. Only for admins."""
+    """Receives a picture. Only for those who may edit a plan."""
 
     url = IMAGE_URL
     name = "api:exo_floor_planner:images"
@@ -133,7 +134,9 @@ class ImageUploadView(HomeAssistantView):
 
     async def post(self, request: web.Request) -> web.Response:
         """Store the picture from the form field `file`."""
-        if not request[KEY_HASS_USER].is_admin:
+        user = request[KEY_HASS_USER]
+        plans = async_loaded_plans(self._hass)
+        if not (user.is_admin or (plans and plans.async_edits_any(user))):
             raise Unauthorized
         # A little more than the picture, for the form around it.
         request._client_max_size = MAX_BYTES + 64 * 1024  # noqa: SLF001

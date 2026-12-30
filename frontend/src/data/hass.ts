@@ -72,6 +72,8 @@ export interface HomeAssistant {
   themes?: { darkMode?: boolean };
   connection: HassConnection;
   connected?: boolean;
+  /** Not from Home Assistant: what is left out for this person. See `rights.ts`. */
+  hidden?: ReadonlySet<string>;
   callService(
     domain: string,
     service: string,

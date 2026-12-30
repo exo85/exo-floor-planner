@@ -3,7 +3,9 @@ import { divideRoom, dividingCorners, dividingLine } from "../../../src/core/div
 import { area } from "../../../src/core/geometry/polygon.ts";
 import { distance } from "../../../src/core/geometry/vec.ts";
 import { addOpening, addRoom, addWall, emptyFloor } from "../../../src/core/ops.ts";
-import type { Floor, OpeningType, Point } from "../../../src/core/types.ts";
+import { mergeRooms, newRoom } from "../../../src/core/rooms.ts";
+import { normalizeFloor } from "../../../src/core/topology.ts";
+import type { Floor, OpeningType, Point, Room } from "../../../src/core/types.ts";
 
 /** An invented open room, 9 by 6 metres. A short wall comes from the top, at 5 metres. */
 function openRoom(length = 2.5): Floor {
@@ -138,5 +140,41 @@ describe("doors and windows stay where they are", () => {
     const window = divided(withOpening("window", 3), 4.4);
     expect(places(window)).toEqual([[1.5, 4.5]]);
     expect(window.rooms[0]!.points).toContainEqual([4.52, 6]);
+  });
+});
+
+describe("who sees the parts", () => {
+  const square = (id: string, x: number, seen_by: readonly string[] | null): Room => ({
+    ...newRoom(id, [
+      [x, 0],
+      [x + 4, 0],
+      [x + 4, 4],
+      [x, 4],
+    ]),
+    seen_by,
+  });
+
+  test("both halves of a private room are private", () => {
+    const divided = divideRoom(
+      { ...emptyFloor("a", ""), rooms: [square("a", 0, ["anna"])] },
+      "a",
+      [2, 0],
+      [2, 4],
+    )!;
+    expect(divided.floor.rooms.map((r) => r.seen_by)).toEqual([["anna"], ["anna"]]);
+  });
+
+  test("only who has seen all of the rooms sees the merged one", () => {
+    const merged = (...seen: (readonly string[] | null)[]) =>
+      mergeRooms(
+        normalizeFloor({
+          ...emptyFloor("a", ""),
+          rooms: seen.map((s, i) => square(`r${i}`, i * 4, s)),
+        }),
+        seen.map((_, i) => `r${i}`),
+      )!.rooms[0]!.seen_by;
+    expect(merged(null, null)).toBe(null);
+    expect(merged(null, ["anna"])).toEqual(["anna"]);
+    expect(merged(["anna"], ["ben"], null)).toEqual([]);
   });
 });

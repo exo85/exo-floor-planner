@@ -1,0 +1,45 @@
+{
+  "problems": [
+    "rights.edit",
+    "rights.buttons.alarm[0]",
+    "floors[0].rooms[0].seen_by[0]",
+    "floors[0].devices[0].seen_by",
+    "floors[0].seen_by"
+  ],
+  "plan": {
+    "schema": 19,
+    "rights": {
+      "open": null,
+      "edit": "anna",
+      "buttons": {
+        "alarm": ["an na"]
+      }
+    },
+    "floors": [
+      {
+        "id": "a",
+        "seen_by": "anna",
+        "rooms": [
+          {
+            "id": "r",
+            "points": [
+              [0, 0],
+              [1, 0],
+              [1, 1]
+            ],
+            "seen_by": [7]
+          }
+        ],
+        "devices": [
+          {
+            "id": "d",
+            "entity_id": "light.a",
+            "x": 0,
+            "y": 0,
+            "seen_by": false
+          }
+        ]
+      }
+    ]
+  }
+}

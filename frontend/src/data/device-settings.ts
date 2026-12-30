@@ -39,6 +39,9 @@ export const SECTIONS = [
   "theme",
   "value",
   "values",
+  "seen",
+  "seen_floor",
+  "rights",
 ] as const;
 export type SectionId = (typeof SECTIONS)[number];
 

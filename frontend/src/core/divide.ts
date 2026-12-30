@@ -334,7 +334,12 @@ export function divideRoom(
       ...[line[0]!, line[line.length - 1]!].reduce(divideOpening, floor),
       rooms: [
         ...floor.rooms.map((r) => (r === room ? { ...room, points: mine } : r)),
-        { ...newRoom(id, other), floor_material: room.floor_material },
+        {
+          ...newRoom(id, other),
+          floor_material: room.floor_material,
+          // Half of a private room is not for everybody.
+          seen_by: room.seen_by,
+        },
       ],
     }),
   };

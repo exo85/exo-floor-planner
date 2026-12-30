@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.24.0
+
+**You choose who sees what, and who can edit.**
+
+- **Who can open and edit the plan.** In the editor, in the new box **Who may do what**. People who are not administrators
+  can now edit a plan as well, when an administrator allows it.
+- **Rooms, areas outside, floors and devices for some people only.** Select them and open the box **Who sees it**. For all
+  others, a hidden room is an empty space without a name, and its devices are gone: from the plan in 2D and in 3D, the lists,
+  the search and the list of the energy.
+- **Buttons for some people only:** alarm, energy, heat map, people, electrical installation, security, presets and search.
+- Home Assistant checks it, not only the page: what is hidden is not in the plan that somebody gets. Changes count at once.
+- An older version of the plan does not bring back what is hidden now.
+
+This is about the plan only. In Home Assistant itself, everybody who is logged in can still find every device, for example with
+its own search.
+
+Until you change something, everybody sees everything, as before.
+
 ## 0.23.0
 
 **Find and switch things faster.**

@@ -423,6 +423,17 @@ PolyForm Noncommercial License is not one of them. Installing from the link work
   dimmed, when the finger moves more to the side than up. Home Assistant hears about the end only.
 - `room-double-tapped` is cancelled by `ViewSwitch` when the room has lights. Otherwise the view shows everything.
 
+## Who sees what
+
+- `rights.py` decides. `plan/get` answers with the plan as this person may see it, and with `access`: what is missing. An
+  entity that is hidden in one place is taken out everywhere. News about a plan only go to people who can open it.
+- `keep_rights` puts the present rights back when an editor without administrator rights saves, and when an older version comes
+  back. `core/rights.ts` does the same in the editor.
+- `data/rights.ts` takes the hidden entities out of `hass`, so that no list, search or panel has to think of it. Everything
+  that asks Home Assistant for another list (energy, Alarmo) uses `isHidden`.
+- The demo page has a short copy in `preview/fake-ha/fake-rights.ts`. `?user=visitor` is somebody without rights.
+- The limit: Home Assistant has no rights for single entities in its own pages. The README says so.
+
 ## The repository is public
 
 It is public since 30 December 2026. On that day, all files and the whole history were searched for personal data: names,

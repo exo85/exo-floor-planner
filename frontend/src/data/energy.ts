@@ -2,6 +2,7 @@
 import { domainOf } from "../core/device-state.ts";
 import { NO_ENERGY, readSetup, type EnergySetup } from "../core/energy.ts";
 import type { HomeAssistant } from "./hass.ts";
+import { isHidden } from "./rights.ts";
 
 /** Statistics from outside have no entity. Their ids look like `opower:...`. */
 export const isEntity = (id: string): boolean => /^\w+\.\w+$/.test(id);
@@ -57,9 +58,16 @@ export function completeSetup(hass: HomeAssistant, setup: EnergySetup): EnergySe
   };
 }
 
+/** A device that somebody may not see is not in their list. Its energy is part of "other". */
+const withoutHidden = (hass: HomeAssistant, setup: EnergySetup): EnergySetup => ({
+  ...setup,
+  devices: setup.devices.filter((d) => !isHidden(hass, d.id) && !isHidden(hass, d.power)),
+});
+
 export async function loadSetup(hass: HomeAssistant): Promise<EnergySetup> {
   try {
-    return completeSetup(hass, readSetup(await hass.callWS({ type: "energy/get_prefs" })));
+    const setup = readSetup(await hass.callWS({ type: "energy/get_prefs" }));
+    return completeSetup(hass, withoutHidden(hass, setup));
   } catch {
     // Nobody has set up energy in this Home Assistant.
     return NO_ENERGY;

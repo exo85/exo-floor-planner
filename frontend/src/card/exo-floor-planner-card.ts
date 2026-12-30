@@ -8,6 +8,8 @@ import type { QuarterTurn } from "../core/view.ts";
 import { fireEvent } from "../data/actions.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
 import type { HomeAssistant } from "../data/hass.ts";
+import type { Access } from "../data/plan-client.ts";
+import { hassFor, NO_LIMITS } from "../data/rights.ts";
 import { PlanController } from "../data/plan-controller.ts";
 import { menusChanged } from "../ui/menus.ts";
 import { t } from "../i18n/index.ts";
@@ -30,7 +32,10 @@ export class ExoCard extends LitElement {
   @state() private turned: QuarterTurn | null = null;
 
   /** The newest one, for actions. */
+  /** From Home Assistant, and without what this person may not see. */
+  private all?: HomeAssistant;
   private latest?: HomeAssistant;
+  private takenFor?: Access;
   private readonly planner = new PlanController(this);
   private readonly switch = new ViewSwitch(this);
   /** The plan with only the chosen rooms. Kept, so that it is the same object every time. */
@@ -65,11 +70,17 @@ export class ExoCard extends LitElement {
   }
 
   get hass(): HomeAssistant | undefined {
-    return this.latest;
+    return this.all;
   }
 
   /** Home Assistant sets this many times per second. Most changes are not for us. */
   set hass(hass: HomeAssistant | undefined) {
+    this.all = hass;
+    this.take();
+  }
+
+  private take(): void {
+    const hass = hassFor(this.all, this.access);
     this.latest = hass;
     this.switch.follow(hass);
     const { shown, floor, plan, roomId } = this;
@@ -86,6 +97,11 @@ export class ExoCard extends LitElement {
     ) {
       this.shown = hass;
     }
+  }
+
+  private get access(): Access {
+    const { status } = this.planner;
+    return status.kind === "ready" ? status.loaded.access : NO_LIMITS;
   }
 
   private get plan(): Plan | null {
@@ -120,6 +136,10 @@ export class ExoCard extends LitElement {
 
   protected override willUpdate(_changed: PropertyValues): void {
     this.planner.configure(this.shown?.connection, this.config?.plan);
+    if (this.takenFor !== this.access) {
+      this.takenFor = this.access;
+      this.take();
+    }
     // States can be newer than what is shown when another floor or plan appears.
     const { floor, plan, latest, shown, roomId } = this;
     if (floor && latest && shown && shown !== latest) {
@@ -188,37 +208,40 @@ export class ExoCard extends LitElement {
   private renderPlan(planId: string, plan: Plan, floor: Floor): TemplateResult {
     const { config } = this;
     const kiosk = config?.kiosk ?? false;
-    const shown = this.switch.dress({
-      planId,
-      plan,
-      floor,
-      hass: this.shown,
-      dark: this.shown?.themes?.darkMode ?? false,
-      wholeGarden: config?.surroundings === "all",
-      theme: config?.theme ?? null,
-      themeNight: config?.theme_night ?? null,
-      daytime: config?.daytime ?? null,
-      roomId: this.roomId,
-      rotation: this.rotation,
-      scrollPage: true,
-      option: config?.view ?? "2d",
-      canSwitch: !kiosk && (config?.show_view_toggle ?? true),
-      showNames: config?.show_room_names ?? true,
-      showDevices: config?.show_devices ?? true,
-      roomPanel: config?.show_room_panel ?? true,
-      camera: config?.camera ?? null,
-      viewOptions: !kiosk,
-      alarm: config?.show_alarm === false ? null : plan.alarm_entity,
-      energy: config?.energy ?? "button",
-      heatmap: config?.heatmap ?? "button",
-      people: config?.people ?? "button",
-      showWiring: config?.show_wiring ?? true,
-      showSecurity: config?.show_security ?? true,
-      showSearch: config?.show_search ?? true,
-      showPlayerCards: config?.show_player_cards ?? true,
-      preset: config?.preset ?? "button",
-      isKiosk: kiosk,
-    });
+    const shown = this.switch.dress(
+      {
+        planId,
+        plan,
+        floor,
+        hass: this.shown,
+        dark: this.shown?.themes?.darkMode ?? false,
+        wholeGarden: config?.surroundings === "all",
+        theme: config?.theme ?? null,
+        themeNight: config?.theme_night ?? null,
+        daytime: config?.daytime ?? null,
+        roomId: this.roomId,
+        rotation: this.rotation,
+        scrollPage: true,
+        option: config?.view ?? "2d",
+        canSwitch: !kiosk && (config?.show_view_toggle ?? true),
+        showNames: config?.show_room_names ?? true,
+        showDevices: config?.show_devices ?? true,
+        roomPanel: config?.show_room_panel ?? true,
+        camera: config?.camera ?? null,
+        viewOptions: !kiosk,
+        alarm: config?.show_alarm === false ? null : plan.alarm_entity,
+        energy: config?.energy ?? "button",
+        heatmap: config?.heatmap ?? "button",
+        people: config?.people ?? "button",
+        showWiring: config?.show_wiring ?? true,
+        showSecurity: config?.show_security ?? true,
+        showSearch: config?.show_search ?? true,
+        showPlayerCards: config?.show_player_cards ?? true,
+        preset: config?.preset ?? "button",
+        isKiosk: kiosk,
+      },
+      this.access,
+    );
     const manyFloors = plan.floors.length > 1 && !(kiosk && config?.floor);
     return html`
       ${

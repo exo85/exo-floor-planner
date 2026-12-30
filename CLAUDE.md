@@ -15,7 +15,9 @@ Read `docs/PLAN.md` for milestones and decisions, `docs/PLAN_FORMAT.md` for the 
 - **Licences:** this project is PolyForm Noncommercial 1.0.0 since 0.11.0 (MIT before). Do not copy code, icons,
   models, pictures or text from GPL/AGPL projects or repos without a licence. Reused MIT/ISC/Apache code is listed
   in `THIRD_PARTY_NOTICES.md`.
-- Only admins can write. Check it on the server, not only in the UI.
+- Only admins and the people they chose for a plan (`rights.edit`) can write. Only admins change rights, and make, import and
+  delete plans. Check it on the server (`rights.py`), not only in the UI.
+- What somebody may not see never leaves the server. A new field with an entity has to go into `rights.py` as well.
 - Validate every save on the server with a message a person understands.
 - Never put names or states into HTML as raw strings (no `unsafeHTML`, no `innerHTML`).
 - `unavailable`, `unknown` and deleted entities are shown as such, never as "off".

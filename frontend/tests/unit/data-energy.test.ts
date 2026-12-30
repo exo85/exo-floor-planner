@@ -217,6 +217,7 @@ describe("where everything is", () => {
         wall_color: null,
         wall_turn: 0,
         sensors: {},
+        seen_by: null,
       },
     ],
     furniture: [

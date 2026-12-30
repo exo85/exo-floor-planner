@@ -79,6 +79,7 @@ import {
 } from "../core/types.ts";
 import { areaName, motionSensorOf, placeableEntities } from "../data/entities.ts";
 import type { HomeAssistant } from "../data/hass.ts";
+import type { HomeUser } from "../data/users.ts";
 import { deviceName, entityName } from "../data/names.ts";
 import { t, type EditorTextKey } from "../i18n/editor.ts";
 import { t as word } from "../i18n/wiring.ts";
@@ -110,6 +111,7 @@ import {
 import { icon } from "./icons.ts";
 import { peopleFields } from "./people-fields.ts";
 import { presetFields } from "./preset-fields.ts";
+import { floorSeenSection, rightsSection, seenSection } from "./rights-fields.ts";
 import { panelHead, section } from "./section.ts";
 import type { Look } from "./tools/room-tools.ts";
 import { renderMainBox, renderSupply } from "./supply-fields.ts";
@@ -119,6 +121,8 @@ export interface InspectorHost {
   readonly state: EditorState;
   readonly hass: HomeAssistant;
   readonly energySetup: EnergySetup;
+  /** Null for somebody who may not decide who sees what. */
+  readonly users: readonly HomeUser[] | null;
   /** Changes a socket, a switch or a lamp. */
   setWiring(id: string, patch: Partial<WiringPoint>): void;
   /** Opens a list of entities. Returns null when nothing was chosen. */
@@ -268,15 +272,16 @@ export const renderItemButtons = (host: InspectorHost, canCopy: boolean): Templa
   const { state } = host;
   // A door can not go anywhere without its wall.
   const canGo = state.plan.floors.length > 1 && state.selection.some((r) => r.kind !== "opening");
-  return html`<div class="buttons">
-    ${
-      canCopy
-        ? button(t("item.duplicate"), () => duplicateSelection(state), { icon: "copy" })
-        : nothing
-    }
-    ${canGo ? button(t("item.to_floor"), () => host.sendToFloor(), { icon: "floors" }) : nothing}
-    ${button(t("item.delete"), () => deleteSelection(state), { icon: "delete", look: "danger" })}
-  </div>`;
+  return html`${seenSection(host, state.selection)}
+    <div class="buttons">
+      ${
+        canCopy
+          ? button(t("item.duplicate"), () => duplicateSelection(state), { icon: "copy" })
+          : nothing
+      }
+      ${canGo ? button(t("item.to_floor"), () => host.sendToFloor(), { icon: "floors" }) : nothing}
+      ${button(t("item.delete"), () => deleteSelection(state), { icon: "delete", look: "danger" })}
+    </div>`;
 };
 
 const metres = (value: number): string => `${Number(value.toFixed(2))} m`;
@@ -524,6 +529,7 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
           )
         : nothing
     }
+    ${floorSeenSection(host)}
     <h2 id="home-settings">${t("plan.title")}</h2>
     ${section("home", t("plan.basics"), home, {
       icon: "home",
@@ -562,6 +568,7 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
       change: (heat, merge) =>
         state.commit({ ...state.plan, heat }, merge ? { merge: `heat.${merge}` } : {}),
     })}
+    ${rightsSection(host)}
   `;
 }
 

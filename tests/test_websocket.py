@@ -171,7 +171,6 @@ async def test_only_admins_write(client: Client, visitor: Client) -> None:
     plan_id = (await client.ok("plan/save", plan=named("Home")))["id"]
     assert len(await visitor.ok("plan/list")) == 1
     assert (await visitor.ok("plan/get", plan_id=plan_id))["plan"]["name"] == "Home"
-    assert await visitor.ok("plan/export", plan_id=plan_id)
 
     for command, data in (
         ("plan/save", {"plan": named("New")}),
@@ -180,6 +179,9 @@ async def test_only_admins_write(client: Client, visitor: Client) -> None:
             {"plan_id": plan_id, "base_revision": 1, "plan": named("Hacked")},
         ),
         ("plan/import", {"data": named("New")}),
+        # Older versions and the file have what somebody may not see.
+        ("plan/versions", {"plan_id": plan_id}),
+        ("plan/export", {"plan_id": plan_id}),
         ("plan/restore", {"plan_id": plan_id, "revision": 1, "base_revision": 1}),
         ("plan/delete", {"plan_id": plan_id}),
     ):
@@ -201,11 +203,11 @@ async def test_subscribe(
     }
     summary = await client.ok("plan/save", plan=named("Home"))
     event = (await visitor.socket.receive_json())["event"]
-    assert event == {"type": "changed", "plan": summary}
+    assert event == {"type": "changed", "plan": {**summary, "can_edit": False}}
 
     assert await hass.config_entries.async_reload(setup_integration.entry_id)
     event = (await visitor.socket.receive_json())["event"]
-    assert event == {"type": "list", "plans": [summary]}
+    assert event == {"type": "list", "plans": [{**summary, "can_edit": False}]}
 
     await client.ok("plan/delete", plan_id=summary["id"])
     event = (await visitor.socket.receive_json())["event"]

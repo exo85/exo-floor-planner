@@ -5,13 +5,14 @@ files in tests/fixtures/plans, so they can not drift apart.
 """
 
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass
 import json
 import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 18
+SCHEMA_VERSION: Final = 19
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -34,6 +35,8 @@ MAX_CIRCUITS: Final = 200
 MAX_PRESETS: Final = 30
 MAX_MEMBERS: Final = 500
 MAX_POINTS_TOGETHER: Final = 12
+# People in one list of who sees something.
+MAX_USERS: Final = 100
 
 PRESET_ICONS: Final = (
     "day",
@@ -155,6 +158,17 @@ WIRING_KINDS: Final = (
     "antenna",
 )
 HEAT_SCALES: Final = ("temperature", "difference", "humidity", "co2", "power")
+# What can be there above the plan. Each can be for some people only.
+RIGHTS_BUTTONS: Final = (
+    "alarm",
+    "energy",
+    "heat",
+    "people",
+    "wiring",
+    "security",
+    "presets",
+    "search",
+)
 ACTIONS: Final = ("toggle", "more-info", "none", "navigate", "perform-action")
 
 
@@ -325,10 +339,7 @@ def _object(fields: dict[str, Field]) -> Check:
             elif field.required:
                 problems.append(Problem(at, "is missing"))
             elif field.has_fallback:
-                fallback = field.fallback
-                result[name] = (
-                    fallback.copy() if isinstance(fallback, dict | list) else fallback
-                )
+                result[name] = deepcopy(field.fallback)
         return result
 
     return check
@@ -384,6 +395,11 @@ def _some(names: tuple[str, ...], check: Check) -> Check:
     return _object({name: Field(check) for name in names})
 
 
+# Users of Home Assistant.
+_users = _list(_id, MAX_USERS)
+# Who sees it. None is everybody. See rights.py.
+_seen_by = _optional(_or_none(_users), None)
+
 # How far a texture is turned, in degrees.
 _turn = _number(-360, 360)
 
@@ -405,6 +421,7 @@ _room = _object(
         "wall_color": _optional(_or_none(_color), None),
         "wall_turn": _optional(_turn, 0),
         "sensors": _optional(_some(ROOM_SENSORS, _list(_entity_id, MAX_SENSORS)), {}),
+        "seen_by": _seen_by,
     }
 )
 
@@ -435,6 +452,7 @@ _opening = _object(
         "contact_entity": _optional(_or_none(_entity_id), None),
         "cover_entity": _optional(_or_none(_entity_id), None),
         "lock_entity": _optional(_or_none(_entity_id), None),
+        "seen_by": _seen_by,
     }
 )
 
@@ -449,6 +467,7 @@ _ground = _object(
         "color": _optional(_or_none(_color), None),
         "turn": _optional(_turn, 0),
         "height": _optional(_number(0, 10), 0),
+        "seen_by": _seen_by,
     }
 )
 
@@ -536,6 +555,7 @@ _furniture = _object(
         "show_period": _show_period,
         "style": _style,
         "plate_colors": _optional(_some(BUTTON_COLORS, _color), {}),
+        "seen_by": _seen_by,
     }
 )
 
@@ -577,6 +597,7 @@ _device = _object(
         "light": _light,
         "style": _style,
         "camera": _optional(_or_none(_camera), None),
+        "seen_by": _seen_by,
     }
 )
 
@@ -626,6 +647,7 @@ _floor = _object(
         "furniture": _optional(_list(_furniture, MAX_ITEMS), []),
         "devices": _optional(_list(_device, MAX_ITEMS), []),
         "wiring": _optional(_list(_wiring_point, MAX_ITEMS), []),
+        "seen_by": _seen_by,
     }
 )
 
@@ -659,6 +681,14 @@ _preset = _object(
     }
 )
 
+_rights = _object(
+    {
+        "open": _optional(_or_none(_users), None),
+        "edit": _optional(_users, []),
+        "buttons": _optional(_some(RIGHTS_BUTTONS, _users), {}),
+    }
+)
+
 _plan = _object(
     {
         "schema": _required(_number(1, SCHEMA_VERSION)),
@@ -675,6 +705,7 @@ _plan = _object(
         "people": _optional(_list(_person, MAX_PEOPLE), []),
         "circuits": _optional(_list(_circuit, MAX_CIRCUITS), []),
         "presets": _optional(_list(_preset, MAX_PRESETS), []),
+        "rights": _optional(_rights, {"open": None, "edit": [], "buttons": {}}),
         "floors": _required(_list(_floor, MAX_FLOORS, 1)),
     }
 )
@@ -782,6 +813,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     16: lambda plan: plan,
     # 18 knows the text, the icon, the size and the background of buttons.
     17: lambda plan: plan,
+    # 19 knows who sees what, and who may edit the plan.
+    18: lambda plan: plan,
 }
 
 

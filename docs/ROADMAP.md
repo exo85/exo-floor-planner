@@ -7,19 +7,17 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- Rights for each person: who may edit the plan, and which rooms, devices and buttons somebody sees
-- What happened while nobody was at home
-- The robot vacuum and the car on the plan
+- Buttons made of lines: line breaks exactly where one wants them, and an own icon for each line
+- A better view for phones, what happened while nobody was at home, low batteries and devices that are offline
 - Weather, sun and shadow, windows that glow at night, and roofs
-- Building stairs and kitchens from parts
-- Feet and inches
-- Low batteries and devices that are offline
+- The robot vacuum and the car on the plan
+- Stairs and kitchens from parts, an own `.glb` file for a piece of furniture or for the whole house, feet and inches
 - Kiosk mode for wall tablets: full screen, and darker at night
-- An own `.glb` file for a piece of furniture, or for the whole house instead of the drawn one
-- Import from Sweet Home 3D (`.sh3d`)
-- Import with the help of a chatbot: copy a prompt, paste the answer, check it, use it
-- German
+- German, import from Sweet Home 3D (`.sh3d`), and import with the help of a chatbot: copy a prompt, paste the
+  answer, check it, use it
+- Pictures on screens, energy that flows through the cables, and the household: bins, post, plants, appliances
 - Walking through the house at eye level
+- Then version 1.0.0
 
 ## Later
 

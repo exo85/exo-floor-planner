@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                           | If missing            |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `18`.                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `19`.                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                          | **required**          |
@@ -30,6 +30,7 @@ The smallest plan is:
 | `heat`         | Colours of the heat maps, see below                                                                                               | `{}`                  |
 | `people`       | How people are shown, see below                                                                                                   | `[]`                  |
 | `presets`      | Looks with a name, see below                                                                                                      | `[]`                  |
+| `rights`       | Who may open and edit the plan, see "Who sees what"                                                                               | everybody opens it    |
 | `circuits`     | Circuit breakers of the electrical installation, see "Electrical installation"                                                    | `[]`                  |
 
 `heat`: where the colours of the heat maps begin and end, for `temperature` (°C), `difference` (K), `humidity` (%), `co2`
@@ -141,6 +142,24 @@ Lawn, terrace, paths and so on. They have no walls and can lie under the house. 
 ## Holes in the floor
 
 A hole has an `id` and `points`, like a room without walls. It is needed above stairs: one sees the floor below.
+
+## Who sees what
+
+Floors, rooms, grounds, openings, furniture and devices have `seen_by`: a list of user ids of Home Assistant. `null`, also
+when it is missing: everybody. `[]`: only administrators.
+
+`rights` is for the whole plan:
+
+| Field     | Meaning                                                                                                                                       | If missing |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `open`    | Who can open the plan. `null`: everybody                                                                                                      | `null`     |
+| `edit`    | Who can change it, next to the administrators                                                                                                 | `[]`       |
+| `buttons` | Who sees `alarm`, `energy`, `heat`, `people`, `wiring`, `security`, `presets` and `search`, a list for each. What is missing is for everybody | `{}`       |
+
+Administrators and those who can edit the plan always see everything. For all others the server takes out what they may not
+see, before the plan leaves it: a hidden room is an empty shape without a name, and its devices are gone, also from every
+other place of the plan. Only administrators can change `rights` and `seen_by`; when somebody else saves, or an older
+version comes back, the server keeps the ones of now.
 
 ## Openings: doors, windows and passages
 
@@ -305,6 +324,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `16`    | `light` for devices and furniture                                                                                                                                                    |
 | `17`    | `values` and `show_period` for devices and furniture; `tap_action` and `show_state` for furniture; `daytime`                                                                         |
 | `18`    | `style` for devices and furniture, and `plate_colors` for furniture                                                                                                                  |
+| `19`    | `rights`, and `seen_by` for floors, rooms, grounds, openings, furniture and devices                                                                                                  |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

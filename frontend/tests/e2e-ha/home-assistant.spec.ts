@@ -20,10 +20,10 @@ function watchErrors(page: Page): string[] {
   return errors;
 }
 
-async function login(page: Page, path: string): Promise<void> {
+async function login(page: Page, path: string, user = "demo"): Promise<void> {
   await page.goto(path);
-  await page.locator('input[name="username"]').fill("demo");
-  await page.locator('input[name="password"]').fill("demo");
+  await page.locator('input[name="username"]').fill(user);
+  await page.locator('input[name="password"]').fill(user);
   await page.keyboard.press("Enter");
   await page.waitForURL(`**${path}**`);
   // The login is only complete when the page behind it is there.
@@ -957,4 +957,105 @@ test("a preset starts its scene, and a wrong one is not saved", async ({ page })
     ha.close();
   }
   expect(errors).toEqual([]);
+});
+
+test("somebody else sees less, and may only edit when an administrator allows it", async ({
+  page,
+}) => {
+  const ha = await connect(url);
+  type Loaded = { revision: number; plan: Plan; access: { hidden_entities: string[] } };
+  const [{ id: plan_id }] = (await ha.ws({ type: "exo_floor_planner/plan/list" })) as [
+    { id: string },
+  ];
+  const get = (): Promise<Loaded> => ha.ws({ type: "exo_floor_planner/plan/get", plan_id });
+  const save = async (change: (plan: Plan) => Plan): Promise<void> => {
+    const { revision, plan } = await get();
+    await ha.ws({
+      type: "exo_floor_planner/plan/save",
+      plan_id,
+      base_revision: revision,
+      plan: change(plan),
+    });
+  };
+  const { plan: before } = await get();
+  const { user } = await ha.ws<{ user: { id: string } }>({
+    type: "config/auth/create",
+    name: "Guest",
+    group_ids: ["system-users"],
+  });
+  try {
+    await ha.ws({
+      type: "config/auth_provider/homeassistant/create",
+      user_id: user.id,
+      username: "guest",
+      password: "guest",
+    });
+    // The administrator chooses it in the editor.
+    await login(page, "/exo-floor-planner");
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByText("Who may do what").click();
+    const search = page.getByRole("group", { name: "Where is…?" });
+    await search.getByRole("combobox").selectOption({ label: "Only some people" });
+    await expect(search.getByRole("checkbox")).toHaveCount(1);
+    await search.getByRole("checkbox", { name: "Guest" }).uncheck();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect.poll(async () => (await get()).plan.rights.buttons).toEqual({ search: [] });
+    await save((plan) => ({
+      ...plan,
+      floors: plan.floors.map((f, i) => ({
+        ...f,
+        rooms: f.rooms.map((room) =>
+          i === 0 && room.name === "Kitchen" ? { ...room, seen_by: [] } : room,
+        ),
+      })),
+    }));
+
+    // Another person at another device.
+    const context = await page.context().browser()!.newContext({ serviceWorkers: "block" });
+    const guest = await context.newPage();
+    const errors = watchErrors(guest);
+    await login(guest, `${url}/exo-floor-planner`, "guest");
+    const button = (name: string | RegExp): Locator => guest.getByRole("button", { name });
+    await expect(button(/Hall ceiling/i).first()).toBeVisible();
+    await expect(button(/Kitchen/i)).toHaveCount(0);
+    await expect(button(/Coffee/i)).toHaveCount(0);
+    await expect(button("Where is…?")).toHaveCount(0);
+    await expect(button("Edit")).toHaveCount(0);
+
+    // What is hidden does not even reach the browser.
+    const other = await connect(url, { username: "guest", password: "guest" });
+    const seen = await other.ws<Loaded>({ type: "exo_floor_planner/plan/get", plan_id });
+    // The name of a circuit breaker is no secret of the room.
+    expect(JSON.stringify(seen.plan)).not.toMatch(/\.(kitchen|coffee|fridge)|"Kitchen"/);
+    expect(seen.access.hidden_entities.some((id) => id.startsWith("light.kitchen"))).toBe(true);
+    const saving = {
+      type: "exo_floor_planner/plan/save",
+      plan_id,
+      base_revision: seen.revision,
+      plan: seen.plan,
+    };
+    await expect(other.ws(saving)).rejects.toMatchObject({ code: "unauthorized" });
+
+    // Allowed to edit: the button comes without loading the page, and everything is there.
+    await save((plan) => ({ ...plan, rights: { ...plan.rights, edit: [user.id] } }));
+    await expect(button("Edit")).toBeVisible();
+    await expect(button(/Kitchen ceiling/i).first()).toBeVisible();
+    // Rights stay as they are when an editor saves without them.
+    const { revision, plan } = await other.ws<Loaded>({
+      type: "exo_floor_planner/plan/get",
+      plan_id,
+    });
+    const rights = { open: null, edit: [], buttons: {} };
+    await other.ws({ ...saving, base_revision: revision, plan: { ...plan, name: "New", rights } });
+    const after = (await get()).plan;
+    expect(after.name).toBe("New");
+    expect(after.rights).toEqual({ open: null, edit: [user.id], buttons: { search: [] } });
+    other.close();
+    expect(errors).toEqual([]);
+    await context.close();
+  } finally {
+    await save(() => before);
+    await ha.ws({ type: "config/auth/delete", user_id: user.id });
+    ha.close();
+  }
 });

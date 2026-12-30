@@ -8,6 +8,7 @@ import logging
 import secrets
 from typing import Any, Final, TypedDict
 
+from homeassistant.auth.models import User
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -15,6 +16,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SIGNAL_CHANGED, SIGNAL_LOADED
+from .rights import can_edit, can_open, keep_rights
 from .schema import PlanInvalidError, image_ids, parse_plan
 
 _LOGGER = logging.getLogger(__name__)
@@ -88,7 +90,7 @@ class PlanStore:
                 # The file stays as it is, so nothing is lost.
                 _LOGGER.error("Can not use plan %s: %s", plan_id, err)
                 self._problems[plan_id] = str(err)
-        async_dispatcher_send(self._hass, SIGNAL_LOADED, self.async_list())
+        async_dispatcher_send(self._hass, SIGNAL_LOADED, self)
 
     @callback
     def async_list(self) -> list[Summary]:
@@ -111,6 +113,25 @@ class PlanStore:
         if (record := self._records.get(plan_id)) is None:
             raise PlanNotFoundError(f"There is no plan {plan_id}")
         return record
+
+    @callback
+    def async_access(self, plan_id: str, user: User) -> tuple[bool, bool]:
+        """Return whether somebody may open a plan, and whether they may change it."""
+        plan = self._record(plan_id)["current"]["plan"]
+        if plan_id in self._problems:
+            # Nobody can say who may see it.
+            return user.is_admin, user.is_admin
+        return (
+            can_open(plan, user.id, user.is_admin),
+            can_edit(plan, user.id, user.is_admin),
+        )
+
+    @callback
+    def async_edits_any(self, user: User) -> bool:
+        """Return whether somebody may change at least one plan."""
+        return user.is_admin or any(
+            self.async_access(plan_id, user)[1] for plan_id in self._records
+        )
 
     @callback
     def async_current(self) -> dict[str, dict[str, Any]]:
@@ -172,9 +193,18 @@ class PlanStore:
         return self._changed(record)
 
     async def async_save(
-        self, plan_id: str, base_revision: int, data: Any, user: str | None
+        self,
+        plan_id: str,
+        base_revision: int,
+        data: Any,
+        user: str | None,
+        *,
+        keep: bool = False,
     ) -> Summary:
-        """Store a new version, if nobody else did since `base_revision`."""
+        """Store a new version, if nobody else did since `base_revision`.
+
+        With `keep`, it does not change who may see and edit what.
+        """
         record = self._record(plan_id)
         current = record["current"]
         if base_revision != current["revision"]:
@@ -183,6 +213,8 @@ class PlanStore:
                 f" your changes are based on version {base_revision})"
             )
         plan = parse_plan(data)
+        if keep and plan_id not in self._problems:
+            plan = keep_rights(current["plan"], plan)
         # Replace the record before waiting for the disk, so that a second save that
         # comes in right now sees the new revision.
         new: Record = {
@@ -206,7 +238,9 @@ class PlanStore:
     ) -> Summary:
         """Make an older version the current one. This is a new version as well."""
         version = self.async_get(plan_id, revision)
-        return await self.async_save(plan_id, base_revision, version["plan"], user)
+        return await self.async_save(
+            plan_id, base_revision, version["plan"], user, keep=True
+        )
 
     async def async_delete(self, plan_id: str) -> None:
         """Delete a plan with all its versions."""

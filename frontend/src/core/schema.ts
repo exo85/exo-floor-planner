@@ -22,6 +22,7 @@ import {
   PRESET_LAYERS,
   PRESET_MOMENTS,
   PRESET_VIEWS,
+  RIGHTS_BUTTONS,
   ROOM_SENSORS,
   OPENING_TYPES,
   OPEN_WARNINGS,
@@ -78,6 +79,7 @@ export const LIMITS = {
   people: 50,
   circuits: 200,
   presets: 30,
+  users: 100,
   members: 500,
   points_together: 12,
 } as const;
@@ -235,6 +237,10 @@ const heatRange = object({
   to: required(number(-1e6, 1e6)),
 });
 
+const users = list(id, LIMITS.users);
+/** Who sees it. `null` is everybody. */
+const seenBy = optional(orNull(users), null);
+
 const room = object({
   id: required(id),
   name: optional(text, ""),
@@ -248,6 +254,7 @@ const room = object({
   wall_color: optional(orNull(color), null),
   wall_turn: optional(turn, 0),
   sensors: optional(some(ROOM_SENSORS, list(entityId, LIMITS.sensors)), {}),
+  seen_by: seenBy,
 });
 
 const wall = object({
@@ -274,6 +281,7 @@ const opening = object({
   contact_entity: optional(orNull(entityId), null),
   cover_entity: optional(orNull(entityId), null),
   lock_entity: optional(orNull(entityId), null),
+  seen_by: seenBy,
 });
 
 const ground = object({
@@ -286,6 +294,7 @@ const ground = object({
   color: optional(orNull(color), null),
   turn: optional(turn, 0),
   height: optional(number(0, 10), 0),
+  seen_by: seenBy,
 });
 
 const hole = object({
@@ -364,6 +373,7 @@ const furniture = object({
   show_period: showPeriod,
   style,
   plate_colors: optional(some(BUTTON_COLORS, color), {}),
+  seen_by: seenBy,
 });
 
 const threshold = object({ from: required(number(-1e9, 1e9)), color: required(color) });
@@ -396,6 +406,7 @@ const device = object({
   light,
   style,
   camera: optional(orNull(camera), null),
+  seen_by: seenBy,
 });
 
 const wiringPoint = object({
@@ -439,6 +450,7 @@ const floor = object({
   furniture: optional(list(furniture, LIMITS.furniture), []),
   devices: optional(list(device, LIMITS.devices), []),
   wiring: optional(list(wiringPoint, LIMITS.devices), []),
+  seen_by: seenBy,
 });
 
 const person = object({
@@ -467,6 +479,12 @@ const preset = object({
   to: optional(time, "06:00"),
 });
 
+const rights = object({
+  open: optional(orNull(users), null),
+  edit: optional(users, []),
+  buttons: optional(some(RIGHTS_BUTTONS, users), {}),
+});
+
 const plan = object({
   schema: required(number(1, SCHEMA_VERSION)),
   name: optional(text, "Home"),
@@ -482,6 +500,7 @@ const plan = object({
   people: optional(list(person, LIMITS.people), []),
   circuits: optional(list(circuit, LIMITS.circuits), []),
   presets: optional(list(preset, LIMITS.presets), []),
+  rights: optional(rights, { open: null, edit: [], buttons: {} }),
   floors: required(list(floor, LIMITS.floors, 1)),
 });
 
@@ -579,6 +598,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   16: (plan) => plan,
   // 18 knows the text, the icon, the size and the background of buttons.
   17: (plan) => plan,
+  // 19 knows who sees what, and who may edit the plan.
+  18: (plan) => plan,
 };
 
 export function migrate(

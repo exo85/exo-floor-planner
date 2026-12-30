@@ -8,6 +8,8 @@ import type { Floor, Plan } from "../core/types.ts";
 import { fireEvent } from "../data/actions.ts";
 import { isBackup } from "../data/backup.ts";
 import type { HomeAssistant } from "../data/hass.ts";
+import type { Access } from "../data/plan-client.ts";
+import { hassFor, NO_LIMITS } from "../data/rights.ts";
 import { toApiError } from "../data/plan-client.ts";
 import { PlanController } from "../data/plan-controller.ts";
 import type { ExoEditor } from "../editor/exo-floor-planner-editor.ts";
@@ -34,15 +36,24 @@ export class ExoPanel extends LitElement {
   /** A backup that was chosen on the start page. */
   @state() private backup: File | null = null;
 
+  /** From Home Assistant, and without what this person may not see. */
+  private all?: HomeAssistant;
   private latest?: HomeAssistant;
+  private takenFor?: Access;
   private readonly planner = new PlanController(this);
   private readonly switch = new ViewSwitch(this);
 
   get hass(): HomeAssistant | undefined {
-    return this.latest;
+    return this.all;
   }
 
   set hass(hass: HomeAssistant | undefined) {
+    this.all = hass;
+    this.take();
+  }
+
+  private take(): void {
+    const hass = hassFor(this.all, this.access);
     this.latest = hass;
     this.switch.follow(hass);
     const { shown, floor, plan } = this;
@@ -67,6 +78,11 @@ export class ExoPanel extends LitElement {
     }
   }
 
+  private get access(): Access {
+    const { status } = this.planner;
+    return status.kind === "ready" ? status.loaded.access : NO_LIMITS;
+  }
+
   private get plan(): Plan | null {
     const { status } = this.planner;
     return status.kind === "ready" ? status.loaded.plan : null;
@@ -83,6 +99,10 @@ export class ExoPanel extends LitElement {
 
   protected override willUpdate(_changed: PropertyValues): void {
     this.planner.configure(this.shown?.connection, this.planId);
+    if (this.takenFor !== this.access) {
+      this.takenFor = this.access;
+      this.take();
+    }
   }
 
   private async edit(): Promise<void> {
@@ -222,7 +242,7 @@ export class ExoPanel extends LitElement {
             : nothing
         }
         ${
-          plan && shown.user?.is_admin
+          plan && this.access.can_edit
             ? html`<button type="button" class="edit" @click=${this.edit}>
                 ${iconPath(mdiPencil)}<span>${t("editor.edit")}</span>
               </button>`
@@ -241,37 +261,40 @@ export class ExoPanel extends LitElement {
     const { status } = this.planner;
     const { floor, plan, shown } = this;
     if (status.kind !== "ready" || !floor || !plan) return null;
-    return this.switch.dress({
-      planId: status.loaded.id,
-      plan,
-      floor,
-      hass: shown,
-      dark: shown?.themes?.darkMode ?? false,
-      wholeGarden: false,
-      theme: null,
-      themeNight: null,
-      daytime: null,
-      roomId: this.roomId,
-      rotation: 0,
-      scrollPage: false,
-      option: "2d",
-      canSwitch: true,
-      showNames: true,
-      showDevices: true,
-      roomPanel: true,
-      camera: null,
-      viewOptions: true,
-      alarm: plan.alarm_entity,
-      energy: "button",
-      heatmap: "button",
-      people: "button",
-      showWiring: true,
-      showSecurity: true,
-      showSearch: true,
-      showPlayerCards: true,
-      preset: "button",
-      isKiosk: false,
-    });
+    return this.switch.dress(
+      {
+        planId: status.loaded.id,
+        plan,
+        floor,
+        hass: shown,
+        dark: shown?.themes?.darkMode ?? false,
+        wholeGarden: false,
+        theme: null,
+        themeNight: null,
+        daytime: null,
+        roomId: this.roomId,
+        rotation: 0,
+        scrollPage: false,
+        option: "2d",
+        canSwitch: true,
+        showNames: true,
+        showDevices: true,
+        roomPanel: true,
+        camera: null,
+        viewOptions: true,
+        alarm: plan.alarm_entity,
+        energy: "button",
+        heatmap: "button",
+        people: "button",
+        showWiring: true,
+        showSecurity: true,
+        showSearch: true,
+        showPlayerCards: true,
+        preset: "button",
+        isKiosk: false,
+      },
+      this.access,
+    );
   }
 
   private renderTitle(plan: Plan | null): TemplateResult {

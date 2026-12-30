@@ -102,6 +102,7 @@ export function emptyFloor(id: string, name: string): Floor {
     furniture: [],
     devices: [],
     wiring: [],
+    seen_by: null,
   };
 }
 
@@ -120,6 +121,7 @@ export const emptyPlan = (name: string, floorName: string): Plan => ({
   main_box: null,
   warn_open: "useful",
   presets: [],
+  rights: { open: null, edit: [], buttons: {} },
   floors: [emptyFloor("floor1", floorName)],
 });
 
@@ -234,6 +236,7 @@ export function addRoom(
     wall_color: null,
     wall_turn: 0,
     sensors: {},
+    seen_by: null,
   };
   const walls = [...edges(outline)].map(([a, b]): Wall => ({
     id: newWall(),
@@ -441,6 +444,7 @@ export function addGround(
     color: null,
     turn: 0,
     height: 0,
+    seen_by: null,
     ...options,
     id,
     points: points.map(roundPoint),
@@ -520,6 +524,7 @@ export function addOpening(
     contact_entity: null,
     cover_entity: null,
     lock_entity: null,
+    seen_by: null,
   };
   return { id, floor: { ...floor, openings: [...floor.openings, fitOpening(opening, wall)] } };
 }

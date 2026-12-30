@@ -13,14 +13,26 @@ export interface PlanSummary {
   readonly updated_by: string | null;
   /** Why the plan can not be shown, or null. */
   readonly problem: string | null;
+  /** Not only administrators can be allowed to. */
+  readonly can_edit: boolean;
 }
 
-export type PlanVersion = Omit<PlanSummary, "id" | "name" | "problem">;
+export type PlanVersion = Omit<PlanSummary, "id" | "name" | "problem" | "can_edit">;
+
+/** What the server has left out of a plan for the person at this screen. */
+export interface Access {
+  readonly can_edit: boolean;
+  readonly hidden_entities: readonly string[];
+  /** Rooms and areas that are only an empty shape. */
+  readonly hidden_places: readonly string[];
+  readonly hidden_buttons: readonly string[];
+}
 
 export interface LoadedPlan {
   readonly id: string;
   readonly revision: number;
   readonly plan: Plan;
+  readonly access: Access;
 }
 
 type PlanEvent =
@@ -143,7 +155,7 @@ export class PlanClient {
     return plan;
   }
 
-  loadVersion(id: string, revision: number): Promise<LoadedPlan> {
+  loadVersion(id: string, revision: number): Promise<Omit<LoadedPlan, "access">> {
     return this.connection.sendMessagePromise({
       type: "exo_floor_planner/plan/get",
       plan_id: id,

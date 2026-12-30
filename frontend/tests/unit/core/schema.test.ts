@@ -12,9 +12,24 @@ const files = (kind: string): [string, unknown][] =>
     JSON.parse(readFileSync(`${dir}${kind}/${name}`, "utf8")),
   ]);
 
+const all = { seen_by: null };
+/** Before version 19, everybody saw everything. */
+const forAll = (old: Plan): Plan["floors"] =>
+  old.floors.map((f) => ({
+    ...f,
+    ...all,
+    rooms: f.rooms.map((r) => ({ ...r, ...all })),
+    // The first versions had none.
+    ...(f.grounds && { grounds: f.grounds.map((g) => ({ ...g, ...all })) }),
+    openings: f.openings.map((o) => ({ ...o, ...all })),
+    furniture: f.furniture.map((piece) => ({ ...piece, ...all })),
+    devices: f.devices.map((d) => ({ ...d, ...all })),
+  }));
+const NO_RIGHTS = { open: null, edit: [], buttons: {} };
+
 /** Before version 18, nobody could choose the text, the icon and the size of a button. */
 const usualButtons = (old: Plan): Plan["floors"] =>
-  old.floors.map((f) => ({
+  forAll(old).map((f) => ({
     ...f,
     devices: f.devices.map((d) => ({ ...d, style: null })),
     furniture: f.furniture.map((piece) => ({ ...piece, style: null, plate_colors: {} })),
@@ -152,6 +167,7 @@ describe("parsePlan", () => {
     expect(result.plan).toEqual({
       ...old,
       schema: SCHEMA_VERSION,
+      rights: NO_RIGHTS,
       daytime: "auto",
       main_box: null,
       warn_open: "useful",
@@ -171,6 +187,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
         warn_open: "useful",
@@ -199,6 +216,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
         warn_open: "useful",
@@ -218,6 +236,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
         warn_open: "useful",
@@ -237,6 +256,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
         warn_open: "useful",
@@ -256,6 +276,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
         warn_open: "useful",
@@ -275,6 +296,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
         warn_open: "useful",
@@ -293,6 +315,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
         warn_open: "useful",
@@ -310,6 +333,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
         warn_open: "useful",
@@ -326,6 +350,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
         warn_open: "useful",
@@ -339,7 +364,12 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-13.json")![1] as Plan;
     const result = parsePlan(old);
     if (!result.ok) throw new Error("should be accepted");
-    expect(result.plan).toMatchObject({ ...old, schema: SCHEMA_VERSION, warn_open: "useful" });
+    expect(result.plan).toMatchObject({
+      ...old,
+      schema: SCHEMA_VERSION,
+      rights: NO_RIGHTS,
+      warn_open: "useful",
+    });
   });
 
   test("a plan of version 14 stays as it is: it has no presets", () => {
@@ -349,6 +379,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        rights: NO_RIGHTS,
         daytime: "auto",
         presets: [],
         floors: usualLight(old),
@@ -363,6 +394,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        rights: NO_RIGHTS,
         daytime: "auto",
         presets: unlit(old),
         floors: usualLight(old),
@@ -377,6 +409,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        rights: NO_RIGHTS,
         daytime: "auto",
         presets: unlit(old),
         floors: oneValue(old),
@@ -388,7 +421,15 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-17.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, floors: usualButtons(old) },
+      plan: { ...old, schema: SCHEMA_VERSION, rights: NO_RIGHTS, floors: usualButtons(old) },
+    });
+  });
+
+  test("a plan of version 18 stays as it is: everybody sees everything", () => {
+    const old = files("valid").find(([name]) => name === "version-18.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, rights: NO_RIGHTS, floors: forAll(old) },
     });
   });
 

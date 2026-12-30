@@ -60,11 +60,15 @@ import {
   mdiFormatText,
   mdiNumeric,
   mdiCallMerge,
+  mdiEyeOutline,
+  mdiAccountKeyOutline,
 } from "@mdi/js";
 import type { SVGTemplateResult } from "lit";
 import { iconPath } from "../ui/icons.ts";
 
 const ICONS = {
+  eye: mdiEyeOutline,
+  rights: mdiAccountKeyOutline,
   addFloor: mdiLayersPlus,
   check: mdiCheck,
   clear: mdiCloseCircle,
