@@ -259,6 +259,21 @@ describe("the way through the home", () => {
     expect(withLive(recorded)).toEqual(recorded);
   });
 
+  test("a door that was closed a moment ago: the disk comes too late, and what one saw is right", () => {
+    const state = (at: number, name: string): PastState => ({ at, state: name, attributes: {} });
+    const live = [state(900, "on"), state(970, "off"), state(1200, "on")];
+    // Home Assistant tells the last state that it has written, with the time one asks for.
+    const late = withLive([state(1000, "on")], live, 1000);
+    expect(late.map((p) => [p.at, p.state])).toEqual([
+      [1000, "off"],
+      [1200, "on"],
+    ]);
+    expect(stepsOf({ "binary_sensor.door": late }, 1000, 5000)).toHaveLength(1);
+    // Nobody saw anything before, or it is a real record: then it stays as it is.
+    expect(withLive([state(1000, "on")], live.slice(2), 1000)[0]!.state).toBe("on");
+    expect(withLive([state(1100, "on")], live.slice(0, 2), 1000)[0]!.state).toBe("on");
+  });
+
   test("only what happened while it was armed belongs to an alarm", () => {
     const event = (
       kind: AlarmEvent["kind"],

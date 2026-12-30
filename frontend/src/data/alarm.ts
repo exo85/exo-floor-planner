@@ -34,11 +34,11 @@ export async function loadPast(
   return Object.fromEntries(
     Object.entries(answer).map(([id, states]) => [
       id,
-      // The same whole milliseconds as `Date.parse` makes of the time of a live state.
+      // With all digits: two sensors can notice something within the same millisecond.
       states.map(({ s, a, lu }): PastState => ({
         state: s,
         attributes: a ?? {},
-        at: Math.floor(lu * 1000 + 0.01),
+        at: lu * 1000,
       })),
     ]),
   );

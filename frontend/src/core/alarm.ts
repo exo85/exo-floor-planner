@@ -117,13 +117,26 @@ export interface PastState {
 /** Times come from another computer, some of them with more digits. */
 const ROUNDED_MS = 2;
 
-/** Old states from the disk of Home Assistant, and what happened since they were written. */
+/** A live state and its record have the same time, but the live one ends at the millisecond. */
+export const isSameTime = (a: number, b: number): boolean => Math.abs(a - b) <= ROUNDED_MS;
+
+/**
+ * Old states from the disk of Home Assistant, and what happened since they were written.
+ * With `from`, the first one is the state at that time. The disk is some seconds late, so what
+ * one saw oneself before that time is right.
+ */
 export function withLive(
   recorded: readonly PastState[],
   live: readonly PastState[] = [],
+  from?: number,
 ): PastState[] {
   const last = recorded[recorded.length - 1]?.at ?? 0;
-  return [...recorded, ...live.filter((p) => p.at > last + ROUNDED_MS)];
+  const all = [...recorded, ...live.filter((p) => p.at > last + ROUNDED_MS)];
+  const first = recorded[0];
+  if (first && from !== undefined && isSameTime(first.at, from)) {
+    for (const p of live) if (p.at <= from + ROUNDED_MS) all[0] = { ...p, at: first.at };
+  }
+  return all;
 }
 
 export type AlarmEventKind =

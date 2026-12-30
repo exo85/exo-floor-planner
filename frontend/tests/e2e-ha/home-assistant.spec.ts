@@ -432,7 +432,11 @@ test("the alarm: arm, a wrong code, disarm, and what the history knows about it"
   await expect(shield).toHaveAccessibleName("Alarmo: Armed: Away", { timeout: 10_000 });
   await alarmService("alarm_trigger");
   await expect(card.locator(".alarm-chip")).toHaveAttribute("role", "alert");
-  for (const name of steps) await flip(name, true);
+  for (const name of steps) {
+    await flip(name, true);
+    // Live times end at the millisecond. Nobody runs through three rooms in one.
+    await page.waitForTimeout(20);
+  }
   await events.nth(0).getByRole("button", { name: "Show the way" }).click();
   await expect(panel.locator(".steps li")).toContainText([/Terrace/, /Hall/, /Front/]);
   await alarmService("alarm_disarm", { code: "1234" });

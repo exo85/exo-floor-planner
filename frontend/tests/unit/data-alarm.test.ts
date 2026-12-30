@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { isAlarmo, loadAlarmo, loadPast, loadWho, sensorsAmong } from "../../src/data/alarm.ts";
+import { isSameTime, stepsOf } from "../../src/core/alarm.ts";
 import type { HomeAssistant } from "../../src/data/hass.ts";
 
 const HOME = "alarm_control_panel.home";
@@ -25,7 +26,7 @@ function fake(
 }
 
 describe("the history", () => {
-  test("old states, with the same times as live ones", async () => {
+  test("old states, with all digits of their times", async () => {
     const { hass, asked } = fake({
       "history/history_during_period": {
         [HOME]: [
@@ -37,8 +38,12 @@ describe("the history", () => {
     const from = Date.parse("2026-12-29T19:00:00Z");
     expect(await loadPast(hass, [HOME], from, from + 60_000, true)).toEqual({
       [HOME]: [
-        { state: "disarmed", attributes: { changed_by: "Anna" }, at: 1798570778123 },
-        { state: "arming", attributes: {}, at: 1798570779456 },
+        {
+          state: "disarmed",
+          attributes: { changed_by: "Anna" },
+          at: expect.closeTo(1798570778123, 2),
+        },
+        { state: "arming", attributes: {}, at: expect.closeTo(1798570779456.7, 2) },
       ],
     });
     expect(asked[0]).toMatchObject({
@@ -47,6 +52,33 @@ describe("the history", () => {
       entity_ids: [HOME],
       no_attributes: false,
     });
+  });
+
+  test("two sensors within the same millisecond stay in their order", async () => {
+    const { hass } = fake({
+      "history/history_during_period": {
+        "binary_sensor.front_door": [{ s: "on", lu: 1798570779.4569 }],
+        "binary_sensor.hall": [{ s: "on", lu: 1798570779.4561 }],
+      },
+    });
+    const ids = ["binary_sensor.front_door", "binary_sensor.hall"];
+    const from = 1798570770_000;
+    const steps = stepsOf(await loadPast(hass, ids, from, null, false), from, from + 3_600_000);
+    expect(steps.map((s) => s.entityId)).toEqual([
+      "binary_sensor.hall",
+      "binary_sensor.front_door",
+    ]);
+  });
+
+  test("a live state and its record are the same moment", async () => {
+    // Live times end at the millisecond. These two came out as two different ones.
+    for (const lu of [1798622616.953997, 1798623146.980998, 1798570778.123]) {
+      const { hass } = fake({ "history/history_during_period": { [HOME]: [{ s: "on", lu }] } });
+      const [recorded] = (await loadPast(hass, [HOME], 0, null, false))[HOME]!;
+      const live = Date.parse(new Date(lu * 1000).toISOString());
+      expect(isSameTime(recorded!.at, live)).toBe(true);
+    }
+    expect(isSameTime(1000, 1010)).toBe(false);
   });
 
   test("no question without an entity: that would mean all of them", async () => {

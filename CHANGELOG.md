@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.1
+
+Version 0.8.0 was published without its install file, so nobody could install it. This one brings everything that is new
+since 0.7.0: public repository, new themes, devices outside the house and more. **Read
+[what is new in 0.8.0](https://github.com/exo85/exo-floor-planner/releases/tag/v0.8.0) before you update**: you need Home
+Assistant 2026.12, and a backup of your plans.
+
+- Fixed: **Show the way** of an alarm could close by itself after some seconds.
+- Fixed: **Show the way** did not list a door that was closed only seconds before the alarm was armed.
+- Fixed: two sensors that noticed something at almost the same moment could be listed in the wrong order.
+
 ## 0.8.0
 
 **Before you update:** make a backup in the editor (menu with the three dots, **Backup of all plans**). Your plans are

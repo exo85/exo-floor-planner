@@ -15,6 +15,7 @@ import {
   alarmOf,
   armService,
   couldNotArm,
+  isSameTime,
   stepsOf,
   timeOfWay,
   type Alarm,
@@ -236,7 +237,11 @@ export class ExoAlarmPanel extends LitElement {
   }
 
   private get shownEvent(): AlarmEvent | undefined {
-    return this.events?.find((e) => e.at === this.openEvent);
+    return this.events?.find((e) => this.isOpen(e));
+  }
+
+  private isOpen({ at }: AlarmEvent): boolean {
+    return this.openEvent !== null && isSameTime(at, this.openEvent);
   }
 
   private hideWay(): void {
@@ -246,7 +251,7 @@ export class ExoAlarmPanel extends LitElement {
   }
 
   private toggleWay(event: AlarmEvent): void {
-    if (this.openEvent === event.at) {
+    if (this.isOpen(event)) {
       this.hideWay();
       return;
     }
@@ -289,15 +294,17 @@ export class ExoAlarmPanel extends LitElement {
     if (!event || !before) return;
     const { from, to } = timeOfWay(event, this.events!, Date.now());
     const all = this.sensorsOf(event).map(
-      (id) => [id, withLive(this.noticed[id] ?? [], this.live.get(id))] as const,
+      (id) => [id, withLive(this.noticed[id] ?? [], this.live.get(id), from)] as const,
     );
     let steps: readonly Step[] = stepsOf(Object.fromEntries(all), from, to);
     if (steps.length === 0) {
       steps = event.sensors.map((entityId, i) => ({ entityId, at: event.at, number: i + 1 }));
     }
     this.steps = steps;
+    const isNew =
+      steps.length !== before.length || steps.some((s, i) => s.entityId !== before[i]!.entityId);
     if (isFirst && before.length === 0) this.showWay(steps, true);
-    else if (steps.length !== before.length) this.showWay(steps, false);
+    else if (isNew) this.showWay(steps, false);
   }
 
   private showWay(steps: readonly Step[], isNew: boolean): void {
@@ -682,7 +689,7 @@ export class ExoAlarmPanel extends LitElement {
   private renderEvent(event: AlarmEvent): TemplateResult {
     const { kind, at, end, mode, sensors, by } = event;
     const hasWay = kind === "alarm" || kind === "entered";
-    const isOpen = hasWay && this.openEvent === at;
+    const isOpen = hasWay && this.isOpen(event);
     const names = sensors.map(this.nameOf).join(", ");
     const title =
       kind === "armed" && mode
