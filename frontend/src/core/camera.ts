@@ -16,6 +16,8 @@ export interface Camera {
   readonly distance: number;
   readonly azimuth: number;
   readonly polar: number;
+  /** How much one sees from top to bottom, in degrees. `FIELD_OF_VIEW` when it is missing. */
+  readonly view?: number;
 }
 
 export type CameraAngles = Pick<Camera, "azimuth" | "polar">;
@@ -32,7 +34,8 @@ export const MAX_POLAR = 80;
 const MIN_DISTANCE = 2.5;
 
 const RAD = Math.PI / 180;
-const HALF = Math.tan((FIELD_OF_VIEW / 2) * RAD);
+const halfOf = (view = FIELD_OF_VIEW): number => Math.tan((view / 2) * RAD);
+const HALF = halfOf();
 
 const dot = (a: Point3, b: Point3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const sub = (a: Point3, b: Point3): Point3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -47,9 +50,11 @@ export interface CameraAxes {
   readonly right: Point3;
   readonly up: Point3;
   readonly forward: Point3;
+  /** Half of what one sees from top to bottom, one metre away. */
+  readonly half: number;
 }
 
-export function cameraAxes({ target, distance, azimuth, polar }: Camera): CameraAxes {
+export function cameraAxes({ target, distance, azimuth, polar, view }: Camera): CameraAxes {
   const [sa, ca] = [Math.sin(azimuth * RAD), Math.cos(azimuth * RAD)];
   const [sp, cp] = [Math.sin(polar * RAD), Math.cos(polar * RAD)];
   const forward: Point3 = [-sp * sa, -sp * ca, -cp];
@@ -58,19 +63,20 @@ export function cameraAxes({ target, distance, azimuth, polar }: Camera): Camera
     right: [ca, -sa, 0],
     up: [-cp * sa, -cp * ca, sp],
     forward,
+    half: halfOf(view),
   };
 }
 
 /** Pixels per metre at the distance of the target. The same as `zoom` in 2D. */
 export const zoomOf = (camera: Camera, size: Size): number =>
-  size.height / 2 / HALF / camera.distance;
+  size.height / 2 / halfOf(camera.view) / camera.distance;
 
 /** Null when the point is behind the camera. */
 export function project(axes: CameraAxes, size: Size, p: Point3): Point | null {
   const d = sub(p, axes.eye);
   const depth = dot(d, axes.forward);
   if (depth < 0.1) return null;
-  const k = size.height / 2 / HALF / depth;
+  const k = size.height / 2 / axes.half / depth;
   return [size.width / 2 + dot(d, axes.right) * k, size.height / 2 - dot(d, axes.up) * k];
 }
 
@@ -81,7 +87,7 @@ export function pointAtHeight(
   [x, y]: Point,
   z: number,
 ): Point | null {
-  const k = HALF / (size.height / 2);
+  const k = axes.half / (size.height / 2);
   const ray = addScaled(
     addScaled(axes.forward, axes.right, (x - size.width / 2) * k),
     axes.up,
@@ -216,6 +222,7 @@ export function mixCameras(a: Camera, b: Camera, t: number): Camera {
     distance: a.distance * (b.distance / a.distance) ** t,
     azimuth: a.azimuth + turn * t,
     polar: mix(a.polar, b.polar),
+    ...(a.view === b.view ? {} : { view: mix(a.view ?? FIELD_OF_VIEW, b.view ?? FIELD_OF_VIEW) }),
   };
 }
 

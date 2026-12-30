@@ -8,7 +8,17 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from "lit";
-import { mdiWhiteBalanceSunny } from "@mdi/js";
+import {
+  mdiArrowDown,
+  mdiArrowUp,
+  mdiClose,
+  mdiRotateLeft,
+  mdiRotateRight,
+  mdiStairsDown,
+  mdiStairsUp,
+  mdiWalk,
+  mdiWhiteBalanceSunny,
+} from "@mdi/js";
 import { property, state } from "lit/decorators.js";
 import {
   cameraAxes,
@@ -43,8 +53,22 @@ import {
   type Neighbours,
 } from "../core/solar.ts";
 import type { Pose } from "../core/travel.ts";
-import { DAYTIMES, type Floor, type Point } from "../core/types.ts";
+import { DAYTIMES, type Floor, type Hole, type Point } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
+import {
+  bestLook,
+  canSee,
+  groundHeight,
+  isAtStairs,
+  lookAt,
+  standAt,
+  startPlace,
+  turnWalker,
+  walk,
+  walkCamera,
+  walkTo,
+  type Walker,
+} from "../core/walk.ts";
 import { weatherEntity } from "../core/weather.ts";
 import { fireEvent } from "../data/actions.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
@@ -55,7 +79,7 @@ import { iconButtons, planColors } from "../ui/theme.ts";
 import { ExoPlanView } from "../view/plan-view.ts";
 import { readHardware } from "../view/hardware.ts";
 import { markerStyles, stageStyles } from "../view/styles.ts";
-import { Orbit, type OrbitHost } from "./orbit.ts";
+import { Orbit, type OrbitHost, type Stroll } from "./orbit.ts";
 import { SolarShine } from "./live-solar.ts";
 import { PlanScene, type ShownFloor, type ShownRoof } from "./scene.ts";
 
@@ -73,10 +97,32 @@ const FLIGHT_MS = 650;
 /** Free space between floors that are shown apart. Metres. */
 const APART = 4;
 
+/** What somebody who walks does as long as a button or a key is down. */
+type Going = "ahead" | "back" | "left" | "right" | "aside_left" | "aside_right";
+const KEYS: Readonly<Record<string, Going>> = {
+  ArrowUp: "ahead",
+  ArrowDown: "back",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  w: "ahead",
+  s: "back",
+  a: "aside_left",
+  d: "aside_right",
+};
+/** Metres and degrees in a second. */
+const WALK_SPEED = 1.7;
+const TURN_SPEED = 85;
+/** Degrees for one pixel. The room follows the finger. */
+const LOOK = 0.16;
+/** Sizes of things that lie on the plan, as if one always stood so far away. Metres. */
+const WALK_AWAY = 3;
+const NO_HOLES: readonly Hole[] = [];
+
 /**
  * The plan in 3D. Loaded only when somebody opens it.
  *
  * @fires room-selected with `{ roomId: string | null }`
+ * @fires floor-wanted with the id of a floor, when somebody takes the stairs
  * @fires view-failed when there is no WebGL, or when it stopped working
  */
 export class ExoView3d extends ExoPlanView implements OrbitHost {
@@ -101,6 +147,15 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
 
   /** What the sun gives right now. Null when nobody knows. */
   @property({ attribute: false }) solarWatts: number | null = null;
+
+  /** Somebody stands in the house and looks around. */
+  @state() private walking = false;
+  private walker: Walker | null = null;
+  private readonly going = new Set<Going>();
+  /** Where a tap on the floor sends them. */
+  private goal: Point | null = null;
+  private lastStep = 0;
+  @state() private stairs: { readonly up: Floor | null; readonly down: Floor | null } = NO_STAIRS;
 
   camera: Camera = { target: [0, 0, 0], distance: 20, ...SIDES[0]! };
   scene: PlanScene | null = null;
@@ -157,6 +212,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
 
   /** What somebody wants to see in a room is not below a roof. */
   private get shownMode(): FloorMode {
+    if (this.walking) return "one";
     if (this.floorMode !== "outside") return this.floorMode;
     const wantsRooms =
       this.tints !== null ||
@@ -176,7 +232,129 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
 
   override onDoubleTap(point: Point): void {
     if (this.preview) this.fit();
+    else if (this.walking) this.onTap(point);
     else super.onDoubleTap(point);
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Walking through the house
+
+  protected override get isWalking(): boolean {
+    return this.walking;
+  }
+
+  private startWalk(): void {
+    const { geometry, floor } = this;
+    if (!geometry || !floor) return;
+    const at = startPlace(geometry, this.selectedRoom);
+    if (!at) return;
+    this.walker = { at, azimuth: bestLook(geometry, at), polar: 86 };
+    this.menuOpen = false;
+    this.walking = true;
+    void this.updateComplete.then(() => this.stage?.focus({ preventScroll: true }));
+  }
+
+  private stopWalk(): void {
+    this.walking = false;
+    this.halt();
+    this.walker = null;
+    this.stairs = NO_STAIRS;
+  }
+
+  private halt(): void {
+    this.going.clear();
+    this.goal = null;
+    this.lastStep = 0;
+  }
+
+  private get walkedCamera(): Camera {
+    const { walker, geometry } = this;
+    return walkCamera(walker!, this.elevation + groundHeight(geometry!, walker!.at));
+  }
+
+  private put(walker: Walker): void {
+    this.walker = walker;
+    this.flight = null;
+    this.setCamera(this.walkedCamera, false);
+    this.findStairs();
+  }
+
+  private findStairs(): void {
+    const { walker, geometry, plan } = this;
+    if (!walker || !geometry) return;
+    const floors = plan?.floors ?? [];
+    const i = floors.findIndex((f) => f.id === geometry.floor.id);
+    const below = i > 0 ? floors[i - 1]! : null;
+    const up = (isAtStairs(geometry, walker.at) && floors[i + 1]) || null;
+    const down = below && isAtStairs(floorGeometry(below), walker.at) ? below : null;
+    if (up !== this.stairs.up || down !== this.stairs.down) this.stairs = { up, down };
+  }
+
+  readonly strolling: Stroll = {
+    look: (dx, dy) => {
+      if (this.walker) this.put(turnWalker(this.walker, dx * LOOK, dy * LOOK));
+    },
+    go: (ahead) => {
+      this.goal = null;
+      if (this.walker) this.put(walk(this.geometry!, this.walker, ahead, 0));
+    },
+  };
+
+  get stroll(): Stroll | null {
+    return this.walking ? this.strolling : null;
+  }
+
+  private start(what: Going): void {
+    this.goal = null;
+    this.going.add(what);
+    this.scene?.invalidate();
+  }
+
+  protected override onFloorTap(point: Point): void {
+    if (!this.walking) {
+      super.onFloorTap(point);
+      return;
+    }
+    this.goal = this.floorPoint(point);
+    this.scene?.invalidate();
+  }
+
+  /** One picture further. Returns whether somebody still walks. */
+  private stride(now: number): boolean {
+    const { going, goal, geometry } = this;
+    if (!this.walker || !geometry || (going.size === 0 && !goal)) {
+      this.lastStep = 0;
+      return false;
+    }
+    const seconds = this.lastStep ? Math.min(0.12, (now - this.lastStep) / 1000) : 0.016;
+    this.lastStep = now;
+    if (goal) {
+      const next = walkTo(geometry, this.walker, goal, seconds * WALK_SPEED * 1.3);
+      if (next) this.put(next);
+      else this.goal = null;
+      return true;
+    }
+    const way = (plus: Going, minus: Going): number =>
+      Number(going.has(plus)) - Number(going.has(minus));
+    const turned = turnWalker(this.walker, way("left", "right") * TURN_SPEED * seconds, 0);
+    const metres = WALK_SPEED * seconds;
+    this.put(
+      walk(
+        geometry,
+        turned,
+        way("ahead", "back") * metres,
+        way("aside_right", "aside_left") * metres,
+      ),
+    );
+    return true;
+  }
+
+  /** On another floor, or when somebody moved the walls, one still has to stand somewhere. */
+  private standAgain(): void {
+    const { walker, geometry } = this;
+    const at = walker && geometry && standAt(geometry, walker.at);
+    if (at) this.put({ ...walker, at });
+    else this.stopWalk();
   }
 
   // -------------------------------------------------------------------------------------
@@ -185,6 +363,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   protected override screenOf(p: Point, z: number): Point | null {
     const at: Point3 = [p[0], p[1], z + this.elevation];
     if (!this.showsInside && this.isBehindHouse(at)) return null;
+    if (this.walker && this.walking && !canSee(this.geometry!, this.walker.at, p)) return null;
     return project(this.axes, this.size, at);
   }
 
@@ -214,7 +393,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   }
 
   protected override get pixelsPerMetre(): number {
-    return zoomOf(this.camera, this.size);
+    return zoomOf(this.camera, this.size) / (this.walking ? WALK_AWAY : 1);
   }
 
   protected override get isDeep(): boolean {
@@ -308,7 +487,8 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     this.size = { width, height };
     this.scene?.setSize(this.size);
     if (width === 0 || height === 0) return;
-    if (!this.arrived) this.arrive();
+    if (this.walking) this.setCamera(this.camera, false);
+    else if (!this.arrived) this.arrive();
     else if (!this.touched) this.fit(this.flight !== null);
     else this.setCamera(this.camera, false);
   }
@@ -348,6 +528,23 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     const walls = this.walls === "auto" ? this.paint.frontWalls : this.walls;
     const floors = plan?.floors ?? [];
     const active = floors.findIndex((f) => f.id === geometry.floor.id);
+    if (this.walking && active >= 0) {
+      const near = neighboursOf(floors, active);
+      const base = floors[0]!.elevation;
+      // What is below is seen through the windows, and through the hole of the stairs.
+      return floors.slice(0, active + 1).map((f, i) => {
+        const isHere = i === active;
+        // Below another floor there is a ceiling, and below a roof one sees that.
+        const roof = isHere && !near.above ? roofOf(geometry, near) : undefined;
+        return {
+          geometry: isHere ? geometry : floorGeometry(f),
+          z: f.elevation - base,
+          walls: "full",
+          roof,
+          ceiling: isHere && !roof ? (floors[active + 1]?.holes ?? NO_HOLES) : undefined,
+        };
+      });
+    }
     if (floorMode === "one" || active < 0 || (floors.length < 2 && floorMode !== "outside")) {
       const shown = { geometry, z: 0, walls };
       if (!below) return [shown];
@@ -431,7 +628,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     const { panes } = scene.solar;
     const on = (p: Point3): Point | null => project(this.axes, this.size, p);
     const { eye } = this.axes;
-    shine.place(panes, eye, on, (p) => !showsInside && this.isBehindHouse(p));
+    shine.place(panes, eye, on, (p) => this.walking || (!showsInside && this.isBehindHouse(p)));
     const note = this.renderRoot.querySelector<HTMLElement>(".sun-note");
     if (!note) return;
     const middles = panes.map(({ corners: [a, , c], z }): Point3 => [
@@ -485,7 +682,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     if (
       repaint ||
       otherMode ||
-      ["floor", "plan", "walls", "floorMode"].some((key) => own.has(key))
+      ["floor", "plan", "walls", "floorMode", "walking"].some((key) => own.has(key))
     ) {
       this.showFloors(scene);
       this.applyTints();
@@ -512,7 +709,15 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     if (changed.has("selectedRoom") || changed.has("dark")) this.applySelection();
 
     const otherFloor = changed.has("floor") && !sameFloor;
-    if (this.arrived && changed.has("startAngles")) this.lookFrom(this.angled);
+    if (this.walking) {
+      if (own.has("walking")) {
+        this.touched = true;
+        this.flyTo(this.walkedCamera);
+        this.findStairs();
+      } else if (changed.has("floor")) this.standAgain();
+      else this.placeMarkers();
+    } else if (this.arrived && own.has("walking") && own.get("walking")) this.fit();
+    else if (this.arrived && changed.has("startAngles")) this.lookFrom(this.angled);
     else if (
       this.arrived &&
       (otherFloor ||
@@ -572,11 +777,18 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
 
   /** The selected room, or everything. Keeps the direction from which one looks. */
   override fit(animate = true): void {
+    if (this.walking) return;
+    if (this.camera.view) {
+      // Back from a walk: one was looking straight ahead.
+      this.lookFrom(this.angled, animate);
+      return;
+    }
     const { azimuth, polar } = this.flight?.to ?? this.camera;
     this.lookFrom(this.arrived ? { azimuth, polar } : this.angled, animate);
   }
 
   override home(): void {
+    if (this.walking) this.stopWalk();
     this.floorMode = oneOf(FLOOR_MODES, readSettings().floors);
     this.lookFrom(this.angled);
   }
@@ -606,6 +818,18 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   }
 
   protected override showArea(area: Bounds): void {
+    if (this.walking && this.geometry) {
+      const middle: Point = [(area.minX + area.maxX) / 2, (area.minY + area.maxY) / 2];
+      const at = standAt(this.geometry, middle);
+      if (!at) return;
+      this.halt();
+      const isThere = Math.hypot(at[0] - middle[0], at[1] - middle[1]) < 0.3;
+      const azimuth = isThere ? bestLook(this.geometry, at) : lookAt(at, middle);
+      this.walker = { at, azimuth, polar: 82 };
+      this.flyTo(this.walkedCamera);
+      this.findStairs();
+      return;
+    }
     const { azimuth, polar } = this.camera;
     const box: Box3 = { ...area, minZ: this.elevation, maxZ: this.elevation + 1.2 };
     const angles = { azimuth, polar: Math.min(polar, ROOM_POLAR) };
@@ -633,9 +857,10 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
       if (t >= 1) this.flight = null;
       this.setCamera(mixCameras(flight.from, flight.to, ease(t)), false);
     }
+    const walks = this.walking && !this.flight && this.stride(now);
     this.placeMarkers();
     this.placeShine();
-    return this.flight !== null;
+    return walks || this.flight !== null;
   }
 
   // -------------------------------------------------------------------------------------
@@ -644,16 +869,34 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   private onKeyDown(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "Escape" && this.menuOpen) this.menuOpen = false;
+    else if (event.key === "Escape" && this.walking) this.stopWalk();
     else if (event.key === "Escape" && this.selectedRoom) {
       fireEvent(this, "room-selected", { roomId: null });
-    } else if ((event.target as HTMLElement).closest(".controls")) return;
-    else if (event.key === "0") this.fitNext();
+    } else if ((event.target as HTMLElement).closest(".controls, .pad")) return;
+    else if (this.walking) {
+      const what = KEYS[event.key] ?? KEYS[event.key.toLowerCase()];
+      if (!what) return;
+      this.start(what);
+    } else if (event.key === "0") this.fitNext();
     else if (!this.orbit?.key(event)) return;
     event.preventDefault();
     event.stopPropagation();
   }
 
+  private onKeyUp(event: KeyboardEvent): void {
+    const what = KEYS[event.key] ?? KEYS[event.key.toLowerCase()];
+    if (what) this.going.delete(what);
+  }
+
+  /** Outside of the plan, one does not hear when the key goes up. */
+  private onFocusOut(event: FocusEvent): void {
+    const to = event.relatedTarget as Node | null;
+    if (!to || !this.stage?.contains(to)) this.going.clear();
+  }
+
   private onFocusIn(event: FocusEvent): void {
+    // Only what one sees has a button. The room does not have to turn for it.
+    if (this.walking) return;
     const device = this.focusedDevice(event);
     if (!device) return;
     this.setCamera({ ...this.camera, target: [device.x, device.y, this.elevation] });
@@ -666,18 +909,21 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     const { floor, hass } = this;
     if (!floor || !hass) return nothing;
     return html`<div
-        class=${`${this.stageClass}${this.scrollPage ? " scrolls" : ""}`}
+        class=${`${this.stageClass}${this.scrollPage && !this.walking ? " scrolls" : ""}${this.skyClass}`}
         style=${this.stageStyle}
         tabindex="0"
         role="group"
         aria-label=${t("view.plan", { floor: floor.name })}
         @click=${this.onClick}
         @keydown=${this.onKeyDown}
+        @keyup=${this.onKeyUp}
         @focusin=${this.onFocusIn}
+        @focusout=${this.onFocusOut}
       >
         ${this.renderWeather()} ${this.renderSunNote()}
         ${isEmpty(floor) && this.showsInside ? html`<p class="empty">${t("view.empty_floor")}</p>` : nothing}
         ${this.renderMarkers()} ${this.withOptions ? this.renderControls() : nothing}
+        ${this.walking ? this.renderPad() : nothing}
       </div>
       ${this.renderPlayers()}`;
   }
@@ -685,7 +931,8 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   /** Pictures that the browser moves by itself. The house is not drawn again for them. */
   private renderWeather(): TemplateResult | typeof nothing {
     const { falls, heavy, fog } = this.sky;
-    if (!this.weather || this.preview || this.tints || (!falls && !fog)) return nothing;
+    if (!this.weather || this.preview || this.walking || this.tints || (!falls && !fog))
+      return nothing;
     const still = startQuality() > 1;
     return html`<div class=${`weather${still ? " still" : ""}`} aria-hidden="true">
       ${fog ? html`<i class="fog" style=${`opacity:${fog * 0.75}`}></i>` : nothing}
@@ -695,6 +942,66 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
           : nothing
       }
       ${falls === "snow" || falls === "sleet" ? html`<i class="flakes"></i>` : nothing}
+    </div>`;
+  }
+
+  /** Behind the windows. Themes have a background of their own. */
+  private get skyClass(): string {
+    if (!this.walking || this.paint.stage) return "";
+    return this.light.day < 0.5 ? " sky night" : " sky";
+  }
+
+  /** For a finger that stays on a button, and for one key press on it. */
+  private renderPad(): TemplateResult {
+    const hold = (what: Going, path: string, label: string): TemplateResult => {
+      const stop = (): void => void this.going.delete(what);
+      return html`<button
+        type="button"
+        class="icon-button"
+        title=${label}
+        aria-label=${label}
+        @pointerdown=${(event: PointerEvent) => {
+          if (event.button === 0) this.start(what);
+        }}
+        @pointerup=${stop}
+        @pointerleave=${stop}
+        @pointercancel=${stop}
+        @contextmenu=${(event: Event) => event.preventDefault()}
+        @click=${(event: MouseEvent) => {
+          // From the keyboard or a screen reader, nothing is held down.
+          if (event.detail > 0 || !this.walker) return;
+          if (what === "left" || what === "right") {
+            this.put(turnWalker(this.walker, what === "left" ? 30 : -30, 0));
+          } else this.strolling.go(what === "ahead" ? 0.6 : -0.6);
+        }}
+      >
+        ${iconPath(path)}
+      </button>`;
+    };
+    const take = (floor: Floor | null, path: string, key: "up" | "down") =>
+      floor
+        ? html`<button
+            type="button"
+            class="stairs"
+            @click=${() => {
+              this.halt();
+              this.dispatchEvent(new CustomEvent("floor-wanted", { detail: floor.id }));
+            }}
+            aria-label=${t(`view3d.walk_${key}`, { floor: floor.name })}
+          >
+            ${iconPath(path)} ${floor.name}
+          </button>`
+        : nothing;
+    return html`<div class="pad" role="group" aria-label=${t("view3d.walk")}>
+      <div>
+        ${take(this.stairs.up, mdiStairsUp, "up")} ${take(this.stairs.down, mdiStairsDown, "down")}
+      </div>
+      <div>
+        ${hold("left", mdiRotateLeft, t("view3d.walk_left"))}
+        ${hold("back", mdiArrowDown, t("view3d.walk_back"))}
+        ${hold("ahead", mdiArrowUp, t("view3d.walk_ahead"))}
+        ${hold("right", mdiRotateRight, t("view3d.walk_right"))}
+      </div>
     </div>`;
   }
 
@@ -731,6 +1038,20 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
         ${iconPath(ICONS.eye)}
       </button>
       ${
+        (this.floor?.rooms.length ?? 0) > 0
+          ? html`<button
+              type="button"
+              class="icon-button walk"
+              aria-pressed=${this.walking}
+              title=${t(this.walking ? "view3d.walk_stop" : "view3d.walk")}
+              aria-label=${t(this.walking ? "view3d.walk_stop" : "view3d.walk")}
+              @click=${() => (this.walking ? this.stopWalk() : this.startWalk())}
+            >
+              ${iconPath(this.walking ? mdiClose : mdiWalk)}
+            </button>`
+          : nothing
+      }
+      ${
         this.menuOpen
           ? html`<div class="options">
               ${choice(
@@ -741,6 +1062,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
                 ],
                 top ? "top" : "angled",
                 (from) => {
+                  if (this.walking) this.stopWalk();
                   this.lookFrom(from === "top" ? this.turned(TOP) : this.angled);
                   this.requestUpdate();
                 },
@@ -925,6 +1247,66 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
         background: var(--ph-surface);
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
       }
+      .controls .walk {
+        order: 1;
+      }
+      .controls .walk[aria-pressed="true"] {
+        background: var(--ph-surface);
+        color: var(--ph-text);
+      }
+      /* What one sees above the garden through a window. */
+      .pad {
+        position: absolute;
+        bottom: 8px;
+        left: 50%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        width: max-content;
+        max-width: calc(100% - 16px);
+        transform: translateX(-50%);
+        cursor: default;
+        pointer-events: none;
+      }
+      .pad > div {
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+      }
+      .pad button {
+        position: static;
+        background: var(--ph-surface);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+        pointer-events: auto;
+        touch-action: none;
+        -webkit-touch-callout: none;
+        user-select: none;
+      }
+      .pad .stairs {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 22px;
+        color: var(--ph-text);
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .stairs svg {
+        width: 22px;
+        height: 22px;
+        fill: currentColor;
+      }
+      .stage.sky {
+        background: linear-gradient(#b9d7ee, #edf4f8 60%);
+      }
+      .stage.sky.night {
+        background: linear-gradient(#0f1626, #26314a 60%);
+      }
       .options {
         padding: 12px;
         border-radius: 16px;
@@ -985,6 +1367,8 @@ function roofOf(geometry: FloorGeometry, { above, below }: Neighbours): OwnRoof 
   roofs.set(geometry, { above, below, roof: shown });
   return shown;
 }
+
+const NO_STAIRS = { up: null, down: null };
 
 /** Stored settings can come from another version. The first option is the normal one. */
 const oneOf = <T>(options: readonly T[], value: unknown): T =>

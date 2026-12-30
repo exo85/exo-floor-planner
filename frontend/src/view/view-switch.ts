@@ -706,6 +706,7 @@ export class ViewSwitch implements ReactiveController {
                   this.chooseDaytime(shown, event.detail)}
                 @room-selected=${select}
                 @room-double-tapped=${lights}
+                @floor-wanted=${({ detail }: CustomEvent<string>) => onFloor(detail)}
                 @view-failed=${this.fail}
               ></exo-floor-planner-view-3d>`
             : html`<exo-floor-planner-view-2d

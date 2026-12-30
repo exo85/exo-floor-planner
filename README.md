@@ -11,6 +11,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **Live**: lamps shine in their colour and stop at walls. Doors, windows and blinds move with their sensors, and so do the doors of a fridge, a wardrobe or a mailbox. Day and night follow the sun.
 - **One plan**: change a wall once, and both views have it.
 - **Inside and outside**: 853 pieces of furniture, 100 of them lamps, textures for floors and walls, awnings that open and roll up, and a garden with terrace, pool, paths, driveway, and fences with gates.
+- **Walk through it**: stand in your rooms at eye level, go through the doors, up the stairs and out into the garden, and switch the lamps on the way.
 - **More than one floor**: stairs have a real hole in the floor above, and furniture can move from one floor to another.
 - **As it is built**: stairs with your number of steps and your railing, and a kitchen from single units, also around corners. In metres, or in feet and inches.
 - **Your own 3D models**: drop a `.glb` file on the plan, and it stands there in 2D and 3D.
@@ -275,6 +276,20 @@ To say exactly what stands where, tap **Decide about every line** in the same bo
 - **What happened?** The button with the clock lists what doors, locks, the alarm, people and motion sensors did while you were away, or in the last 24 hours or 7 days. Tap a line, and the plan shows the place. Above the list are bins to put out, post, thirsty plants, weak batteries and devices that cannot be reached.
 - **Swipe over a lamp** to make it brighter (to the right) or darker (to the left). This also works on a lamp of your furniture, in 2D and in 3D. It needs a light that can be dimmed.
 - **Two quick taps on a room** turn all of its lights off, or on when none was on. It is the same list of lights that you see when you tap the room once.
+
+## Walk through your house
+
+![The kitchen of the house at eye level, with a window to the garden](docs/images/walk.webp)
+
+In 3D, press the button with the walking person. You then stand in the room that you tapped before, or else in the largest one.
+
+- **Go:** tap the floor, and you walk there, also through a door. Or hold one of the round arrows at the bottom. On a keyboard, use the arrow keys or W, A, S, D. Two fingers or the mouse wheel also go forwards and backwards.
+- **Look around:** drag with a finger or the mouse.
+- **Stairs:** go to the stairs, and a button takes you to the next floor.
+- **Devices:** tap a lamp to switch it, as always. A long press on a door or a window shows its sensor.
+- **Leave:** press the button with the cross, or Esc.
+
+Walls and high furniture stop you. Doors always let you through, even when the real one is closed or locked: walking never opens anything in your home.
 
 ## Who sees and edits what
 

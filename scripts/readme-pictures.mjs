@@ -253,6 +253,17 @@ const PICTURES = {
     await page.waitForTimeout(700);
     await save(page, "people");
   },
+  async walk() {
+    const page = await open("", [1180, 720]);
+    await withoutCards(page);
+    const view = await show3d(page);
+    await page.getByRole("button", { name: "Walk through the house" }).click();
+    // In the kitchen, with the window behind the sink.
+    await view.evaluate((v) => v.put({ at: [6.5, 3.5], azimuth: 330, polar: 86 }));
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(2500);
+    await save(page, "walk");
+  },
   async media() {
     const page = await open("", [1180, 720]);
     await show3d(page);

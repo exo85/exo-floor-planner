@@ -76,7 +76,7 @@ import {
   type Pose,
 } from "../core/travel.ts";
 import { pieceColor, type EdgeLines, type Paint, type PartColors } from "../core/themes.ts";
-import type { Floor, Furniture, Ground, Point } from "../core/types.ts";
+import type { Floor, Furniture, Ground, Hole, Point } from "../core/types.ts";
 import { shadeTexture } from "./ground.ts";
 import { LampMap } from "./lamp-map.ts";
 import {
@@ -192,6 +192,7 @@ export class FloorModel {
   /** What the cameras see, as it was drawn. */
   private seen = "";
   private glowing = "";
+  private isInside = false;
   private readonly selected: Mesh;
   private readonly tinted: Mesh;
   private readonly moving: readonly Moving[];
@@ -732,11 +733,20 @@ export class FloorModel {
   // -------------------------------------------------------------------------------------
   // What follows the states
 
+  /** Who stands in the house looks through the windows. For everybody else, they shine at night. */
+  setInside(isInside: boolean): void {
+    this.isInside = isInside;
+    this.showWindows();
+  }
+
+  private showWindows(): void {
+    this.lit.visible = !this.isInside && this.litMaterial.opacity > 0;
+  }
+
   /** How strong lamps are, how strong the sun is, and how much of the day is left. All 0 to 1. */
   setLight(lamps: number, sun: number, day: number): void {
-    const glow = Math.max(0, 1 - day * 1.25);
-    this.litMaterial.opacity = glow;
-    this.lit.visible = glow > 0;
+    this.litMaterial.opacity = Math.max(0, 1 - day * 1.25);
+    this.showWindows();
     const { lampPower, lampMix, dusk } = this.uniforms;
     const { shade, light, lamps: own } = this.paint;
     lampPower.value = lamps * own;
@@ -903,6 +913,35 @@ export class FloorModel {
       this.band = this.add(band.build(), this.solid, true);
     }
     if (this.band) this.band.visible = isOutside;
+  }
+
+  private ceiling: { holes: readonly Hole[]; mesh: Mesh } | null = null;
+
+  /** What one sees above when one stands in a room. Null: one looks into the rooms from above. */
+  setCeiling(holes: readonly Hole[] | null): void {
+    if (this.ceiling && this.ceiling.holes !== holes) {
+      this.ceiling.mesh.geometry.dispose();
+      this.ceiling.mesh.removeFromParent();
+      this.ceiling = null;
+    }
+    if (!holes || this.ceiling) return;
+    const { floor, rooms } = this.geometry;
+    // A little darker than a white wall, or one would not see where it ends.
+    const color = darken(this.paint.wall("paint", null).base, 0.07);
+    const builder = new MeshBuilder();
+    const cuts = holes.map((h) => h.points);
+    for (const { inner } of rooms) {
+      for (const part of cutOut(inner, cuts)) {
+        for (const [a, b, c] of triangulate(part)) {
+          const at = (p: Point): Vertex => [p[0], p[1], floor.height];
+          builder.quad(at(a), at(b), at(c), at(c), [0, 0, -1], color, { lit: 0.8 });
+        }
+      }
+    }
+    // The sun still shines into the rooms, as it does when one looks from above.
+    const mesh = this.add(builder.build(), this.solid);
+    mesh.castShadow = false;
+    this.ceiling = { holes, mesh };
   }
 
   /** The roof above this floor, or none. */

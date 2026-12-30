@@ -16,7 +16,17 @@ import type { Point } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
 import { Swipe, Taps, isFar, swallowClick, type TapHost } from "../view/taps.ts";
 
+/** Somebody walks through the house instead of looking at it from outside. */
+export interface Stroll {
+  /** Pixels that a finger moved. */
+  look(dx: number, dy: number): void;
+  /** Metres. */
+  go(ahead: number): void;
+}
+
 export interface OrbitHost extends TapHost {
+  /** Null when nobody walks. */
+  readonly stroll: Stroll | null;
   readonly camera: Camera;
   readonly size: Size;
   readonly limits: CameraLimits | null;
@@ -84,7 +94,7 @@ export class Orbit {
 
   private readonly down = (event: PointerEvent): void => {
     // The menu on top of the plan works on its own.
-    if ((event.target as HTMLElement).closest(".controls")) return;
+    if ((event.target as HTMLElement).closest(".controls, .pad")) return;
     const point = this.point(event);
     if (this.pointers.size === 0) {
       this.start = point;
@@ -115,8 +125,10 @@ export class Orbit {
     const { host } = this;
     this.pointers.set(event.pointerId, point);
     if (this.swipe.move(point, event)) return;
+    const { stroll } = host;
     if (this.pointers.size === 1) {
-      if (this.pans) this.set(panCamera(host.camera, host.size, before, point));
+      if (stroll) stroll.look(point[0] - before[0], point[1] - before[1]);
+      else if (this.pans) this.set(panCamera(host.camera, host.size, before, point));
       else {
         this.set(
           turnCamera(host.camera, -(point[0] - before[0]) * TURN, -(point[1] - before[1]) * TILT),
@@ -128,6 +140,10 @@ export class Orbit {
     if (!other || !host.limits) return;
     const spread = (p: Point): number => Math.max(20, Math.hypot(p[0] - other[0], p[1] - other[1]));
     const center = (p: Point): Point => [(p[0] + other[0]) / 2, (p[1] + other[1]) / 2];
+    if (stroll) {
+      stroll.go((spread(point) - spread(before)) * 0.012);
+      return;
+    }
     const angle = (p: Point): number => Math.atan2(p[1] - other[1], p[0] - other[0]);
     const twist = ((((angle(point) - angle(before)) * 180) / Math.PI + 540) % 360) - 180;
     let camera = panCamera(host.camera, host.size, center(before), center(point));
@@ -167,6 +183,11 @@ export class Orbit {
     const { host } = this;
     if (!host.limits) return;
     const pixels = event.deltaMode === 1 ? event.deltaY * 32 : event.deltaY;
+    if (host.stroll) {
+      event.preventDefault();
+      host.stroll.go(Math.max(-0.6, Math.min(0.6, -pixels * 0.005)));
+      return;
+    }
     const factor = Math.exp(-pixels * (event.ctrlKey ? 0.01 : 0.0014));
     const next = zoomCamera(host.camera, host.size, this.point(event), factor, host.limits);
     if (next.distance === host.camera.distance) return; // Let the page scroll on.

@@ -58,6 +58,8 @@ export interface ShownFloor {
   /** Its shape is the one of the roof when nothing is drawn on this floor. */
   readonly below?: Floor | undefined;
   readonly fromOutside?: boolean;
+  /** Somebody stands below the ceiling. It has the holes of the floor above. */
+  readonly ceiling?: readonly Hole[] | undefined;
 }
 
 export interface ShownRoof {
@@ -197,6 +199,7 @@ export class PlanScene {
       model.group.position.set(0, floor.z, 0);
       model.setRoof(floor.roof?.faces ?? null, floor.roof?.color ?? null);
       model.setFromOutside(floor.fromOutside ?? false);
+      model.setCeiling(floor.ceiling ?? null);
       model.setSnow(this.snow);
       if (!known) {
         this.lightUp(model);
@@ -469,7 +472,10 @@ export class PlanScene {
   private placeLens(camera: Camera): void {
     const { eye, right, up, forward } = cameraAxes(camera);
     const back: Point3 = [-forward[0], -forward[1], -forward[2]];
-    this.lens.near = Math.max(0.2, camera.distance * 0.06);
+    for (const { model } of this.models) model.setInside(camera.view !== undefined);
+    this.lens.fov = camera.view ?? FIELD_OF_VIEW;
+    // Who walks can stand right in front of a wall.
+    this.lens.near = camera.distance < 2 ? 0.05 : Math.max(0.2, camera.distance * 0.06);
     this.lens.far = camera.distance * 5 + 60;
     this.lens.updateProjectionMatrix();
     this.lens.matrixWorld

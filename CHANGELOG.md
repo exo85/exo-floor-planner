@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+**New: walk through your house.** In 3D, press the button with the walking person. You then stand in a room at eye level, with a
+ceiling above you and the garden behind the windows. Tap the floor to go there, also through doors and out to the terrace. Drag to
+look around. The four round buttons, the arrow keys and W, A, S, D do the same. On the stairs, a button takes you to the next
+floor. Lamps and all other devices work as always, and a long press on a door or a window shows its sensor. The button with the
+cross, or Esc, takes you back out.
+
 ## 1.0.0
 
 **The first full version.** Everything that was planned for it is there. Your plans, your cards and your settings stay as they are.

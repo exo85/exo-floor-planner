@@ -21,7 +21,7 @@ const LIMITS = [
   { name: "Card with 2D view", file: entries.card, limit: 600 },
   { name: "Sidebar page", file: entries.panel, limit: 730 },
   { name: "Editor", file: chunk("editor"), limit: 1095, later: true },
-  { name: "3D view", file: chunk("view3d"), limit: 1285, later: true },
+  { name: "3D view", file: chunk("view3d"), limit: 1300, later: true },
   { name: "Reader for own 3D models", file: chunk("gltf"), limit: 300, later: true },
   { name: "Alarm window", file: chunk("alarm"), limit: 608, later: true },
   { name: "Heat maps", file: chunk("heat"), limit: 600, later: true },

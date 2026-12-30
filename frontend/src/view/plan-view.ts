@@ -326,6 +326,11 @@ export abstract class ExoPlanView extends LitElement {
       : fixedLight(light, north);
   }
 
+  /** One stands in the house, so names on the floor would only be in the way. */
+  protected get isWalking(): boolean {
+    return false;
+  }
+
   /** One sees into the rooms. Otherwise only the roof, and what stands around the house. */
   protected get showsInside(): boolean {
     return true;
@@ -973,10 +978,16 @@ export abstract class ExoPlanView extends LitElement {
       return;
     }
     const sensor = this.sensorAt(point);
-    if (sensor) {
+    // Who walks goes through the door. Its sensor is there for a longer press.
+    if (sensor && !this.isWalking) {
       this.showSensor(sensor);
       return;
     }
+    this.onFloorTap(point);
+  }
+
+  /** There is no button and nothing to switch at this point. */
+  protected onFloorTap(point: Point): void {
     const at = this.floorPoint(point);
     const place = at && this.geometry ? placeAt(this.geometry, at) : null;
     // Lamps react at once. A room waits, because two taps mean "show everything".
@@ -1051,9 +1062,13 @@ export abstract class ExoPlanView extends LitElement {
 
   onHold(point: Point, _event?: PointerEvent): boolean {
     const device = this.targetAt(point);
-    if (!device) return false;
-    this.act(device, "hold");
-    return true;
+    if (device) {
+      this.act(device, "hold");
+      return true;
+    }
+    const sensor = this.isWalking ? this.sensorAt(point) : null;
+    if (sensor) this.showSensor(sensor);
+    return Boolean(sensor);
   }
 
   private findDevice(id: string): Device | undefined {
@@ -1117,7 +1132,7 @@ export abstract class ExoPlanView extends LitElement {
     const { geometry, hass, floor } = this;
     if (!geometry || !hass || !floor) return nothing;
     return html`${
-      this.showRoomNames
+      this.showRoomNames && !this.isWalking
         ? repeat(
             [...(this.showsInside ? floor.rooms : []), ...floor.grounds].filter((r) => r.name),
             (r) => r.id,
