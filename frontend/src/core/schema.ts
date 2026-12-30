@@ -19,6 +19,7 @@ import {
   STEPS_RANGE,
   UNIT_WIDTH,
   LIGHT_RANGE,
+  MOST_SCREEN_RULES,
   MOST_VALUES,
   EMPTY_BACKGROUND,
   FLOOR_MATERIALS,
@@ -119,6 +120,10 @@ const entityId = pattern(/^[a-z0-9_]+\.[a-z0-9_]+$/, "must be an entity id like 
 const wiringRef = pattern(
   /^([A-Za-z0-9_-]{1,64}|[a-z0-9_]+\.[a-z0-9_]+)$/,
   "must be the id of a point or an entity id",
+);
+const screenSource = pattern(
+  /^([0-9a-f]{32}|(camera|image|media_player)\.[a-z0-9_]+)$/,
+  "must be a camera, an image, a media player or the id of a file",
 );
 const startable = pattern(
   /^(scene|script)\.[a-z0-9_]+$/,
@@ -417,6 +422,21 @@ const model = object({
   ),
 });
 
+const screen = object({
+  shows: optional(orNull(screenSource), null),
+  rules: optional(
+    list(
+      object({
+        entity: required(entityId),
+        state: optional(text, "on"),
+        shows: required(screenSource),
+      }),
+      MOST_SCREEN_RULES,
+    ),
+    [],
+  ),
+});
+
 const furniture = object({
   id: required(id),
   type: required(id),
@@ -436,6 +456,7 @@ const furniture = object({
   stairs: optional(orNull(stairs), null),
   units: optional(orNull(list(unit, MOST_UNITS, 1)), null),
   model: optional(orNull(model), null),
+  screen: optional(orNull(screen), null),
   out: optional(number(0, 100), 100),
   entity: optional(orNull(entityId), null),
   door_entities: optional(list(orNull(entityId), LIMITS.doors), []),
@@ -701,6 +722,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   22: (plan) => plan,
   // 24 has own 3D models, and awnings that are not all the way out.
   23: (plan) => plan,
+  // 25 knows what screens show.
+  24: (plan) => plan,
 };
 
 export function migrate(

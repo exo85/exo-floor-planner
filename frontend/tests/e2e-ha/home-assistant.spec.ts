@@ -195,6 +195,92 @@ test("an own 3D model is stored by Home Assistant, and comes back in 3D", async 
   ha.close();
 });
 
+test("a TV shows a real camera in 3D, and an own picture when a rule is true", async ({ page }) => {
+  test.slow();
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  type Summary = { id: string; revision: number };
+  type Saved = { revision: number; plan: Plan };
+  const [before] = await ha.ws<Summary[]>({ type: "exo_floor_planner/plan/list" });
+  const plan_id = before!.id;
+  const get = (): Promise<Saved> => ha.ws<Saved>({ type: "exo_floor_planner/plan/get", plan_id });
+  const guests = (state: string): Promise<unknown> =>
+    ha.post("/api/states/input_boolean.test_guests", { state, attributes: {} });
+  await guests("off");
+
+  // The picture goes to the server the usual way.
+  await login(page, "/exo-floor-planner");
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect(page.locator("exo-floor-planner-editor-canvas")).toBeVisible();
+  const photo = await page.screenshot({ clip: { x: 0, y: 0, width: 160, height: 90 } });
+  const own = await page.evaluate(async (data) => {
+    const form = new FormData();
+    form.append("file", new Blob([new Uint8Array(data)], { type: "image/png" }), "photo.png");
+    const { hass } = document.querySelector("home-assistant") as unknown as {
+      hass: { fetchWithAuth(path: string, init: RequestInit): Promise<Response> };
+    };
+    const answer = await hass.fetchWithAuth("/api/exo_floor_planner/images", {
+      method: "POST",
+      body: form,
+    });
+    return ((await answer.json()) as { image_id: string }).image_id;
+  }, Array.from(photo));
+
+  const { plan, revision } = await get();
+  const [first, ...others] = plan.floors;
+  const screen = {
+    shows: "camera.demo_camera",
+    rules: [{ entity: "input_boolean.test_guests", state: "on", shows: own }],
+  };
+  const furniture = first!.furniture.map((f) => (f.type === "tv" ? { ...f, screen } : f));
+  await ha.ws({
+    type: "exo_floor_planner/plan/save",
+    plan_id,
+    base_revision: revision,
+    plan: { ...plan, floors: [{ ...first!, furniture }, ...others] },
+  });
+
+  await page.goto("/plan-demo/0");
+  await page.getByRole("button", { name: "Show in 3D" }).first().click();
+  /** What it shows, and how many different pixels that has. */
+  const tv = (): Promise<string> =>
+    page
+      .locator("exo-floor-planner-view-3d")
+      .first()
+      .evaluate((view) => {
+        type Live = {
+          piece: { type: string };
+          key: string;
+          mesh: { visible: boolean };
+          context: CanvasRenderingContext2D;
+        };
+        const { scene } = view as unknown as { scene: { screens: { screens: Live[] } } | null };
+        const live = scene?.screens.screens.find((s) => s.piece.type === "tv");
+        if (!live?.mesh.visible) return "";
+        const { width, height } = live.context.canvas;
+        const pixels = live.context.getImageData(0, 0, width, height).data;
+        const colors = new Set<number>();
+        for (let i = 0; i < pixels.length; i += 4 * 31)
+          colors.add(pixels[i]! * 256 + pixels[i + 1]!);
+        return `${live.key}: ${colors.size > 12 ? "picture" : "empty"}`;
+      });
+  await expect.poll(tv, { timeout: 20_000 }).toBe("camera camera.demo_camera: picture");
+  await guests("on");
+  await expect.poll(tv).toMatch(new RegExp(`^own ${own}: `));
+  await guests("off");
+  await expect.poll(tv).toBe("camera camera.demo_camera: picture");
+  expect(errors).toEqual([]);
+
+  // Leave the test system as it was.
+  await ha.ws({
+    type: "exo_floor_planner/plan/restore",
+    plan_id,
+    revision: before!.revision,
+    base_revision: (await get()).revision,
+  });
+  ha.close();
+});
+
 test("the card is live: a lamp changes in both directions", async ({ page }) => {
   const ha = await connect(url);
   const lamp = "light.kitchen_ceiling";

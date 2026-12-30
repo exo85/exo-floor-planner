@@ -22,6 +22,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **Heat maps**: every room in one colour for its temperature, humidity, CO₂, air quality or power. Also find the rooms that use too much energy for their size.
 - **People in rooms**: who is in which room, which rooms are in use, when somebody was there last, and the last 24 hours.
 - **Media players**: what plays, with cover, pause, next and volume, next to the television or speaker on your plan. Tap it for source, position and more.
+- **Pictures on screens**: in 3D, the TV shows what it plays, and the camera at the door when somebody rings.
 - **Electrical installation**: which breaker feeds which sockets, lamps and devices, which switch turns on which lamp, and where the network sockets are.
 - **Security**: what your cameras and motion sensors see, what two of them see, and the blind spots. Which doors and windows are open, what sets off the alarm in each mode, and which rooms have no smoke detector. Try out a camera on the plan before you buy it.
 - **Several values in one button**, also on furniture: that the washing machine is on, what it needs right now, and what it used this month.
@@ -368,6 +369,7 @@ The backups of Home Assistant itself have your plans as well.
 
 - Walls are straight. No round or sloping walls. A roof is only drawn from outside, and it does not cut the walls below it.
 - An own 3D model needs a `.glb` file with up to 15 MB and 300,000 triangles, without Draco, Meshopt or KTX2 compression. It stands still: animations and things that shine are not shown.
+- A screen shows pictures, not videos: a camera has a new one every 10 seconds. Cover pictures that a player only has on the internet are not loaded; then you see the title and the colour of the app.
 - An import finds the usual furniture, stairs, kitchens and bathrooms of a drawing, but not every shape. What it is not sure about, it asks.
 - Without WebGL 2, the card stays in 2D and says so.
 - 3D has not been tried on many old wall tablets yet. If yours is slow, choose 2D for that card, and please tell us.

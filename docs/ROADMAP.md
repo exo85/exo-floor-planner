@@ -7,7 +7,8 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- Pictures on screens, energy that flows through the cables, and the household: bins, post, plants, appliances
+- Energy in 3D: where it flows, what every device needs right next to it, and solar modules that show the sun
+- The household: bins, post, plants, appliances
 - The robot vacuum and the car on the plan
 - Kiosk mode for wall tablets: full screen, and darker at night
 - Then version 1.0.0

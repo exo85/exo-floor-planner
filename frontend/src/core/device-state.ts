@@ -6,7 +6,7 @@ import { isCloth } from "./furniture/rolled.ts";
 import type { EntityState } from "./entity-state.ts";
 import { plannedKind } from "./planned.ts";
 import { sensorDoors, type SensorDoor } from "./piece-doors.ts";
-import type { ActionType, Device, DeviceAction, Floor, Opening } from "./types.ts";
+import type { ActionType, Device, DeviceAction, Floor, Furniture, Opening } from "./types.ts";
 
 export type States = Readonly<Record<string, EntityState | undefined>>;
 export type Rgb = readonly [r: number, g: number, b: number];
@@ -326,6 +326,14 @@ export function needsConfirmation(device: Device, action: DeviceAction, states: 
 // ---------------------------------------------------------------------------------------
 // Which entities matter
 
+/** Everything that a screen looks at. Its pictures of your own are no entities. */
+export const screenEntities = ({ screen }: Pick<Furniture, "screen">): string[] =>
+  screen
+    ? [screen.shows, ...screen.rules.flatMap((r) => [r.entity, r.shows])].filter(
+        (e): e is string => e !== null && e.includes("."),
+      )
+    : [];
+
 const floorEntities = new WeakMap<Floor, ReadonlySet<string>>();
 
 /** Every entity that can change how a floor looks. */
@@ -339,6 +347,7 @@ export function entitiesOf(floor: Floor): ReadonlySet<string> {
       for (const { entity } of d.values) found.add(entity);
     }
     for (const f of floor.furniture) {
+      for (const id of screenEntities(f)) found.add(id);
       if (!f.entity) continue;
       found.add(f.entity);
       for (const { entity } of f.values) found.add(entity);

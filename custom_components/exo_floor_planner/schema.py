@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 24
+SCHEMA_VERSION: Final = 25
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -32,6 +32,7 @@ MAX_ROWS: Final = 8
 MAX_FRONT: Final = 12
 MAX_UNITS: Final = 24
 MAX_LAYERS: Final = 8
+MAX_SCREEN_RULES: Final = 10
 MAX_LAYER_POINTS: Final = 40
 MAX_SENSORS: Final = 50
 MAX_PEOPLE: Final = 50
@@ -269,6 +270,10 @@ _entity_id = _pattern(
 _wiring_ref = _pattern(
     r"[A-Za-z0-9_-]{1,64}|[a-z0-9_]+\.[a-z0-9_]+",
     "must be the id of a point or an entity id",
+)
+_screen_source = _pattern(
+    r"[0-9a-f]{32}|(camera|image|media_player)\.[a-z0-9_]+",
+    "must be a camera, an image, a media player or the id of a file",
 )
 _startable = _pattern(
     r"(scene|script)\.[a-z0-9_]+",
@@ -618,6 +623,21 @@ _model = _object(
     }
 )
 
+_screen_rule = _object(
+    {
+        "entity": _required(_entity_id),
+        "state": _optional(_text, "on"),
+        "shows": _required(_screen_source),
+    }
+)
+
+_screen = _object(
+    {
+        "shows": _optional(_or_none(_screen_source), None),
+        "rules": _optional(_list(_screen_rule, MAX_SCREEN_RULES), []),
+    }
+)
+
 _furniture = _object(
     {
         "id": _required(_id),
@@ -638,6 +658,7 @@ _furniture = _object(
         "stairs": _optional(_or_none(_stairs), None),
         "units": _optional(_or_none(_list(_unit, MAX_UNITS, 1)), None),
         "model": _optional(_or_none(_model), None),
+        "screen": _optional(_or_none(_screen), None),
         "out": _optional(_number(0, 100), 100),
         "entity": _optional(_or_none(_entity_id), None),
         "door_entities": _optional(_list(_or_none(_entity_id), MAX_DOORS), []),
@@ -937,6 +958,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     22: lambda plan: plan,
     # 24 has own 3D models, and awnings that are not all the way out.
     23: lambda plan: plan,
+    # 25 knows what screens show.
+    24: lambda plan: plan,
 }
 
 
@@ -1057,7 +1080,7 @@ def _check_circuits(plan: Json, problems: list[Problem]) -> None:
 
 
 def image_ids(plan: Any) -> set[str]:
-    """Return the files that a plan uses: background pictures and own 3D models.
+    """Return the files that a plan uses: pictures and own 3D models.
 
     Also works for broken plans.
     """
@@ -1073,6 +1096,13 @@ def image_ids(plan: Any) -> set[str]:
     found: set[str] = set()
     for floor in entries(plan, "floors"):
         ids = [text(floor, "background", "image_id")]
-        ids += [text(piece, "model", "id") for piece in entries(floor, "furniture")]
+        for piece in entries(floor, "furniture"):
+            screen = piece.get("screen") if isinstance(piece, dict) else None
+            rules = [
+                text({"rule": r}, "rule", "shows") for r in entries(screen, "rules")
+            ]
+            shown = [text(piece, "screen", "shows"), *rules]
+            ids += [text(piece, "model", "id")]
+            ids += [i for i in shown if isinstance(i, str) and "." not in i]
         found.update(image_id for image_id in ids if isinstance(image_id, str))
     return found

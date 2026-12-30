@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                                           | If missing            |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `24`.                                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `25`.                                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                                          | **required**          |
@@ -236,6 +236,11 @@ on the left.
 a `name`, its `color` on average, and `layers`: the shape as 1 to 8 flat layers with `z0`, `z1` and 3 to 40 `points`. All
 numbers of a layer are parts of the size of the piece, 0 to 1, from the left, the back and the bottom.
 
+`screen` is what a TV, a monitor or another screen shows in 3D. `null` is what its player plays, when `entity` is one.
+`shows` is a `media_player`, a `camera`, an `image`, or the `id` of a picture on the server; `null` is the device of the piece.
+`rules` are up to 10 exceptions, and the first one that is true wins: while `entity` has the `state` (usually `"on"`), the
+screen shows its `shows`. An `event`, a `button` or an `input_button` has no state to wait for: it counts for one minute.
+
 With an `entity`, a piece can also tell something on the plan: `show_state` (usually `false`) shows its state, such as
 “On”, and `values` up to four other values, for example what a plug measures. `show_period` is the same as for a device.
 `style` is how this looks, like the `style` of a device, and `plate_colors` has its colours: `color_on`, `color_off`,
@@ -381,6 +386,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `22`    | `roof` for floors, `weather` and `sunlight`, and `weather` among the buttons                                                                                                         |
 | `23`    | `stairs` and `units` for furniture, and `lengths`                                                                                                                                    |
 | `24`    | `out` and `model` for furniture                                                                                                                                                      |
+| `25`    | `screen` for furniture                                                                                                                                                               |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

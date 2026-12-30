@@ -169,6 +169,34 @@ def test_lines_of_a_button() -> None:
     assert '"sensor.bed"' not in json.dumps(got)
 
 
+def test_screens_do_not_tell_about_hidden_things() -> None:
+    """A TV does not show a camera that somebody may not see."""
+    plan = small()
+    part(plan, "devices", "d1")["entity_id"] = "camera.bed"
+    part(plan, "devices", "d1")["seen_by"] = [ANNA]
+    rule = {"entity": "binary_sensor.bell", "state": "on", "shows": "f" * 32}
+    part(plan, "furniture", "shelf")["screen"] = {
+        "shows": "camera.bed",
+        "rules": [{**rule, "shows": "camera.bed"}, rule],
+    }
+    got, access = seen(plan)
+    assert part(got, "furniture", "shelf")["screen"] == {"shows": None, "rules": [rule]}
+    assert access["hidden_entities"] == ["camera.bed"]
+
+
+def test_a_hidden_screen_hides_its_camera() -> None:
+    """Files are no entities."""
+    plan = small()
+    part(plan, "furniture", "shelf")["seen_by"] = []
+    part(plan, "furniture", "shelf")["screen"] = {
+        "shows": "camera.garden",
+        "rules": [{"entity": "event.bell", "state": "on", "shows": "f" * 32}],
+    }
+    _, access = seen(plan)
+    assert {"camera.garden", "event.bell"} <= set(access["hidden_entities"])
+    assert "f" * 32 not in access["hidden_entities"]
+
+
 def test_a_device_for_some_people() -> None:
     """For all others it is not there, wherever it is used."""
     plan = small()

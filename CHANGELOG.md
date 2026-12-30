@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.31.0
+
+**Pictures on your screens.** In 3D, a TV now shows what it plays: the picture, the title, and the colour of the app when there
+is no picture. When the player is off, the screen is dark. This works by itself for every TV, monitor, laptop, wall tablet,
+projector screen and arcade machine that is linked to a media player.
+
+Select the piece in the editor and open the new box **Screen** for more:
+
+- **What it shows in 3D**: another player, a camera with a new picture every 10 seconds, or a picture file of your own.
+- **Sometimes show something else**: for example the camera at the front door while somebody rings, or your holiday picture while
+  nobody is at home. Up to 10 exceptions, and the first one that is true wins. A doorbell that only knows the moment when
+  somebody pressed it keeps its picture for one minute.
+
+People who may not see a camera do not see it on a screen either.
+
 ## 0.30.0
 
 **Awnings open and roll up.** Select an awning in the editor and open the box **In and out**:

@@ -123,6 +123,9 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
   in the plan (`core/model-shape.ts`), so 2D and all lists never need the file. The 3D view shows these layers as a block until the
   file is there (`view3d/own-models.ts`, `view3d/gltf.ts`; the reader is a chunk of its own). The server checks every file
   itself (`glb.py`): nothing may point to another file or address.
+- **Screens are painted on a canvas.** `core/screens.ts` says what a screen shows and until when, and `view3d/live-screens.ts`
+  paints it and draws the plan once more. Between two pictures, 3D stands still. There is one timer for all cameras and
+  doorbells, and none while nobody sees the plan.
 - **An open room with several names is not divided automatically.** Nobody can know where the kitchen ends.
   The review lists it, and two taps divide it. The taps do not have to be exact, because people tap on what they see:
   the line goes on to the next wall, and starts at the end of a wall that is near (`core/divide.ts`).

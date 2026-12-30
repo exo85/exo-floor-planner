@@ -190,15 +190,19 @@ def _beside(opening: Json, wall: Json) -> Iterator[tuple[float, float]]:
 def _entities_of(item: Json) -> set[str]:
     """Return every entity that a device, furniture, or a door has."""
     camera = item.get("camera") or {}
+    screen = item.get("screen") or {"shows": None, "rules": ()}
     found = {
         item.get("entity_id"),
         item.get("entity"),
         camera.get("motion_entity"),
+        screen["shows"],
+        *(entity for r in screen["rules"] for entity in (r["entity"], r["shows"])),
         *(item.get(link) for link in _LINKS),
         *item.get("door_entities", ()),
         *(value["entity"] for value in item.get("values", ())),
     }
-    return {entity for entity in found if entity}
+    # A screen can also show a file.
+    return {entity for entity in found if entity and "." in entity}
 
 
 def _entities_on(floor: Json) -> set[str]:
@@ -254,6 +258,13 @@ def _forget(plan: Json, hidden: set[str], buttons: set[str]) -> None:
             room["sensors"] = {k: visible(v) for k, v in room["sensors"].items()}
         for piece in floor["furniture"]:
             without(piece, "entity")
+            if screen := piece["screen"]:
+                without(screen, "shows")
+                screen["rules"] = [
+                    rule
+                    for rule in screen["rules"]
+                    if not {rule["entity"], rule["shows"]} & hidden
+                ]
             piece["door_entities"] = [
                 None if entity in hidden else entity
                 for entity in piece["door_entities"]

@@ -517,7 +517,6 @@ test.describe("on a phone", () => {
 
 test("every theme works in 3D, and gives back what the one before used", async ({ page }) => {
   test.slow();
-  test.slow();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -554,7 +553,8 @@ test("every theme works in 3D, and gives back what the one before used", async (
       theme,
     );
     await rests(page);
-    expect((await memory()).calls).toBeLessThan(40);
+    // One of them is the picture on the TV.
+    expect((await memory()).calls).toBeLessThan(42);
     // Also readable when Home Assistant itself is light.
     if (text) await expect(button(page, "Stacked")).toHaveCSS("color", text);
   }

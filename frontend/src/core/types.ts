@@ -6,7 +6,7 @@
 import type { LengthSystem } from "./lengths.ts";
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 24;
+export const SCHEMA_VERSION = 25;
 
 export type Point = readonly [x: number, y: number];
 
@@ -271,6 +271,8 @@ export interface Furniture {
   readonly out: number;
   /** Only for `own_model`. */
   readonly model: OwnModel | null;
+  /** Only for pieces with a screen. `null`: what its player plays, if it has one. */
+  readonly screen: ScreenChoice | null;
   /** Sensors of its doors, drawers and lids: from the top down, and from left to right. */
   readonly door_entities: readonly (string | null)[];
   readonly entity: string | null;
@@ -289,6 +291,25 @@ export interface Furniture {
   readonly plate_colors: Partial<Record<ButtonColor, string>>;
   readonly seen_by: SeenBy;
 }
+
+/** While `entity` has this state, the screen shows something else. */
+export interface ScreenRule {
+  readonly entity: string;
+  /** Not for events and buttons: they count for one minute. */
+  readonly state: string;
+  readonly shows: string;
+}
+
+/** What a TV or another screen shows. All `shows` are a player, a camera, an image or a file. */
+export interface ScreenChoice {
+  /** `null`: what the device of the piece shows. */
+  readonly shows: string | null;
+  /** The first one that is true wins. */
+  readonly rules: readonly ScreenRule[];
+}
+
+/** So many are still easy to understand. */
+export const MOST_SCREEN_RULES = 10;
 
 /** One flat layer of an own model. All numbers are parts of its size, from 0 to 1. */
 export interface ModelLayer {
@@ -447,6 +468,7 @@ export const USUAL_LOOK = {
 /** A piece that is not linked to anything. */
 export const NO_LINKS = {
   entity: null,
+  screen: null,
   door_entities: [],
   light: null,
   tap_action: null,

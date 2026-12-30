@@ -42,15 +42,19 @@ const forAll = (old: Plan): Plan["floors"] =>
       ...all,
       ...NO_PARTS,
       model: null,
+      screen: null,
       out: 100,
     })),
     devices: f.devices.map((d) => ({ ...d, ...all })),
   }));
 /** Before version 22, there were no roofs, and nobody chose the weather. */
 const NO_WEATHER = { weather: "auto", sunlight: true, lengths: "auto" };
+/** Before version 25, nobody chose what a screen shows. */
+const noScreens = (floors: Plan["floors"]): Plan["floors"] =>
+  floors.map((f) => ({ ...f, furniture: f.furniture.map((p) => ({ ...p, screen: null })) }));
 /** Before version 24, nobody had own 3D models. */
 const noModels = (floors: Plan["floors"]): Plan["floors"] =>
-  floors.map((f) => ({
+  noScreens(floors).map((f) => ({
     ...f,
     furniture: f.furniture.map((p) => ({ ...p, model: null, out: 100 })),
   }));
@@ -531,6 +535,14 @@ describe("parsePlan", () => {
     expect(parsePlan(old)).toEqual({
       ok: true,
       plan: { ...old, schema: SCHEMA_VERSION, floors: noModels(old.floors) },
+    });
+  });
+
+  test("a plan of version 24 stays as it is: a TV shows what its player plays", () => {
+    const old = files("valid").find(([name]) => name === "version-24.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, floors: noScreens(old.floors) },
     });
   });
 

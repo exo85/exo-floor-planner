@@ -1669,6 +1669,29 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
     if (this.preview === "off") void this.togglePreview();
   }
 
+  async choosePicture(): Promise<string | null> {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/png,image/jpeg,image/webp";
+    const file = await new Promise<File | null>((resolve) => {
+      input.addEventListener("change", () => resolve(input.files?.[0] ?? null));
+      input.addEventListener("cancel", () => resolve(null));
+      input.click();
+    });
+    if (!file) return null;
+    this.busy = t("picture.upload");
+    try {
+      // Larger ones only take longer: the screen on the plan is small.
+      const { blob } = await preparePicture(file, file.type !== "image/png", 1024);
+      return (await uploadPicture(this.hass, blob)).image_id;
+    } catch (error) {
+      this.say(t("picture.error_upload", { message: toApiError(error).message }), true);
+      return null;
+    } finally {
+      this.busy = null;
+    }
+  }
+
   chooseImport(): void {
     this.openFile("picture-file");
   }

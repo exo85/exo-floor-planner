@@ -1,5 +1,5 @@
 {
-  "schema": 24,
+  "schema": 25,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -174,7 +174,22 @@
           "stairs": null,
           "units": null,
           "model": null,
-          "out": 100
+          "out": 100,
+          "screen": {
+            "shows": "ffeeddccbbaa99887766554433221100",
+            "rules": [
+              {
+                "entity": "binary_sensor.doorbell",
+                "state": "on",
+                "shows": "camera.front_door"
+              },
+              {
+                "entity": "event.parcel",
+                "state": "",
+                "shows": "0123456789abcdef0123456789abcdef"
+              }
+            ]
+          }
         },
         {
           "x": 1,
@@ -210,7 +225,8 @@
           },
           "units": null,
           "model": null,
-          "out": 100
+          "out": 100,
+          "screen": null
         },
         {
           "x": 1,
@@ -252,7 +268,8 @@
             }
           ],
           "model": null,
-          "out": 100
+          "out": 100,
+          "screen": null
         },
         {
           "x": 1,
@@ -309,7 +326,8 @@
               }
             ]
           },
-          "out": 100
+          "out": 100,
+          "screen": null
         },
         {
           "x": 1,
@@ -340,7 +358,8 @@
           "stairs": null,
           "units": null,
           "model": null,
-          "out": 35
+          "out": 35,
+          "screen": null
         }
       ],
       "devices": [

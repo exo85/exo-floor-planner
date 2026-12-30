@@ -31,6 +31,7 @@ export const SECTIONS = [
   "outside",
   "people",
   "piece_doors",
+  "screen",
   "planned",
   "presets",
   "roof",

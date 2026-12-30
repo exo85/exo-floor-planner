@@ -36,13 +36,17 @@ export async function canvasToPicture(
  * Draws the picture again. This makes it smaller when needed, turns photos of a phone the
  * right way up, and removes hidden data such as the place where a photo was taken.
  */
-export async function preparePicture(file: Blob, isPhoto: boolean): Promise<PreparedPicture> {
+export async function preparePicture(
+  file: Blob,
+  isPhoto: boolean,
+  longest = MAX_SIDE,
+): Promise<PreparedPicture> {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
     image.src = url;
     await image.decode();
-    const k = Math.min(1, MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+    const k = Math.min(1, longest / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * k));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * k));

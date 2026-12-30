@@ -22,6 +22,7 @@ import {
   WebGLRenderer,
   type Texture,
 } from "three";
+import { LiveScreens } from "./live-screens.ts";
 import type { LoadedModel } from "./own-models.ts";
 import { FIELD_OF_VIEW, cameraAxes, type Box3, type Camera, type Point3 } from "../core/camera.ts";
 import { toHex } from "../core/colors.ts";
@@ -123,6 +124,7 @@ export class PlanScene {
   /** Floors and walls with the same finish share their picture. */
   private readonly textures = new Map<string, Texture>();
   private readonly ownModels = new Map<string, LoadedModel>();
+  readonly screens = new LiveScreens(() => this.invalidate());
   private models: { floor: ShownFloor; model: FloorModel }[] = [];
   private size: Size = { width: 0, height: 0 };
   private camera: Camera | null = null;
@@ -200,6 +202,13 @@ export class PlanScene {
     this.setMask(shown);
     this.setGrid(paint.grid);
     this.dropTextures();
+    this.screens.setFloors(
+      this.models.map(({ floor: { geometry }, model }) => ({
+        floor: geometry.floor,
+        group: model.group,
+        isBehind: model.isBehind,
+      })),
+    );
     this.updateWalls(before.length === 0);
     this.fitSun();
     this.redrawShadows();
@@ -453,6 +462,7 @@ export class PlanScene {
     if (visible === this.visible) return;
     this.visible = visible;
     this.lastFrame = 0;
+    this.screens.setVisible(visible);
     if (visible) this.invalidate();
     else {
       cancelAnimationFrame(this.frame);
@@ -543,6 +553,7 @@ export class PlanScene {
     this.visible = false;
     this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
     this.canvas.removeEventListener("webglcontextrestored", this.onContextRestored);
+    this.screens.dispose();
     for (const { model } of this.models) model.dispose();
     this.models = [];
     this.mask.geometry.dispose();

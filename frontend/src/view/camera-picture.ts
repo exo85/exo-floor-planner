@@ -5,13 +5,21 @@ import { t } from "../i18n/index.ts";
 import { ICONS, iconPath } from "../ui/icons.ts";
 
 /** The same as the picture cards of Home Assistant. */
-const EVERY_MS = 10_000;
+export const CAMERA_EVERY_MS = 10_000;
 
 /** Pictures only come from Home Assistant itself. Nothing is loaded from the internet. */
 export function ownPicture(hass: HomeAssistant, picture: unknown): string | null {
   if (typeof picture !== "string") return null;
   if (/^data:image\/(png|jpeg|webp);/.test(picture)) return picture;
   return /^\/(?!\/)/.test(picture) ? (hass.hassUrl?.(picture) ?? picture) : null;
+}
+
+/** The newest picture of a camera, about as large as it is needed. */
+export function cameraAddress(hass: HomeAssistant, entity: string, pixels: number): string | null {
+  const url = ownPicture(hass, hass.states[entity]?.attributes["entity_picture"]);
+  if (!url || url.startsWith("data:")) return url;
+  const join = url.includes("?") ? "&" : "?";
+  return `${url}${join}width=${pixels}&height=${Math.round((pixels * 9) / 16)}&time=${Date.now()}`;
 }
 
 /** The newest picture of a camera. It gets a new one now and then, while somebody sees it. */
@@ -69,10 +77,7 @@ export class ExoCameraPicture extends LitElement {
 
   private get url(): string | null {
     const { hass, entityId, pixels } = this;
-    const url = hass && ownPicture(hass, hass.states[entityId]?.attributes["entity_picture"]);
-    if (!url || url.startsWith("data:")) return url || null;
-    const join = url.includes("?") ? "&" : "?";
-    return `${url}${join}width=${pixels}&height=${Math.round((pixels * 9) / 16)}&time=${Date.now()}`;
+    return hass ? cameraAddress(hass, entityId, pixels) : null;
   }
 
   private async load(): Promise<void> {
@@ -96,7 +101,7 @@ export class ExoCameraPicture extends LitElement {
       // One lost picture is normal. Then the last one stays for a while.
       this.failed = ++this.failures >= 3 || !this.image;
     }
-    this.timer = setTimeout(() => void this.load(), EVERY_MS);
+    this.timer = setTimeout(() => void this.load(), CAMERA_EVERY_MS);
   }
 
   override render(): TemplateResult | typeof nothing {

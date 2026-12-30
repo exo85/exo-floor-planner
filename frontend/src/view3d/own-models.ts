@@ -40,7 +40,7 @@ export interface LoadedModel {
   readonly color: string;
 }
 
-const MODEL_PATH = "/api/exo_floor_planner/images";
+const FILES_PATH = "/api/exo_floor_planner/images";
 /** More are only kept as long as the plan is open that has them. */
 const MOST_KEPT = 40;
 const kept = new Map<string, Promise<LoadedModel>>();
@@ -59,12 +59,15 @@ export function loadModel(hass: HomeAssistant, id: string): Promise<LoadedModel>
 }
 
 async function fetchModel(hass: HomeAssistant, id: string): Promise<LoadedModel> {
-  const [response, { readModel }] = await Promise.all([
-    hass.fetchWithAuth(`${MODEL_PATH}/${id}`),
-    import("./gltf.ts"),
-  ]);
+  const [file, { readModel }] = await Promise.all([loadOwnFile(hass, id), import("./gltf.ts")]);
+  return readModel(await file.arrayBuffer());
+}
+
+/** A picture or a model that somebody has brought. */
+export async function loadOwnFile(hass: HomeAssistant, id: string): Promise<Blob> {
+  const response = await hass.fetchWithAuth(`${FILES_PATH}/${id}`);
   if (!response.ok) throw new Error(`${response.status}`);
-  return readModel(await response.arrayBuffer());
+  return response.blob();
 }
 
 /** The editor has just read it. It does not have to come back from the server. */

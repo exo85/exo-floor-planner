@@ -119,6 +119,7 @@ import {
 import { icon } from "./icons.ts";
 import { peopleFields } from "./people-fields.ts";
 import { presetFields } from "./preset-fields.ts";
+import { screenSection } from "./screen-fields.ts";
 import { floorSeenSection, rightsSection, seenSection } from "./rights-fields.ts";
 import { panelHead, section } from "./section.ts";
 import type { Look } from "./tools/room-tools.ts";
@@ -168,6 +169,8 @@ export interface InspectorHost {
   moveFloor(): void;
   /** Opens the list of files. */
   chooseImport(): void;
+  /** Asks for a picture, and stores it. Returns its id, or null when nobody chose one. */
+  choosePicture(): Promise<string | null>;
   /** Shows the house from outside in the small 3D picture. */
   showRoof(): void;
 }
@@ -1726,6 +1729,15 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
     }
     ${renderBuild(f, change)} ${renderFront(f, change)} ${renderPieceDoors(host, f, change)}
     ${isLampPiece(f.type) ? nothing : renderPieceLink(host, f, change)}
+    ${screenSection(
+      {
+        hass: host.hass,
+        pick: (title, filter) => host.pickEntity({ title, area: null, filter, everything: true }),
+        choosePicture: () => host.choosePicture(),
+      },
+      f,
+      (screen) => change({ screen }),
+    )}
     ${renderPlateLook(host, f, change)} ${renderItemButtons(host, true)}
   `;
 }

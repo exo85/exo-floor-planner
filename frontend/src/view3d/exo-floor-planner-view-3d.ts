@@ -368,6 +368,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     this.house = this.shownFloors();
     scene.setFloors(this.house, this.hass?.states ?? null, this.paint);
     const { hass } = this;
+    scene.screens.setHass(hass);
     if (!hass) return;
     for (const { model } of ownModels(this.house.map(({ geometry }) => geometry.floor))) {
       void loadModel(hass, model!.id).then(
@@ -412,6 +413,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     if (changed.has("hass")) {
       const before = changed.get("hass");
       scene.setStates(this.hass?.states ?? null);
+      scene.screens.setHass(this.hass);
       const id = weatherEntity(this.plan?.weather ?? "off", this.hass?.states ?? null);
       const isNew = ["sun.sun", id].some(
         (e) => e && before?.states[e]?.state !== this.hass?.states[e]?.state,

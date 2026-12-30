@@ -77,8 +77,16 @@ def test_migrate() -> None:
     }
 
 
+def _drop_version_25(plan: dict[str, Any]) -> None:
+    """Before version 25, nobody could choose what a screen shows."""
+    for floor in plan["floors"]:
+        for piece in floor["furniture"]:
+            assert piece.pop("screen") is None
+
+
 def _drop_version_24(plan: dict[str, Any]) -> None:
     """Before version 24, nobody could bring their own 3D models."""
+    _drop_version_25(plan)
     for floor in plan["floors"]:
         for piece in floor["furniture"]:
             assert (piece.pop("model"), piece.pop("out")) == (None, 100)
@@ -245,7 +253,7 @@ def test_old_plan_becomes_the_current_version() -> None:
     """Nothing of an old plan is lost, and what is new looks as before."""
     old = json.loads((PLANS / "valid" / "version-1.json").read_text())
     plan = parse_plan(old)
-    assert plan["schema"] == SCHEMA_VERSION == 24
+    assert plan["schema"] == SCHEMA_VERSION == 25
     assert plan.pop("alarm_entity") is None
     floor = plan["floors"][0]
     assert floor["devices"][0].pop("thresholds") is None
@@ -460,12 +468,27 @@ def test_version_23_stays_as_it_is() -> None:
     assert plan == {**old, "schema": SCHEMA_VERSION}
 
 
+def test_version_24_stays_as_it_is() -> None:
+    """A TV shows what its player plays, as before."""
+    old = json.loads((PLANS / "valid" / "version-24.json").read_text())
+    plan = parse_plan(old)
+    _drop_version_25(plan)
+    assert plan == {**old, "schema": SCHEMA_VERSION}
+
+
 def test_files_that_a_plan_needs() -> None:
     """Pictures to trace and own 3D models, also in a broken plan."""
     plan = json.loads((PLANS / "valid" / "all-fields.json").read_text())
     background = plan["floors"][0]["background"]["image_id"]
-    assert image_ids(plan) == {background, "00112233445566778899aabbccddeeff"}
-    broken = {"floors": [{"furniture": ["no", {"model": 5}, {"model": {"id": 5}}]}, 7]}
+    assert image_ids(plan) == {
+        background,
+        "00112233445566778899aabbccddeeff",
+        "ffeeddccbbaa99887766554433221100",
+        "0123456789abcdef0123456789abcdef",
+    }
+    screens = [{"screen": 5}, {"screen": {"shows": 5, "rules": [7, {"shows": 7}]}}]
+    pieces = ["no", {"model": 5}, {"model": {"id": 5}}, *screens]
+    broken = {"floors": [{"furniture": pieces}, 7]}
     assert image_ids(broken) == set()
 
 
