@@ -2,6 +2,13 @@
 import { css } from "lit";
 
 export const planStyles = css`
+  .shadows path {
+    fill: #0a1526;
+  }
+  .snow {
+    fill: #f7fafd;
+    opacity: 0.72;
+  }
   /* Lines keep their width on the screen, whatever the zoom is. */
   path,
   rect,

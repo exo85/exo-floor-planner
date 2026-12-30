@@ -298,4 +298,10 @@ export const AREAS: Readonly<
   },
 };
 
+export const WEATHER = entity("weather.home", "Home", "sunny", {
+  temperature: 17.4,
+  temperature_unit: "°C",
+  humidity: 58,
+});
+
 export const FLOORS = { ground_floor: "Ground floor", first_floor: "First floor", attic: "Attic" };

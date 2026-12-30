@@ -389,6 +389,16 @@ Roofs outside (`furniture/roofs.ts`) must not hide what stands below them, so th
 both views. The cloth of an awning is a door of the kind `roll`: its motor (`cover`) tells how far it is out, and without
 a motor it stays out.
 
+## Sun, weather and roofs
+
+`core/sun.ts` has the light, `core/weather.ts` what the weather does to it, `core/sunshine.ts` the light through windows and
+the shadow in 2D. Rain, snow and fog are pictures that CSS moves in front of the canvas, so 3D draws nothing new for them.
+
+`core/roof.ts` covers the rooms without another floor above with rectangles that go through the whole house. Each has a roof
+of its own, and where two of them cross there is a valley. "From outside" is one of the `FLOOR_MODES` of the 3D view:
+everything inside is hidden (`showsInside`), and it goes back to the rooms when somebody wants to see something in them, for
+example a pin or a heat map.
+
 ## How to publish a version
 
 **A new version number on `main` is a release.** Nobody has to press a button any more, so everything has to be tested

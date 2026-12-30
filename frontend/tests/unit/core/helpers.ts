@@ -60,6 +60,7 @@ export const floor = (parts: Partial<Floor> = {}): Floor => ({
   outside_color: null,
   outside_material: "paint",
   outside_turn: 0,
+  roof: null,
   seen_by: null,
   rooms: [],
   walls: [],

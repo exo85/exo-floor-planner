@@ -3,6 +3,7 @@
  * Used by the demo page, the test Home Assistant, the tests and the screenshots.
  */
 import { wireDemo } from "./wire.ts";
+import { PLAIN_ROOF } from "../../frontend/src/core/roof.ts";
 import { snapFurnitureToWall, nearestWall } from "../../frontend/src/core/snap.ts";
 import {
   GROUND_KINDS,
@@ -561,6 +562,13 @@ export function buildDemoPlan(): Plan {
     plan,
     plan.floors.map((f) => f.id),
   );
+  const top = plan.floors[plan.floors.length - 1]!;
+  plan = updateFloor(plan, top.id, (f) => ({ ...f, roof: { ...PLAIN_ROOF, pitch: 30 } }));
+  // Only the garage has nothing above it.
+  plan = updateFloor(plan, plan.floors[0]!.id, (f) => ({
+    ...f,
+    roof: { ...PLAIN_ROOF, style: "flat", overhang: 0.2, color: "#6b7076" },
+  }));
   return wireDemo({
     ...plan,
     north: 20,

@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                           | If missing            |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `21`.                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `22`.                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                          | **required**          |
@@ -25,6 +25,8 @@ The smallest plan is:
 | `accent`       | Colour of the lines of some themes                                                                                                | `null`                |
 | `alarm_entity` | The alarm whose shield is on the plan: an `alarm_control_panel`                                                                   | `null`                |
 | `main_box`     | `id` of the fuse box where all cables start, when there are several                                                               | `null`: the first one |
+| `weather`      | The weather that one sees: `auto` is the first weather entity, `off` is none, or an entity                                        | `auto`                |
+| `sunlight`     | In 2D, the sun shines through windows, and the house throws a shadow into the garden                                              | `true`                |
 | `daytime`      | `auto`: the light follows the sun. `day` or `night`: always like that                                                             | `auto`                |
 | `warn_open`    | When the plan warns about open windows: `useful` (nobody is at home, the alarm is on, or it rains), `always` or `never`           | `"useful"`            |
 | `heat`         | Colours of the heat maps, see below                                                                                               | `{}`                  |
@@ -75,6 +77,7 @@ being in it. A `device_tracker` is only shown when it is in the list.
 | `elevation`                                                                        | Height of this floor above the ground                                                       | `0`                    |
 | `height`                                                                           | Height of the rooms                                                                         | `2.5`                  |
 | `background`                                                                       | Picture to trace, see below                                                                 | none                   |
+| `roof`                                                                             | The roof, see below                                                                         | `null`                 |
 | `outside_color`, `outside_material`, `outside_turn`                                | Finish of the walls outside, see "Finishes"                                                 | `null`, `"paint"`, `0` |
 | `rooms`, `walls`, `openings`, `grounds`, `holes`, `furniture`, `devices`, `wiring` | Lists, see below                                                                            | `[]`                   |
 
@@ -139,6 +142,19 @@ Lawn, terrace, paths and so on. They have no walls and can lie under the house. 
 | `material`, `color`, `turn`  | Finish, the same as for floors                         | `"grass"`, `null`, `0` |
 | `height`                     | Height above the ground                                | `0`                    |
 
+## Roofs
+
+A roof follows the rooms of its floor, where no other floor is above. So only its kind is stored, not its shape.
+
+| Field      | Meaning                                                                  | If missing |
+| ---------- | ------------------------------------------------------------------------ | ---------- |
+| `style`    | `flat`, `gable`, `hip` (four sides) or `shed` (one side)                 | `gable`    |
+| `pitch`    | How steep it is, 1 to 70 degrees                                         | `35`       |
+| `overhang` | How far it hangs over the walls, 0 to 3 metres                           | `0.4`      |
+| `turn`     | Degrees, used in quarters. `0`: the ridge goes along the longer side     | `0`        |
+| `eaves`    | Height of the walls below it, for an attic. `null`: as high as the floor | `null`     |
+| `color`    | `null`: clay tiles                                                       | `null`     |
+
 ## Holes in the floor
 
 A hole has an `id` and `points`, like a room without walls. It is needed above stairs: one sees the floor below.
@@ -150,11 +166,11 @@ when it is missing: everybody. `[]`: only administrators.
 
 `rights` is for the whole plan:
 
-| Field     | Meaning                                                                                                                                               | If missing |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| `open`    | Who can open the plan. `null`: everybody                                                                                                              | `null`     |
-| `edit`    | Who can change it, next to the administrators                                                                                                         | `[]`       |
-| `buttons` | Who sees `alarm`, `energy`, `heat`, `people`, `wiring`, `security`, `presets`, `search` and `news`, a list for each. What is missing is for everybody | `{}`       |
+| Field     | Meaning                                                                                                                                                          | If missing |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `open`    | Who can open the plan. `null`: everybody                                                                                                                         | `null`     |
+| `edit`    | Who can change it, next to the administrators                                                                                                                    | `[]`       |
+| `buttons` | Who sees `alarm`, `energy`, `heat`, `people`, `wiring`, `security`, `presets`, `search`, `news` and `weather`, a list for each. What is missing is for everybody | `{}`       |
 
 Administrators and those who can edit the plan always see everything. For all others the server takes out what they may not
 see, before the plan leaves it: a hidden room is an empty shape without a name, and its devices are gone, also from every
@@ -333,6 +349,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `19`    | `rights`, and `seen_by` for floors, rooms, grounds, openings, furniture and devices                                                                                                  |
 | `20`    | `rows` and `show_icon` in the `style` of a button                                                                                                                                    |
 | `21`    | `news` among the buttons that can be for some people only                                                                                                                            |
+| `22`    | `roof` for floors, `weather` and `sunlight`, and `weather` among the buttons                                                                                                         |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

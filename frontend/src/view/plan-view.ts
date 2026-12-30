@@ -11,6 +11,7 @@ import {
   placeAt,
   type FloorGeometry,
   type OpeningGeometry,
+  roomAt,
 } from "../core/floor-geometry.ts";
 import {
   boundsOf,
@@ -25,7 +26,8 @@ import { isPlaying, mediaNow } from "../core/media.ts";
 import { pieceButtons, type PieceButton } from "../core/piece-buttons.ts";
 import { sensorDoors, type SensorDoor } from "../core/piece-doors.ts";
 import { linkedDevices, shownDevices, type ShownDevice } from "../core/plates.ts";
-import { sunIsDown } from "../core/sun.ts";
+import { daylight, fixedLight, sunIsDown, type Daylight } from "../core/sun.ts";
+import { skyOf, type Sky } from "../core/weather.ts";
 import { paintOf, type Paint } from "../core/themes.ts";
 import {
   PLAIN_BUTTON,
@@ -278,6 +280,42 @@ export abstract class ExoPlanView extends LitElement {
     return paintOf(this.theme, this.accent, this.dark, this.daytime);
   }
 
+  /** What the weather is like there. */
+  protected get sky(): Sky {
+    return skyOf(this.plan?.weather ?? "off", this.hass?.states ?? null);
+  }
+
+  /** The light from outside. Some themes have the same one all the time. */
+  protected get light(): Daylight {
+    const { light } = this.paint;
+    const north = this.plan?.north ?? 0;
+    return light === "real"
+      ? daylight(this.hass?.states ?? null, north, this.sky.sun)
+      : fixedLight(light, north);
+  }
+
+  /** One sees into the rooms. Otherwise only the roof, and what stands around the house. */
+  protected get showsInside(): boolean {
+    return true;
+  }
+
+  private readonly isInView = ([x, y]: Point): boolean =>
+    this.showsInside || !this.geometry || !roomAt(this.geometry, [x, y]);
+
+  private get pieceButtons(): readonly PieceButton[] {
+    if (!this.floor) return [];
+    return pieceButtons(this.floor).filter(({ piece }) => this.isInView([piece.x, piece.y]));
+  }
+
+  private get sensorDoors(): readonly SensorDoor[] {
+    if (!this.floor) return [];
+    return sensorDoors(this.floor).filter((d) => this.isInView(d.center));
+  }
+
+  private get openings(): readonly OpeningGeometry[] {
+    return this.showsInside ? (this.geometry?.openings ?? []) : [];
+  }
+
   /** A theme brings its own colours for everything on top of the plan. */
   protected get stageClass(): string {
     return `stage${this.paint.stage ? " plates" : ""}${this.tints ? " heated" : ""}`;
@@ -350,7 +388,7 @@ export abstract class ExoPlanView extends LitElement {
       element.style.width = `${reach}px`;
       element.style.height = `${reach}px`;
     }
-    const doors = new Map(sensorDoors(geometry.floor).map((d) => [d.id, d]));
+    const doors = new Map(this.sensorDoors.map((d) => [d.id, d]));
     for (const element of root.querySelectorAll<HTMLElement>("[data-piece-door]")) {
       const door = doors.get(element.dataset["pieceDoor"]!);
       if (!door) continue;
@@ -359,7 +397,7 @@ export abstract class ExoPlanView extends LitElement {
       element.style.width = `${reach}px`;
       element.style.height = `${reach}px`;
     }
-    const lamps = new Map(pieceButtons(geometry.floor).map((b) => [b.device.id, b.piece]));
+    const lamps = new Map(this.pieceButtons.map((b) => [b.device.id, b.piece]));
     for (const element of root.querySelectorAll<HTMLElement>("[data-piece]")) {
       const piece = lamps.get(element.dataset["piece"]!);
       if (piece) this.placePiece(element, this.outlineOf(piece));
@@ -442,7 +480,8 @@ export abstract class ExoPlanView extends LitElement {
   private get shownDevices(): readonly ShownDevice[] {
     const floor = this.geometry?.floor;
     if (!floor) return [];
-    return this.editing ? [...floor.devices, ...linkedDevices(floor)] : shownDevices(floor);
+    const all = this.editing ? [...floor.devices, ...linkedDevices(floor)] : shownDevices(floor);
+    return this.showsInside ? all : all.filter((d) => this.isInView([d.x, d.y]));
   }
 
   private plays({ entity_id, display }: Device): boolean {
@@ -717,7 +756,7 @@ export abstract class ExoPlanView extends LitElement {
     const lock = this.lockAt(point);
     if (lock) return lock;
     const near: { entity: string; gap: number }[] = [];
-    for (const g of geometry.openings) {
+    for (const g of this.openings) {
       const entity = mainEntity(g);
       const at = entity && this.screenOf(g.center, g.opening.sill + g.opening.height / 2);
       if (!at) continue;
@@ -726,7 +765,7 @@ export abstract class ExoPlanView extends LitElement {
         near.push({ entity, gap });
       }
     }
-    for (const { center, z, piece, sensor } of sensorDoors(floor)) {
+    for (const { center, z, piece, sensor } of this.sensorDoors) {
       const at = this.screenOf(center, z);
       if (!at) continue;
       const gap = distance(at, point);
@@ -742,7 +781,7 @@ export abstract class ExoPlanView extends LitElement {
     if (!this.floor || !this.showDevices) return null;
     let best: Device | null = null;
     let smallest = Infinity;
-    for (const { piece, device } of pieceButtons(this.floor)) {
+    for (const { piece, device } of this.pieceButtons) {
       const outline = this.outlineOf(piece);
       if (outline.length === 0) continue;
       const { minX, minY, maxX, maxY } = boundsOf(outline)!;
@@ -932,7 +971,7 @@ export abstract class ExoPlanView extends LitElement {
     return html`${
       this.showRoomNames
         ? repeat(
-            [...floor.rooms, ...floor.grounds].filter((r) => r.name),
+            [...(this.showsInside ? floor.rooms : []), ...floor.grounds].filter((r) => r.name),
             (r) => r.id,
             (r) =>
               html`<button
@@ -957,17 +996,17 @@ export abstract class ExoPlanView extends LitElement {
         : nothing
     }
     ${repeat(
-      this.editing ? [] : geometry.openings.filter((g) => mainEntity(g)),
+      this.editing ? [] : this.openings.filter((g) => mainEntity(g)),
       (g) => g.opening.id,
       (g) => this.renderOpeningButton(g),
     )}
     ${repeat(
-      this.editing ? [] : sensorDoors(floor),
+      this.editing ? [] : this.sensorDoors,
       (d) => d.id,
       (d) => this.renderPieceDoorButton(d),
     )}
     ${repeat(
-      this.editing || !this.showDevices ? [] : pieceButtons(floor),
+      this.editing || !this.showDevices ? [] : this.pieceButtons,
       (b) => b.device.id,
       (b) => this.renderPieceButton(b),
     )}
@@ -976,7 +1015,8 @@ export abstract class ExoPlanView extends LitElement {
         ? html`<svg class="leads" aria-hidden="true"><path /></svg>`
         : nothing
     }
-    ${this.overlay ?? nothing} ${this.floorPins.length > 0 ? this.renderPins() : nothing}
+    ${(this.showsInside && this.overlay) || nothing}
+    ${this.floorPins.length > 0 ? this.renderPins() : nothing}
     ${
       this.showDevices
         ? repeat(

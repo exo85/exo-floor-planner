@@ -135,6 +135,7 @@ people: button # people in the rooms behind a button (standard), on the plan alw
 show_wiring: true # the button of the electrical installation, if your plan has one
 show_search: true # the button for "Where is…?"
 show_news: true # the button for "What happened"
+show_weather: true # the weather with the temperature outside, if your Home Assistant has it
 show_security: true # the button for cameras, doors and windows, the alarm and smoke
 preset: button # the presets of your plan behind a button (standard), hidden, or the id of the one to start with
 show_player_cards: true # what plays, with its buttons, on the plan. Without: only the title
@@ -252,6 +253,15 @@ Administrators and people who can edit the plan always see all of it. Only admin
 
 Your Home Assistant checks this itself, so what is hidden is not in the plan that such a person gets. But this is only about the plan: Home Assistant tells every person who is logged in about every device, and somebody who knows it well can still find and switch it there, for example with its own search or on another dashboard. Use this for a tidy plan, not to protect something dangerous.
 
+## Weather, sun and roof
+
+![The house from outside, with its roof, in 3D](docs/images/roof.webp)
+
+- **Sunlight in 2D:** the sun shines through your windows onto the floor, and the house throws a shadow into the garden. It is the same sun as in 3D. Set **North** in the editor under **Home**, so that it comes from the right side.
+- **Weather:** clouds make the sun weaker. In 3D you see rain, snow and fog, and snow stays on the ground and on the roof. A small button shows the weather and the temperature; a tap opens the forecast of Home Assistant. This needs a weather entity. The first one is taken, or choose one in the editor under **Home**, in the box **Theme**.
+- **Windows glow at night** in the colour of the lamps behind them.
+- **Roofs:** in the editor, tap an empty place next to the house and open the box **Roof**. Choose flat, gable, hip or lean-to, for each floor. The roof follows your rooms, and is only there where no other floor is above. To see it in 3D, press the eye button and choose **From outside**. A tap on the house goes back in.
+
 ## Lamps and furniture as buttons
 
 A lamp on your plan can be the button for its own light. In the editor, tap the lamp and choose **Its light**: a light, or the smart plug that it hangs on. From then on, a tap on the lamp switches it, in 2D and in 3D, and it glows while it is on. Hold it for brightness and colour.
@@ -354,7 +364,7 @@ The backups of Home Assistant itself have your plans as well.
 
 ## Known limits
 
-- Walls are straight. No round or sloping walls, and no roofs yet.
+- Walls are straight. No round or sloping walls. A roof is only drawn from outside, and it does not cut the walls below it.
 - An import finds the usual furniture, stairs, kitchens and bathrooms of a drawing, but not every shape. What it is not sure about, it asks.
 - Without WebGL 2, the card stays in 2D and says so.
 - 3D has not been tried on many old wall tablets yet. If yours is slow, choose 2D for that card, and please tell us.

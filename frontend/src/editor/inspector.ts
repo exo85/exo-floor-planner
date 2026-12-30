@@ -23,6 +23,7 @@ import { middle, normalizeDegrees } from "../core/geometry/vec.ts";
 import { isEmptyFloor, lineUp, moveFloor } from "../core/import/place.ts";
 import { entitiesOnPlan } from "../core/locate.ts";
 import { plannedKind, type PlannedKind } from "../core/planned.ts";
+import { roofFields } from "./roof-fields.ts";
 import { seerOf } from "../core/security.ts";
 import { MOTION_DEFAULTS, newCamera } from "../core/sights.ts";
 import {
@@ -160,6 +161,8 @@ export interface InspectorHost {
   moveFloor(): void;
   /** Opens the list of files. */
   chooseImport(): void;
+  /** Shows the house from outside in the small 3D picture. */
+  showRoof(): void;
 }
 
 /** Changes a field. Typing in the same field again and again is one undo step. */
@@ -466,6 +469,24 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
       change: (daytime) => state.commit({ ...plan, daytime }, { merge: "plan.daytime" }),
     })}
     <p class="help">${t("plan.daytime_help")}</p>
+    ${selectField({
+      label: t("plan.weather"),
+      value: plan.weather,
+      options: [
+        { value: "auto", label: t("plan.weather_auto") },
+        { value: "off", label: t("plan.weather_off") },
+        ...[...new Set([...Object.keys(hass.states), plan.weather])]
+          .filter((id) => domainOf(id) === "weather")
+          .map((value) => ({ value, label: entityName(hass, value) })),
+      ],
+      change: (weather) => state.commit({ ...plan, weather }, { merge: "plan.weather" }),
+    })}
+    <p class="help">${t("plan.weather_help")}</p>
+    ${checkField({
+      label: t("plan.sunlight"),
+      value: plan.sunlight,
+      change: (sunlight) => state.commit({ ...plan, sunlight }),
+    })}
     ${
       [plan.theme, plan.theme_night].some(
         (theme) => theme && paintOf(theme, null, false).takesAccent,
@@ -526,6 +547,24 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
                 : nothing
             }`,
             { icon: "outside", hint: t(`wall_material.${floor.outside_material}`) },
+          )
+        : nothing
+    }
+    ${
+      floor.walls.length > 0
+        ? section(
+            "roof",
+            t("roof.title"),
+            roofFields({
+              floor,
+              used: usedColors(plan),
+              change: (roof, merge) => {
+                change({ roof }, merge);
+                host.showRoof();
+              },
+              show: () => host.showRoof(),
+            }),
+            { icon: "roof", hint: t(`roof.${floor.roof?.style ?? "none"}`) },
           )
         : nothing
     }

@@ -1,5 +1,5 @@
 {
-  "schema": 21,
+  "schema": 22,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -373,7 +373,15 @@
         }
       ],
       "outside_turn": 90,
-      "seen_by": null
+      "seen_by": null,
+      "roof": {
+        "style": "hip",
+        "pitch": 42,
+        "overhang": 0.6,
+        "turn": 90,
+        "eaves": 1.2,
+        "color": "#884422"
+      }
     }
   ],
   "theme": "neon",
@@ -446,7 +454,10 @@
     "buttons": {
       "alarm": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"],
       "wiring": [],
-      "news": []
+      "news": [],
+      "weather": []
     }
-  }
+  },
+  "weather": "weather.home",
+  "sunlight": false
 }

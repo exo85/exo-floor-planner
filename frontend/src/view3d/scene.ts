@@ -30,6 +30,7 @@ import type { FloorGeometry } from "../core/floor-geometry.ts";
 import { commonParts } from "../core/geometry/cut.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
 import { roomKey } from "../core/energy.ts";
+import type { RoofFace } from "../core/roof.ts";
 import type { Daylight } from "../core/sun.ts";
 import type { Finish } from "../core/surfaces.ts";
 import type { Paint } from "../core/themes.ts";
@@ -46,6 +47,16 @@ export interface ShownFloor {
   readonly walls: WallStyle;
   /** One only sees this floor through these holes in the next one. */
   readonly through?: readonly Hole[];
+  /** Its roof, how high the walls below it are, and how high it is. */
+  readonly roof?: ShownRoof | undefined;
+  readonly fromOutside?: boolean;
+}
+
+export interface ShownRoof {
+  readonly faces: readonly RoofFace[];
+  readonly eaves: number;
+  readonly top: number;
+  readonly color: string | null;
 }
 
 /** How much the graphics chip has to do. Goes up by itself when it is too slow. */
@@ -168,6 +179,9 @@ export class PlanScene {
       if (known) reusable.delete(floor.geometry);
       const model = known ?? new FloorModel(floor.geometry, paint, this.textureOf, isBehind);
       model.group.position.set(0, floor.z, 0);
+      model.setRoof(floor.roof?.faces ?? null, floor.roof?.color ?? null);
+      model.setFromOutside(floor.fromOutside ?? false);
+      model.setSnow(this.snow);
       if (!known) {
         this.lightUp(model);
         model.setStates(states);
@@ -275,6 +289,14 @@ export class PlanScene {
     this.fitSun();
     this.redrawShadows();
   }
+
+  setSnow(much: number): void {
+    if (much === this.snow) return;
+    this.snow = much;
+    for (const { model } of this.models) model.setSnow(much);
+    this.invalidate();
+  }
+  private snow = 0;
   private sunFrom: Point3 = [0.4, 0.4, 0.8];
   private lampPower = 1;
   private day = { day: 1, sun: 1 };
@@ -328,7 +350,15 @@ export class PlanScene {
     const boxes = this.models.flatMap(({ floor }): Box3[] => {
       if (floor.through && !withBehind) return [];
       const b = boundsOfFloor(floor.geometry);
-      return b ? [{ ...b, minZ: floor.z, maxZ: floor.z + floor.geometry.floor.height }] : [];
+      return b
+        ? [
+            {
+              ...b,
+              minZ: floor.z,
+              maxZ: floor.z + Math.max(floor.geometry.floor.height, floor.roof?.top ?? 0),
+            },
+          ]
+        : [];
     });
     if (boxes.length === 0) return null;
     const least = (key: keyof Box3): number => Math.min(...boxes.map((b) => b[key]));
@@ -364,8 +394,17 @@ export class PlanScene {
     if (!this.camera) return;
     const { eye } = cameraAxes(this.camera);
     for (const { floor, model } of this.models) {
-      const { geometry, walls } = floor;
-      model.setLooks(wallLooks(geometry, walls, eye, this.camera.polar, model.wantedLooks), now);
+      const { geometry, walls, roof } = floor;
+      const looks = wallLooks(geometry, walls, eye, this.camera.polar, model.wantedLooks);
+      // The walls of an attic end below its roof.
+      const under = roof
+        ? looks.map((look, i) =>
+            i < geometry.walls.length
+              ? { ...look, height: Math.min(look.height, roof.eaves) }
+              : look,
+          )
+        : looks;
+      model.setLooks(under, now);
     }
   }
 

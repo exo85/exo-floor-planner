@@ -18,12 +18,13 @@ import { roomKey } from "../core/energy.ts";
 import { isGate, isRun } from "../core/fences.ts";
 import { type Part, type Tone } from "../core/furniture.ts";
 import { sharedArea } from "../core/geometry/cut.ts";
-import { rectangle } from "../core/geometry/polygon.ts";
+import { rectangle, signedArea } from "../core/geometry/polygon.ts";
 import { add, along, cross, distance, scale, sub } from "../core/geometry/vec.ts";
 import { fades, type Lamp } from "../core/lamps.ts";
 import type { PieceGlow } from "../core/piece-buttons.ts";
 import { doorOutline, doorsOf, sensorDoors, stillParts } from "../core/piece-doors.ts";
 import type { Sight } from "../core/sights.ts";
+import type { Daylight } from "../core/sun.ts";
 import { cellColor, wrapped, type Finish } from "../core/surfaces.ts";
 import { pieceColor, type Paint } from "../core/themes.ts";
 import type { Furniture, Point, WallMaterial } from "../core/types.ts";
@@ -126,6 +127,36 @@ export function renderGrounds(
     )}
   </g>`;
 }
+
+/** Outside only, where there is something that a shadow can fall on. */
+export function renderShadows(
+  geometry: FloorGeometry,
+  shapes: readonly (readonly Point[])[],
+  { sun }: Daylight,
+): SVGTemplateResult | typeof nothing {
+  const { grounds } = geometry;
+  if (shapes.length === 0 || grounds.length === 0) return nothing;
+  return svg`<g class="shadows" opacity=${n(0.26 * sun)}>
+    <clipPath id="outside"><path d=${grounds.map((g) => pathOf(g.ground.points)).join("")} /></clipPath>
+    <path clip-path="url(#outside)" d=${shapes.map(clockwise).join("")} />
+  </g>`;
+}
+
+/** Shapes that lie on top of each other must not cut holes into each other. */
+const clockwise = (points: readonly Point[]): string =>
+  pathOf(signedArea(points) < 0 ? [...points].reverse() : points);
+
+export const renderSnow = ({ grounds }: FloorGeometry): SVGTemplateResult =>
+  svg`<path class="snow" d=${grounds.map((g) => clockwise(g.ground.points)).join("")} />`;
+
+export const renderSunshine = (
+  patches: readonly (readonly Point[])[],
+  { sun, color }: Daylight,
+): SVGTemplateResult | typeof nothing =>
+  patches.length > 0
+    ? svg`<path class="sunshine" d=${patches.map(clockwise).join("")} opacity=${n(0.42 * sun)}
+        fill=${toHex(mixRgb(color, [255, 226, 130], 0.45))} />`
+    : nothing;
 
 export function renderRooms(
   geometry: FloorGeometry,

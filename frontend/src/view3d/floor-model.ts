@@ -19,6 +19,7 @@ import {
   openingState,
   pieceDoorState,
   type OpeningState,
+  type Rgb,
   type States,
 } from "../core/device-state.ts";
 import {
@@ -26,6 +27,7 @@ import {
   type FloorGeometry,
   type OpeningGeometry,
   type RoomGeometry,
+  roomAt,
   standingOutside,
 } from "../core/floor-geometry.ts";
 import { ball, box, round } from "../core/furniture/parts.ts";
@@ -45,7 +47,7 @@ import {
   unit,
 } from "../core/geometry/vec.ts";
 import type { WallGeometry } from "../core/geometry/walls.ts";
-import { lampsOf } from "../core/lamps.ts";
+import { lampsOf, type Lamp } from "../core/lamps.ts";
 import { glowsOf, pieceButtons, type PieceGlow } from "../core/piece-buttons.ts";
 import { SLAB } from "../core/ops.ts";
 import {
@@ -57,6 +59,7 @@ import {
   type SensorDoor,
   type Vertex,
 } from "../core/piece-doors.ts";
+import { ROOF_COLOR, type RoofFace } from "../core/roof.ts";
 import { findFaces } from "../core/rooms.ts";
 import { sightsOf, type Sight } from "../core/sights.ts";
 import type { Finish } from "../core/surfaces.ts";
@@ -68,8 +71,10 @@ import {
   MAX_WALLS,
   floorUniforms,
   glassMaterial,
+  glowMaterial,
   groundMaterial,
   lineMaterial,
+  roofMaterial,
   solidMaterial,
   wallMaterials,
   type FloorUniforms,
@@ -77,6 +82,10 @@ import {
 } from "./materials.ts";
 import { LineBuilder, MeshBuilder, triangulate, type Surface } from "./mesh-builder.ts";
 
+const middleOf = (points: readonly Point[]): Point => {
+  const [x, y] = points.reduce<Point>((sum, p) => add(sum, p), [0, 0]);
+  return [x / points.length, y / points.length];
+};
 const BULB = ball(0, 0, 0, 0.17, 0.17, 0.14);
 
 /** Space around the walls that the soft shadows need. */
@@ -162,6 +171,11 @@ export class FloorModel {
   /** Cloths of awnings that move. */
   private readonly cloths: Mesh;
   private readonly bulbs: Mesh;
+  /** Windows with light behind them, and its colour by room. */
+  private readonly lit: Mesh;
+  private readonly litMaterial: Material;
+  private litRooms = new Map<RoomGeometry, Rgb>();
+  private roof: { faces: readonly RoofFace[]; mesh: Mesh } | null = null;
   private readonly sights: Mesh;
   /** What the cameras see, as it was drawn. */
   private seen = "";
@@ -263,6 +277,10 @@ export class FloorModel {
     this.cloths = this.add(new BufferGeometry(), this.sheer);
     this.cloths.renderOrder = 3;
     this.bulbs = this.add(new BufferGeometry(), this.bright);
+    this.litMaterial = glowMaterial(this.uniforms, paint);
+    this.others.push(this.litMaterial);
+    this.lit = this.add(new BufferGeometry(), this.litMaterial);
+    this.lit.renderOrder = 3;
     this.sights = this.add(new BufferGeometry(), this.sightMaterial);
     this.sights.renderOrder = 1;
     this.tinted = this.add(new BufferGeometry(), this.tintMaterial);
@@ -536,7 +554,7 @@ export class FloorModel {
     grounds.forEach(({ ground }, i) => {
       const finish = this.paint.ground(ground.material, ground.color, i, ground.turn);
       const z = groundHeight(ground, i);
-      const material = groundMaterial(this.uniforms, this.paint, this.textureOf(finish));
+      const material = groundMaterial(this.uniforms, this.paint, this.textureOf(finish), true);
       this.others.push(material);
       const mesh = this.add(flat([ground.points], z, tiled(finish)), material, true);
       mesh.castShadow = false;
@@ -574,6 +592,9 @@ export class FloorModel {
 
   /** How strong lamps are, how strong the sun is, and how much of the day is left. All 0 to 1. */
   setLight(lamps: number, sun: number, day: number): void {
+    const glow = Math.max(0, 1 - day * 1.25);
+    this.litMaterial.opacity = glow;
+    this.lit.visible = glow > 0;
     const { lampPower, lampMix, dusk } = this.uniforms;
     const { shade, light, lamps: own } = this.paint;
     lampPower.value = lamps * own;
@@ -592,6 +613,7 @@ export class FloorModel {
     const lit = this.lampMap.paint(lamps) || glowing !== this.glowing;
     this.glowing = glowing;
     const changed = this.setSights(sightsOf(this.geometry, states)) || lit;
+    if (lit || !this.statesKnown) this.setLitRooms(lamps);
     if (changed || !this.statesKnown) {
       this.buildBulbs(new Map(lamps.map((l) => [l.device.id, toHex(l.color)])), glows);
     }
@@ -627,6 +649,7 @@ export class FloorModel {
     }
     this.statesKnown = true;
     if (doors) this.buildDoors();
+    else if (lit) this.buildLit();
     return { lamps: changed, doors };
   }
 
@@ -668,6 +691,112 @@ export class FloorModel {
     replace(this.bulbs, bulbs);
   }
 
+  /** The light of all lamps in a room together. */
+  private setLitRooms(lamps: readonly Lamp[]): void {
+    const rooms = new Map<RoomGeometry, Rgb>();
+    for (const { device, color, brightness } of lamps) {
+      const room = roomAt(this.geometry, [device.x, device.y]);
+      if (!room) continue;
+      const before = rooms.get(room) ?? [0, 0, 0];
+      const strength = 0.35 + 0.5 * brightness;
+      rooms.set(
+        room,
+        color.map((v, i) => Math.min(255, before[i]! + v * strength)) as unknown as Rgb,
+      );
+    }
+    this.litRooms = rooms;
+  }
+
+  private buildLit(): void {
+    const lit = new MeshBuilder();
+    for (const { g, wall, inside, shade } of this.moving) {
+      const { type, sill, height } = g.opening;
+      if (inside || (type !== "window" && type !== "sliding_door")) continue;
+      const { normal, wall: line } = g.wall;
+      const room = [1, -1]
+        .map((side) =>
+          roomAt(this.geometry, add(g.center, scale(normal, side * (line.thickness / 2 + 0.05)))),
+        )
+        .find((r) => r !== null);
+      const color = room && this.litRooms.get(room);
+      if (!color) continue;
+      const top = sill + height - 0.05;
+      const bottom = top - (height - 0.1) * shade;
+      // One sheet, not a box: its light is added for every side that one sees.
+      const at = (offset: number, z: number): Vertex => [
+        ...along(line.a, g.wall.direction, offset),
+        z,
+      ];
+      const [from, to] = [g.from + 0.05, g.to - 0.05];
+      lit.quad(
+        at(from, bottom),
+        at(to, bottom),
+        at(to, top),
+        at(from, top),
+        [...normal, 0],
+        toHex(color),
+        { wall, lit: 0, shine: 1 },
+      );
+    }
+    replace(this.lit, lit);
+  }
+
+  private band: Mesh | null = null;
+
+  /** From outside, the walls go on over the edge of the floor. */
+  setFromOutside(isOutside: boolean): void {
+    if (isOutside && !this.band) {
+      const { floor, walls } = this.geometry;
+      const color = this.paint.wall(floor.outside_material, floor.outside_color).base;
+      const band = new MeshBuilder();
+      for (const { outline } of walls) {
+        // A little larger than the edge, which would flicker otherwise.
+        const [x, y] = middleOf(outline);
+        const larger = outline.map((p): Point => {
+          const away = sub(p, [x, y]);
+          return add(p, scale(away, 0.02 / Math.max(0.01, Math.hypot(...away))));
+        });
+        band.prism(larger, -SLAB, 0, { top: null, side: () => color }, { lit: 0 });
+      }
+      this.band = this.add(band.build(), this.solid, true);
+    }
+    if (this.band) this.band.visible = isOutside;
+  }
+
+  /** The roof above this floor, or none. */
+  setRoof(faces: readonly RoofFace[] | null, color: string | null): void {
+    if (this.roof?.faces === faces) return;
+    this.roof?.mesh.geometry.dispose();
+    this.roof?.mesh.removeFromParent();
+    this.roof = null;
+    if (!faces || faces.length === 0) return;
+    const { floor } = this.geometry;
+    const { paint } = this;
+    const tiles = paint.piece("main", color ?? ROOF_COLOR, null);
+    const wall = paint.wall(floor.outside_material, floor.outside_color).base;
+    const roof = new MeshBuilder();
+    for (const { points, normal, tone, row } of faces) {
+      const [a, b, c, d = c] = points as [Vertex, Vertex, Vertex, Vertex?];
+      const shade =
+        tone === "wall"
+          ? wall
+          : tone === "edge"
+            ? darken(tiles, 0.28)
+            : row % 2
+              ? darken(tiles, 0.07)
+              : tiles;
+      roof.quad(a, b, c, d, normal as Vertex, shade, { lit: 0 });
+    }
+    const material = (this.tiles ??= roofMaterial(this.uniforms, paint));
+    const mesh = this.add(roof.build(), material, true);
+    this.roof = { faces, mesh };
+  }
+  private tiles: Material | null = null;
+
+  setSnow(much: number): void {
+    this.uniforms.snow.value = much;
+  }
+
   private buildDoors(): void {
     const solid = new MeshBuilder();
     const glass = new MeshBuilder();
@@ -681,6 +810,7 @@ export class FloorModel {
     replace(this.doors, solid);
     replace(this.panes, glass);
     replace(this.cloths, cloths);
+    this.buildLit();
     for (const mesh of this.gates) replace(mesh, gates);
   }
 
@@ -838,6 +968,7 @@ export class FloorModel {
     for (const thing of [...materials, ...this.others]) {
       thing.dispose();
     }
+    this.tiles?.dispose();
     this.lampMap.dispose();
     this.uniforms.cuts.value.dispose();
     this.group.removeFromParent();

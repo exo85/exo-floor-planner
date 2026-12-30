@@ -95,6 +95,7 @@ export function emptyFloor(id: string, name: string): Floor {
     outside_color: null,
     outside_material: "paint",
     outside_turn: 0,
+    roof: null,
     rooms: [],
     walls: [],
     openings: [],
@@ -114,6 +115,8 @@ export const emptyPlan = (name: string, floorName: string): Plan => ({
   theme: "home",
   theme_night: null,
   daytime: "auto",
+  weather: "auto",
+  sunlight: true,
   accent: null,
   alarm_entity: null,
   heat: {},
@@ -168,6 +171,7 @@ export function addFloor(
         outside_color: null,
         outside_material: "paint",
         outside_turn: 0,
+        roof: null,
         // The shape is the same, but the things in it are not the same things.
         rooms: source.rooms.map((r) => ({ ...r, area_id: null, sensors: {} })),
         openings: source.openings.map((o) => ({

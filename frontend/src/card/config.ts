@@ -64,6 +64,8 @@ export interface ExoCardConfig {
   readonly show_search?: boolean;
   /** The button for "What happened". On by default. */
   readonly show_news?: boolean;
+  /** The weather above the plan. On by default. */
+  readonly show_weather?: boolean;
   /** Cards on the plan with what plays, and its buttons. Without them, only the title. */
   readonly show_player_cards?: boolean;
   /**
@@ -83,6 +85,7 @@ export const SWITCHES = [
   "show_security",
   "show_search",
   "show_news",
+  "show_weather",
   "show_player_cards",
   "show_room_panel",
   "show_alarm",

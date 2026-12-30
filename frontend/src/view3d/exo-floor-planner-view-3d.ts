@@ -20,13 +20,21 @@ import {
   type CameraAngles,
   type CameraAxes,
   type CameraLimits,
+  type Point3,
 } from "../core/camera.ts";
 import { WALL_MODES, type WallMode } from "../core/cutaway.ts";
-import { findPlace, floorGeometry, isEmpty } from "../core/floor-geometry.ts";
-import { boundsOf, type Bounds } from "../core/geometry/polygon.ts";
-import { daylight, fixedLight } from "../core/sun.ts";
-import { DAYTIMES, type Point } from "../core/types.ts";
+import {
+  findPlace,
+  floorGeometry,
+  isEmpty,
+  roomAt,
+  type FloorGeometry,
+} from "../core/floor-geometry.ts";
+import { boundsOf, hull, pointInPolygon, type Bounds } from "../core/geometry/polygon.ts";
+import { eavesOf, roofFaces } from "../core/roof.ts";
+import { DAYTIMES, type Floor, type Point } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
+import { weatherEntity } from "../core/weather.ts";
 import { fireEvent } from "../data/actions.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
 import { t } from "../i18n/index.ts";
@@ -37,10 +45,10 @@ import { ExoPlanView } from "../view/plan-view.ts";
 import { readHardware } from "../view/hardware.ts";
 import { markerStyles, stageStyles } from "../view/styles.ts";
 import { Orbit, type OrbitHost } from "./orbit.ts";
-import { PlanScene, type ShownFloor } from "./scene.ts";
+import { PlanScene, type ShownFloor, type ShownRoof } from "./scene.ts";
 
-export const FLOOR_MODES = ["one", "stacked", "apart"] as const;
-/** Only this floor, also the ones below it, or all with space in between. */
+export const FLOOR_MODES = ["one", "stacked", "apart", "outside"] as const;
+/** Only this floor, also the ones below it, all with space in between, or the house with its roof. */
 export type FloorMode = (typeof FLOOR_MODES)[number];
 
 type Angles = CameraAngles;
@@ -72,6 +80,8 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   @property({ attribute: false }) withDaytime = false;
   /** The small preview in the editor: only for looking, taps never switch anything. */
   @property({ type: Boolean }) preview = false;
+  /** Goes up when somebody works on the roof: then one sees the house from outside. 0: from inside. */
+  @property({ attribute: false }) roofLooks = 0;
 
   @state() private walls: WallMode = oneOf(WALL_MODES, readSettings().walls);
   @state() private floorMode: FloorMode = oneOf(FLOOR_MODES, readSettings().floors);
@@ -89,13 +99,59 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   /** The user moved the camera, so a new size must not change it. */
   private arrived = false;
   private elevation = 0;
+  /** What was drawn last. */
+  private house: readonly ShownFloor[] = [];
+  private lastMode: FloorMode = this.shownMode;
+  /** Rain, snow and fog in front of the house. */
+  @state() private weather = readSettings().weather !== false;
 
   protected override get editing(): boolean {
     return this.preview;
   }
 
   override onTap(point: Point): void {
-    if (!this.preview) super.onTap(point);
+    if (this.preview) return;
+    // A tap on the house opens it.
+    if (!this.showsInside && !this.deviceAt(point) && this.isOnHouse(point)) this.goInside();
+    else super.onTap(point);
+  }
+
+  private isOnHouse(point: Point): boolean {
+    const box = this.scene?.house;
+    if (!box) return false;
+    const corners = [box.minX, box.maxX].flatMap((x) =>
+      [box.minY, box.maxY].flatMap((y) =>
+        [box.minZ, box.maxZ].flatMap((z): Point[] => {
+          const at = project(this.axes, this.size, [x, y, z]);
+          return at ? [at] : [];
+        }),
+      ),
+    );
+    return pointInPolygon(point, hull(corners));
+  }
+
+  /** Only for now. The next time one sees the house from outside again. */
+  private goInside(): void {
+    this.floorMode = "one";
+  }
+
+  private get hasRoof(): boolean {
+    return this.plan?.floors.some((f) => f.roof !== null) ?? false;
+  }
+
+  /** What somebody wants to see in a room is not below a roof. */
+  private get shownMode(): FloorMode {
+    if (this.floorMode !== "outside") return this.floorMode;
+    const wantsRooms =
+      this.tints !== null ||
+      this.selectedRoom !== null ||
+      this.pins.length > 0 ||
+      (this.overlay !== null && !this.showDevices);
+    return this.hasRoof && !wantsRooms ? "outside" : "one";
+  }
+
+  protected override get showsInside(): boolean {
+    return this.shownMode !== "outside";
   }
 
   override onHold(point: Point): boolean {
@@ -111,7 +167,30 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   // For the shared buttons
 
   protected override screenOf(p: Point, z: number): Point | null {
-    return project(this.axes, this.size, [p[0], p[1], z + this.elevation]);
+    const at: Point3 = [p[0], p[1], z + this.elevation];
+    if (!this.showsInside && this.isBehindHouse(at)) return null;
+    return project(this.axes, this.size, at);
+  }
+
+  /** Something in the garden, when the house stands between it and the eye. */
+  private isBehindHouse(at: Point3): boolean {
+    const floors = this.house;
+    const { eye } = this.axes;
+    const top = Math.max(...floors.map((f) => f.z + (f.roof?.top ?? f.geometry.floor.height)));
+    if (eye[2] <= at[2]) return false;
+    // From the thing to where the look leaves the height of the house.
+    const until = Math.min(1, (top - at[2]) / (eye[2] - at[2]));
+    const way = Math.hypot(eye[0] - at[0], eye[1] - at[1]) * until;
+    const steps = Math.min(60, Math.ceil(way / 0.5));
+    for (let i = 1; i <= steps; i++) {
+      const part = (until * i) / steps;
+      const [x, y, z] = at.map((v, k) => v + (eye[k]! - v) * part) as unknown as Point3;
+      const hides = floors.some(
+        (f) => z > f.z && z < f.z + f.geometry.floor.height && roomAt(f.geometry, [x, y]),
+      );
+      if (hides) return true;
+    }
+    return false;
   }
 
   protected override floorPoint(p: Point): Point | null {
@@ -221,17 +300,21 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    if (changed.has("roofLooks")) {
+      if (this.roofLooks > 0) this.floorMode = "outside";
+      else if (changed.get("roofLooks")) this.floorMode = "one";
+    }
     this.elevation = this.shownFloors().find((f) => f.geometry === this.geometry)?.z ?? 0;
   }
 
   /** From the bottom to the top. */
   private shownFloors(): ShownFloor[] {
-    const { geometry, plan, floorMode, below } = this;
+    const { geometry, plan, shownMode: floorMode, below } = this;
     if (!geometry) return [];
     const walls = this.walls === "auto" ? this.paint.frontWalls : this.walls;
     const floors = plan?.floors ?? [];
     const active = floors.findIndex((f) => f.id === geometry.floor.id);
-    if (floorMode === "one" || floors.length < 2 || active < 0) {
+    if (floorMode === "one" || active < 0 || (floors.length < 2 && floorMode !== "outside")) {
       const shown = { geometry, z: 0, walls };
       if (!below) return [shown];
       const z = below.floor.elevation - geometry.floor.elevation;
@@ -244,6 +327,15 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
         geometry: geometryOf(i),
         z: f.elevation - base + i * APART,
         walls,
+      }));
+    }
+    if (floorMode === "outside") {
+      return floors.map((f, i) => ({
+        geometry: geometryOf(i),
+        z: f.elevation - base,
+        walls: "full",
+        fromOutside: true,
+        roof: roofOf(geometryOf(i), floors[i + 1]),
       }));
     }
     // One looks into the top one. The walls below carry it.
@@ -259,20 +351,15 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     const { scene } = this;
     if (!scene) return;
     scene.setDaylight(this.light);
-    scene.showSights(this.showDevices);
-    scene.setFloors(this.shownFloors(), this.hass?.states ?? null, this.paint);
+    scene.setSnow(this.sky.falls === "snow" ? 1 : 0);
+    scene.showSights(this.showDevices && this.showsInside);
+    scene.setFloors((this.house = this.shownFloors()), this.hass?.states ?? null, this.paint);
     this.applyTints();
     this.applySelection();
     if (this.size.width > 0) {
       scene.setSize(this.size);
       this.setCamera(this.camera, false);
     }
-  }
-
-  private get light(): ReturnType<typeof daylight> {
-    const { light } = this.paint;
-    const north = this.plan?.north ?? 0;
-    return light === "real" ? daylight(this.hass?.states ?? null, north) : fixedLight(light, north);
   }
 
   private applyTints(): void {
@@ -292,27 +379,47 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     if (!scene) return;
     const own = changed as PropertyValues;
     const sameFloor = (changed.get("floor") as { id: string } | undefined)?.id === this.floor?.id;
+    const mode = this.shownMode;
+    const otherMode = mode !== this.lastMode;
+    this.lastMode = mode;
     const repaint = ["dark", "theme", "accent", "daytime"].some((key) => own.has(key));
     if (repaint) scene.setDaylight(this.light);
-    if (repaint || ["floor", "plan", "walls", "floorMode"].some((key) => own.has(key))) {
-      scene.setFloors(this.shownFloors(), this.hass?.states ?? null, this.paint);
+    if (
+      repaint ||
+      otherMode ||
+      ["floor", "plan", "walls", "floorMode"].some((key) => own.has(key))
+    ) {
+      scene.setFloors((this.house = this.shownFloors()), this.hass?.states ?? null, this.paint);
       this.applyTints();
       this.applySelection();
     } else if (changed.has("tints")) this.applyTints();
     if (changed.has("hass")) {
       const before = changed.get("hass");
       scene.setStates(this.hass?.states ?? null);
-      if (before?.states["sun.sun"] !== this.hass?.states["sun.sun"]) scene.setDaylight(this.light);
+      const id = weatherEntity(this.plan?.weather ?? "off", this.hass?.states ?? null);
+      const isNew = ["sun.sun", id].some(
+        (e) => e && before?.states[e]?.state !== this.hass?.states[e]?.state,
+      );
+      if (isNew || before?.states["sun.sun"] !== this.hass?.states["sun.sun"]) {
+        scene.setDaylight(this.light);
+      }
+      scene.setSnow(this.sky.falls === "snow" ? 1 : 0);
     }
     if (changed.has("plan")) scene.setDaylight(this.light);
-    if (changed.has("showDevices")) scene.showSights(this.showDevices);
+    if (changed.has("showDevices") || otherMode) {
+      scene.showSights(this.showDevices && this.showsInside);
+    }
     if (changed.has("selectedRoom") || changed.has("dark")) this.applySelection();
 
     const otherFloor = changed.has("floor") && !sameFloor;
     if (this.arrived && changed.has("startAngles")) this.lookFrom(this.angled);
     else if (
       this.arrived &&
-      (otherFloor || changed.has("selectedRoom") || own.has("floorMode") || own.has("wholeGarden"))
+      (otherFloor ||
+        changed.has("selectedRoom") ||
+        otherMode ||
+        own.has("floorMode") ||
+        own.has("wholeGarden"))
     ) {
       this.fit();
     } else if (this.arrived && changed.has("alsoShow") && !this.touched) {
@@ -369,6 +476,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   }
 
   override home(): void {
+    this.floorMode = oneOf(FLOOR_MODES, readSettings().floors);
     this.lookFrom(this.angled);
   }
 
@@ -465,10 +573,27 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
         @keydown=${this.onKeyDown}
         @focusin=${this.onFocusIn}
       >
+        ${this.renderWeather()}
         ${isEmpty(floor) ? html`<p class="empty">${t("view.empty_floor")}</p>` : nothing}
         ${this.renderMarkers()} ${this.withOptions ? this.renderControls() : nothing}
       </div>
       ${this.renderPlayers()}`;
+  }
+
+  /** Pictures that the browser moves by itself. The house is not drawn again for them. */
+  private renderWeather(): TemplateResult | typeof nothing {
+    const { falls, heavy, fog } = this.sky;
+    if (!this.weather || this.preview || this.tints || (!falls && !fog)) return nothing;
+    const still = startQuality() > 1;
+    return html`<div class=${`weather${still ? " still" : ""}`} aria-hidden="true">
+      ${fog ? html`<i class="fog" style=${`opacity:${fog * 0.75}`}></i>` : nothing}
+      ${
+        falls === "rain" || falls === "sleet"
+          ? html`<i class=${heavy ? "rain heavy" : "rain"}></i>`
+          : nothing
+      }
+      ${falls === "snow" || falls === "sleet" ? html`<i class="flakes"></i>` : nothing}
+    </div>`;
   }
 
   private renderControls(): TemplateResult {
@@ -528,11 +653,13 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
                 },
               )}
               ${
-                (this.plan?.floors.length ?? 0) > 1
+                (this.plan?.floors.length ?? 0) > 1 || this.hasRoof
                   ? choice(
                       t("view3d.floors"),
-                      FLOOR_MODES.map((mode) => [mode, t(`view3d.floors_${mode}`)] as const),
-                      this.floorMode,
+                      FLOOR_MODES.filter((mode) => mode !== "outside" || this.hasRoof).map(
+                        (mode) => [mode, t(`view3d.floors_${mode}`)] as const,
+                      ),
+                      this.shownMode,
                       (floors) => {
                         this.floorMode = floors;
                         writeSettings({ floors });
@@ -547,6 +674,22 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
                       DAYTIMES.map((time) => [time, t(`daytime.${time}`)] as const),
                       this.daytime,
                       (detail) => this.dispatchEvent(new CustomEvent("daytime-chosen", { detail })),
+                    )
+                  : nothing
+              }
+              ${
+                weatherEntity(this.plan?.weather ?? "off", this.hass?.states ?? null)
+                  ? choice(
+                      t("view3d.weather"),
+                      [
+                        ["on", t("view3d.weather_on")],
+                        ["off", t("view3d.weather_off")],
+                      ],
+                      this.weather ? "on" : "off",
+                      (weather) => {
+                        this.weather = weather === "on";
+                        writeSettings({ weather: this.weather });
+                      },
                     )
                   : nothing
               }
@@ -580,6 +723,50 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
         width: 100%;
         height: 100%;
         pointer-events: none;
+      }
+      .weather,
+      .weather i {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      .weather i {
+        inset: -260px 0 0;
+        animation: fall 0.75s linear infinite;
+        will-change: transform;
+      }
+      .weather .rain {
+        opacity: 0.4;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='260'%3E%3Cpath d='M22 10v24M95 70v30M160 30v22M60 150v28M130 190v24M185 130v26M12 215v22M100 235v18' stroke='%2390a9c4' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+      }
+      .weather .rain.heavy {
+        opacity: 0.6;
+        background-size: 120px 260px;
+        animation-duration: 0.55s;
+      }
+      .weather .flakes {
+        opacity: 0.9;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='260'%3E%3Cg fill='%23fff' stroke='%23b9c8d8' stroke-width='.5'%3E%3Ccircle cx='20' cy='30' r='2.4'/%3E%3Ccircle cx='90' cy='80' r='3'/%3E%3Ccircle cx='170' cy='40' r='2'/%3E%3Ccircle cx='60' cy='160' r='2.2'/%3E%3Ccircle cx='140' cy='190' r='2.8'/%3E%3Ccircle cx='200' cy='130' r='2.3'/%3E%3Ccircle cx='30' cy='230' r='2'/%3E%3C/g%3E%3C/svg%3E");
+        animation-duration: 6s;
+      }
+      .weather .fog {
+        inset: 0;
+        background: linear-gradient(rgba(222, 228, 234, 0.95), rgba(222, 228, 234, 0.45));
+        animation: none;
+      }
+      .weather.still i {
+        animation: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .weather i {
+          animation: none;
+        }
+      }
+      @keyframes fall {
+        to {
+          transform: translateY(260px);
+        }
       }
       /* Moving a finger up and down scrolls the page, from side to side turns the plan. */
       .stage.scrolls {
@@ -636,6 +823,30 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
       }
     `,
   ];
+}
+
+const roofs = new WeakMap<
+  FloorGeometry,
+  { above: Floor | undefined; roof: ShownRoof | undefined }
+>();
+
+/** Calculated once for a floor and the one above it. */
+function roofOf(geometry: FloorGeometry, above: Floor | undefined): ShownRoof | undefined {
+  const known = roofs.get(geometry);
+  if (known && known.above === above) return known.roof;
+  const { roof } = geometry.floor;
+  const faces = roof ? roofFaces(geometry, roof, above ? floorGeometry(above) : null) : [];
+  const shown =
+    roof && faces.length > 0
+      ? {
+          faces,
+          eaves: above ? geometry.floor.height : eavesOf(geometry, roof),
+          top: Math.max(...faces.flatMap((f) => f.points.map((p) => p[2]))),
+          color: roof.color,
+        }
+      : undefined;
+  roofs.set(geometry, { above, roof: shown });
+  return shown;
 }
 
 /** Stored settings can come from another version. The first option is the normal one. */

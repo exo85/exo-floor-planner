@@ -290,6 +290,7 @@ export class ExoPanel extends LitElement {
         showSecurity: true,
         showSearch: true,
         showNews: true,
+        showWeather: true,
         showPlayerCards: true,
         preset: "button",
         isKiosk: false,

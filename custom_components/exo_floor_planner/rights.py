@@ -224,6 +224,8 @@ def _forget(plan: Json, hidden: set[str], buttons: set[str]) -> None:
         return [entity for entity in entities if entity not in hidden]
 
     without(plan, "alarm_entity")
+    if "weather" in buttons or plan["weather"] in hidden:
+        plan["weather"] = "off"
     plan["people"] = [
         person
         for person in plan["people"]

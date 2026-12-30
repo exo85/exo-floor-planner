@@ -22,6 +22,7 @@ const noLines = (floors: Plan["floors"]): Plan["floors"] => {
   });
   return floors.map((f) => ({
     ...f,
+    roof: null,
     devices: f.devices.map(add),
     furniture: f.furniture.map(add),
   }));
@@ -31,6 +32,7 @@ const forAll = (old: Plan): Plan["floors"] =>
   old.floors.map((f) => ({
     ...f,
     ...all,
+    roof: null,
     rooms: f.rooms.map((r) => ({ ...r, ...all })),
     // The first versions had none.
     ...(f.grounds && { grounds: f.grounds.map((g) => ({ ...g, ...all })) }),
@@ -38,6 +40,8 @@ const forAll = (old: Plan): Plan["floors"] =>
     furniture: f.furniture.map((piece) => ({ ...piece, ...all })),
     devices: f.devices.map((d) => ({ ...d, ...all })),
   }));
+/** Before version 22, there were no roofs, and nobody chose the weather. */
+const NO_WEATHER = { weather: "auto", sunlight: true };
 const NO_RIGHTS = { open: null, edit: [], buttons: {} };
 
 /** Before version 18, nobody could choose the text, the icon and the size of a button. */
@@ -180,6 +184,7 @@ describe("parsePlan", () => {
     expect(result.plan).toEqual({
       ...old,
       schema: SCHEMA_VERSION,
+      ...NO_WEATHER,
       rights: NO_RIGHTS,
       daytime: "auto",
       main_box: null,
@@ -200,6 +205,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        ...NO_WEATHER,
         rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
@@ -229,6 +235,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        ...NO_WEATHER,
         rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
@@ -249,6 +256,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        ...NO_WEATHER,
         rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
@@ -269,6 +277,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        ...NO_WEATHER,
         rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
@@ -289,6 +298,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        ...NO_WEATHER,
         rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
@@ -309,6 +319,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        ...NO_WEATHER,
         rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
@@ -328,6 +339,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        ...NO_WEATHER,
         rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
@@ -346,6 +358,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        ...NO_WEATHER,
         rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
@@ -363,6 +376,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        ...NO_WEATHER,
         rights: NO_RIGHTS,
         daytime: "auto",
         main_box: null,
@@ -380,6 +394,7 @@ describe("parsePlan", () => {
     expect(result.plan).toMatchObject({
       ...old,
       schema: SCHEMA_VERSION,
+      ...NO_WEATHER,
       rights: NO_RIGHTS,
       warn_open: "useful",
     });
@@ -392,6 +407,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        ...NO_WEATHER,
         rights: NO_RIGHTS,
         daytime: "auto",
         presets: [],
@@ -407,6 +423,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        ...NO_WEATHER,
         rights: NO_RIGHTS,
         daytime: "auto",
         presets: unlit(old),
@@ -422,6 +439,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        ...NO_WEATHER,
         rights: NO_RIGHTS,
         daytime: "auto",
         presets: unlit(old),
@@ -434,7 +452,13 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-17.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, rights: NO_RIGHTS, floors: usualButtons(old) },
+      plan: {
+        ...old,
+        schema: SCHEMA_VERSION,
+        ...NO_WEATHER,
+        rights: NO_RIGHTS,
+        floors: usualButtons(old),
+      },
     });
   });
 
@@ -442,14 +466,36 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-18.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, rights: NO_RIGHTS, floors: noLines(forAll(old)) },
+      plan: {
+        ...old,
+        schema: SCHEMA_VERSION,
+        ...NO_WEATHER,
+        rights: NO_RIGHTS,
+        floors: noLines(forAll(old)),
+      },
     });
   });
 
   test("a plan of version 19 stays as it is: all buttons keep their text", () => {
     const old = files("valid").find(([name]) => name === "version-19.json")![1] as Plan;
     const floors = noLines(old.floors);
-    expect(parsePlan(old)).toEqual({ ok: true, plan: { ...old, schema: SCHEMA_VERSION, floors } });
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, ...NO_WEATHER, floors },
+    });
+  });
+
+  test("a plan of version 21 stays as it is: no house gets a roof by itself", () => {
+    const old = files("valid").find(([name]) => name === "version-21.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: {
+        ...old,
+        schema: SCHEMA_VERSION,
+        ...NO_WEATHER,
+        floors: old.floors.map((f) => ({ ...f, roof: null })),
+      },
+    });
   });
 
   test("what is wrong in an old plan is found, and nothing breaks before that", () => {

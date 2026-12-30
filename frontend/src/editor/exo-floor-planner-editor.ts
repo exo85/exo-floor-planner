@@ -189,6 +189,8 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
   private readonly menus = new Menus(this);
   @state() private settingsOpen = false;
   /** The 3D view next to the plan. `loading` until its code is there. */
+  /** The small 3D picture shows the roof until something is selected. */
+  @state() private roofLooks = 0;
   @state() private preview: "off" | "loading" | "on" = "off";
   /** A file that was read. The user chooses what to take from it. */
   @state() private source: (ImportSource & { readonly pdf: PdfFile | null; page: number }) | null =
@@ -243,6 +245,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("loaded")) this.takeLoaded();
+    if (this.state.selection.length > 0) this.roofLooks = 0;
     const { shownList } = this;
     // Last moment to ask: the next content of the panel can be shorter.
     if (shownList && shownList !== this.list) {
@@ -1504,6 +1507,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
                   .theme=${state.plan.theme}
                   .accent=${state.plan.accent}
                   .daytime=${state.plan.daytime}
+                  .roofLooks=${this.roofLooks}
                   @view-failed=${this.stopPreview}
                 ></exo-floor-planner-view-3d>`
               : nothing
@@ -1610,6 +1614,11 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
 
   private onPointerMove(event: PointerEvent): void {
     this.pointerAt = event.pointerType === "mouse" ? (this.canvas?.planPoint(event) ?? null) : null;
+  }
+
+  showRoof(): void {
+    this.roofLooks += 1;
+    if (this.preview === "off") void this.togglePreview();
   }
 
   chooseImport(): void {

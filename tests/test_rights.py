@@ -267,6 +267,15 @@ def test_buttons_for_some_people() -> None:
     assert seen(plan, ANNA)[1]["hidden_buttons"] == ["presets", "wiring"]
 
 
+def test_the_weather_for_some_people() -> None:
+    """Without its button, nobody learns where the weather comes from."""
+    plan = parse_plan({**DEMO, "weather": "weather.home"})
+    assert seen(plan)[0]["weather"] == "weather.home"
+    plan["rights"]["buttons"] = {"weather": [ANNA]}
+    assert seen(plan)[0]["weather"] == "off"
+    assert seen(plan, ANNA)[0]["weather"] == "weather.home"
+
+
 @pytest.mark.parametrize("kind", ["floors", "rooms", "grounds", "furniture", "devices"])
 def test_what_is_left_is_always_a_valid_plan(kind: str) -> None:
     """Hide each thing of the demo house, and check that nothing of it is left."""

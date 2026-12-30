@@ -1,0 +1,31 @@
+{
+  "problems": [
+    "weather",
+    "sunlight",
+    "floors[0].roof.style",
+    "floors[0].roof.pitch",
+    "floors[0].roof.turn",
+    "floors[0].roof.eaves",
+    "floors[1].roof"
+  ],
+  "plan": {
+    "schema": 22,
+    "weather": "light.home",
+    "sunlight": "yes",
+    "floors": [
+      {
+        "id": "a",
+        "roof": {
+          "style": "onion",
+          "pitch": 89,
+          "turn": "left",
+          "eaves": 0
+        }
+      },
+      {
+        "id": "b",
+        "roof": "gable"
+      }
+    ]
+  }
+}

@@ -41,6 +41,8 @@ export interface FloorUniforms {
   readonly shade: IUniform<Vector3>;
   /** What is left of the colours in the evening. */
   readonly dusk: IUniform<Vector3>;
+  /** How much snow lies outside, 0 to 1. */
+  readonly snow: IUniform<number>;
 }
 
 export function floorUniforms(shade: Shade | null): FloorUniforms {
@@ -62,6 +64,7 @@ export function floorUniforms(shade: Shade | null): FloorUniforms {
     lampMix: { value: new Vector3(...(shade?.lamp ?? [1, 0]), 0) },
     shade: { value: shade ? new Vector3(shade.sun, shade.feet, shade.depth) : new Vector3() },
     dusk: { value: new Vector3(1, 1, 1) },
+    snow: { value: 0 },
   };
 }
 
@@ -136,6 +139,7 @@ uniform float uLampPower;
 uniform vec3 uLampMix;
 uniform vec3 uShade;
 uniform vec3 uDusk;
+uniform float uSnow;
 `;
 
 /** Sides get darker towards the floor, and where they look away from the light. */
@@ -185,7 +189,15 @@ outgoingLight = mix(outgoingLight, diffuseColor.rgb, vShine);
 #include <opaque_fragment>
 `;
 
-type Define = "IS_CUT" | "IS_WALL" | "IS_SOLID_WALL" | "IS_CLEAR_WALL";
+/** Only on what looks up. */
+const FRAGMENT_SNOW = /* glsl */ `
+#include <color_fragment>
+#ifdef IS_OUTSIDE
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 1.02, 1.05), uSnow * smoothstep(0.35, 0.7, vFacing.y));
+#endif
+`;
+
+type Define = "IS_OUTSIDE" | "IS_CUT" | "IS_WALL" | "IS_SOLID_WALL" | "IS_CLEAR_WALL";
 
 function patch<T extends Material>(
   material: T,
@@ -210,6 +222,7 @@ function patch<T extends Material>(
       uLampMix: uniforms.lampMix,
       uShade: uniforms.shade,
       uDusk: uniforms.dusk,
+      uSnow: uniforms.snow,
       uTile: { value: new Vector2(w, h) },
       uTurn: { value: new Vector2(Math.cos(angle), Math.sin(angle)) },
     });
@@ -222,6 +235,7 @@ function patch<T extends Material>(
         "#include <shadowmap_pars_fragment>",
         "#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>",
       )
+      .replace("#include <color_fragment>", FRAGMENT_SNOW)
       .replace("#include <opaque_fragment>", FRAGMENT_LIGHT);
   };
   material.customProgramCacheKey = () => `exo-floor-planner-${all.join()}`;
@@ -319,5 +333,40 @@ export const groundMaterial = (
   uniforms: FloorUniforms,
   look: Look,
   map: Texture | null,
+  isOutside = false,
 ): MeshLambertMaterial =>
-  patch(new MeshLambertMaterial({ map, ...behindLines(look) }), uniforms, look, []);
+  patch(
+    new MeshLambertMaterial({ map, ...behindLines(look) }),
+    uniforms,
+    look,
+    isOutside ? ["IS_OUTSIDE"] : [],
+  );
+
+export const roofMaterial = (uniforms: FloorUniforms, look: Look): MeshLambertMaterial =>
+  patch(
+    new MeshLambertMaterial({
+      vertexColors: true,
+      side: DoubleSide,
+      shadowSide: DoubleSide,
+      ...behindLines(look),
+    }),
+    uniforms,
+    look,
+    ["IS_CUT", "IS_OUTSIDE"],
+  );
+
+/** Light behind windows. It is added to what one sees there. */
+export const glowMaterial = (uniforms: FloorUniforms, look: Look): MeshLambertMaterial =>
+  patch(
+    new MeshLambertMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: DoubleSide,
+      blending: AdditiveBlending,
+    }),
+    uniforms,
+    look,
+    ["IS_CUT"],
+  );

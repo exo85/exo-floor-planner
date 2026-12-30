@@ -9,7 +9,7 @@ import type {
 import { BACKUP_PATH } from "../../frontend/src/data/backup.ts";
 import { IMAGE_PATH } from "../../frontend/src/editor/pictures.ts";
 import { cameraPicture } from "./camera-pictures.ts";
-import { AREAS, FLOORS } from "./entities.ts";
+import { AREAS, WEATHER, FLOORS } from "./entities.ts";
 import { FakeAlarm, alarmEntities } from "./fake-alarm.ts";
 import { FakeBackend } from "./fake-backend.ts";
 import { installPeople } from "./fake-people.ts";
@@ -66,6 +66,7 @@ export class FakeHome {
       states[alarm.entity_id] = { ...alarm, last_changed: now, last_updated: now };
       entities[alarm.entity_id] = { entity_id: alarm.entity_id, platform: "alarmo" };
     }
+    states[WEATHER.entity_id] = WEATHER;
     FakeEnergy.install(states, entities, devices);
     installPeople(states, entities, devices);
     installNews(states, entities, devices);

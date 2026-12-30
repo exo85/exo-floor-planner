@@ -23,6 +23,7 @@ import {
   PRESET_MOMENTS,
   PRESET_VIEWS,
   RIGHTS_BUTTONS,
+  ROOF_STYLES,
   ROOM_SENSORS,
   OPENING_TYPES,
   OPEN_WARNINGS,
@@ -446,6 +447,20 @@ const circuit = object({
   entities: optional(list(entityId, LIMITS.members), []),
 });
 
+const weather = pattern(
+  /^(auto|off|weather\.[a-z0-9_]+)$/,
+  "must be auto, off or a weather entity",
+);
+
+const roof = object({
+  style: optional(oneOf(ROOF_STYLES), "gable"),
+  pitch: optional(number(1, 70), 35),
+  overhang: optional(number(0, 3), 0.4),
+  turn: optional(turn, 0),
+  eaves: optional(orNull(number(0.1, 100)), null),
+  color: optional(orNull(color), null),
+});
+
 const floor = object({
   id: required(id),
   name: optional(text, ""),
@@ -456,6 +471,7 @@ const floor = object({
   outside_color: optional(orNull(color), null),
   outside_material: optional(oneOf(WALL_MATERIALS), "paint"),
   outside_turn: optional(turn, 0),
+  roof: optional(orNull(roof), null),
   rooms: optional(list(room, LIMITS.rooms), []),
   walls: optional(list(wall, LIMITS.walls), []),
   openings: optional(list(opening, LIMITS.openings), []),
@@ -506,6 +522,8 @@ const plan = object({
   theme: optional(oneOf(THEMES), "home"),
   theme_night: optional(orNull(oneOf(THEMES)), null),
   daytime: optional(oneOf(DAYTIMES), "auto"),
+  weather: optional(weather, "auto"),
+  sunlight: optional(yesOrNo, true),
   accent: optional(orNull(color), null),
   alarm_entity: optional(orNull(entityId), null),
   main_box: optional(orNull(id), null),
@@ -618,6 +636,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   19: (plan) => plan,
   // 21 has one more button that can be for some people only.
   20: (plan) => plan,
+  // 22 knows roofs, the weather, and sunlight in 2D.
+  21: (plan) => plan,
 };
 
 export function migrate(

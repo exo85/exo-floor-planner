@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 21
+SCHEMA_VERSION: Final = 22
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -159,6 +159,7 @@ WIRING_KINDS: Final = (
     "antenna",
 )
 HEAT_SCALES: Final = ("temperature", "difference", "humidity", "co2", "power")
+ROOF_STYLES: Final = ("flat", "gable", "hip", "shed")
 # What can be there above the plan. Each can be for some people only.
 RIGHTS_BUTTONS: Final = (
     "alarm",
@@ -170,6 +171,7 @@ RIGHTS_BUTTONS: Final = (
     "presets",
     "search",
     "news",
+    "weather",
 )
 ACTIONS: Final = ("toggle", "more-info", "none", "navigate", "perform-action")
 
@@ -647,6 +649,21 @@ _circuit = _object(
     }
 )
 
+_weather = _pattern(
+    r"auto|off|weather\.[a-z0-9_]+", "must be auto, off or a weather entity"
+)
+
+_roof = _object(
+    {
+        "style": _optional(_one_of(ROOF_STYLES), "gable"),
+        "pitch": _optional(_number(1, 70), 35),
+        "overhang": _optional(_number(0, 3), 0.4),
+        "turn": _optional(_turn, 0),
+        "eaves": _optional(_or_none(_number(0.1, 100)), None),
+        "color": _optional(_or_none(_color), None),
+    }
+)
+
 _floor = _object(
     {
         "id": _required(_id),
@@ -658,6 +675,7 @@ _floor = _object(
         "outside_color": _optional(_or_none(_color), None),
         "outside_material": _optional(_one_of(WALL_MATERIALS), "paint"),
         "outside_turn": _optional(_turn, 0),
+        "roof": _optional(_or_none(_roof), None),
         "rooms": _optional(_list(_room, MAX_ROOMS), []),
         "walls": _optional(_list(_wall, MAX_WALLS), []),
         "openings": _optional(_list(_opening, MAX_ITEMS), []),
@@ -716,6 +734,8 @@ _plan = _object(
         "theme": _optional(_one_of(THEMES), "home"),
         "theme_night": _optional(_or_none(_one_of(THEMES)), None),
         "daytime": _optional(_one_of(DAYTIMES), "auto"),
+        "weather": _optional(_weather, "auto"),
+        "sunlight": _optional(_yes_or_no, True),
         "accent": _optional(_or_none(_color), None),
         "alarm_entity": _optional(_or_none(_entity_id), None),
         "main_box": _optional(_or_none(_id), None),
@@ -838,6 +858,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     19: lambda plan: plan,
     # 21 has one more button that can be for some people only.
     20: lambda plan: plan,
+    # 22 knows roofs, the weather, and sunlight in 2D.
+    21: lambda plan: plan,
 }
 
 

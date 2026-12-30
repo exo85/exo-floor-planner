@@ -277,6 +277,15 @@ const PICTURES = {
     await page.waitForTimeout(700);
     await save(page, "security");
   },
+  async roof() {
+    const page = await open("page=panel", [1200, 700]);
+    await page.evaluate(() =>
+      localStorage.setItem("exo-floor-planner", JSON.stringify({ floors: "outside" })),
+    );
+    await show3d(page);
+    await save(page, "roof");
+  },
+
   async menus() {
     const page = await open("", [1180, 760], "dark");
     await page.evaluate(() => {

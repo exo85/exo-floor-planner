@@ -53,8 +53,11 @@ export const isDark = (daytime: Daytime, states: States | null | undefined): boo
 /** Without a sun in Home Assistant, it is a sunny afternoon. */
 const PLAIN = { elevation: 48, azimuth: 215 };
 
-/** @param north direction of north in degrees, clockwise from the top of the plan */
-export function daylight(states: States | null, north: number): Daylight {
+/**
+ * @param north direction of north in degrees, clockwise from the top of the plan
+ * @param clear how much of the sun comes through the clouds, 0 to 1
+ */
+export function daylight(states: States | null, north: number, clear = 1): Daylight {
   const sun = states?.["sun.sun"];
   const number = (v: unknown): number | null =>
     typeof v === "number" && Number.isFinite(v) ? v : null;
@@ -73,8 +76,8 @@ export function daylight(states: States | null, north: number): Daylight {
       -Math.cos(bearing) * Math.cos(height),
       Math.sin(height),
     ],
-    day: smooth(-7, 8, elevation),
-    sun: smooth(-1, 9, elevation),
+    day: smooth(-7, 8, elevation) * (0.8 + 0.2 * clear),
+    sun: smooth(-1, 9, elevation) * clear,
     color: mixRgb(LOW, NOON, smooth(2, 25, elevation)),
   };
 }

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.27.0
+
+**The house from outside.**
+
+- **Roofs:** flat, gable, hip or lean-to, for each floor. In the editor, tap an empty place and open the box **Roof**. It
+  follows your rooms by itself, where no other floor is above. Choose how steep it is, its direction, how far it hangs over,
+  low walls for an attic, and its colour.
+- **From outside** is a new choice under the eye button in 3D. A tap on the house goes back in.
+- **Windows glow** in 3D when it is dark outside, in the colour of the lamps that are on behind them.
+
+**Sun and weather.**
+
+- In 2D, the sun shines through your windows onto the floor, and the house throws a shadow into the garden. To switch it
+  off: editor, **Home**, box **Theme**.
+- Clouds make the sun weaker. In 3D it rains, snows and gets foggy in front of the house. You can hide that with the eye
+  button.
+- A small button shows the weather and the temperature outside. A tap opens the forecast of Home Assistant. Cards can go
+  without it (`show_weather: false`), and administrators can show it to some people only.
+
 ## 0.26.0
 
 **What happened while you were away.**

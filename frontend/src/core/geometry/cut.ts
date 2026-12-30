@@ -141,3 +141,26 @@ export function edgeInside(
     return areas.some((o) => pointInPolygon(middle, o)) ? [[at(from), at(t)]] : [];
   });
 }
+
+/** What of an outline is inside of a convex shape. Where it has several parts, thin lines join them. */
+export function clipTo(outline: readonly Point[], convex: readonly Point[]): Point[] {
+  const turn = Math.sign(signedArea(convex));
+  let points = [...outline];
+  convex.forEach((a, i) => {
+    const b = convex[(i + 1) % convex.length]!;
+    const side = ([x, y]: Point): number =>
+      ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) * turn;
+    const before = points;
+    points = [];
+    before.forEach((p, k) => {
+      const q = before[(k + 1) % before.length]!;
+      const [s, t] = [side(p), side(q)];
+      if (s >= 0) points.push(p);
+      if (s >= 0 !== t >= 0) {
+        const at = s / (s - t);
+        points.push([p[0] + (q[0] - p[0]) * at, p[1] + (q[1] - p[1]) * at]);
+      }
+    });
+  });
+  return points;
+}

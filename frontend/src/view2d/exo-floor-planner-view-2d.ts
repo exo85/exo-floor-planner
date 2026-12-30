@@ -8,6 +8,8 @@ import { distance } from "../core/geometry/vec.ts";
 import { lampsOf } from "../core/lamps.ts";
 import { glowsOf } from "../core/piece-buttons.ts";
 import { sightsOf } from "../core/sights.ts";
+import { shadows, sunPatches } from "../core/sunshine.ts";
+import type { Daylight } from "../core/sun.ts";
 import type { Floor, Point } from "../core/types.ts";
 import {
   fitView,
@@ -34,7 +36,10 @@ import {
   renderPieceGlows,
   renderRooms,
   renderTints,
+  renderShadows,
   renderSights,
+  renderSnow,
+  renderSunshine,
   renderWalls,
 } from "./layers.ts";
 import { PanZoom, type PanZoomHost } from "./pan-zoom.ts";
@@ -273,9 +278,24 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
     return this.planStates;
   }
 
+  private daylight: { key: string; light: Daylight } | null = null;
+
+  /** The same object as long as the sun stands still. Null: this plan shows no sunlight. */
+  private get sunlight(): Daylight | null {
+    if (!this.plan?.sunlight || this.editing || this.paint.light !== "real" || this.tints) {
+      return null;
+    }
+    const { light } = this;
+    const key = JSON.stringify(light);
+    if (this.daylight?.key !== key) this.daylight = { key, light };
+    return this.daylight.light;
+  }
+
   override render(): TemplateResult | typeof nothing {
     const { geometry, hass, paint, floor, planStates, litStates, below } = this;
     if (!geometry || !hass || !floor) return nothing;
+    const { sunlight } = this;
+    const snows = !this.editing && !paint.ink && this.sky.falls === "snow";
     return html`<div
         class=${this.stageClass}
         style=${this.stageStyle}
@@ -296,12 +316,17 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
             ${guard([geometry, paint, this.selectedRoom], () =>
               renderGrounds(geometry, paint, this.selectedRoom),
             )}
+            ${snows ? guard([geometry], () => renderSnow(geometry)) : nothing}
+            ${guard([geometry, sunlight], () =>
+              sunlight ? renderShadows(geometry, shadows(geometry, sunlight), sunlight) : nothing,
+            )}
             ${guard([geometry, paint, this.selectedRoom], () =>
               renderRooms(geometry, paint, this.selectedRoom),
             )}
             ${guard([geometry, this.tints, this.selectedRoom], () =>
               this.tints ? renderTints(geometry, this.tints, this.selectedRoom) : nothing,
             )}
+            ${sunlight ? renderSunshine(sunPatches(geometry, planStates, sunlight), sunlight) : nothing}
             ${guard([geometry, paint, below], () => renderHoles(geometry, below, paint))}
             ${guard([geometry, paint], () => renderFurniture(geometry, paint))}
             ${renderPieceDoors(geometry, planStates, paint)}

@@ -32,6 +32,7 @@ export const SECTIONS = [
   "piece_doors",
   "planned",
   "presets",
+  "roof",
   "room",
   "sensors",
   "size",
@@ -56,7 +57,9 @@ export interface DeviceSettings {
   readonly walls?: WallMode;
   /** The look of the menus beside the plan. */
   readonly menus?: MenuLook;
-  readonly floors?: "one" | "stacked" | "apart";
+  readonly floors?: "one" | "stacked" | "apart" | "outside";
+  /** Rain, snow and fog in 3D. */
+  readonly weather?: boolean;
   /** Kinds of furniture with a star. */
   readonly favourites?: readonly string[];
   /** Rooms and devices with a star, only when Home Assistant cannot keep them. */

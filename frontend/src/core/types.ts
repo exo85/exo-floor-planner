@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 21;
+export const SCHEMA_VERSION = 22;
 
 export type Point = readonly [x: number, y: number];
 
@@ -135,6 +135,7 @@ export const RIGHTS_BUTTONS = [
   "presets",
   "search",
   "news",
+  "weather",
 ] as const;
 export type RightsButton = (typeof RIGHTS_BUTTONS)[number];
 
@@ -498,6 +499,23 @@ export interface Circuit {
   readonly entities: readonly string[];
 }
 
+export const ROOF_STYLES = ["flat", "gable", "hip", "shed"] as const;
+export type RoofStyle = (typeof ROOF_STYLES)[number];
+
+/** Its shape follows the rooms. See roof.ts. */
+export interface Roof {
+  readonly style: RoofStyle;
+  /** How steep it is, in degrees. */
+  readonly pitch: number;
+  /** How far it hangs over the walls, in metres. */
+  readonly overhang: number;
+  /** In quarters, in degrees. 0: the ridge goes along the longer side. */
+  readonly turn: number;
+  /** The height of the walls below it, for an attic. `null`: as high as the floor. */
+  readonly eaves: number | null;
+  readonly color: string | null;
+}
+
 export interface Floor {
   readonly id: string;
   readonly name: string;
@@ -509,6 +527,7 @@ export interface Floor {
   readonly outside_color: string | null;
   readonly outside_material: WallMaterial;
   readonly outside_turn: number;
+  readonly roof: Roof | null;
   readonly rooms: readonly Room[];
   readonly walls: readonly Wall[];
   readonly openings: readonly Opening[];
@@ -627,6 +646,10 @@ export interface Plan {
   /** Another look while the sun is down. */
   readonly theme_night: ThemeId | null;
   readonly daytime: Daytime;
+  /** Which weather one sees: `auto` is the first one, `off` is none, or an entity. */
+  readonly weather: string;
+  /** Whether the sun shines through windows in 2D, and the house throws a shadow. */
+  readonly sunlight: boolean;
   /** For themes with glowing lines. `null`: the colour of the theme. */
   readonly accent: string | null;
   /** The alarm of this home. Its shield is on every plan. */

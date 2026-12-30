@@ -7,6 +7,11 @@ import {
   type ReactiveControllerHost,
   type TemplateResult,
 } from "lit";
+import { weatherEntity } from "../core/weather.ts";
+import { showMoreInfo } from "../data/actions.ts";
+import { problemName, stateText } from "../data/names.ts";
+import { iconPath } from "../ui/icons.ts";
+import { weatherIcon } from "../ui/weather-icons.ts";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { CameraAngles } from "../core/camera.ts";
@@ -98,6 +103,8 @@ export interface ShownPlan {
   readonly showSearch: boolean;
   /** The button for "What happened", low batteries and devices that are gone. */
   readonly showNews: boolean;
+  /** The weather, with the temperature outside. */
+  readonly showWeather: boolean;
   /** What plays has a card on the plan, with its buttons. */
   readonly showPlayerCards: boolean;
   /** The button for presets, the one that this card starts with, or none of them. */
@@ -410,6 +417,8 @@ export class ViewSwitch implements ReactiveController {
       ),
       this.alarm.watched(plan?.alarm_entity ?? null),
     ];
+    const weather = weatherEntity(plan?.weather ?? "off", hass?.states ?? null);
+    if (weather) groups.push(new Set([weather]));
     const room = findPlace(floor, roomId);
     if (!room || !hass) return groups;
     const ids = roomEntities(hass, floor, room);
@@ -514,7 +523,10 @@ export class ViewSwitch implements ReactiveController {
     const paint = paintOf(now, plan.accent, dark, daytime);
     const before = this.followsSun;
     this.followsSun =
-      daytime === "auto" && (night !== null || paint.stage?.nightBack !== undefined);
+      daytime === "auto" &&
+      (night !== null ||
+        paint.stage?.nightBack !== undefined ||
+        (plan.sunlight && paint.light === "real"));
     // Nobody followed the sun until now, so what is known about it can be hours old.
     if (this.followsSun && !before) queueMicrotask(() => this.host.requestUpdate());
     this.hasDaytimes = night !== null || paint.light !== "even";
@@ -719,6 +731,7 @@ export class ViewSwitch implements ReactiveController {
           ${hass && shown.alarm ? alarm.renderChip(plan, floor.id, hass, shown.alarm, around) : nothing}
           ${energy.renderChip()} ${heat.renderChip()} ${people.renderChip()} ${wiring.renderChip()}
           ${security.renderChip()} ${presets.renderChip()} ${find.renderChip()} ${news.renderChip()}
+          ${shown.showWeather && hass ? weatherChip(this.host, hass, plan.weather) : nothing}
         </div>
         ${warnings.render(floor.id, (id, places) => void this.showPlaces(id, places))}
       </div>
@@ -752,6 +765,34 @@ export class ViewSwitch implements ReactiveController {
       ${this.message ? html`<p class="view-message" role="status">${this.message}</p>` : nothing}
     </div>`;
   }
+}
+
+/** One look is enough. A tap opens the forecast of Home Assistant. */
+function weatherChip(
+  host: HTMLElement,
+  hass: HomeAssistant,
+  choice: string,
+): TemplateResult | typeof nothing {
+  const id = weatherEntity(choice, hass.states);
+  const state = id ? hass.states[id] : undefined;
+  if (!id || !state) return nothing;
+  const { temperature, temperature_unit: unit } = state.attributes;
+  const degrees =
+    typeof temperature === "number"
+      ? `${Math.round(temperature)} ${typeof unit === "string" ? unit : "°"}`
+      : null;
+  const problem = problemOf(state);
+  const words = [problem ? problemName(problem) : stateText(hass, state), degrees];
+  const label = `${t("weather.title")}: ${words.filter((w) => w !== null).join(", ")}`;
+  return html`<button
+    type="button"
+    class="heat-chip people-chip weather-chip"
+    title=${label}
+    aria-label=${label}
+    @click=${() => showMoreInfo(host, id)}
+  >
+    ${iconPath(weatherIcon(state.state))}${degrees ? html`<span>${degrees}</span>` : nothing}
+  </button>`;
 }
 
 const isPoint = (at: Point | readonly Point[]): at is Point => typeof at[0] === "number";
