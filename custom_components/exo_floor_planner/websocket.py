@@ -8,7 +8,7 @@ from homeassistant.components import websocket_api
 from homeassistant.components.websocket_api import ActiveConnection
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-import voluptuous as vol
+import probatio
 
 from .const import DOMAIN, SIGNAL_CHANGED, SIGNAL_LOADED
 from .schema import PlanInvalidError
@@ -54,7 +54,9 @@ def _with_store(
     return wrapper
 
 
-@websocket_api.websocket_command({vol.Required("type"): "exo_floor_planner/plan/list"})
+@websocket_api.websocket_command(
+    {probatio.Required("type"): "exo_floor_planner/plan/list"}
+)
 @websocket_api.async_response
 @_with_store
 async def ws_list(
@@ -66,9 +68,9 @@ async def ws_list(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "exo_floor_planner/plan/get",
-        vol.Required("plan_id"): str,
-        vol.Optional("revision"): int,
+        probatio.Required("type"): "exo_floor_planner/plan/get",
+        probatio.Required("plan_id"): str,
+        probatio.Optional("revision"): int,
     }
 )
 @websocket_api.async_response
@@ -85,8 +87,8 @@ async def ws_get(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "exo_floor_planner/plan/versions",
-        vol.Required("plan_id"): str,
+        probatio.Required("type"): "exo_floor_planner/plan/versions",
+        probatio.Required("plan_id"): str,
     }
 )
 @websocket_api.async_response
@@ -100,11 +102,11 @@ async def ws_versions(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "exo_floor_planner/plan/save",
+        probatio.Required("type"): "exo_floor_planner/plan/save",
         # Without an id, a new plan is made.
-        vol.Inclusive("plan_id", "existing"): str,
-        vol.Inclusive("base_revision", "existing"): int,
-        vol.Required("plan"): dict,
+        probatio.Inclusive("plan_id", "existing"): str,
+        probatio.Inclusive("base_revision", "existing"): int,
+        probatio.Required("plan"): dict,
     }
 )
 @websocket_api.require_admin
@@ -126,10 +128,10 @@ async def ws_save(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "exo_floor_planner/plan/restore",
-        vol.Required("plan_id"): str,
-        vol.Required("revision"): int,
-        vol.Required("base_revision"): int,
+        probatio.Required("type"): "exo_floor_planner/plan/restore",
+        probatio.Required("plan_id"): str,
+        probatio.Required("revision"): int,
+        probatio.Required("base_revision"): int,
     }
 )
 @websocket_api.require_admin
@@ -146,8 +148,8 @@ async def ws_restore(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "exo_floor_planner/plan/delete",
-        vol.Required("plan_id"): str,
+        probatio.Required("type"): "exo_floor_planner/plan/delete",
+        probatio.Required("plan_id"): str,
     }
 )
 @websocket_api.require_admin
@@ -163,8 +165,8 @@ async def ws_delete(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "exo_floor_planner/plan/export",
-        vol.Required("plan_id"): str,
+        probatio.Required("type"): "exo_floor_planner/plan/export",
+        probatio.Required("plan_id"): str,
     }
 )
 @websocket_api.async_response
@@ -178,9 +180,9 @@ async def ws_export(
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "exo_floor_planner/plan/import",
+        probatio.Required("type"): "exo_floor_planner/plan/import",
         # Anything: a wrong file gets a clear message from our own check.
-        vol.Required("data"): object,
+        probatio.Required("data"): object,
     }
 )
 @websocket_api.require_admin
@@ -193,7 +195,9 @@ async def ws_import(
     return await plans.async_create(msg["data"], connection.user.name)
 
 
-@websocket_api.websocket_command({vol.Required("type"): "exo_floor_planner/subscribe"})
+@websocket_api.websocket_command(
+    {probatio.Required("type"): "exo_floor_planner/subscribe"}
+)
 @callback
 def ws_subscribe(
     hass: HomeAssistant, connection: ActiveConnection, msg: Message

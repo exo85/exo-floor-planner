@@ -205,17 +205,15 @@ async function setUpEnergy() {
     stat_energy_from: "sensor.battery_discharged",
     stat_energy_to: "sensor.battery_charged",
     stat_rate: "sensor.battery_power",
+    stat_soc: "sensor.battery_level",
   };
   const devices = ["dishwasher", "washing_machine", "heat_pump", "fridge"].map((id) => ({
     stat_consumption: `sensor.${id}_energy`,
     stat_rate: `sensor.${id}_power`,
   }));
-  const save = (batteries) =>
-    ha.ws({
-      type: "energy/save_prefs",
-      energy_sources: [grid, solar, ...batteries],
-      device_consumption: devices,
-    });
-  // Older versions do not know the level of a battery.
-  await save([{ ...battery, stat_soc: "sensor.battery_level" }]).catch(() => save([battery]));
+  await ha.ws({
+    type: "energy/save_prefs",
+    energy_sources: [grid, solar, battery],
+    device_consumption: devices,
+  });
 }

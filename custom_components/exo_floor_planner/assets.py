@@ -90,8 +90,8 @@ async def _async_set_dashboard_resource(hass: HomeAssistant, url: str | None) ->
     if not isinstance(resources, ResourceStorageCollection):
         return  # Resources are managed in YAML: the extra script has to do.
 
-    # Load the list first. Older versions of Home Assistant do not do this when an
-    # item is created, and would then overwrite the resources of the user.
+    # Home Assistant loads the list when somebody asks for it. Until then it looks
+    # empty, and ours would be added a second time.
     await resources.async_get_info()
 
     ours = [

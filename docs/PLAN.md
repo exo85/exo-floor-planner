@@ -62,30 +62,27 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 - `npm run dev`: demo page with a fake `hass` object and an invented three-floor house.
 - `docker compose up`: official Home Assistant image with demo entities, the integration
   and the demo plan already installed.
-- CI runs the Python tests against the minimum version (2026.3) and the current one.
+- CI runs the Python tests against the minimum version (2026.12), and the browser tests against that and the newest one.
 
 ## Milestones
 
-|        | Build                                                                   | Done when                                                                                            | Status            |
-| ------ | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
-| **M0** | Repo, tooling, CI, demo page with fake `hass`, Docker test setup        | CI is green and the integration loads in the test Home Assistant                                     | done              |
-| **M1** | Plan format, geometry core, storage, websocket API                      | Demo plan saves and reloads; core and Python tests pass                                              | done              |
-| **M2** | 2D view with live states and control                                    | A light toggled in the plan changes in Home Assistant, and the other way round                       | done              |
-| **M3** | 2D editor                                                               | Trace a picture or a PDF page, draw 3 rooms with doors, place lights and save. **Stop for feedback** | done              |
-| **M4** | PDF and DXF import with review screen                                   | All sample files import or fail with a clear message, and one real plan works. **Stop for feedback** | done              |
-| **M5** | 3D view and the 2D/3D switch                                            | The same plan shows in both views, live, and idle rendering stops                                    | done              |
-| **M6** | Room panel, all device types, card editor, polish                       | Everything for v0.1 is ticked, or listed honestly as missing. **Stop for feedback**                  | done              |
-| **M7** | README, release workflow, privacy scan, go public after an explicit yes | Installable with Marketplace > Add from link                                                         | waiting for a yes |
-| **M8** | More features, one at a time, from v0.2.0                               | Each ships in its own release                                                                        | running           |
+|        | Build                                                                   | Done when                                                                                            | Status  |
+| ------ | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------- |
+| **M0** | Repo, tooling, CI, demo page with fake `hass`, Docker test setup        | CI is green and the integration loads in the test Home Assistant                                     | done    |
+| **M1** | Plan format, geometry core, storage, websocket API                      | Demo plan saves and reloads; core and Python tests pass                                              | done    |
+| **M2** | 2D view with live states and control                                    | A light toggled in the plan changes in Home Assistant, and the other way round                       | done    |
+| **M3** | 2D editor                                                               | Trace a picture or a PDF page, draw 3 rooms with doors, place lights and save. **Stop for feedback** | done    |
+| **M4** | PDF and DXF import with review screen                                   | All sample files import or fail with a clear message, and one real plan works. **Stop for feedback** | done    |
+| **M5** | 3D view and the 2D/3D switch                                            | The same plan shows in both views, live, and idle rendering stops                                    | done    |
+| **M6** | Room panel, all device types, card editor, polish                       | Everything for v0.1 is ticked, or listed honestly as missing. **Stop for feedback**                  | done    |
+| **M7** | README, release workflow, privacy scan, go public after an explicit yes | Installable with Marketplace > Add from link                                                         | done    |
+| **M8** | More features, one at a time, from v0.2.0                               | Each ships in its own release                                                                        | running |
 
 ## Decisions taken along the way
 
-- **Tests use `pytest-homeassistant`** (published by Home Assistant itself since 2026.11) for the
-  current version and `pytest-homeassistant-custom-component` for 2026.3, because the
-  community package stops at 2026.10. Both offer the same fixtures.
-- **Older versions of Home Assistant replace the browser's list of custom elements while they start.** The
-  card loads at the same moment and was sometimes lost, until the page was loaded again. `ui/define.ts`
-  registers it a second time. CI runs all tests in the newest and in the oldest supported version.
+- **Home Assistant 2026.12 is the oldest supported version**, since 0.8.0. It has the Marketplace, it loads cards only
+  when its own list of elements is ready, and it uses `probatio` for schemas. Before, each of these needed a second way.
+- **Tests use `pytest-homeassistant`**, which Home Assistant publishes itself.
 - **No `categories` in the manifest.** They are optional, and none of them is about floor plans or dashboards.
 - **Icon and banner** are the exo logo as a small house: the letters are the walls. `npm run brand` builds it with
   three.js and draws it with soft light (`scripts/brand/`), so nothing in it comes from somebody else.
@@ -94,8 +91,8 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 - **The built frontend is not committed.** CI and the release workflow build it. The
   Marketplace installs `exo_floor_planner.zip` from a release, which contains it.
 - **oxlint instead of ESLint**, because `typescript-eslint` does not support TypeScript 7 yet.
-- **Dashboard resource**: in Home Assistant 2026.3, adding a resource before the resource list
-  is loaded overwrites the user's other resources. We always load the list first. There is a test for this.
+- **Dashboard resource**: Home Assistant loads its list of resources only when somebody asks for it. We always ask
+  first, because ours would be added twice otherwise. There is a test for this.
 - **Moving a wall moves its whole straight line.** A long wall is stored in pieces, because others
   end on it. Moving only one piece would bend the rooms next to it.
 - **The scale of a picture comes from two taps on it.** A drawing knows its size: from the unit in a DXF
@@ -272,20 +269,17 @@ search words in `editor.en.json` and an entry in `PLAN_FORMAT.md`. A test checks
 Both start the workflow "Release". It runs all checks again, compares the versions, builds, and adds the file
 `exo_floor_planner.zip`. That takes about ten minutes. Without this file, nobody can install the release.
 
-Everybody can install Exo Floor Planner with "Add from link" as soon as the repository is public and has a release.
+Everybody can install the newest release with "Add from link".
 Being listed in the Marketplace for everyone is a separate step, which only the owner can take: a pull request
 to [hacs/default](https://github.com/hacs/default). The
 [guide](https://contributors.home-assistant.io/marketplace/guides/catalog/) lists what is needed.
 
-## Before the repository becomes public
+## The repository is public
 
-It stays private until the owner says yes. Then, in this order:
+It is public since 30 December 2026. On that day, all files and the whole history were searched for personal data: names,
+addresses, tokens, places, and the words and sizes of the real plan that was used for testing. Nothing was found.
 
-1. Scan the files and the whole history for personal data, show the result, and ask.
-2. The newest release has its file `exo_floor_planner.zip`. Without it, the Marketplace can not install anything.
-3. Take the note about the private repository out of the README.
-4. The owner sets a description and topics on GitHub, and changes the visibility.
-5. The check "Marketplace rules" now runs on `main`. It was never run before, because it needs a public repository.
+The check "Marketplace rules" on `main` needs a description and topics on GitHub. Only the owner can set them.
 
 Adding and installing it with the Marketplace button was tried with Home Assistant 2026.12 and an imitation of the
 GitHub API, also over a version that was copied by hand.

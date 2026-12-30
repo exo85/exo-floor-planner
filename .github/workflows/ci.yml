@@ -55,17 +55,9 @@ jobs:
           retention-days: 14
 
   python:
-    name: Python (Home Assistant ${{ matrix.name }})
+    name: Python
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: current
-            requirements: requirements_test.txt
-          - name: "2026.3"
-            requirements: requirements_test_min.txt
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -73,10 +65,9 @@ jobs:
           python-version: "3.14"
           activate-environment: true
           enable-cache: true
-          cache-dependency-glob: requirements_*.txt
-      - run: uv pip install -r ${{ matrix.requirements }}
-      - if: matrix.name == 'current'
-        run: ruff check . && ruff format --check .
+          cache-dependency-glob: requirements_test.txt
+      - run: uv pip install -r requirements_test.txt
+      - run: ruff check . && ruff format --check .
       - run: pytest -q
 
   home-assistant:
@@ -88,7 +79,7 @@ jobs:
       fail-fast: false
       matrix:
         # The newest, and the oldest that hacs.json allows.
-        version: [stable, "2026.3"]
+        version: [stable, "2026.12"]
     env:
       HA_VERSION: ${{ matrix.version }}
     steps:
@@ -124,9 +115,9 @@ jobs:
 
   marketplace:
     name: Marketplace rules
-    # The action can only look at public repositories. A missing description or topic on
-    # GitHub must not hold back the file of a release, so it is only checked on `main`.
-    if: ${{ !github.event.repository.private && github.workflow != 'Release' }}
+    # A missing description or topic on GitHub must not hold back the file of a release, so
+    # it is only checked on `main`.
+    if: ${{ github.workflow != 'Release' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

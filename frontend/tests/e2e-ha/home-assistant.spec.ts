@@ -11,15 +11,11 @@ const url = process.env["HA_URL"] ?? "http://localhost:8123";
 // ready, at any moment. That is not what these tests are about.
 test.use({ serviceWorkers: "block" });
 
-/**
- * Errors in the page, without two of Home Assistant itself: one because it has no service
- * worker here, and one of older versions when two of its page transitions overlap.
- */
+/** Errors in the page, without one of Home Assistant itself: it has no service worker here. */
 function watchErrors(page: Page): string[] {
-  const known = ["(reading 'addEventListener')", "Transition was skipped"];
   const errors: string[] = [];
   page.on("pageerror", ({ message }) => {
-    if (!known.some((text) => message.includes(text))) errors.push(message);
+    if (!message.includes("(reading 'addEventListener')")) errors.push(message);
   });
   return errors;
 }

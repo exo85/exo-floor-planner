@@ -40,12 +40,9 @@ The house in all pictures is invented.
 
 ## Install
 
-You need Home Assistant 2026.3 or newer.
+You need Home Assistant 2026.12 or newer.
 
-> [!NOTE]
-> This repository is still private. The Marketplace and HACS can only read public repositories, and answer with "Not Found". Until then, please install it [by hand](#by-hand).
-
-### Home Assistant 2026.11 and newer: Marketplace
+### With the Marketplace
 
 [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=exo85&repository=exo-floor-planner&category=integration)
 
@@ -53,14 +50,7 @@ You need Home Assistant 2026.3 or newer.
 2. Choose **Add**, and then **Install**.
 3. If Home Assistant asks for a restart, restart it.
 
-This also works if you installed it by hand before. Your plans stay, and from then on you find new versions under **Settings > Updates**.
-
-### Home Assistant 2026.3 to 2026.10: HACS
-
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=exo85&repository=exo-floor-planner&category=integration)
-
-1. Press the button above. Or open **HACS**, choose **Custom repositories** in the menu, and add `https://github.com/exo85/exo-floor-planner` with the type **Integration**.
-2. Download Exo Floor Planner and restart Home Assistant.
+You find new versions under **Settings > Updates**. All of this also works if you installed it by hand before. Your plans stay.
 
 ### By hand
 
@@ -157,7 +147,6 @@ The backups of Home Assistant itself have your plans as well.
 - Exo Floor Planner sends nothing to anybody: no account, no cloud, no statistics, no files from other servers.
 - PDF and DXF files are read in your browser. Only the plan that you save goes to your Home Assistant, or the picture if you choose to draw on top of one.
 - Pictures of a plan can only be opened by people who are logged in, or with a link that Home Assistant signs and that ends after a while.
-- Please do not post your real floor plan in an issue. Everybody can read it.
 
 ## Known limits
 
@@ -166,7 +155,13 @@ The backups of Home Assistant itself have your plans as well.
 - 3D needs WebGL 2. Without it, the card stays in 2D and says so.
 - 3D has not been tried on many old wall tablets yet. If yours is slow, choose 2D for that card, and please tell us.
 
-More in [docs/PLAN.md](docs/PLAN.md). What comes next is in the [roadmap](docs/ROADMAP.md).
+More in [docs/PLAN.md](docs/PLAN.md).
+
+## Questions, problems and ideas
+
+[Open an issue](https://github.com/exo85/exo-floor-planner/issues/new/choose). Please say which versions you use: the one of Exo Floor Planner is in the editor under **Options > About**. Issues are public, so leave out your real floor plan, your address and pictures of your home.
+
+What comes next is in the [roadmap](docs/ROADMAP.md), and what changed is in the [changelog](CHANGELOG.md).
 
 <!-- ha-marketplace:exclude-start -->
 

@@ -24,8 +24,8 @@ Read `docs/PLAN.md` for milestones and decisions, `docs/PLAN_FORMAT.md` for the 
 - Every schema change needs a migration on both sides (`schema.py`, `core/schema.ts`) and a test.
 - All visible text is in `frontend/src/i18n/en.json` (card and views), `editor.en.json`, `alarm.en.json` and
   `energy.en.json` (only loaded when needed) or `translations/en.json` (Python).
-- Before the repo becomes public: scan files and history for personal data, show the
-  result, and wait for an explicit yes.
+- **The repo is public.** Everybody can read what is pushed, at once and also when it is deleted later. Look for
+  personal data before every push, not after it.
 
 ## Commands
 
@@ -61,8 +61,8 @@ pytest                 # needs requirements_test.txt in a Python 3.14 environmen
 - 3D must stay idle when nothing changes. Every change goes through `PlanScene.invalidate()`. Tests count frames.
 - After `npm run build`, restart the test Home Assistant: it remembers the names of the old files.
 - What changes every second (power, countdown) has its own small element or canvas. It must not draw the plan again.
-- Register elements only with `ui/define.ts`. Older versions of Home Assistant lose them otherwise.
-- `HA_VERSION=2026.3 npm run ha` starts the oldest supported version.
+- Register elements only with `ui/define.ts`, because two of our files can need the same one.
+- `HA_VERSION=2026.12 npm run ha` starts the oldest supported version.
 - How to publish a version: `docs/PLAN.md`.
 - `tsconfig` allows ES2021 only. This keeps functions out that old wall tablets do not have.
 - `npm run demo-plan` writes the demo house to `tests/fixtures`. Run it after changing it.
@@ -75,5 +75,5 @@ pytest                 # needs requirements_test.txt in a Python 3.14 environmen
   (`src/content/docs/marketplace/`, `src/content/docs/frontend/custom-ui/`).
 - `__init__.py` has to stay harmless when somebody copies it into `custom_components` itself: an error there stops all
   custom integrations, also alarm systems. The real start is in `integration.py`.
-- `import voluptuous as vol` works on all supported versions (it is an alias since 2026.9).
+- Home Assistant 2026.12 is the oldest supported version (`hacs.json`). Schemas use `probatio`, no longer `voluptuous`.
 - Playwright is pinned to the version whose browser is preinstalled in the cloud container.

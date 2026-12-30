@@ -1,8 +1,4 @@
-"""Shared fixtures.
-
-The tests run with two packages that offer the same fixtures: `pytest-homeassistant`
-for the current Home Assistant and `pytest-homeassistant-custom-component` for 2026.3.
-"""
+"""Shared fixtures."""
 
 from collections.abc import Generator
 import json
@@ -12,13 +8,9 @@ from unittest.mock import patch
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.exo_floor_planner.const import DOMAIN
-
-try:
-    from pytest_homeassistant.common import MockConfigEntry
-except ImportError:
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 ENTRYPOINTS = {"card": "card-abc123.js", "panel": "panel-def456.js"}
 
