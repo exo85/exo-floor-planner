@@ -84,7 +84,7 @@ export class ViewSwitch implements ReactiveController {
   private readonly energy: EnergyView;
   private events: PlanEvents | null = null;
 
-  /** There is another theme for the night. */
+  /** There is another theme, or another sky, for the night. */
   private followsSun = false;
 
   private box: HTMLElement | null = null;
@@ -232,8 +232,9 @@ export class ViewSwitch implements ReactiveController {
   /** The theme that is shown now. */
   paint({ plan, hass, dark, theme, themeNight }: ShownPlan): Paint {
     const [day, night] = theme ? [theme, themeNight] : [plan.theme, plan.theme_night];
-    this.followsSun = night !== null;
-    return paintOf(themeNow(day, night, sunIsDown(hass?.states)), plan.accent, dark);
+    const paint = paintOf(themeNow(day, night, sunIsDown(hass?.states)), plan.accent, dark);
+    this.followsSun = night !== null || paint.stage?.nightBack !== undefined;
+    return paint;
   }
 
   renderButton(shown: ShownPlan): TemplateResult | typeof nothing {

@@ -15,6 +15,7 @@ changed to a new format, and older versions can not open them any more.
 - **Devices outside the house**: put lamps, sensors and cameras in the garden, on the terrace or anywhere else, and drag
   them where you want them. In 3D, what stands free gets a post.
 - **The Options button** replaces the three dots at the top of the editor, and every entry has an icon.
+- Cards that hide the garden (`surroundings: hidden`) also hide devices that stand outside next to the lawn.
 - **About**, in the same menu: the installed version, the version of Home Assistant, and links to help and news.
 - Fixed: a window next to a door could cover the sign of its lock. Locks are now on top of everything on the wall, move next
   to the handle when a window is in their place, and open when you tap them.

@@ -722,6 +722,10 @@ test("a search word stays in the lists until it is deleted, or the editor is clo
   expect(kitchen).toBeLessThan(all);
   // Its room is on the plan, so that is a quick way. Its settings take the place of the list.
   await rows.filter({ hasText: "Kitchen window" }).click();
+  // The kitchen is not on this floor.
+  await page.locator(".floors .floor", { hasText: "First floor" }).click();
+  await expect(editor.button("Put it in: Kitchen")).toHaveCount(0);
+  await page.locator(".floors .floor", { hasText: "Ground floor" }).click();
   await editor.button("Put it in: Kitchen").click();
   await expect(page.getByRole("heading", { name: "Kitchen window" })).toBeVisible();
   await editor.tool("Devices");

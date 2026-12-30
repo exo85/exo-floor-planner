@@ -219,6 +219,26 @@ describe("devices outside", () => {
     expect(freeSpot(f, "nothing")).toBeNull();
   });
 
+  test("next to a big house as well, and nowhere when the house covers all of it", () => {
+    const square = (r: number): Point[] => [
+      [-r, -r],
+      [r, -r],
+      [r, r],
+      [-r, r],
+    ];
+    const withLawn = (r: number): Floor =>
+      addGround(addRoom(emptyPlan("Home", "Ground").floors[0]!, square(10)).floor, square(r), {
+        name: "Lawn",
+        material: "grass",
+      }).floor;
+    const f = withLawn(16);
+    const at = freeSpot(f, f.grounds[0]!.id);
+    expect(at).not.toBeNull();
+    expect(roomAt(floorGeometry(f), at!)).toBeNull();
+    const covered = withLawn(9);
+    expect(freeSpot(covered, covered.grounds[0]!.id)).toBeNull();
+  });
+
   test("what is outside belongs to the picture, also without a garden", () => {
     const f = lamp({ ...garden(), grounds: [], devices: [] }, [12, 2]);
     expect(floorGeometry(f).house!.maxX).toBe(12);
@@ -234,6 +254,12 @@ describe("parts of a plan", () => {
     expect(withoutSurroundings(f)).toBe(house);
     expect(withoutSurroundings(house)).toBe(house);
     expect(onlyRooms(f, ["r1"]).grounds).toEqual([]);
+    // Next to the lawn is outside too, but a lamp on the wall belongs to the house.
+    const far = { ...f, devices: [...f.devices, lamp("far", 40, 2), lamp("wall", 2, -0.2)] };
+    const ids = (g: Floor): string[] => withoutSurroundings(g).devices.map((d) => d.id);
+    expect(ids(far)).toEqual(["room"]);
+    expect(ids({ ...far, grounds: [] })).toContain("wall");
+    expect(ids({ ...far, grounds: [] })).not.toContain("far");
   });
 
   test("the whole floor moves with its garden, and a copy of it has no garden", () => {

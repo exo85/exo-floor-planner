@@ -422,6 +422,19 @@ test("a theme changes the plan, and another one comes when the sun goes down", a
     "stroke",
     /rgb\(255, 160, 74\)/,
   );
+  // The sky of a single theme follows the sun too.
+  await sun("above_horizon");
+  await card.evaluate((element) =>
+    (element as unknown as { setConfig(config: object): void }).setConfig({
+      type: "custom:exo-floor-planner-card",
+      theme: "cozy",
+    }),
+  );
+  await expect(stage).not.toHaveAttribute("style", blueprint!);
+  await expect(card.locator(".wall-glow")).toHaveCount(0);
+  const day = await stage.getAttribute("style");
+  await sun("below_horizon");
+  await expect(stage).not.toHaveAttribute("style", day!);
 });
 
 test("the card starts at the house, shows the whole garden on request, or hides it", async ({

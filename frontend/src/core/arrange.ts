@@ -237,10 +237,13 @@ export function freeSpot(floor: Floor, placeId: string, spacing = 0.7): Point | 
     rooms.find((r) => r.room.id === placeId) ??
     (ground && { label: ground.label, inner: ground.ground.points });
   if (!room) return null;
+  // The middle of a lawn can be below a big house. Then the free part is further away.
+  const reach = ground ? Math.max(...room.inner.map((p) => distance(p, room.label))) / spacing : 8;
+  const rings = Math.min(40, Math.max(8, Math.ceil(reach)));
   const taken = floor.devices.map((d): Point => [d.x, d.y]);
-  let best: Point = room.label;
+  let best: Point | null = ground ? null : room.label;
   let bestScore = -Infinity;
-  for (let ring = 0; ring <= 8; ring++) {
+  for (let ring = 0; ring <= rings; ring++) {
     const count = ring === 0 ? 1 : ring * 6;
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * 2 * Math.PI;
@@ -257,7 +260,7 @@ export function freeSpot(floor: Floor, placeId: string, spacing = 0.7): Point | 
       }
     }
   }
-  return roundPoint(best);
+  return best && roundPoint(best);
 }
 
 // ---------------------------------------------------------------------------------------

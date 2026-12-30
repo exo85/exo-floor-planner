@@ -536,7 +536,9 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     const area = areaOf(this.hass, entityId);
     const place = area && [...rooms, ...grounds].find((r) => r.area_id === area);
     const at = place && freeSpot(state.committedFloor, place.id);
-    const suggestion = at ? { at, name: place.name || t("device.its_room") } : null;
+    const suggestion = at
+      ? { at, name: place.name || t("device.its_room"), floorId: state.floorId }
+      : null;
     state.select([]);
     const tool = new DeviceTool(this, entityId, motionSensorOf(this.hass, entityId), suggestion);
     this.useTool(tool, "device");

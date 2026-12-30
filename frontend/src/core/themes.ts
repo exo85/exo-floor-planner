@@ -2,7 +2,7 @@
  * Themes: looks for the whole plan. A theme is only colours and light. What things mean stays
  * the same everywhere: open doors are orange, problems red, and lamps have their own colour.
  */
-import { darken, lighten, mixRgb, parseHex, toHex, toneColor } from "./colors.ts";
+import { darken, lighten, luminance, mixRgb, parseHex, toHex, toneColor } from "./colors.ts";
 import type { Rgb } from "./device-state.ts";
 import type { Tone } from "./furniture.ts";
 import { floorFinish, recolor, wallFinish, type Finish } from "./surfaces.ts";
@@ -651,6 +651,9 @@ export interface Paint {
 
 const same = (color: string): string => color;
 
+/** Text that one can read on this colour. */
+const inkOn = (color: string): string => (luminance(parseHex(color)) > 0.5 ? "#04121f" : "#ffffff");
+
 /** Boards and stones of one floor look more like each other. */
 const calmer = (finish: Finish): Finish => {
   const { pattern } = finish;
@@ -694,7 +697,7 @@ function makePaint(theme: ThemeId, accent: string | null, darkHome: boolean): Pa
     key: `${theme}${own ?? ""}${dark ? "d" : "l"}`,
     theme,
     dark,
-    stage: look.stage && own ? { ...look.stage, accent: own } : look.stage,
+    stage: look.stage && own ? { ...look.stage, accent: own, onAccent: inkOn(own) } : look.stage,
     top: own ?? look.top ?? "#59626e",
     cap: look.cap ?? (plain ? plain(NIGHT.cap) : (look.top ?? "#59626e")),
     glow: look.glow ? (own ?? look.glow) : null,

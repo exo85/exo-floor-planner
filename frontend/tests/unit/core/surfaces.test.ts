@@ -109,6 +109,13 @@ describe("themes", () => {
     expect(piece("main", "#aa3344", null)).toBe(piece("main", null, null));
   });
 
+  test("one can read text on every accent", () => {
+    for (const accent of ["#1a237e", "#ff0088", "#ffee58", "#808080"]) {
+      const { stage } = paintOf("neon", accent, false);
+      expect(contrast(accent, stage!.onAccent)).toBeGreaterThan(0.35);
+    }
+  });
+
   test("the accent only changes themes with glowing lines", () => {
     expect(paintOf("neon", "#ff0088", false).top).toBe("#ff0088");
     expect(paintOf("home", "#ff0088", false).top).toBe(paintOf("home", null, false).top);

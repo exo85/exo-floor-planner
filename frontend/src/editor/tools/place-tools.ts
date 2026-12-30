@@ -148,6 +148,7 @@ export class GateTool extends FurnitureTool {
 export interface Suggestion {
   readonly name: string;
   readonly at: Point;
+  readonly floorId: string;
 }
 
 /** Places one device: in a room or outside, wherever one taps. */
@@ -159,7 +160,7 @@ export class DeviceTool implements Tool {
 
   /** The sensor that belongs to a camera. */
   private readonly motion: string | null;
-  private readonly suggestion: Suggestion | null;
+  private readonly offered: Suggestion | null;
 
   constructor(
     host: ToolHost,
@@ -170,7 +171,13 @@ export class DeviceTool implements Tool {
     this.host = host;
     this.entityId = entityId;
     this.motion = motion;
-    this.suggestion = suggestion;
+    this.offered = suggestion;
+  }
+
+  /** Somebody can go to another floor in the meantime. There, it would be a wrong place. */
+  private get suggestion(): Suggestion | null {
+    const { offered } = this;
+    return offered?.floorId === this.host.state.floorId ? offered : null;
   }
 
   get offer(): Tool["offer"] {

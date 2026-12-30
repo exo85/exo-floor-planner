@@ -294,18 +294,26 @@ const ON_WALL = 0.5;
 /** Lower than this, it lies on the ground. */
 const ON_GROUND = 0.4;
 
-/** Devices outside that neither hang on the house, nor belong to a piece of furniture there. */
-export function standingOutside(geometry: FloorGeometry): Device[] {
+/** Devices outside that do not hang on the house. */
+export function devicesOutside(geometry: FloorGeometry): Device[] {
   const { walls, floor } = geometry;
   // Only walls so far: nobody knows what is outside.
   if (floor.rooms.length === 0) return [];
   return floor.devices.filter((d) => {
     const at: Point = [d.x, d.y];
     return (
-      d.z > ON_GROUND &&
       roomAt(geometry, at) === null &&
-      walls.every(({ wall: w }) => distanceToSegment(at, w.a, w.b) > w.thickness / 2 + ON_WALL) &&
-      !floor.furniture.some((f) => pointInPolygon(at, rectangle([f.x, f.y], f.w, f.d, f.rotation)))
+      walls.every(({ wall: w }) => distanceToSegment(at, w.a, w.b) > w.thickness / 2 + ON_WALL)
     );
   });
 }
+
+/** Those of them that need a post: no piece of furniture holds them, and they do not lie. */
+export const standingOutside = (geometry: FloorGeometry): Device[] =>
+  devicesOutside(geometry).filter(
+    ({ x, y, z }) =>
+      z > ON_GROUND &&
+      !geometry.floor.furniture.some((f) =>
+        pointInPolygon([x, y], rectangle([f.x, f.y], f.w, f.d, f.rotation)),
+      ),
+  );
