@@ -124,3 +124,5 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
+          # Free for noncommercial use only, on purpose. The check wants an open source licence.
+          ignore: license
