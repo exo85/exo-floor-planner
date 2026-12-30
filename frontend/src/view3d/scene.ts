@@ -28,7 +28,7 @@ import { wallLooks, type WallStyle } from "../core/cutaway.ts";
 import type { States } from "../core/device-state.ts";
 import type { FloorGeometry } from "../core/floor-geometry.ts";
 import { commonParts } from "../core/geometry/cut.ts";
-import { boundsOf, type Bounds } from "../core/geometry/polygon.ts";
+import type { Bounds } from "../core/geometry/polygon.ts";
 import type { Daylight } from "../core/sun.ts";
 import type { Finish } from "../core/surfaces.ts";
 import type { Paint } from "../core/themes.ts";
@@ -66,9 +66,7 @@ const DAY_SKY = new Color("#ffffff");
 const NIGHT_GROUND = new Color("#3b4258");
 const DAY_GROUND = new Color("#d9cfc2");
 
-const outerBounds = ({ walls, grounds, bounds }: FloorGeometry): Bounds | null =>
-  boundsOf([...walls.flatMap((w) => w.outline), ...grounds.flatMap((g) => g.ground.points)]) ??
-  bounds;
+const outerBounds = ({ bounds }: FloorGeometry): Bounds | null => bounds;
 
 /** Plan coordinates to those of three.js. */
 const vector = ([x, y, z]: Point3): Vector3 => new Vector3(x, z, y);
@@ -309,9 +307,7 @@ export class PlanScene {
 
   /** Without the garden. */
   get house(): Box3 | null {
-    return this.boxOf(({ walls, grounds, house, bounds }) =>
-      grounds.length > 0 ? house : (boundsOf(walls.flatMap((w) => w.outline)) ?? bounds),
-    );
+    return this.boxOf(({ house }) => house);
   }
 
   private boxOf(

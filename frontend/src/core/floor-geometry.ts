@@ -2,7 +2,7 @@
  * Everything the renderers need to know about a floor, worked out once per floor version.
  * Plans are never changed in place, so the floor object itself is the cache key.
  */
-import type { Floor, Ground, Opening, Place, Point, Room } from "./types.ts";
+import type { Device, Floor, Ground, Opening, Place, Point, Room } from "./types.ts";
 import {
   area,
   boundsOf,
@@ -10,6 +10,7 @@ import {
   insetPolygon,
   labelPoint,
   pointInPolygon,
+  rectangle,
   type Bounds,
 } from "./geometry/polygon.ts";
 import { endsOf, isRun } from "./fences.ts";
@@ -24,7 +25,7 @@ import {
   type WallGeometry,
   type WallPiece,
 } from "./geometry/walls.ts";
-import { add, scale } from "./geometry/vec.ts";
+import { add, distanceToSegment, scale } from "./geometry/vec.ts";
 import { edgeKey } from "./topology.ts";
 
 /** Whether there is nothing at all to see. */
@@ -266,4 +267,25 @@ export function doorLeafEnd(g: OpeningGeometry, fraction: number): Point {
     g.hinge,
     add(scale(closed, Math.cos(angle) * width), scale(g.swing, Math.sin(angle) * width)),
   );
+}
+
+/** Closer than this, a device outside hangs on the wall. */
+const ON_WALL = 0.5;
+/** Lower than this, it lies on the ground. */
+const ON_GROUND = 0.4;
+
+/** Devices outside that neither hang on the house, nor belong to a piece of furniture there. */
+export function standingOutside(geometry: FloorGeometry): Device[] {
+  const { walls, floor } = geometry;
+  // Only walls so far: nobody knows what is outside.
+  if (floor.rooms.length === 0) return [];
+  return floor.devices.filter((d) => {
+    const at: Point = [d.x, d.y];
+    return (
+      d.z > ON_GROUND &&
+      roomAt(geometry, at) === null &&
+      walls.every(({ wall: w }) => distanceToSegment(at, w.a, w.b) > w.thickness / 2 + ON_WALL) &&
+      !floor.furniture.some((f) => pointInPolygon(at, rectangle([f.x, f.y], f.w, f.d, f.rotation)))
+    );
+  });
 }

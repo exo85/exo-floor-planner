@@ -144,7 +144,13 @@ export class GateTool extends FurnitureTool {
   }
 }
 
-/** Places one device. */
+/** A free place in the room that a device belongs to. */
+export interface Suggestion {
+  readonly name: string;
+  readonly at: Point;
+}
+
+/** Places one device: in a room or outside, wherever one taps. */
 export class DeviceTool implements Tool {
   readonly cursor = "copy";
   readonly entityId: string;
@@ -153,11 +159,27 @@ export class DeviceTool implements Tool {
 
   /** The sensor that belongs to a camera. */
   private readonly motion: string | null;
+  private readonly suggestion: Suggestion | null;
 
-  constructor(host: ToolHost, entityId: string, motion: string | null = null) {
+  constructor(
+    host: ToolHost,
+    entityId: string,
+    motion: string | null = null,
+    suggestion: Suggestion | null = null,
+  ) {
     this.host = host;
     this.entityId = entityId;
     this.motion = motion;
+    this.suggestion = suggestion;
+  }
+
+  get offer(): Tool["offer"] {
+    const { suggestion } = this;
+    if (!suggestion) return null;
+    return {
+      label: t("hint.device_offer", { name: suggestion.name }),
+      run: () => this.put(suggestion.at),
+    };
   }
 
   get hint(): string {
@@ -170,8 +192,12 @@ export class DeviceTool implements Tool {
   }
 
   tap(p: Pointer): void {
+    this.put(p.at);
+  }
+
+  private put(at: Point): void {
     const { state } = this.host;
-    const { floor, id } = addDevice(state.committedFloor, this.entityId, p.at, this.motion);
+    const { floor, id } = addDevice(state.committedFloor, this.entityId, at, this.motion);
     state.commitFloor(floor, { select: [{ kind: "device", id }] });
     this.host.done();
   }
@@ -181,7 +207,8 @@ export class DeviceTool implements Tool {
   }
 
   draw(screen: Screen): Drawing {
-    return this.at ? handle(screen, this.at, "device-ghost", 16) : nothing;
+    const at = this.at ?? this.suggestion?.at;
+    return at ? handle(screen, at, "device-ghost", 16) : nothing;
   }
 }
 

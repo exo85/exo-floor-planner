@@ -229,9 +229,13 @@ export function setThickness(floor: Floor, side: WallSide, thickness: number): F
 // ---------------------------------------------------------------------------------------
 // Places
 
-/** A place in a room that is not taken by another device, close to the middle. */
-export function freeSpot(floor: Floor, roomId: string, spacing = 0.7): Point | null {
-  const room = floorGeometry(floor).rooms.find((r) => r.room.id === roomId);
+/** A place in a room or an area outside that is not taken by another device, close to the middle. */
+export function freeSpot(floor: Floor, placeId: string, spacing = 0.7): Point | null {
+  const { rooms, grounds } = floorGeometry(floor);
+  const ground = grounds.find((g) => g.ground.id === placeId);
+  const room =
+    rooms.find((r) => r.room.id === placeId) ??
+    (ground && { label: ground.label, inner: ground.ground.points });
   if (!room) return null;
   const taken = floor.devices.map((d): Point => [d.x, d.y]);
   let best: Point = room.label;
@@ -242,6 +246,8 @@ export function freeSpot(floor: Floor, roomId: string, spacing = 0.7): Point | n
       const angle = (i / count) * 2 * Math.PI;
       const p = add(room.label, scale([Math.cos(angle), Math.sin(angle)], ring * spacing));
       if (!pointInPolygon(p, room.inner)) continue;
+      // The house stands on the lawn.
+      if (ground && rooms.some((r) => pointInPolygon(p, r.room.points))) continue;
       const gap = Math.min(spacing, ...taken.map((q) => distance(p, q)));
       const wall = Math.min(0.3, ...floor.walls.map((w) => distanceToSegment(p, w.a, w.b)));
       const score = Math.round(gap * 10) + wall * 5 - ring * 0.1;

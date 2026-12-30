@@ -45,6 +45,8 @@ export interface Tool {
   readonly rests?: boolean;
   /** One line of help. */
   readonly hint: string;
+  /** Something that one can do instead, as a button next to the help. */
+  readonly offer?: { readonly label: string; run(): void } | null;
   /** Return true to drag something. Otherwise the plan moves. */
   down?(p: Pointer): boolean;
   drag?(p: Pointer): void;

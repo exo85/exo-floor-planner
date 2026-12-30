@@ -186,6 +186,18 @@ const layout = css`
     font-size: 13px;
     text-align: center;
   }
+  .hint button {
+    margin: -4px -8px -4px 8px;
+    padding: 5px 12px;
+    border: 1px solid var(--ph-accent);
+    border-radius: 14px;
+    background: none;
+    color: var(--ph-accent);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    pointer-events: auto;
+  }
   .compact .hint {
     padding: 4px 12px;
     font-size: 12px;

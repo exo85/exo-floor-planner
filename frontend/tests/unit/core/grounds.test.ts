@@ -1,11 +1,21 @@
 import { describe, expect, test } from "vitest";
-import { findPlace, floorGeometry, groundAt, placeAt } from "../../../src/core/floor-geometry.ts";
+import { freeSpot } from "../../../src/core/arrange.ts";
+import {
+  findPlace,
+  floorGeometry,
+  groundAt,
+  placeAt,
+  roomAt,
+  standingOutside,
+} from "../../../src/core/floor-geometry.ts";
 import { area } from "../../../src/core/geometry/polygon.ts";
 import { hitTest } from "../../../src/core/hit-test.ts";
 import { moveFloor } from "../../../src/core/import/place.ts";
 import { lampsOf } from "../../../src/core/lamps.ts";
 import {
+  addDevice,
   addFloor,
+  addFurniture,
   addGround,
   addRoom,
   copyItems,
@@ -177,6 +187,41 @@ describe("changing areas", () => {
   test("new points snap to the corners of an area", () => {
     const snapped = snapPoint(garden(), [4.95, 7.04], { tolerance: 0.2, grid: 0 });
     expect(snapped).toMatchObject({ kind: "corner", point: [5, 7] });
+  });
+});
+
+describe("devices outside", () => {
+  const lamp = (f: Floor, at: Point): Floor => addDevice(f, `light.l${at.join("_")}`, at).floor;
+  const posts = (f: Floor): string[] => standingOutside(floorGeometry(f)).map((d) => d.entity_id);
+
+  test("what stands free outside has a post, but not what hangs on the house", () => {
+    const f = [
+      [2, 2],
+      [-3, 2],
+      [2, -0.4],
+    ].reduce<Floor>((g, at) => lamp(g, at as unknown as Point), { ...garden(), devices: [] });
+    expect(posts(f)).toEqual(["light.l-3_2"]);
+    // A parasol holds it, and what lies on the ground needs nothing.
+    expect(posts(addFurniture(f, "parasol", [-3, 2]).floor)).toEqual([]);
+    expect(posts({ ...f, devices: f.devices.map((d) => ({ ...d, z: 0.1 })) })).toEqual([]);
+    // Without rooms, nobody knows what is outside.
+    expect(posts({ ...f, rooms: [] })).toEqual([]);
+  });
+
+  test("a device of the garden is offered a place there, and not in the house", () => {
+    let f = garden();
+    const { id } = f.grounds[0]!;
+    for (let i = 0; i < 6; i++) {
+      const at = freeSpot(f, id)!;
+      expect(roomAt(floorGeometry(f), at)).toBeNull();
+      f = lamp(f, at);
+    }
+    expect(freeSpot(f, "nothing")).toBeNull();
+  });
+
+  test("what is outside belongs to the picture, also without a garden", () => {
+    const f = lamp({ ...garden(), grounds: [], devices: [] }, [12, 2]);
+    expect(floorGeometry(f).house!.maxX).toBe(12);
   });
 });
 

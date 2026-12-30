@@ -638,6 +638,33 @@ test("the list of furniture shows all that is found, first a part and then the r
   expect(errors).toEqual([]);
 });
 
+test("devices go where one taps, also outside of the house", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  const place = async (name: string, x: number, y: number): Promise<void> => {
+    await editor.tool("Devices");
+    await page.getByPlaceholder("Search devices").fill(name);
+    await page.locator("exo-floor-planner-entity-list .option").first().click();
+    await editor.tap(x, y);
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+  };
+  const before = (await savedPlan(page)).floors[0]!.devices.length;
+  // Its area is a room on the plan. One can still choose a place in the garden.
+  await place("Fridge energy", 13, -2);
+  await place("Bedroom ceiling", -3, 4);
+  // And one that is in the house already is dragged out.
+  await place("Kitchen window", 4, 3);
+  await editor.drag(4, 3, 4, 10.5);
+  const { devices } = (await editor.save()).floors[0]!;
+  const at = (id: string): number[][] =>
+    devices.filter((d) => d.entity_id === id).map((d) => [Math.round(d.x), Math.round(d.y)]);
+  expect(devices).toHaveLength(before + 3);
+  expect(at("light.bedroom_ceiling")).toEqual([[-3, 4]]);
+  expect(at("sensor.fridge_energy")).toEqual([[13, -2]]);
+  expect(at("binary_sensor.kitchen_window")).toEqual([[4, 11]]);
+  expect(errors).toEqual([]);
+});
+
 test("a search word stays in the lists until it is deleted, or the editor is closed", async ({
   page,
 }) => {
@@ -651,8 +678,9 @@ test("a search word stays in the lists until it is deleted, or the editor is clo
   await devices.fill("kitchen");
   const kitchen = await rows.count();
   expect(kitchen).toBeLessThan(all);
-  // Its room is on the plan, so it is placed right away. Its settings take the place of the list.
+  // Its room is on the plan, so that is a quick way. Its settings take the place of the list.
   await rows.filter({ hasText: "Kitchen window" }).click();
+  await editor.button("Put it in: Kitchen").click();
   await expect(page.getByRole("heading", { name: "Kitchen window" })).toBeVisible();
   await editor.tool("Devices");
   await expect(devices).toHaveValue("kitchen");
@@ -715,6 +743,7 @@ test("the list of devices is filtered by area, by kind and by what is missing", 
 
   // One less to do, and everything else is as it was.
   await rows.filter({ hasText: "Fridge energy" }).click();
+  await editor.button("Put it in: Kitchen").click();
   await expect(page.getByRole("heading", { name: "Fridge energy" })).toBeVisible();
   await editor.tool("Devices");
   await expect(rows).toHaveCount(1);

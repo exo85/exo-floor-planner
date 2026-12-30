@@ -26,12 +26,13 @@ import {
   type FloorGeometry,
   type OpeningGeometry,
   type RoomGeometry,
+  standingOutside,
 } from "../core/floor-geometry.ts";
-import { ball, box } from "../core/furniture/parts.ts";
+import { ball, box, round } from "../core/furniture/parts.ts";
 import { furnitureParts, type Part, type Tone } from "../core/furniture.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
 import { cutOut, edgeInside } from "../core/geometry/cut.ts";
-import { area, boundsOf, edges, pointInPolygon, signedArea } from "../core/geometry/polygon.ts";
+import { area, edges, pointInPolygon, signedArea } from "../core/geometry/polygon.ts";
 import {
   add,
   along,
@@ -176,11 +177,8 @@ export class FloorModel {
     this.uniforms = floorUniforms(paint.shade);
     this.solid = solidMaterial(this.uniforms, paint);
     this.glass = glassMaterial(this.uniforms, paint);
-    const box = boundsOf([
-      ...geometry.walls.flatMap((w) => w.outline),
-      ...geometry.grounds.flatMap((g) => g.ground.points),
-    ]) ??
-      geometry.bounds ?? { minX: 0, minY: 0, maxX: 10, maxY: 8 };
+    // Also with what stands outside, so that the light of lamps there has a place.
+    const box = geometry.bounds ?? { minX: 0, minY: 0, maxX: 10, maxY: 8 };
     this.bounds = {
       minX: box.minX - MARGIN,
       minY: box.minY - MARGIN,
@@ -226,6 +224,7 @@ export class FloorModel {
     this.addSlab(solids);
     this.addFurniture(solids, glass);
     this.addCameras(solids);
+    this.addPosts(solids);
     for (const { g, wall } of this.moving) addFrame(solids, g, wall, paint.parts);
     this.add(solids.build(), this.solid, true);
     this.addGround();
@@ -436,6 +435,19 @@ export class FloorModel {
       for (const part of CAMERA_PARTS) {
         const color = this.paint.piece(part.tone, null, null);
         solids.part(from, camera.direction, raised(part, device.z), color);
+      }
+    }
+  }
+
+  /** What stands free outside has a post, so that one sees where. */
+  private addPosts(solids: MeshBuilder): void {
+    const metal = this.paint.piece("metal", null, null);
+    for (const { x, y, z } of standingOutside(this.geometry)) {
+      for (const part of [
+        round(0, 0, 0, 0.16, 0.16, 0.03),
+        round(0, 0, 0, 0.045, 0.045, z - 0.1),
+      ]) {
+        solids.part([x, y], 0, part, metal);
       }
     }
   }

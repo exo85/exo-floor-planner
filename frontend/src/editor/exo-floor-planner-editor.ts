@@ -6,7 +6,6 @@ import { boundsOf } from "../core/geometry/polygon.ts";
 import { entitiesOnPlan } from "../core/locate.ts";
 import {
   GROUND_KINDS,
-  addDevice,
   addFloor,
   addGround,
   copyItems,
@@ -528,28 +527,21 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     if (at) tool.tap?.({ at, tolerance: 0.3, alt: false, more: false, touch: true });
   }
 
-  /** A device goes to the room of its area. Otherwise the user points at the place. */
+  /** The user points at the place. The room of its area is offered as a quick way. */
   private chooseDevice(entityId: string): void {
     const { state } = this;
+    const { rooms, grounds } = state.committedFloor;
     const area = areaOf(this.hass, entityId);
-    const room = area && state.committedFloor.rooms.find((r) => r.area_id === area);
-    const spot = room && freeSpot(state.committedFloor, room.id);
-    if (spot) {
-      const { floor, id } = addDevice(
-        state.committedFloor,
-        entityId,
-        spot,
-        motionSensorOf(this.hass, entityId),
-      );
-      this.useTool(new SelectTool(this), "device");
-      state.commitFloor(floor, { select: [{ kind: "device", id }] });
-      return;
-    }
+    const place = area && [...rooms, ...grounds].find((r) => r.area_id === area);
+    const at = place && freeSpot(state.committedFloor, place.id);
+    const suggestion = at ? { at, name: place.name || t("device.its_room") } : null;
     state.select([]);
-    const tool = new DeviceTool(this, entityId, motionSensorOf(this.hass, entityId));
+    const tool = new DeviceTool(this, entityId, motionSensorOf(this.hass, entityId), suggestion);
     this.useTool(tool, "device");
-    // Without a mouse there is nothing to follow.
-    if (touchOnly()) this.putInTheMiddle(tool);
+    // Without a mouse there is nothing to follow. One can drag it from there.
+    if (!touchOnly()) return;
+    if (suggestion) tool.offer?.run();
+    else this.putInTheMiddle(tool);
   }
 
   pickEntity(options: {
@@ -1383,7 +1375,16 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
               : nothing
           }
           ${this.renderFloors()}
-          <p class="hint">${this.tool.hint}</p>
+          <p class="hint">
+            ${this.tool.hint}
+            ${
+              this.tool.offer
+                ? html`<button @click=${() => this.tool.offer?.run()}>
+                    ${this.tool.offer.label}
+                  </button>`
+                : nothing
+            }
+          </p>
           ${
             this.busy
               ? html`<div class="busy" role="status">
