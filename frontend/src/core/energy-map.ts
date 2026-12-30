@@ -17,7 +17,7 @@ import { floorGeometry, placeAt } from "./floor-geometry.ts";
 import type { Bounds } from "./geometry/polygon.ts";
 import { closestOnSegment, distance } from "./geometry/vec.ts";
 import type { Spot } from "./locate.ts";
-import type { Floor, Plan, Point } from "./types.ts";
+import type { Floor, Furniture, Plan, Point } from "./types.ts";
 
 /** Where a source or a device is. */
 export interface EnergySpot extends Spot {
@@ -76,11 +76,29 @@ const isFlowing = (watts: number | null): watts is number =>
 const mainFloor = (plan: Plan): Floor =>
   plan.floors.find((f) => f.elevation > -1 && f.walls.length > 0) ?? plan.floors[0]!;
 
+/** A piece of furniture, and the floor where it is. */
+export interface PlacedPiece {
+  readonly floor: Floor;
+  readonly piece: Furniture;
+}
+
+export const piecesOf = (plan: Plan, type: string): PlacedPiece[] =>
+  plan.floors.flatMap((floor) =>
+    floor.furniture.filter((f) => f.type === type).map((piece) => ({ floor, piece })),
+  );
+
+/** The fuse box that somebody has chosen, or the first one. */
+export function mainBoxOf(plan: Plan): PlacedPiece | null {
+  const boxes = piecesOf(plan, "fuse_box");
+  return boxes.find((b) => b.piece.id === plan.main_box) ?? boxes[0] ?? null;
+}
+
 /** Where all cables meet. */
 export function hubOf(plan: Plan): Spot {
-  for (const floor of plan.floors) {
-    const box = floor.furniture.find((f) => f.type === "fuse_box");
-    if (box) return { floorId: floor.id, at: [box.x, box.y], z: box.z + box.h };
+  const main = mainBoxOf(plan);
+  if (main) {
+    const { x, y, z, h } = main.piece;
+    return { floorId: main.floor.id, at: [x, y], z: z + h };
   }
   const floor = mainFloor(plan);
   const { house } = floorGeometry(floor);

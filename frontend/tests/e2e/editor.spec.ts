@@ -2,8 +2,18 @@ import { readFile } from "node:fs/promises";
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import { FURNITURE } from "../../src/core/furniture.ts";
 import { area } from "../../src/core/geometry/polygon.ts";
-import type { Floor, Plan, Room } from "../../src/core/types.ts";
-import { Editor, device, middleOf, onPlan, open, sample, savedPlan, setState } from "./helpers.ts";
+import type { Device, Floor, Plan, Room } from "../../src/core/types.ts";
+import {
+  Editor,
+  device,
+  lookOf,
+  middleOf,
+  onPlan,
+  open,
+  sample,
+  savedPlan,
+  setState,
+} from "./helpers.ts";
 
 /** Three rooms that share walls: two next to each other, and one below both. */
 async function drawThreeRooms(editor: Editor): Promise<void> {
@@ -315,20 +325,17 @@ test("a sensor gets its own colours, and a room a wall colour", async ({ page })
   expect(errors).toEqual([]);
 });
 
-test("a switch has one colour for on and one for off, in 2D and in 3D", async ({ page }) => {
+test("a switch has a background and an outline for on and for off, in 2D and in 3D", async ({
+  page,
+}) => {
   const editor = new Editor(page);
   const errors = await editor.start("");
   const id = "switch.coffee_machine";
   const { x, y } = (await savedPlan(page)).floors[0]!.devices.find((d) => d.entity_id === id)!;
   await editor.tap(x, y);
-  const pick = async (state: string, color: string): Promise<void> => {
-    const field = page.getByRole("group", { name: `When it is: ${state}` });
-    await field.getByRole("button", { name: "Standard colour" }).click();
-    await field.getByRole("button", { name: color }).click();
-    await field.locator(".now").click();
-  };
-  await pick("On", "#2e9e4f");
-  await pick("Off", "#e53935");
+  await editor.color("Background when it is: On", "#2e9e4f");
+  await editor.color("Outline when it is: On", "#1e88e5");
+  await editor.color("Background when it is: Off", "#e53935");
   // All others of this kind can follow with one tap.
   await editor.button(/^Use for all: Switches and sockets/).click();
   await expect(editor.button(/^Use for all: Switches and sockets/)).toHaveCount(0);
@@ -337,24 +344,163 @@ test("a switch has one colour for on and one for off, in 2D and in 3D", async ({
     .flatMap((f) => f.devices)
     .filter((d) => /^(switch|input_boolean)\./.test(d.entity_id));
   expect(switches.length).toBeGreaterThan(1);
-  for (const d of switches) expect([d.color_on, d.color_off]).toEqual(["#2e9e4f", "#e53935"]);
+  for (const d of switches) {
+    expect([d.color_on, d.color_off]).toEqual(["#2e9e4f", "#e53935"]);
+    expect([d.outline_on, d.outline_off]).toEqual(["#1e88e5", null]);
+  }
   await editor.button("Close the editor").click();
 
   const marker = device(page, /^Coffee machine/);
-  const background = (): Promise<string> =>
-    marker.evaluate((element) => getComputedStyle(element).backgroundColor);
   const [GREEN, RED, WHITE] = ["rgb(46, 158, 79)", "rgb(229, 57, 53)", "rgb(255, 255, 255)"];
+  const BLUE = "rgb(30, 136, 229)";
   for (const view of ["2D", "3D"]) {
     if (view === "3D") await page.getByRole("button", { name: "Show in 3D" }).click();
     await setState(page, id, "on");
-    await expect.poll(background, view).toBe(GREEN);
+    await expect.poll(async () => (await lookOf(marker)).background, view).toBe(GREEN);
+    await expect.poll(async () => (await lookOf(marker)).shadow, view).toContain(BLUE);
     await setState(page, id, "off");
-    await expect.poll(background, view).toBe(RED);
+    await expect.poll(async () => (await lookOf(marker)).background, view).toBe(RED);
+    await expect.poll(async () => (await lookOf(marker)).shadow, view).not.toContain(BLUE);
     // Not reachable is something else than off.
     await setState(page, id, "unavailable");
-    await expect.poll(background, view).toBe(WHITE);
+    await expect.poll(async () => (await lookOf(marker)).background, view).toBe(WHITE);
     await expect(marker).toHaveClass(/problem/);
   }
+  expect(errors).toEqual([]);
+});
+
+test("a button that shows words or a number has a real background, with a text to read", async ({
+  page,
+}) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("");
+  const floor = (await savedPlan(page)).floors[0]!;
+  const place = (id: string): Device => floor.devices.find((d) => d.entity_id === id)!;
+  const machine = place("switch.coffee_machine");
+  await editor.tap(machine.x, machine.y);
+  await page.getByLabel("Show as").selectOption("label");
+  await editor.color("Background when it is: On", "#fbc02d");
+  const sensor = place("sensor.garage_temperature");
+  await editor.tap(sensor.x, sensor.y);
+  // It is never on or off.
+  await expect(page.getByRole("group", { name: /when it is/ })).toHaveCount(0);
+  await editor.color("Background", "#1e88e5");
+  await editor.color("Outline", "#e53935");
+  await editor.save();
+  await editor.button("Close the editor").click();
+  await setState(page, "switch.coffee_machine", "on");
+
+  const [YELLOW, BLUE, RED] = ["rgb(251, 192, 45)", "rgb(30, 136, 229)", "rgb(229, 57, 53)"];
+  const [DARK, WHITE] = ["rgb(29, 29, 29)", "rgb(255, 255, 255)"];
+  for (const view of ["2D", "3D"]) {
+    if (view === "3D") await page.getByRole("button", { name: "Show in 3D" }).click();
+    const coffee = device(page, /^Coffee machine/);
+    const garage = device(page, /^Garage temperature/);
+    await expect(coffee).toHaveText(/On/);
+    await expect.poll(() => lookOf(coffee), view).toMatchObject({ background: YELLOW, text: DARK });
+    await expect
+      .poll(() => lookOf(garage), view)
+      .toMatchObject({ background: BLUE, text: WHITE, shadow: expect.stringContaining(RED) });
+  }
+  expect(errors).toEqual([]);
+});
+
+test("a counter says which time its number is about, and one can choose it", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("");
+  const id = "sensor.washing_machine_energy";
+  const { x, y } = (await savedPlan(page)).floors[0]!.devices.find((d) => d.entity_id === id)!;
+  await editor.tap(x, y);
+  const period = page.getByLabel("What the number counts");
+  await expect(period).toHaveValue("month");
+  const marker = page.locator("[data-device]").filter({ hasText: "kWh" });
+  await expect(marker).toHaveText(/^\s*[\d.]+ kWh\s*this month\s*$/);
+  await period.selectOption("Meter reading, as the sensor shows it");
+  await expect(marker).toHaveText(/^\s*123 kWh\s*meter\s*$/);
+  // Without statistics, a dash is better than a wrong number.
+  await page.evaluate(() => window.demo.home.energy.silent.add("sensor.washing_machine_energy"));
+  await period.selectOption("This quarter");
+  await expect(marker).toHaveCount(0);
+  await expect(page.locator(".device.value").filter({ hasText: "–" })).toHaveText(
+    /–\s*this quarter/,
+  );
+  await page.evaluate(() => window.demo.home.energy.silent.clear());
+  await period.selectOption("This year");
+  await expect(marker).toHaveText(/^\s*[\d.]+ kWh\s*this year\s*$/);
+  const saved = await editor.save();
+  expect(saved.floors[0]!.devices.find((d) => d.entity_id === id)!.period).toBe("year");
+  // A sensor without statistics can not have a period, and the editor says why.
+  await page.evaluate(
+    (sensor) => window.demo.home.set(sensor, "123", { state_class: undefined }),
+    id,
+  );
+  await expect(period).toHaveCount(0);
+  await expect(page.getByText(/keeps no statistics of this sensor/)).toBeVisible();
+  await page.evaluate(
+    (sensor) => window.demo.home.set(sensor, "123", { state_class: "total_increasing" }),
+    id,
+  );
+  await editor.button("Close the editor").click();
+
+  // The same in the list of its room, for somebody who can not see it, and in 3D.
+  await expect(device(page, /^Washing machine energy, [\d.]+ kWh this year$/)).toBeVisible();
+  await page.locator("[data-room]", { hasText: "Utility" }).first().focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(`[data-entity="${id}"]`)).toContainText(/kWh this year/);
+  await page.getByRole("button", { name: "Show in 3D" }).click();
+  await expect(marker).toHaveText(/^\s*[\d.]+ kWh\s*this year\s*$/);
+  expect(errors).toEqual([]);
+});
+
+test("one can place where the power comes in, and choose the main fuse box", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("");
+  const before = (await savedPlan(page)).floors[0]!;
+  const first = before.furniture.find((f) => f.type === "fuse_box")!;
+  // Somebody who looks for it at the breakers finds it there as well.
+  const heading = page.getByRole("heading", { name: "Where the power comes in" });
+  await editor.tool("Electrics");
+  await expect(heading).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Nothing is selected: these are the settings of the plan.
+  await expect(heading).toBeVisible();
+  await editor.button("Place the connection").click();
+  await editor.tap(13.5, 10.6);
+  await editor.button("Done").or(editor.button("Select")).first().click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await editor.button("Show the connection").click();
+  await expect(
+    page.getByRole("heading", { name: "Power connection from the street" }),
+  ).toBeVisible();
+
+  // A second fuse box, which becomes the main one.
+  await page.keyboard.press("Escape");
+  await editor.button("Show the fuse box").click();
+  await expect(editor.button("Make this the main fuse box")).toHaveCount(0);
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Control+v");
+  await editor.button("Make this the main fuse box").click();
+  await expect(page.getByText("All cables start here")).toBeVisible();
+  const saved = await editor.save();
+  const boxes = saved.floors[0]!.furniture.filter((f) => f.type === "fuse_box");
+  expect(boxes).toHaveLength(2);
+  expect(saved.main_box).toBe(boxes.find((f) => f.id !== first.id)!.id);
+  const connection = saved.floors[0]!.furniture.find((f) => f.type === "grid_connection")!;
+  expect(Math.hypot(connection.x - 13.5, connection.y - 10.6)).toBeLessThan(0.6);
+  await editor.button("Close the editor").click();
+
+  // On the plan, the grid is there now.
+  await page.locator("exo-floor-planner-energy-chip, [data-energy]").first().click();
+  const grid = page.locator("exo-floor-planner-energy-layer .tag.grid");
+  await expect(grid).toBeVisible();
+  const [x, y] = await onPlan(page, connection.x, connection.y);
+  await expect
+    .poll(async () => {
+      const at = await middleOf(grid);
+      return Math.hypot(at.x - x, at.y - y);
+    })
+    .toBeLessThan(40);
   expect(errors).toEqual([]);
 });
 

@@ -8,7 +8,8 @@ import { mediaNow } from "../core/media.ts";
 import { valueColor } from "../core/thresholds.ts";
 import type { Device } from "../core/types.ts";
 import type { HomeAssistant } from "../data/hass.ts";
-import { deviceName, problemName, stateText, valueText } from "../data/names.ts";
+import type { Counted } from "../data/counted-values.ts";
+import { countedText, deviceName, problemName, stateText, valueText } from "../data/names.ts";
 import { t } from "../i18n/index.ts";
 import { ICONS, entityIconPath, iconPath } from "../ui/icons.ts";
 import { ownPicture } from "./camera-picture.ts";
@@ -18,11 +19,20 @@ export function renderDeviceMarker(
   device: Device,
   states: States,
   selected = false,
+  counted?: Counted | null,
 ): TemplateResult {
   const state = states[device.entity_id];
   const view = deviceState(device, states);
   const name = deviceName(hass, device);
-  const now = view.problem ? problemName(view.problem) : state ? stateText(hass, state) : "";
+  const count =
+    state && !view.problem && view.domain === "sensor" ? countedText(hass, state, counted) : null;
+  const now = view.problem
+    ? problemName(view.problem)
+    : count
+      ? [`${count.value} ${count.period ?? ""}`.trim(), count.problem].filter(Boolean).join(", ")
+      : state
+        ? stateText(hass, state)
+        : "";
   const isPlayer = view.domain === "media_player" && !view.problem;
   const media = mediaNow(isPlayer ? state : undefined);
   const words = [now, view.motion ? t("state.motion") : null, media.title, media.detail]
@@ -35,7 +45,7 @@ export function renderDeviceMarker(
     !view.problem &&
     ownPicture(hass, state?.attributes["entity_picture"]) !== null;
   const showValue = view.asLabel && !view.problem && !showMedia && state;
-  const level = showValue ? valueColor(device, state) : null;
+  const level = showValue ? valueColor(device, count?.state ?? state) : null;
   const color = view.tint ? parseHex(view.tint) : (view.light?.color ?? null);
 
   return html`<button
@@ -48,6 +58,7 @@ export function renderDeviceMarker(
       motion: view.motion,
       on: view.active,
       tinted: view.tint !== null,
+      outlined: view.outline !== null,
       problem: view.problem !== null,
       missing: view.problem === "missing",
       alert: view.alert,
@@ -56,18 +67,15 @@ export function renderDeviceMarker(
     data-device=${device.id}
     aria-label=${`${name}, ${words}`}
     title=${`${name}: ${words}`}
-    style=${styleMap(
-      color
-        ? {
-            "--on": toHex(color),
-            "--on-text": luminance(color) > 0.55 ? "#1d1d1d" : "#ffffff",
-          }
-        : {
-            "--on": view.motion
-              ? "var(--ph-error)"
-              : `var(--state-${view.domain}-active-color, var(--ph-on))`,
-          },
-    )}
+    style=${styleMap({
+      "--on": color
+        ? toHex(color)
+        : view.motion
+          ? "var(--ph-error)"
+          : `var(--state-${view.domain}-active-color, var(--ph-on))`,
+      ...(color ? { "--on-text": luminance(color) > 0.55 ? "#1d1d1d" : "#ffffff" } : {}),
+      ...(view.outline ? { "--line": view.outline } : {}),
+    })}
   >
     ${level ? html`<i class="level" style=${styleMap({ background: level })}></i>` : nothing}
     ${
@@ -80,7 +88,9 @@ export function renderDeviceMarker(
         : showMedia
           ? html`${renderCover(cover, renderIcon(hass, device, states))}<span>${media.title}</span>`
           : showValue
-            ? html`<span>${valueText(hass, state)}</span>`
+            ? html`<span>${count?.value ?? valueText(hass, state)}</span>${
+                  count?.period ? html`<small>${count.period}</small>` : nothing
+                }`
             : renderIcon(hass, device, states)
     }
     ${view.problem ? html`<i class="badge">${iconPath(ICONS.alert)}</i>` : nothing}

@@ -42,6 +42,7 @@
   "elsewhere": "Not on the plan",
   "show": "Show {name} on the plan",
   "no_devices": "To see single devices here, add them to the energy settings of Home Assistant.",
+  "supply_help": "To move the place where the power comes in, or the main fuse box, open the editor and look at “Where the power comes in”.",
   "place_help": "To see a device on the plan, place its switch or sensor in the editor, or link it to a piece of furniture.",
   "dashboard": "Energy in Home Assistant",
   "outside": "Outside"

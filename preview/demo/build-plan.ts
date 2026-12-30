@@ -334,6 +334,7 @@ function groundFloor(empty: Floor): Floor {
       .device("light.toilet_light", [9.5, 5.3])
       .device("light.utility_room_light", [9.7, 7.3])
       .device("switch.washing_machine", [10.3, 6.5])
+      .device("sensor.washing_machine_energy", [10.35, 7.95], { period: "month" })
       .device("binary_sensor.utility_room_leak", [9.1, 8])
       .device("light.garage_light", [12.9, 3.7])
       .device("sensor.garage_temperature", [14.1, 7.5])

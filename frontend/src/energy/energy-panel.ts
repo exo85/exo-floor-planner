@@ -277,7 +277,8 @@ export class ExoEnergyPanel extends LitElement {
         missing && by === "device" && this.hass.user?.is_admin
           ? html`<p class="quiet">${t("place_help")}</p>`
           : nothing
-      }`;
+      }
+      ${this.hass.user?.is_admin ? html`<p class="quiet">${t("supply_help")}</p>` : nothing}`;
   }
 
   private renderRow(row: Row, most: number): TemplateResult {

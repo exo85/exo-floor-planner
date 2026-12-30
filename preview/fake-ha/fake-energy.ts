@@ -121,7 +121,10 @@ export class FakeEnergy {
     const days = (Date.now() - Date.parse(start_time)) / 86_400_000;
     const id = String(message["statistic_id"]);
     const values = this.silent.has(id) ? undefined : COUNTERS[id];
-    return { change: values?.[days <= 1.05 ? 0 : days <= 7.05 ? 1 : 2] ?? null };
+    if (!values) return { change: null };
+    // Longer than a month: about as much as in the last one.
+    const more = days <= 31 ? 1 : days / 30;
+    return { change: values[days <= 1.05 ? 0 : days <= 7.05 ? 1 : 2] * more };
   }
 
   /** A switch that belongs to something with a sensor. */

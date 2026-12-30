@@ -10,8 +10,16 @@ import { valueColor } from "../core/thresholds.ts";
 import { findPlace } from "../core/floor-geometry.ts";
 import type { Floor, Place } from "../core/types.ts";
 import { callEntity, openEntity, showMoreInfo } from "../data/actions.ts";
+import { CountedValues } from "../data/counted-values.ts";
 import type { HomeAssistant } from "../data/hass.ts";
-import { entityName, nameInRoom, problemName, stateText, valueText } from "../data/names.ts";
+import {
+  countedText,
+  entityName,
+  nameInRoom,
+  problemName,
+  stateText,
+  valueText,
+} from "../data/names.ts";
 import { roomEntities } from "../data/room-entities.ts";
 import { t } from "../i18n/index.ts";
 import { ICONS, entityIconPath, icon, iconPath, type IconName } from "../ui/icons.ts";
@@ -58,6 +66,8 @@ export class ExoRoomPanel extends LitElement {
   /** A slider that is being moved. Home Assistant only hears about the end. */
   @state() private sliding: { id: string; value: number } | null = null;
 
+  private readonly counted = new CountedValues(this);
+
   private get room(): Place | null {
     return this.floor ? (findPlace(this.floor, this.roomId) ?? null) : null;
   }
@@ -79,6 +89,10 @@ export class ExoRoomPanel extends LitElement {
     const { hass, floor, room } = this;
     if (!hass || !floor || !room) return nothing;
     const ids = roomEntities(hass, floor, room);
+    this.counted.follow(
+      hass,
+      floor.devices.filter((d) => ids.includes(d.entity_id)),
+    );
     const lights = ids.flatMap((id) => {
       const entity = hass.states[id];
       return entity && domainOf(id) === "light" && isActive(entity) ? [entity] : [];
@@ -129,25 +143,32 @@ export class ExoRoomPanel extends LitElement {
     const placed = device ?? { ...PLAIN_DEVICE, entity_id: id };
     const look = deviceState(placed, hass.states);
     const name = device?.label || nameInRoom(entityName(hass, id), this.room?.name ?? "");
+    const count =
+      entity && domainOf(id) === "sensor" && !look.problem
+        ? countedText(hass, entity, this.counted.of(placed, hass))
+        : null;
     const words = look.problem
       ? problemName(look.problem)
-      : // The state of a scene is the time when it was used, which helps nobody.
-        entity && !(domainOf(id) in STARTED)
-        ? domainOf(id) === "climate"
-          ? `${stateText(hass, entity)}, ${valueText(hass, entity)}`
-          : [stateText(hass, entity), mediaNow(playerOf(entity)).title].filter(Boolean).join(": ")
-        : "";
-    const level = entity ? valueColor(placed, entity) : null;
+      : count
+        ? `${count.value} ${count.period ?? ""}`.trim()
+        : // The state of a scene is the time when it was used, which helps nobody.
+          entity && !(domainOf(id) in STARTED)
+          ? domainOf(id) === "climate"
+            ? `${stateText(hass, entity)}, ${valueText(hass, entity)}`
+            : [stateText(hass, entity), mediaNow(playerOf(entity)).title].filter(Boolean).join(": ")
+          : "";
+    const level = entity ? valueColor(placed, count?.state ?? entity) : null;
+    const tint = look.tint ?? look.outline;
     const color =
-      look.tint ??
+      tint ??
       (look.light
         ? `rgb(${look.light.color.join(",")})`
         : `var(--state-${look.domain}-active-color, var(--ph-on))`);
-    const text = look.tint && luminance(parseHex(look.tint)) < 0.45 ? ";--on-text:#ffffff" : "";
+    const text = tint && luminance(parseHex(tint)) < 0.45 ? ";--on-text:#ffffff" : "";
     const classes = [
       "row",
       look.active ? "on" : "",
-      look.tint ? "tinted" : "",
+      tint ? "tinted" : "",
       look.problem || look.alert ? "problem" : "",
     ];
     return html`<li class=${classes.join(" ")} data-entity=${id} style=${`--on:${color}${text}`}>
@@ -598,5 +619,8 @@ const PLAIN_DEVICE = {
   thresholds: null,
   color_on: null,
   color_off: null,
+  outline_on: null,
+  outline_off: null,
+  period: null,
   camera: null,
 } as const;

@@ -71,6 +71,25 @@ describe("the ground floor", () => {
     expect(tag("home")).toMatchObject({ kind: "home", at: [box.x, box.y], watts: 1700 });
   });
 
+  test("with several fuse boxes, one can choose the main one", () => {
+    const box = ground.furniture.find((f) => f.type === "fuse_box")!;
+    const second = { ...box, id: "second", x: 1, y: 2 };
+    const other = plan.floors[1]!;
+    const two = (main_box: string | null): Plan => ({
+      ...plan,
+      main_box,
+      floors: plan.floors.map((f) =>
+        f.id === other.id ? { ...f, furniture: [...f.furniture, second] } : f,
+      ),
+    });
+    expect(hubOf(two(null))).toMatchObject({ floorId: ground.id, at: [box.x, box.y] });
+    expect(hubOf(two("second"))).toMatchObject({ floorId: other.id, at: [1, 2] });
+    // It was deleted, or it is something else.
+    for (const id of ["gone", ground.furniture.find((f) => f.type !== "fuse_box")!.id]) {
+      expect(hubOf(two(id))).toMatchObject({ floorId: ground.id, at: [box.x, box.y] });
+    }
+  });
+
   test("sources without a place stand outside, both roofs together", () => {
     expect(tag("outside-solar")).toMatchObject({ watts: 2200, ids: ["sensor.sun", "sensor.sun2"] });
     expect(tag("outside-grid")).toMatchObject({ watts: -500 });

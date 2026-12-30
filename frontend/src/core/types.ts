@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 export type Point = readonly [x: number, y: number];
 
@@ -259,6 +259,10 @@ export interface DeviceCamera {
   readonly motion_entity: string | null;
 }
 
+/** Always from the start of today, of this week and so on. */
+export const COUNT_PERIODS = ["day", "week", "month", "quarter", "year"] as const;
+export type CountPeriod = (typeof COUNT_PERIODS)[number];
+
 export interface Device {
   readonly id: string;
   readonly entity_id: string;
@@ -271,9 +275,17 @@ export interface Device {
   readonly hold_action: DeviceAction | null;
   /** From the lowest to the highest. `null`: usual ones for this kind of sensor. */
   readonly thresholds: readonly Threshold[] | null;
-  /** Of its button while it is on or open, and while it is off or closed. `null`: the usual one. */
+  /**
+   * The background of its button while it is on or open, and while it is off or closed. What is
+   * never on or off, such as a sensor, has the one for "off". `null`: the usual one.
+   */
   readonly color_on: string | null;
   readonly color_off: string | null;
+  /** The line around its button, in the same way. */
+  readonly outline_on: string | null;
+  readonly outline_off: string | null;
+  /** For counters: what they have counted in this time. `null`: what the sensor itself shows. */
+  readonly period: CountPeriod | null;
   /** Null for everything that is not a camera, and for a camera without a direction. */
   readonly camera: DeviceCamera | null;
 }
@@ -390,6 +402,8 @@ export interface Plan {
   readonly accent: string | null;
   /** The alarm of this home. Its shield is on every plan. */
   readonly alarm_entity: string | null;
+  /** The fuse box where all cables start, when there are several. `null`: the first one. */
+  readonly main_box: string | null;
   /** Where the colours of heat maps begin and end. What is missing has the usual ones. */
   readonly heat: Readonly<Partial<Record<HeatScaleKind, HeatRange>>>;
   readonly people: readonly Person[];

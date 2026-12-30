@@ -77,8 +77,24 @@ def test_migrate() -> None:
     }
 
 
+def _drop_version_13(plan: dict[str, Any]) -> None:
+    """Before version 13, the colours of a button with a value were its outline."""
+    assert plan.pop("main_box") is None
+    for floor in plan["floors"]:
+        for device in floor["devices"]:
+            assert device.pop("period") is None
+            lines = {n: device.pop(f"outline_{n}") for n in ("on", "off")}
+            if device["display"] == "label":
+                for name, line in lines.items():
+                    assert device[f"color_{name}"] is None
+                    device[f"color_{name}"] = line
+            else:
+                assert lines == {"on": None, "off": None}
+
+
 def _drop_version_12(plan: dict[str, Any]) -> None:
     """Before version 12, textures were not turned, and cabinets had usual fronts."""
+    _drop_version_13(plan)
     for floor in plan["floors"]:
         assert floor.pop("outside_turn") == 0
         for room in floor["rooms"]:
@@ -138,7 +154,7 @@ def test_old_plan_becomes_the_current_version() -> None:
     """Nothing of an old plan is lost, and what is new looks as before."""
     old = json.loads((PLANS / "valid" / "version-1.json").read_text())
     plan = parse_plan(old)
-    assert plan["schema"] == SCHEMA_VERSION == 12
+    assert plan["schema"] == SCHEMA_VERSION == 13
     assert plan.pop("alarm_entity") is None
     floor = plan["floors"][0]
     assert floor["devices"][0].pop("thresholds") is None
@@ -253,6 +269,30 @@ def test_version_11_stays_as_it_is() -> None:
     plan = parse_plan(old)
     _drop_version_12(plan)
     assert plan == {**old, "schema": SCHEMA_VERSION}
+
+
+def test_version_12_looks_as_before() -> None:
+    """What was a line around a button still is, and counters show what they did."""
+    old = json.loads((PLANS / "valid" / "version-12.json").read_text())
+    plan = parse_plan(old)
+    _drop_version_13(plan)
+    assert plan == {**old, "schema": SCHEMA_VERSION}
+
+
+def test_wrong_device_in_an_old_plan() -> None:
+    """What is wrong stays where it was, also when its colour moves."""
+    device = {"id": "d1", "entity_id": "light.a", "x": 0, "y": 0, "display": "label"}
+    with pytest.raises(PlanInvalidError) as error:
+        parse_plan(
+            {
+                "schema": 12,
+                "floors": [{"id": "a", "devices": [{**device, "color_on": 5}, "no"]}],
+            }
+        )
+    assert [p.path for p in error.value.problems] == [
+        "floors[0].devices[0].outline_on",
+        "floors[0].devices[1]",
+    ]
 
 
 def test_wrong_furniture_in_an_old_plan() -> None:

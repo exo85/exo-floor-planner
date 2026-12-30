@@ -33,6 +33,14 @@ export const setState = (
 export const device = (page: Page, name: string | RegExp): Locator =>
   page.locator("[data-device]").and(page.getByRole("button", { name }));
 
+export const lookOf = (
+  button: Locator,
+): Promise<{ background: string; text: string; shadow: string }> =>
+  button.evaluate((element) => {
+    const { backgroundColor, color, boxShadow } = getComputedStyle(element);
+    return { background: backgroundColor, text: color, shadow: boxShadow };
+  });
+
 export async function middleOf(locator: Locator): Promise<{ x: number; y: number }> {
   const box = await locator.boundingBox();
   expect(box).not.toBeNull();
@@ -133,6 +141,14 @@ export class Editor {
     await this.page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 3 });
     await this.page.mouse.move(b.x, b.y, { steps: 3 });
     await this.page.mouse.up();
+  }
+
+  /** Chooses one of the colours that are offered, and closes the choice again. */
+  async color(label: string, color: string): Promise<void> {
+    const field = this.page.getByRole("group", { name: label, exact: true });
+    await field.getByRole("button", { name: "Standard colour" }).click();
+    await field.getByRole("button", { name: color }).click();
+    await field.locator(".now").click();
   }
 
   async save(): Promise<Plan> {

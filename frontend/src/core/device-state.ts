@@ -230,8 +230,10 @@ export interface DeviceState {
   readonly alert: boolean;
   /** Shows its value as text instead of an icon. */
   readonly asLabel: boolean;
-  /** The colour that somebody chose for this state. Never for a problem or an alert. */
+  /** The background that somebody chose for this state. Never for a problem or an alert. */
   readonly tint: string | null;
+  /** The same for the line around its button. */
+  readonly outline: string | null;
 }
 
 const ALERT_CLASSES = new Set(["smoke", "gas", "carbon_monoxide", "moisture", "safety", "problem"]);
@@ -248,7 +250,9 @@ export function deviceState(device: Device, states: States): DeviceState {
   const alert =
     (domain === "binary_sensor" && active && ALERT_CLASSES.has(deviceClass)) ||
     (domain === "alarm_control_panel" && state?.state === "triggered");
-  const chosen = hasTwoStates(device.entity_id) ? device[active ? "color_on" : "color_off"] : null;
+  // What is never on has only the colours for "off". A thermostat is neither.
+  const isOn = active && hasTwoStates(device.entity_id);
+  const isQuiet = !problem && !alert && !motion;
   return {
     domain,
     active,
@@ -256,7 +260,8 @@ export function deviceState(device: Device, states: States): DeviceState {
     problem,
     light: domain === "light" && active ? lightState(state) : null,
     alert,
-    tint: problem || alert || motion ? null : chosen,
+    tint: isQuiet ? device[isOn ? "color_on" : "color_off"] : null,
+    outline: isQuiet ? device[isOn ? "outline_on" : "outline_off"] : null,
     asLabel:
       device.display === "label" ||
       (device.display === "auto" && (domain === "sensor" || domain === "climate")),

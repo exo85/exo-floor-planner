@@ -10,9 +10,9 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 
 - **Live**: lamps shine in their colour and stop at walls. Doors, windows and blinds move with their sensors, and so do the doors of a fridge, a wardrobe or a mailbox. Day and night follow the sun.
 - **One plan**: change a wall once, and both views have it.
-- **Inside and outside**: 771 pieces of furniture, textures for floors and walls, awnings that follow their motor, and a garden with terrace, pool, paths, driveway, and fences with gates.
+- **Inside and outside**: 772 pieces of furniture, textures for floors and walls, awnings that follow their motor, and a garden with terrace, pool, paths, driveway, and fences with gates.
 - **More than one floor**: stairs have a real hole in the floor above, and furniture can move from one floor to another.
-- **Your look**: own colours for walls, floors, and switches that are on or off, and for the top, the sides, the fronts and the handles of furniture. Textures can be turned, and cabinets have as many doors and drawers as yours. 14 themes, from a neon sign to a blueprint or an evening at home, and another one for the night.
+- **Your look**: own colours for walls and floors, for the background and the outline of every button, on or off, and for the top, the sides, the fronts and the handles of furniture. Textures can be turned, and cabinets have as many doors and drawers as yours. 14 themes, from a neon sign to a blueprint or an evening at home, and another one for the night.
 - **Import a PDF or DXF plan**: walls, doors, windows, rooms, names and much of the furniture are found for you. You check them before anything is saved.
 - **Cameras**: see where they look and what they see, on the plan and in the list of a room. Red while something moves.
 - **Alarm system**: arm and disarm on the plan, and see what is open. When it goes off, you see where. With [Alarmo](https://github.com/nielsfaber/alarmo) or any other alarm of Home Assistant.
@@ -132,11 +132,14 @@ kiosk: false # only the plan, without buttons
 
 If you have set up **Energy** in Home Assistant, every plan has a button with a lightning bolt. It tells what your home uses right now. Tap it to see where the energy comes from, where it goes, and what each device and each room uses: now, today, in 7 and in 30 days.
 
-You enter nothing twice. Sun, grid, battery and devices come from the energy settings of Home Assistant. Three things make the picture better:
+You enter nothing twice. Sun, grid, battery and devices come from the energy settings of Home Assistant. Four things make the picture better:
 
 - **Devices** are shown where their switch or sensor is on the plan. You can also choose a sensor as **Linked device** of a piece of furniture, for example of the wallbox. Otherwise a device is in the room of its area.
-- **All cables meet at the fuse box.** You find it in the furniture under **Utility and hall**, together with the inverter and the battery. Solar panels are under **Garden**. The sun and the battery go there by themselves.
+- **You say where the power comes in.** Open the editor with nothing selected and look at **Where the power comes in**: place the main fuse box, where all cables start, and the connection from the street. Drag both to where they really are. With several fuse boxes, select one and make it the main one.
+- **Sun and battery find their furniture.** The inverter and the battery are in the furniture under **Utility and hall**, solar panels under **Garden**.
 - **For the power right now**, Home Assistant needs a sensor in watts. For the sun and for devices, it is often found by itself. For the grid and the battery, choose it in the energy settings of Home Assistant. Without a sensor, you see the average of the last minutes.
+
+A counter that you put on the plan as a device, for example the kilowatt hours of a socket, says which time its number is about. Select it in the editor and choose **What the number counts**: the meter reading, today, this week, this month, this quarter or this year.
 
 For a dashboard that always shows the energy, set **Energy of the home** in the form of the card to **Always on the plan**. Gas and water are not shown yet.
 

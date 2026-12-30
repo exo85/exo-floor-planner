@@ -487,6 +487,23 @@ test("energy: from the settings of Home Assistant to moving cables on the plan",
   ha.close();
 });
 
+test("a counter shows this month, from the statistics of Home Assistant", async ({ page }) => {
+  const errors = watchErrors(page);
+  await login(page, "/plan-demo/0");
+  const card = page.locator("exo-floor-planner-card");
+  const marker = card.locator("[data-device]").filter({ hasText: "kWh" });
+  await expect(marker).toHaveText(/^\s*[\d.]+\s*kWh\s*this month\s*$/);
+  // docker/setup.mjs invents 0.08 kWh for every hour from 7 to 19.
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const all = Math.ceil((now.getTime() - first) / 3_600_000);
+  const hours = Array.from({ length: all }, (_, i) => new Date(first + i * 3_600_000).getHours());
+  const days = hours.filter((h) => h >= 7 && h < 19);
+  const shown = Number.parseFloat(await marker.innerText());
+  expect(Math.abs(shown - days.length * 0.08)).toBeLessThan(0.3);
+  expect(errors).toEqual([]);
+});
+
 test("heat maps: sensors of the areas, and energy from the statistics", async ({ page }) => {
   const errors = watchErrors(page);
   await login(page, "/plan-demo/0");

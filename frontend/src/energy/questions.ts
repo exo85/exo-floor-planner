@@ -123,7 +123,7 @@ export function sharedWords(a: string, b: string): string {
 const TYPICAL: Readonly<Record<EnergySource["kind"], readonly string[]>> = {
   solar: ["solar_panels", "inverter"],
   battery: ["battery"],
-  grid: [],
+  grid: ["grid_connection"],
 };
 
 /**
@@ -154,7 +154,10 @@ export function findSpots(
     return null;
   };
   for (const s of sources) {
-    const spot = find([s.power, s.level, ...s.from, ...s.to]) ?? typical(s.kind);
+    const own = (): EnergySpot | null => find([s.power, s.level, ...s.from, ...s.to]);
+    // The sensors of the grid are often in a meter that hangs next to the fuse box. Somebody who
+    // places the connection wants the power to come in there.
+    const spot = s.kind === "grid" ? (typical("grid") ?? own()) : (own() ?? typical(s.kind));
     if (spot) spots.set(s.id, spot);
   }
   for (const d of devices) {

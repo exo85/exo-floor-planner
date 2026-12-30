@@ -113,6 +113,7 @@ export const emptyPlan = (name: string, floorName: string): Plan => ({
   heat: {},
   people: [],
   circuits: [],
+  main_box: null,
   floors: [emptyFloor("floor1", floorName)],
 });
 
@@ -608,6 +609,9 @@ export function addDevice(
     thresholds: null,
     color_on: null,
     color_off: null,
+    outline_on: null,
+    outline_off: null,
+    period: null,
     camera: entityId.startsWith("camera.")
       ? { ...newCamera(floor, [x, y]), motion_entity: motion }
       : null,

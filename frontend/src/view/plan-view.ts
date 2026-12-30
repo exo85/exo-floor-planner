@@ -27,8 +27,9 @@ import { paintOf, type Paint } from "../core/themes.ts";
 import type { Device, Floor, Furniture, Point, Plan, ThemeId } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
 import { fireEvent, runDeviceAction, showMoreInfo } from "../data/actions.ts";
+import { CountedValues } from "../data/counted-values.ts";
 import type { HomeAssistant } from "../data/hass.ts";
-import { entityName, problemName } from "../data/names.ts";
+import { countedText, entityName, problemName } from "../data/names.ts";
 import { t } from "../i18n/index.ts";
 import { renderDeviceMarker } from "./device-marker.ts";
 import { DOUBLE_TAP_MS } from "./taps.ts";
@@ -247,8 +248,11 @@ export abstract class ExoPlanView extends LitElement {
     return i > 0 ? floorGeometry(plan!.floors[i - 1]!) : null;
   }
 
+  private readonly counted = new CountedValues(this);
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (this.floor) this.geometry = floorGeometry(this.floor);
+    if (this.hass) this.counted.follow(this.hass, this.showDevices ? this.shownDevices : []);
     if (changed.has("overlay") && this.overlay) {
       this.overlay.onLayout = () => {
         this.labels = null;
@@ -359,6 +363,15 @@ export abstract class ExoPlanView extends LitElement {
     return mediaNow(this.hass?.states[entity_id]).title;
   }
 
+  /** A counter also says which time its number is about. */
+  private counterWidth(device: Device): number {
+    const state = this.hass?.states[device.entity_id];
+    if (!state || device.display === "icon") return 0;
+    const { value, period } = countedText(this.hass!, state, this.counted.of(device, this.hass!));
+    const letter = (this.markerSize * 0.2 + 6) * 0.56;
+    return period ? this.markerSize * 0.66 + 2 + letter * (value.length + 0.82 * period.length) : 0;
+  }
+
   /** Where the buttons of devices are on the screen. */
   private deviceBoxes(): Box[] {
     if (!this.showDevices) return [];
@@ -374,7 +387,7 @@ export abstract class ExoPlanView extends LitElement {
         : title
           ? Math.min(marker * 2.6 + 46, marker * 1.4 + title.length * (marker * 0.07 + 3.8))
           : isValue
-            ? marker * 1.9
+            ? Math.max(marker * 1.9, this.counterWidth(device))
             : marker;
       const h = isPicture ? marker * 1.8 : marker;
       return [{ x: at[0] - w / 2 - 2, y: at[1] - h / 2 - 2, w: w + 4, h: h + 4 }];
@@ -655,7 +668,14 @@ export abstract class ExoPlanView extends LitElement {
         ? repeat(
             this.shownDevices.filter((d) => d.display !== "hidden"),
             (d) => d.id,
-            (d) => renderDeviceMarker(hass, d, hass.states, this.isSelected(d)),
+            (d) =>
+              renderDeviceMarker(
+                hass,
+                d,
+                hass.states,
+                this.isSelected(d),
+                this.counted.of(d, hass),
+              ),
           )
         : nothing
     }`;

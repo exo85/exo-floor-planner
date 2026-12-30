@@ -67,6 +67,7 @@ export interface HomeAssistant {
   floors?: Record<string, FloorRegistryEntry>;
   user?: HassUser;
   language?: string;
+  locale?: { readonly language?: string; readonly first_weekday?: string };
   themes?: { darkMode?: boolean };
   connection: HassConnection;
   connected?: boolean;

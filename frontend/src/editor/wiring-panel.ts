@@ -26,6 +26,7 @@ import { button, linkField, numberField, selectField, textField } from "./fields
 import { colorField } from "./finish-fields.ts";
 import { icon } from "./icons.ts";
 import { renderItemButtons, type InspectorHost } from "./inspector.ts";
+import { renderSupply } from "./supply-fields.ts";
 import type { LinkTarget } from "./tools/wiring-tools.ts";
 
 export interface WiringHost extends InspectorHost {
@@ -232,10 +233,8 @@ function renderSwitches({ state, hass }: InspectorHost, ref: string): unknown {
 function renderBreakers(host: WiringHost): TemplateResult {
   const { state } = host;
   const { plan } = state;
-  const hasBox = plan.floors.some((f) => f.furniture.some((i) => i.type === "fuse_box"));
   return html`<h3>${word("tab.power")}</h3>
     ${plan.circuits.length === 0 ? html`<p class="help">${t("wiring.help")}</p>` : nothing}
-    ${hasBox ? nothing : html`<p class="help">${t("wiring.no_box")}</p>`}
     <ul class="breakers">
       ${repeat(
         plan.circuits,
@@ -254,7 +253,8 @@ function renderBreakers(host: WiringHost): TemplateResult {
         },
         { icon: "plus" },
       )}
-    </div>`;
+    </div>
+    ${renderSupply(host)}`;
 }
 
 function renderBreaker(host: WiringHost, circuit: Circuit): TemplateResult {

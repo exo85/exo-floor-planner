@@ -633,6 +633,18 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
     });
   }
 
+  placePiece(type: string): void {
+    this.chooseFurniture(type);
+  }
+
+  showPiece(floorId: string, id: string): void {
+    const { state } = this;
+    state.showFloor(floorId);
+    state.select([{ kind: "furniture", id }]);
+    // The canvas has to know the floor before it can show all of it.
+    void this.updateComplete.then(() => this.canvas?.fit());
+  }
+
   swapPiece(id: string): void {
     this.dialog = { kind: "swap", id };
   }

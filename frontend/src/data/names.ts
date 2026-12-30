@@ -1,8 +1,10 @@
 /** Names and values the way Home Assistant shows them, always as plain text. */
 import type { EntityState } from "../core/entity-state.ts";
 import { domainOf, type Problem } from "../core/device-state.ts";
+import { isCounter, isMeter } from "../core/periods.ts";
 import type { Device } from "../core/types.ts";
 import { t } from "../i18n/index.ts";
+import type { Counted } from "./counted-values.ts";
 import type { HomeAssistant } from "./hass.ts";
 
 export function entityName(hass: HomeAssistant, entityId: string): string {
@@ -35,11 +37,11 @@ const problemText: Record<Problem, () => string> = {
 
 export const problemName = (problem: Problem): string => problemText[problem]();
 
-/** The state in words: "On", "21.4 °C". */
-export function stateText(hass: HomeAssistant, state: EntityState): string {
-  if (hass.formatEntityState) return hass.formatEntityState(state);
+/** The state in words: "On", "21.4 °C". Or another value of the same entity. */
+export function stateText(hass: HomeAssistant, state: EntityState, value = state.state): string {
+  if (hass.formatEntityState) return hass.formatEntityState(state, value);
   const unit = state.attributes["unit_of_measurement"];
-  return typeof unit === "string" ? `${state.state} ${unit}` : state.state;
+  return typeof unit === "string" ? `${value} ${unit}` : value;
 }
 
 const ON_AND_OFF: Readonly<Record<string, readonly [on: string, off: string]>> = {
@@ -75,4 +77,40 @@ export function valueText(hass: HomeAssistant, state: EntityState): string {
     }
   }
   return stateText(hass, state);
+}
+
+export interface CountedText {
+  /** "3.2 kWh" */
+  readonly value: string;
+  /** "this month". Null for what is no meter. */
+  readonly period: string | null;
+  /** Why there is no number. */
+  readonly problem: string | null;
+  /** The same as a state, for its colour. */
+  readonly state: EntityState;
+}
+
+/** What a sensor shows, and for a meter also which time that is about. */
+export function countedText(
+  hass: HomeAssistant,
+  state: EntityState,
+  counted: Counted | null | undefined,
+): CountedText {
+  if (counted === undefined) {
+    const period = isCounter(state) && isMeter(state) ? t("count.meter") : null;
+    return { value: valueText(hass, state), period, problem: null, state };
+  }
+  if (counted === null)
+    return { value: "…", period: null, problem: null, state: { ...state, state: "" } };
+  const period = t(`count.${counted.period}`);
+  if (counted.value === null) {
+    return { value: "–", period, problem: t("count.none"), state: { ...state, state: "" } };
+  }
+  const number = String(Number(counted.value.toFixed(Math.abs(counted.value) < 1 ? 3 : 2)));
+  return {
+    value: stateText(hass, state, number),
+    period,
+    problem: null,
+    state: { ...state, state: number },
+  };
 }

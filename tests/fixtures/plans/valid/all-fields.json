@@ -1,8 +1,9 @@
 {
-  "schema": 12,
+  "schema": 13,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
+  "main_box": "f1",
   "floors": [
     {
       "id": "ground",
@@ -123,6 +124,9 @@
           "thresholds": null,
           "color_on": "#43a047",
           "color_off": "#E53935",
+          "outline_on": "#ffffff",
+          "outline_off": "#101010",
+          "period": null,
           "camera": null
         },
         {
@@ -147,6 +151,9 @@
           ],
           "color_on": null,
           "color_off": null,
+          "outline_on": null,
+          "outline_off": "#43a047",
+          "period": "month",
           "camera": null
         },
         {
@@ -162,6 +169,9 @@
           "thresholds": null,
           "color_on": null,
           "color_off": null,
+          "outline_on": "#3b82f6",
+          "outline_off": null,
+          "period": null,
           "camera": {
             "direction": 45,
             "angle": 110,

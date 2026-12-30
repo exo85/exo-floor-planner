@@ -5,6 +5,7 @@
  */
 import { roundMm } from "./geometry/vec.ts";
 import {
+  COUNT_PERIODS,
   ACTIONS,
   DEVICE_DISPLAYS,
   DRAWER_PLACES,
@@ -315,6 +316,9 @@ const device = object({
   thresholds: optional(orNull(list(threshold, LIMITS.thresholds)), null),
   color_on: optional(orNull(color), null),
   color_off: optional(orNull(color), null),
+  outline_on: optional(orNull(color), null),
+  outline_off: optional(orNull(color), null),
+  period: optional(orNull(oneOf(COUNT_PERIODS)), null),
   camera: optional(orNull(camera), null),
 });
 
@@ -377,6 +381,7 @@ const plan = object({
   theme_night: optional(orNull(oneOf(THEMES)), null),
   accent: optional(orNull(color), null),
   alarm_entity: optional(orNull(entityId), null),
+  main_box: optional(orNull(id), null),
   heat: optional(some(HEAT_SCALES, heatRange), {}),
   people: optional(list(person, LIMITS.people), []),
   circuits: optional(list(circuit, LIMITS.circuits), []),
@@ -415,13 +420,23 @@ function hang(piece: Json): Json {
   return { ...piece, h: height, z: roundMm(Math.max(0, h - height)) };
 }
 
-function changeFurniture(plan: Json, change: (piece: Json) => Json): Json {
+/**
+ * Before version 13, the colours of a button that shows its value were only a line around it. They
+ * stay that line, and its background is free to choose.
+ */
+function lineAround(device: Json): Json {
+  if (device["display"] !== "label") return device;
+  const { color_on, color_off, ...rest } = device;
+  return { ...rest, outline_on: color_on ?? null, outline_off: color_off ?? null };
+}
+
+function changeAll(plan: Json, name: "furniture" | "devices", change: (thing: Json) => Json): Json {
   const each = (v: unknown, next: (item: Json) => Json): unknown =>
     Array.isArray(v) ? v.map((item: unknown) => (isObject(item) ? next(item) : item)) : v;
   return {
     ...plan,
     floors: each(plan["floors"], (floor) =>
-      "furniture" in floor ? { ...floor, furniture: each(floor["furniture"], change) } : floor,
+      name in floor ? { ...floor, [name]: each(floor[name], change) } : floor,
     ),
   };
 }
@@ -442,7 +457,7 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   // 5 has an alarm.
   4: (plan) => plan,
   // 6 knows where people have put the names of rooms, and how high furniture hangs.
-  5: (plan) => changeFurniture(plan, hang),
+  5: (plan) => changeAll(plan, "furniture", hang),
   // 7 has colours for devices that are on and off, and holes in floors.
   6: (plan) => plan,
   // 8 knows three more themes.
@@ -455,6 +470,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   10: (plan) => plan,
   // 12 has turned textures, the number of doors and drawers, and colours for parts of furniture.
   11: (plan) => plan,
+  // 13 knows outlines of buttons, periods of counters, and the main fuse box.
+  12: (plan) => changeAll(plan, "devices", lineAround),
 };
 
 export function migrate(

@@ -43,18 +43,21 @@ import { roomKey, type EnergySetup } from "../core/energy.ts";
 import { isFence, isGate, isRun, sameLook, wholeFence } from "../core/fences.ts";
 import { floorAbove, isOpen, isStairs, stairwell } from "../core/stairwell.ts";
 import { canTurn, floorFinish, wallFinish } from "../core/surfaces.ts";
+import { isCounter, isMeter } from "../core/periods.ts";
 import { paintOf } from "../core/themes.ts";
 import { THRESHOLD_COLORS, sortThresholds, usualThresholds } from "../core/thresholds.ts";
 import { normalizeFloor, wallLength } from "../core/topology.ts";
 import { pasteWired } from "../core/wiring.ts";
 import {
   ACTIONS,
+  COUNT_PERIODS,
   DEVICE_DISPLAYS,
   DRAWER_PLACES,
   MOST_DOORS,
   OPENING_TYPES,
   THEMES,
   type ActionType,
+  type CountPeriod,
   type Device,
   type DeviceCamera,
   type DeviceAction,
@@ -100,6 +103,7 @@ import {
 import { icon } from "./icons.ts";
 import { peopleFields } from "./people-fields.ts";
 import type { Look } from "./tools/room-tools.ts";
+import { renderMainBox, renderSupply } from "./supply-fields.ts";
 import { deviceBreaker } from "./wiring-panel.ts";
 
 export interface InspectorHost {
@@ -123,6 +127,10 @@ export interface InspectorHost {
   copyLook(room: Room): void;
   /** Opens the catalogue to choose another piece for this place. */
   swapPiece(id: string): void;
+  /** The next tap on the plan puts such a piece there. */
+  placePiece(type: string): void;
+  /** Shows a piece on its floor, and selects it. */
+  showPiece(floorId: string, id: string): void;
   /** Sets a gate into the middle of a fence. */
   setGate(fence: Furniture): void;
   /** Asks for the floor where the selected things should go. */
@@ -467,6 +475,7 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
         state.commit({ ...plan, north: normalizeDegrees(north) }, { merge: "plan.north" }),
     })}
     <p class="help">${t("plan.north_help")}</p>
+    ${renderSupply(host)}
     ${peopleFields({
       hass,
       plan,
@@ -1280,7 +1289,8 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
       ${button(t("furniture.turn"), () => turnSelection(state, 90), { icon: "turn" })}
       ${button(t("furniture.swap"), () => host.swapPiece(f.id), { icon: "furniture" })}
     </div>
-    ${renderStairwell(host, f)} ${isRun(f) ? renderRun(host, f) : nothing}
+    ${f.type === "fuse_box" ? renderMainBox(state, f) : nothing} ${renderStairwell(host, f)}
+    ${isRun(f) ? renderRun(host, f) : nothing}
     ${
       ownTone
         ? colorField({
@@ -1401,63 +1411,120 @@ function renderThresholds(
   }`;
 }
 
-/** One colour while it is on, and one while it is off. */
-function renderStateColors(
+const BUTTON_COLORS = ["color_on", "outline_on", "color_off", "outline_off"] as const;
+
+/** The background of its button and the line around it, also for each of its two states. */
+function renderButtonColors(
   { hass, state }: InspectorHost,
   d: Device,
   change: (patch: Partial<Device>) => void,
-): TemplateResult | typeof nothing {
-  const chosen = d.color_on !== null || d.color_off !== null;
-  if (!hasTwoStates(d.entity_id)) return nothing;
-  const [on, off] = twoStates(hass, d.entity_id);
+): TemplateResult {
+  const { plan } = state;
+  const hasTwo = hasTwoStates(d.entity_id);
   const kindOf = (id: string): DeviceKind => deviceKind(id, hass.states[id]);
   const kind = kindOf(d.entity_id);
-  const { plan } = state;
-  const others = plan.floors
-    .flatMap((f) => f.devices)
-    .filter(
-      (o) =>
-        kindOf(o.entity_id) === kind &&
-        hasTwoStates(o.entity_id) &&
-        (o.color_on !== d.color_on || o.color_off !== d.color_off),
-    );
-  const all = (): void => {
-    const ids = new Set(others);
-    const { color_on, color_off } = d;
-    state.commit({
-      ...plan,
-      floors: plan.floors.map((f) => ({
-        ...f,
-        devices: f.devices.map((o) => (ids.has(o) ? { ...o, color_on, color_off } : o)),
-      })),
-    });
-  };
+  const colors = Object.fromEntries(BUTTON_COLORS.map((name) => [name, d[name]]));
+  const others = devicesOf(plan).filter(
+    (o) =>
+      kindOf(o.entity_id) === kind &&
+      hasTwoStates(o.entity_id) === hasTwo &&
+      BUTTON_COLORS.some((name) => o[name] !== d[name]),
+  );
   const used = usedColors(plan);
-  return html`<h3>${t("device.state_colors")}</h3>
+  const fields = (when: "on" | "off", word: string | null): TemplateResult => {
+    const [back, line] = [`color_${when}`, `outline_${when}`] as const;
+    const label = (name: "background" | "outline"): string =>
+      word ? t(`device.${name}_when`, { state: word }) : t(`device.${name}`);
+    return html`${
+      // A picture covers all of its button.
+      d.display === "picture"
+        ? nothing
+        : colorField({
+            label: label("background"),
+            value: d[back],
+            standard: when === "on" ? "#ffc107" : "#ffffff",
+            standardPaint:
+              when === "on"
+                ? `var(--state-${domainOf(d.entity_id)}-active-color, var(--ph-on))`
+                : "var(--ph-surface)",
+            palette: SIGNALS,
+            used,
+            change: (color) => change({ [back]: color }),
+          })
+    }
     ${colorField({
-      label: t("device.color_when", { state: on }),
-      value: d.color_on,
-      standard: "#ffc107",
-      standardPaint: `var(--state-${domainOf(d.entity_id)}-active-color, var(--ph-on))`,
-      palette: SIGNALS,
-      used,
-      change: (color_on) => change({ color_on }),
-    })}
-    ${colorField({
-      label: t("device.color_when", { state: off }),
-      value: d.color_off,
+      label: label("outline"),
+      value: d[line],
       standard: "#ffffff",
       standardPaint: "var(--ph-surface)",
       palette: SIGNALS,
       used,
-      change: (color_off) => change({ color_off }),
-    })}
+      change: (color) => change({ [line]: color }),
+    })}`;
+  };
+  const [on, off] = twoStates(hass, d.entity_id);
+  return html`<h3>${t("device.button_colors")}</h3>
+    ${hasTwo ? html`${fields("on", on)} ${fields("off", off)}` : fields("off", null)}
     ${
-      others.length > 0 && chosen
+      others.length > 0 && BUTTON_COLORS.some((name) => d[name] !== null)
         ? html`<div class="buttons">
             ${button(
               t("device.colors_all", { kind: t(`kind.${kind}`), count: others.length }),
-              all,
+              () => changeDevices(state, others, colors),
+              { icon: "copy" },
+            )}
+          </div>`
+        : nothing
+    }`;
+}
+
+const devicesOf = (plan: Plan): Device[] => plan.floors.flatMap((f) => f.devices);
+
+function changeDevices(
+  state: InspectorHost["state"],
+  devices: readonly Device[],
+  patch: Partial<Device>,
+): void {
+  const chosen = new Set(devices);
+  const { plan } = state;
+  state.commit({
+    ...plan,
+    floors: plan.floors.map((f) => ({
+      ...f,
+      devices: f.devices.map((o) => (chosen.has(o) ? { ...o, ...patch } : o)),
+    })),
+  });
+}
+
+/** Which time the number of a counter is about. */
+function renderPeriod(
+  { hass, state }: InspectorHost,
+  d: Device,
+  change: (patch: Partial<Device>) => void,
+): TemplateResult | typeof nothing {
+  const entity = hass.states[d.entity_id];
+  if (!isCounter(entity)) {
+    return isMeter(entity) ? html`<p class="help">${t("device.period_none")}</p>` : nothing;
+  }
+  const others = devicesOf(state.plan).filter(
+    (o) => o.period !== d.period && isCounter(hass.states[o.entity_id]),
+  );
+  return html`${selectField<CountPeriod | "meter">({
+      label: t("device.period"),
+      value: d.period ?? "meter",
+      options: [
+        { value: "meter", label: t("device.period_meter") },
+        ...COUNT_PERIODS.map((value) => ({ value, label: t(`device.period_${value}`) })),
+      ],
+      change: (value) => change({ period: value === "meter" ? null : value }),
+    })}
+    <p class="help">${t(d.period ? "device.period_help" : "device.period_meter_help")}</p>
+    ${
+      others.length > 0
+        ? html`<div class="buttons">
+            ${button(
+              t("device.period_all", { count: others.length }),
+              () => changeDevices(state, others, { period: d.period }),
               { icon: "copy" },
             )}
           </div>`
@@ -1599,9 +1666,9 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
     })}
     ${host.state.plan.circuits.length > 0 ? deviceBreaker(host, d.entity_id) : nothing}
     ${domainOf(d.entity_id) === "camera" ? renderCamera(host, d, change) : nothing}
-    ${renderThresholds(d, hass, change)} ${renderStateColors(host, d, change)}
-    ${actionField(t("device.tap"), "tap_action")} ${actionField(t("device.hold"), "hold_action")}
-    ${renderItemButtons(host, false)}
+    ${renderPeriod(host, d, change)} ${renderThresholds(d, hass, change)}
+    ${renderButtonColors(host, d, change)} ${actionField(t("device.tap"), "tap_action")}
+    ${actionField(t("device.hold"), "hold_action")} ${renderItemButtons(host, false)}
   `;
 }
 

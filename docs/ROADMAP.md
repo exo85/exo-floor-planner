@@ -7,7 +7,6 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- Own colours for the background of the buttons, for every device on the plan
 - Planning the security: what cameras and motion sensors see, and what they do not
 - Saved looks for day, night, away and holidays
 - Alerts for smoke, gas and water, with a jump to that room. Low batteries and devices that are offline

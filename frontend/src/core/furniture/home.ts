@@ -414,6 +414,12 @@ export const UTILITY: readonly FurnitureType[] = [
     ],
     1.1,
   ),
+  utility.wall("grid_connection", [0.4, 0.2, 1], (w, d, h) => [
+    box(0, 0, 0, w * 0.86, d * 0.8, h * 0.2, "dark", 0),
+    box(0, 0, h * 0.16, w, d, h * 0.84, "metal", 0.02),
+    box(0, d / 2, h * 0.62, w * 0.6, 0.01, h * 0.24, "screen", 0),
+    box(w * 0.36, d / 2, h * 0.4, 0.02, 0.02, h * 0.08, "dark", 0),
+  ]),
   utility.wall(
     "radiator",
     [1, 0.12, 0.58],

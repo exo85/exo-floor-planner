@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.14.0
+
+**Colours for the buttons of all devices.** Select a device in the editor and look under **Colours of the button**:
+
+- **Background and outline** each have their own colour, and both can be different for on and off. The background is new
+  for buttons that show words or a number, which only had a thin line before.
+- **For every kind of device**: also sensors, thermostats, cameras, scenes and media players. What is never on or off has
+  one background and one outline.
+- The text and the icon turn dark or light by themselves, so that you can read them on every colour.
+- **Use for all** gives the colours to all other devices of the same kind.
+- Problems and alarms keep their own look, so that you never miss them.
+
+**Counters say what they count.** Behind a value in kWh, the plan now says which time it is about:
+
+- **Choose the time** in the editor under **What the number counts**: today, this week, this month, this quarter or this
+  year. It always begins with the first day, for example on the 1st of the month.
+- Without a choice, you see the **meter** reading: what the sensor itself shows, as before. Many sensors count from the day
+  they were set up.
+- Works for energy, gas, water and all other counters that Home Assistant keeps statistics of, in 2D, in 3D and in the list
+  of a room. A dash means that there are no statistics.
+
+**You decide where the power comes in.** In the editor, with nothing selected, there is a new part **Where the power comes
+in**:
+
+- **The main fuse box**, where all cables start: place it, or jump to it and drag it. With several fuse boxes, select one
+  and press **Make this the main fuse box**.
+- **The power from the street**: a new piece of furniture shows where the grid comes in. Before, that was always a guess.
+
+Buttons with words or a number keep the outline that you have chosen. A player that plays something now has your colour
+as its background, where it had a line before.
+
+Your plans are updated by themselves. An older version of the integration cannot open them any more, so make a backup
+first if you may want to go back.
+
 ## 0.13.0
 
 **Cabinets the way you have them.** Select a piece of furniture in the editor:

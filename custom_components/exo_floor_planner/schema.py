@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 12
+SCHEMA_VERSION: Final = 13
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -93,6 +93,7 @@ DEVICE_DISPLAYS: Final = ("auto", "icon", "label", "picture", "hidden")
 MEASURES: Final = ("temperature", "humidity", "co2", "air", "power", "energy")
 ROOM_SENSORS: Final = (*MEASURES, "presence")
 PART_ROLES: Final = ("top", "body", "front", "handle", "legs", "cushion")
+COUNT_PERIODS: Final = ("day", "week", "month", "quarter", "year")
 DRAWER_PLACES: Final = ("above", "below", "left", "right")
 PERSON_ICONS: Final = (
     "person",
@@ -468,6 +469,9 @@ _device = _object(
         "thresholds": _optional(_or_none(_list(_threshold, MAX_THRESHOLDS)), None),
         "color_on": _optional(_or_none(_color), None),
         "color_off": _optional(_or_none(_color), None),
+        "outline_on": _optional(_or_none(_color), None),
+        "outline_off": _optional(_or_none(_color), None),
+        "period": _optional(_or_none(_one_of(COUNT_PERIODS)), None),
         "camera": _optional(_or_none(_camera), None),
     }
 )
@@ -540,6 +544,7 @@ _plan = _object(
         "theme_night": _optional(_or_none(_one_of(THEMES)), None),
         "accent": _optional(_or_none(_color), None),
         "alarm_entity": _optional(_or_none(_entity_id), None),
+        "main_box": _optional(_or_none(_id), None),
         "heat": _optional(_some(HEAT_SCALES, _heat_range), {}),
         "people": _optional(_list(_person, MAX_PEOPLE), []),
         "circuits": _optional(_list(_circuit, MAX_CIRCUITS), []),
@@ -582,16 +587,28 @@ def _hang(piece: Json) -> Json:
     return {**piece, "h": height, "z": round(max(0, top - height), 3)}
 
 
-def _change_furniture(plan: Json, change: Callable[[Json], Json]) -> Json:
+def _line_around(device: Json) -> Json:
+    """Keep the colours of a button with a value: they were only a line around it."""
+    if device.get("display") != "label":
+        return device
+    rest = {k: v for k, v in device.items() if k not in ("color_on", "color_off")}
+    return {
+        **rest,
+        "outline_on": device.get("color_on"),
+        "outline_off": device.get("color_off"),
+    }
+
+
+def _change_all(plan: Json, name: str, change: Callable[[Json], Json]) -> Json:
     def each(value: Any, change_one: Callable[[Json], Json]) -> Any:
         if not isinstance(value, list):
             return value
         return [change_one(v) if isinstance(v, dict) else v for v in value]
 
     def floor(old: Json) -> Json:
-        if "furniture" not in old:
+        if name not in old:
             return old
-        return {**old, "furniture": each(old["furniture"], change)}
+        return {**old, name: each(old[name], change)}
 
     return {**plan, "floors": each(plan.get("floors"), floor)}
 
@@ -611,7 +628,7 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     # 5 has an alarm.
     4: lambda plan: plan,
     # 6 knows where people have put the names of rooms, and how high furniture hangs.
-    5: lambda plan: _change_furniture(plan, _hang),
+    5: lambda plan: _change_all(plan, "furniture", _hang),
     # 7 has colours for devices that are on and off, and holes in floors.
     6: lambda plan: plan,
     # 8 knows three more themes.
@@ -625,6 +642,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     # 12 has turned textures, the number of doors and drawers, and colours for parts of
     # furniture.
     11: lambda plan: plan,
+    # 13 knows outlines of buttons, periods of counters, and the main fuse box.
+    12: lambda plan: _change_all(plan, "devices", _line_around),
 }
 
 

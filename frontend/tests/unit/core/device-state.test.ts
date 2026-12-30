@@ -43,6 +43,9 @@ const device = (entity_id: string): Device => ({
   thresholds: null,
   color_on: null,
   color_off: null,
+  outline_on: null,
+  outline_off: null,
+  period: null,
   camera: null,
 });
 
@@ -98,9 +101,32 @@ describe("own colours for on and off", () => {
     expect(tint("binary_sensor.a", "on", { device_class: "smoke" })).toBeNull();
     expect(tint("binary_sensor.a", "off", { device_class: "smoke" })).toBe(RED);
     expect(tint("alarm_control_panel.a", "triggered")).toBeNull();
-    expect(tint("sensor.a", "21")).toBeNull();
+    // What is never on has one colour.
+    expect(tint("sensor.a", "21")).toBe(RED);
+    expect(tint("climate.a", "heat")).toBe(RED);
     expect(hasTwoStates("sensor.a")).toBe(false);
     expect(hasTwoStates("switch.a")).toBe(true);
+  });
+});
+
+describe("own outlines", () => {
+  const WHITE = "#ffffff";
+  const BLACK = "#111111";
+  const lined = (id: string): Device => ({ ...device(id), outline_on: WHITE, outline_off: BLACK });
+  const outline = (id: string, value: string, attributes = {}): string | null =>
+    deviceState(lined(id), states(state(id, value, attributes))).outline;
+
+  test("work like the background, and without it", () => {
+    expect(outline("light.a", "on")).toBe(WHITE);
+    expect(outline("light.a", "off")).toBe(BLACK);
+    expect(outline("sensor.a", "21")).toBe(BLACK);
+    expect(deviceState(lined("light.a"), states(state("light.a", "on"))).tint).toBeNull();
+    expect(deviceState(device("light.a"), states(state("light.a", "on"))).outline).toBeNull();
+  });
+
+  test("never hide that something is wrong", () => {
+    expect(outline("switch.a", "unavailable")).toBeNull();
+    expect(outline("binary_sensor.a", "on", { device_class: "smoke" })).toBeNull();
   });
 });
 

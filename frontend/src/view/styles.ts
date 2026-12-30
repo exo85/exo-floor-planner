@@ -181,8 +181,13 @@ export const markerStyles = css`
     white-space: nowrap;
     color: var(--ph-text);
   }
-  .device.value.on,
-  .device.value.tinted {
+  .device.value small {
+    margin-inline-start: calc(var(--marker) * 0.1 + 2px);
+    font-size: 0.82em;
+    font-weight: 400;
+    opacity: 0.8;
+  }
+  .device.value.on {
     background: var(--ph-surface);
     color: var(--ph-text);
     box-shadow:
@@ -206,6 +211,15 @@ export const markerStyles = css`
     box-shadow:
       0 1px 3px rgba(0, 0, 0, 0.28),
       0 0 0 2px var(--on);
+  }
+  /* What somebody has chosen: the background, with a text that one can read on it, and the line. */
+  .device.value.tinted,
+  .device.media.tinted {
+    background: var(--on);
+    color: var(--on-text);
+  }
+  .device.tinted .level {
+    box-shadow: 0 0 0 1.5px var(--on-text);
   }
   .device.media .cover {
     position: relative;
@@ -269,6 +283,11 @@ export const markerStyles = css`
     width: 100%;
     height: 100%;
     pointer-events: none;
+  }
+  .device.outlined.outlined.outlined {
+    box-shadow:
+      0 1px 3px rgba(0, 0, 0, 0.28),
+      0 0 0 calc(var(--marker) * 0.04 + 1.5px) var(--line);
   }
   .device.problem {
     background: var(--ph-surface);

@@ -227,23 +227,20 @@ describe("where everything is", () => {
   }));
   plan = updateFloor(plan, floorId, (f) => addDevice(f, "switch.washer", [1, 1], null).floor);
 
-  const spots = findSpots(
-    plan,
-    hass,
-    readSetup({
-      energy_sources: [
-        { type: "battery", stat_energy_from: "sensor.battery_out" },
-        { type: "solar", stat_energy_from: "sensor.sun" },
-        { type: "grid", stat_energy_from: "sensor.grid" },
-      ],
-      device_consumption: [
-        { stat_consumption: "sensor.washer_total" },
-        { stat_consumption: "sensor.oven" },
-        { stat_consumption: "sensor.dryer" },
-        { stat_consumption: "sensor.nowhere" },
-      ],
-    }),
-  );
+  const setup = readSetup({
+    energy_sources: [
+      { type: "battery", stat_energy_from: "sensor.battery_out" },
+      { type: "solar", stat_energy_from: "sensor.sun" },
+      { type: "grid", stat_energy_from: "sensor.grid" },
+    ],
+    device_consumption: [
+      { stat_consumption: "sensor.washer_total" },
+      { stat_consumption: "sensor.oven" },
+      { stat_consumption: "sensor.dryer" },
+      { stat_consumption: "sensor.nowhere" },
+    ],
+  });
+  const spots = findSpots(plan, hass, setup);
 
   test("the switch of the same device, linked furniture, or the room of its area", () => {
     expect(spots.get("sensor.washer_total")).toMatchObject({ at: [1, 1], placeId: null });
@@ -256,6 +253,14 @@ describe("where everything is", () => {
     expect(spots.get("sensor.battery_out")).toMatchObject({ at: [1, 3] });
     expect(spots.get("sensor.sun")).toMatchObject({ at: [2, 3] });
     expect(spots.has("sensor.grid")).toBe(false);
+  });
+
+  test("the power comes in where somebody has put the connection, whatever a sensor says", () => {
+    const connected = updateFloor(plan, floorId, (f) => ({
+      ...addDevice(f, "sensor.grid", [0.5, 0.5], null).floor,
+      furniture: [...f.furniture, piece("f4", "grid_connection", -2, 5, null)],
+    }));
+    expect(findSpots(connected, hass, setup).get("sensor.grid")).toMatchObject({ at: [-2, 5] });
   });
 });
 
