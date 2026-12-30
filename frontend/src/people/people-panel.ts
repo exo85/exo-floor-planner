@@ -9,6 +9,7 @@ import { entityName, problemName, valueText } from "../data/names.ts";
 import type { PlanRoom } from "../heat/rooms.ts";
 import { t } from "../i18n/people.ts";
 import { icon } from "../ui/icons.ts";
+import { Menus, modernMenus } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import { avatar, avatarStyles } from "./avatar.ts";
 import { DAY_MS, lastChange, pastOf, type HomeNow, type PersonNow, type RoomNow } from "./model.ts";
@@ -25,6 +26,7 @@ const MINUTE_MS = 60_000;
  * @fires people-show with a room
  */
 export class ExoPeoplePanel extends LitElement {
+  protected readonly menus = new Menus(this);
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) home!: HomeNow;
   /** States of the last 24 hours, by entity. Null when there is no history. */
@@ -457,6 +459,7 @@ export class ExoPeoplePanel extends LitElement {
         outline-offset: 2px;
       }
     `,
+    modernMenus,
   ];
 }
 

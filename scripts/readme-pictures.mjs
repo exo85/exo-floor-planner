@@ -277,6 +277,22 @@ const PICTURES = {
     await page.waitForTimeout(700);
     await save(page, "security");
   },
+  async menus() {
+    const page = await open("", [1180, 760], "dark");
+    await page.evaluate(() => {
+      const key = "exo-floor-planner";
+      const old = JSON.parse(localStorage.getItem(key) ?? "{}");
+      localStorage.setItem(key, JSON.stringify({ ...old, menus: "modern" }));
+    });
+    await page.reload();
+    await withoutCards(page);
+    await page.locator("[data-room]", { hasText: "Living room" }).first().focus();
+    await page.keyboard.press("Enter");
+    await page.locator("exo-floor-planner-room-panel[modern]").waitFor();
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(700);
+    await save(page, "menus");
+  },
   async presets() {
     const page = await open("", [1180, 720]);
     const presets = page.getByRole("button", { name: /^Presets/ });

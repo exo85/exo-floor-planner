@@ -43,6 +43,7 @@ import { toApiError } from "../data/plan-client.ts";
 import { t } from "../i18n/alarm.ts";
 import { t as text } from "../i18n/index.ts";
 import { icon, iconPath } from "../ui/icons.ts";
+import { Menus, modernMenus } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -82,6 +83,7 @@ export interface Way {
  * @fires alarm-watches with `string[]`: entities that change what is shown here
  */
 export class ExoAlarmPanel extends LitElement {
+  protected readonly menus = new Menus(this);
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) entityId = "";
   @property({ type: Boolean, reflect: true }) dark = false;
@@ -1144,6 +1146,7 @@ export class ExoAlarmPanel extends LitElement {
         outline-offset: 2px;
       }
     `,
+    modernMenus,
   ];
 }
 

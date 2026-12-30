@@ -12,13 +12,34 @@ import {
 } from "../core/furniture.ts";
 import { pictureOf, type Picture } from "../core/furniture/picture.ts";
 import { t } from "../i18n/editor.ts";
+import { readSettings, writeSettings } from "../data/device-settings.ts";
+import { Menus, inheritMenus } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import { pieceName, pieceWords } from "./inspector.ts";
+import { modernCatalog } from "./catalog-modern.ts";
+import { icon } from "./icons.ts";
 import { searchField, searchStyles } from "./search-field.ts";
 
 const pictures = new Map<string, Picture>();
 /** The list closes when a piece is placed, and opens again for the next one. */
 let lastGroup: FurnitureGroup = "living";
+/** The modern list can have several open at once. */
+const openGroups = new Set<FurnitureGroup>([lastGroup]);
+
+const FILTERS = ["all", "favourites", "lamps", "outside"] as const;
+type Filter = (typeof FILTERS)[number];
+let lastFilter: Filter = "all";
+const LAMPS = new Set<FurnitureGroup>(["lamps", "outdoor_lamps"]);
+const OUTSIDE = new Set<FurnitureGroup>([
+  "outdoor",
+  "outdoor_lamps",
+  "roofs",
+  "plants",
+  "water",
+  "fences",
+  "vehicles",
+]);
+
 /** So many pictures are drawn at once. The others follow, so that typing never has to wait. */
 const AT_ONCE = 30;
 
@@ -56,6 +77,9 @@ export class ExoCatalog extends LitElement {
   @property({ attribute: false }) query = "";
 
   @state() private group = lastGroup;
+  @state() private filter = lastFilter;
+  @state() private favourites: ReadonlySet<string> = new Set(readSettings().favourites ?? []);
+  private readonly menus = new Menus(this);
   @state() private shown = AT_ONCE;
   private next = 0;
 
@@ -70,12 +94,13 @@ export class ExoCatalog extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues): void {
-    if (changed.has("query") || changed.has("group")) this.shown = AT_ONCE;
+    if (changed.has("query") || changed.has("group") || changed.has("filter")) this.shown = AT_ONCE;
   }
 
   override updated(): void {
     window.clearTimeout(this.next);
-    if (this.shown >= this.found.length) return;
+    const all = this.menus.isModern ? this.unfolded : this.found.length;
+    if (this.shown >= all) return;
     this.next = window.setTimeout(() => {
       this.shown += AT_ONCE;
     }, 30);
@@ -88,15 +113,133 @@ export class ExoCatalog extends LitElement {
 
   private get found(): readonly FurnitureType[] {
     const words = this.query.toLowerCase().split(/\s+/).filter(Boolean);
-    if (words.length === 0) return FURNITURE.filter((f) => f.group === this.group);
+    if (words.length === 0) {
+      return this.menus.isModern ? FURNITURE : FURNITURE.filter((f) => f.group === this.group);
+    }
     return FURNITURE.filter((f) => {
       const text = `${pieceName(f.type)} ${pieceWords(f.type)} ${t(`group.${f.group}`)}`;
       return words.every((word) => text.toLowerCase().includes(word));
     });
   }
 
+  private passes({ type, group }: FurnitureType): boolean {
+    if (this.filter === "favourites") return this.favourites.has(type);
+    if (this.filter === "lamps") return LAMPS.has(group);
+    return this.filter === "all" || OUTSIDE.has(group);
+  }
+
+  /** With a word or a star, there is little left, and nothing has to be opened. */
+  private isUnfolded(group: FurnitureGroup): boolean {
+    return this.query.trim() !== "" || this.filter === "favourites" || openGroups.has(group);
+  }
+
+  /** How many pieces the open groups have. */
+  private get unfolded(): number {
+    return this.found.filter((f) => this.passes(f) && this.isUnfolded(f.group)).length;
+  }
+
+  private star(type: string): void {
+    const now = new Set(this.favourites);
+    if (!now.delete(type)) now.add(type);
+    this.favourites = now;
+    writeSettings({ favourites: [...now] });
+  }
+
+  private pick(type: string): void {
+    this.dispatchEvent(new CustomEvent("piece-picked", { detail: { type } }));
+  }
+
+  private renderModern(): TemplateResult {
+    const found = this.found.filter((f) => this.passes(f));
+    let left = this.shown;
+    return html`<div class="chips" role="group" aria-label=${t("furniture.filter")}>
+        ${FILTERS.map(
+          (filter) =>
+            html`<button
+              type="button"
+              aria-pressed=${filter === this.filter}
+              @click=${() => {
+                this.filter = lastFilter = filter;
+              }}
+            >
+              ${t(`furniture.filter_${filter}`)}
+            </button>`,
+        )}
+      </div>
+      ${FURNITURE_GROUPS.map((group) => {
+        const pieces = found.filter((f) => f.group === group);
+        if (pieces.length === 0) return nothing;
+        const isOpen = this.isUnfolded(group);
+        const now = isOpen ? pieces.slice(0, Math.max(0, left)) : [];
+        left -= now.length;
+        return html`<button
+            type="button"
+            class="fold"
+            aria-expanded=${isOpen}
+            @click=${() => {
+              if (!openGroups.delete(group)) openGroups.add(group);
+              this.requestUpdate();
+            }}
+          >
+            <span>${t(`group.${group}`)}</span> <small>${pieces.length}</small>
+          </button>
+          ${
+            isOpen
+              ? html`<div class="tiles">
+                  ${repeat(
+                    now,
+                    (f) => f.type,
+                    (f) => this.renderTile(f),
+                  )}
+                </div>`
+              : nothing
+          }`;
+      })}
+      ${
+        found.length > 0
+          ? nothing
+          : html`<p role="status">
+              ${
+                this.query.trim()
+                  ? t("furniture.none_found", { query: this.query.trim() })
+                  : t("furniture.no_favourites")
+              }
+            </p>`
+      }`;
+  }
+
+  private renderTile(piece: FurnitureType): TemplateResult {
+    const { type, w, d } = piece;
+    const name = pieceName(type);
+    const isFavourite = this.favourites.has(type);
+    const label = t("furniture.favourite", { name });
+    return html`<div class="tile">
+      <button
+        type="button"
+        class="pick"
+        aria-pressed=${type === this.chosen}
+        @click=${() => this.pick(type)}
+      >
+        ${guard([type, this.dark], () => piecePicture(piece, this.dark))}
+        <span>${name}</span>
+        <small>${Math.round(w * 100)} × ${Math.round(d * 100)} cm</small>
+      </button>
+      <button
+        type="button"
+        class="star"
+        title=${label}
+        aria-label=${label}
+        aria-pressed=${isFavourite}
+        @click=${() => this.star(type)}
+      >
+        ${icon(isFavourite ? "star" : "starOutline")}
+      </button>
+    </div>`;
+  }
+
   override render(): TemplateResult {
     const { found, query } = this;
+    const { isModern } = this.menus;
     return html`
       ${searchField({
         label: t("furniture.search"),
@@ -106,8 +249,9 @@ export class ExoCatalog extends LitElement {
           this.dispatchEvent(new CustomEvent("query-changed", { detail: { query: value } }));
         },
       })}
+      ${isModern ? this.renderModern() : nothing}
       ${
-        query.trim()
+        isModern || query.trim()
           ? nothing
           : html`<div class="groups" role="group" aria-label=${t("furniture.groups")}>
               ${FURNITURE_GROUPS.map(
@@ -126,14 +270,13 @@ export class ExoCatalog extends LitElement {
       }
       <div class="pieces">
         ${repeat(
-          found.slice(0, this.shown),
+          isModern ? [] : found.slice(0, this.shown),
           (f) => f.type,
           (f) =>
             html`<button
               type="button"
               aria-pressed=${f.type === this.chosen}
-              @click=${() =>
-                this.dispatchEvent(new CustomEvent("piece-picked", { detail: { type: f.type } }))}
+              @click=${() => this.pick(f.type)}
             >
               ${guard([f.type, this.dark], () => piecePicture(f, this.dark))}
               <span>${pieceName(f.type)}</span>
@@ -141,7 +284,7 @@ export class ExoCatalog extends LitElement {
         )}
       </div>
       ${
-        found.length === 0
+        !isModern && found.length === 0
           ? html`<p role="status">${t("furniture.none_found", { query: query.trim() })}</p>`
           : nothing
       }
@@ -237,5 +380,7 @@ export class ExoCatalog extends LitElement {
         color: var(--ph-text-2);
       }
     `,
+    inheritMenus,
+    modernCatalog,
   ];
 }

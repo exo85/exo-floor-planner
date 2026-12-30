@@ -18,6 +18,7 @@ import { COUNT_AGAIN_MS, PERIODS, startOf, type Period } from "../data/counted.t
 import type { HomeAssistant } from "../data/hass.ts";
 import { t, type EnergyTextKey } from "../i18n/energy.ts";
 import { icon, iconPath } from "../ui/icons.ts";
+import { Menus, modernMenus } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import { energyColors } from "./colors.ts";
 import { TAG_ICON } from "./energy-layer.ts";
@@ -51,6 +52,7 @@ interface Row {
  * @fires energy-show with the id of a device, to show it on the plan
  */
 export class ExoEnergyPanel extends LitElement {
+  protected readonly menus = new Menus(this);
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) setup!: EnergySetup;
   @property({ attribute: false }) now!: EnergyNow;
@@ -625,6 +627,7 @@ export class ExoEnergyPanel extends LitElement {
         outline-offset: 2px;
       }
     `,
+    modernMenus,
   ];
 }
 

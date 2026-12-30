@@ -35,6 +35,7 @@ import { entityName, problemName, stateText } from "../data/names.ts";
 import { t } from "../i18n/media.ts";
 import { icon, iconPath } from "../ui/icons.ts";
 import { sliders } from "../ui/sliders.ts";
+import { Menus, modernMenus } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import { ownPicture } from "../view/camera-picture.ts";
 import { mainControl } from "./controls.ts";
@@ -57,6 +58,7 @@ const listOf = (value: unknown): string[] =>
  * @fires media-closed
  */
 export class ExoMediaPanel extends LitElement {
+  protected readonly menus = new Menus(this);
   @property({ attribute: false }) hass?: HomeAssistant;
   @property({ attribute: false }) entityId = "";
   @property({ type: Boolean, reflect: true }) dark = false;
@@ -579,5 +581,6 @@ export class ExoMediaPanel extends LitElement {
         fill: currentColor;
       }
     `,
+    modernMenus,
   ];
 }

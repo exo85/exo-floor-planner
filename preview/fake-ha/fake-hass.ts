@@ -222,6 +222,10 @@ export class FakeHome {
       this.set(id, next);
       return;
     }
+    if (service === "set_hvac_mode") {
+      this.set(id, String(data["hvac_mode"]));
+      return;
+    }
     if (service === "set_temperature" || service === "set_percentage") {
       const { entity_id: _id, ...attributes } = data;
       this.set(id, state.state, attributes);
@@ -233,6 +237,9 @@ export class FakeHome {
     }
     const on = service === "turn_on" || (service === "toggle" && state.state !== "on");
     const { brightness_pct, entity_id: _entity, ...rest } = data;
+    // A lamp shows a colour or a white, and never both.
+    if (rest["rgb_color"]) Object.assign(rest, { color_mode: "hs", color_temp_kelvin: null });
+    else if (rest["color_temp_kelvin"]) rest["color_mode"] = "color_temp";
     this.set(
       id,
       on ? "on" : "off",

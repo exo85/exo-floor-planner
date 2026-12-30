@@ -107,6 +107,12 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
   only changes when the user says yes, in one step.
 - **The panel of the editor is made of boxes** (`editor/section.ts`). A new setting goes into one of them, never loose
   below the title. Which ones are open belongs to the browser (`sections` in `data/device-settings.ts`), not to the plan.
+- **Two looks for the menus** (`ui/menus.ts`). A window has a `Menus` controller, which gives it the attribute `modern`. The
+  classic styles stay as they are, and everything new is written with `:host([modern])`, so nobody changes one look
+  by changing the other. The colours need `!important`, because a theme writes its own ones on the element. The choice belongs to the
+  device. `data-menus` on the card wins.
+- **"Everything off" is a short list of what it may touch** (`canTurnOff` in `core/room-groups.ts`), not a list of
+  exceptions. Something new is left alone until somebody adds it.
 - **Our own small DXF reader**, because `dxf-parser` does not read hatches. Ours reads what a floor plan
   needs and stops at 300,000 lines.
 - **DXF files are read and walls are found in a web worker**, so the page never freezes, and stopping works

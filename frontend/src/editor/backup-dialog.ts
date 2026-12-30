@@ -10,6 +10,7 @@ import {
 import type { HomeAssistant } from "../data/hass.ts";
 import { toApiError } from "../data/plan-client.ts";
 import { t } from "../i18n/editor.ts";
+import { Menus, inheritMenus } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import { button, fieldStyles } from "./fields.ts";
 
@@ -24,6 +25,7 @@ type Step =
  * @fires backup-restored with `{ ids: string[], missingPictures: number }`
  */
 export class ExoBackup extends LitElement {
+  protected readonly menus = new Menus(this);
   @property({ attribute: false }) hass!: HomeAssistant;
   /** How many plans there are now. */
   @property({ attribute: false }) count = 0;
@@ -293,5 +295,6 @@ export class ExoBackup extends LitElement {
         color: var(--ph-error);
       }
     `,
+    inheritMenus,
   ];
 }

@@ -9,6 +9,7 @@ import { fireEvent } from "../data/actions.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { PlanController } from "../data/plan-controller.ts";
+import { menusChanged } from "../ui/menus.ts";
 import { t } from "../i18n/index.ts";
 import { icon } from "../ui/icons.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
@@ -50,6 +51,9 @@ export class ExoCard extends LitElement {
     checkConfig(config);
     if (config.floor !== this.config?.floor) this.floorId = null;
     this.config = config;
+    if (config.menus) this.dataset["menus"] = config.menus;
+    else delete this.dataset["menus"];
+    menusChanged();
   }
 
   getCardSize(): number {

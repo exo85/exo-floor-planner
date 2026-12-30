@@ -16,6 +16,7 @@ import {
   type WallMaterial,
 } from "../core/types.ts";
 import { t } from "../i18n/editor.ts";
+import { Menus, inheritMenus } from "../ui/menus.ts";
 import { planColors } from "../ui/theme.ts";
 import { renderPattern } from "../view2d/layers.ts";
 import { normalizeDegrees } from "../core/geometry/vec.ts";
@@ -84,6 +85,7 @@ const fullHex = (text: string): string | null => {
  * @fires color-picked with `{ color: string | null }`
  */
 export class ExoColorPicker extends LitElement {
+  protected readonly menus = new Menus(this);
   @property({ attribute: false }) label = "";
   @property({ attribute: false }) value: string | null = null;
   /** Shown while nothing was chosen. */
@@ -337,6 +339,7 @@ export class ExoColorPicker extends LitElement {
         color: var(--ph-text-2);
       }
     `,
+    inheritMenus,
   ];
 }
 

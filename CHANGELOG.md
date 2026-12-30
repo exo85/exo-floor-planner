@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.21.0
+
+**A second, modern look for all menus, and a button to switch between the two.**
+
+- **Modern menus.** In the editor, open **Options** and switch on **Modern menus**. The windows beside the plan, the editor
+  and the furniture list get a calm dark panel (or a bright one, when your Home Assistant is bright), larger names and
+  clearer buttons. The look you know stays, and one tap brings it back. Every phone, tablet and computer remembers its
+  own choice. In 3D, the eye button has it as well, and a card can fix it with `menus: modern` or `menus: classic`.
+- **More to do in a room**, in the modern look: the devices stand in parts such as Lights, Blinds and Heating. Lamps have their
+  brightness, how warm their white is, and six colours. Blinds have a position, the heating its modes, and players
+  their buttons. The head says how warm and how humid the room is.
+- **Everything off** turns off the lights, fans and players of a room with one tap. It never touches plugs, locks, doors, gates,
+  the alarm or the heating, because nobody sees what hangs on a plug: it can be a freezer.
+- **The furniture list folds**, in the modern look: groups to open and close, larger pictures with the size, filters for lamps and
+  for things outside, and a star for your favourites.
+
 ## 0.20.0
 
 **One button for a whole device, furniture that tells what it does, and daylight at night.**

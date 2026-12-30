@@ -31,6 +31,7 @@ import { fireEvent } from "../data/actions.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
 import { t } from "../i18n/index.ts";
 import { ICONS, iconPath } from "../ui/icons.ts";
+import { MENU_LOOKS, chooseMenus, fixedMenus, menuLook } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import { ExoPlanView } from "../view/plan-view.ts";
 import { readHardware } from "../view/hardware.ts";
@@ -548,6 +549,19 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
                       (detail) => this.dispatchEvent(new CustomEvent("daytime-chosen", { detail })),
                     )
                   : nothing
+              }
+              ${
+                fixedMenus(this)
+                  ? nothing
+                  : choice(
+                      t("menus.title"),
+                      MENU_LOOKS.map((look) => [look, t(`menus.${look}`)] as const),
+                      menuLook(),
+                      (look) => {
+                        chooseMenus(look);
+                        this.requestUpdate();
+                      },
+                    )
               }
             </div>`
           : nothing

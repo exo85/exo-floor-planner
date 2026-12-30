@@ -230,7 +230,8 @@ export class PresetView implements ReactiveController {
     </button>`;
   }
 
-  renderPanel(colors: unknown): TemplateResult | typeof nothing {
+  renderPanel(isDark: boolean, colors: unknown): TemplateResult | typeof nothing {
+    if (this.window) this.window.dark = isDark;
     return this.isOpen ? html`<div class="side" style=${colors}>${this.window}</div>` : nothing;
   }
 }

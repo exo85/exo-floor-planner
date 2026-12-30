@@ -20,6 +20,8 @@ const entity = (
 const light = (id: string, name: string, on: boolean, more: Attributes = {}): EntityState =>
   entity(`light.${id}`, name, on ? "on" : "off", {
     supported_color_modes: ["color_temp", "hs"],
+    min_color_temp_kelvin: 2000,
+    max_color_temp_kelvin: 6500,
     ...(on ? { brightness: 220, color_mode: "color_temp", color_temp_kelvin: 2700, ...more } : {}),
   });
 const contact = (id: string, name: string, on: boolean, device_class: string): EntityState =>
@@ -71,6 +73,7 @@ export const AREAS: Readonly<
         current_temperature: 21.4,
         temperature: 21,
         hvac_action: "idle",
+        hvac_modes: ["off", "heat", "auto"],
       }),
       entity("media_player.living_room", "Living room TV", "playing", {
         media_content_type: "movie",

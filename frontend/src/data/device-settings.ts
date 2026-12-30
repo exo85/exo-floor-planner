@@ -3,6 +3,7 @@ import type { HeatKind } from "../core/heat.ts";
 import type { WallMode } from "../core/cutaway.ts";
 import type { Daytime } from "../core/types.ts";
 import type { ViewKind } from "../core/view-choice.ts";
+import type { MenuLook } from "../ui/menus.ts";
 
 const KEY = "exo-floor-planner";
 
@@ -49,7 +50,11 @@ export interface DeviceSettings {
   readonly daytime?: Readonly<Record<string, Daytime>>;
   /** How the 3D view shows walls and floors. */
   readonly walls?: WallMode;
+  /** The look of the menus beside the plan. */
+  readonly menus?: MenuLook;
   readonly floors?: "one" | "stacked" | "apart";
+  /** Kinds of furniture with a star. */
+  readonly favourites?: readonly string[];
   /** The heat map that somebody looked at last. */
   readonly heat?: HeatKind;
   /** Players that only show their title on the plan, and not their card. */

@@ -59,6 +59,8 @@ pytest                 # needs requirements_test.txt in a Python 3.14 environmen
 - The editor builds on the 2D view (`ExoEditorCanvas extends ExoView2d`), so both look the same.
 - Both views extend `view/plan-view.ts` (`ExoPlanView`): device buttons, taps, names and accessibility
   belong there, not in one of the views. How 3D works: `docs/PLAN.md`.
+- The menus have two looks (`ui/menus.ts`). New things for the modern one go into `:host([modern])`; the classic one stays as it
+  is. "Everything off" only touches what `canTurnOff` allows.
 - 3D must stay idle when nothing changes. Every change goes through `PlanScene.invalidate()`. Tests count frames.
 - After `npm run build`, restart the test Home Assistant: it remembers the names of the old files.
 - What changes every second (power, countdown) has its own small element or canvas. It must not draw the plan again.

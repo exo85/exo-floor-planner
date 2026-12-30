@@ -14,6 +14,7 @@ import type { HomeAssistant } from "../data/hass.ts";
 import { stateText } from "../data/names.ts";
 import { t } from "../i18n/editor.ts";
 import { entityIconPath, iconPath } from "../ui/icons.ts";
+import { Menus, inheritMenus } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import { icon } from "./icons.ts";
 import { searchField, searchStyles } from "./search-field.ts";
@@ -26,6 +27,7 @@ const MAX_SHOWN = 120;
  * @fires search-changed with `{ search: DeviceSearch }`
  */
 export class ExoEntityList extends LitElement {
+  protected readonly menus = new Menus(this);
   @property({ attribute: false }) hass!: HomeAssistant;
   /** Only show some of them. */
   /** Also entities that nobody can put on the plan. */
@@ -329,5 +331,6 @@ export class ExoEntityList extends LitElement {
         fill: #43a047;
       }
     `,
+    inheritMenus,
   ];
 }

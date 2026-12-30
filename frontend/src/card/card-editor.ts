@@ -13,6 +13,7 @@ import { PlanController } from "../data/plan-controller.ts";
 import { checkField, fieldStyles, selectField } from "../editor/fields.ts";
 import { t } from "../i18n/editor.ts";
 import { define } from "../ui/define.ts";
+import { MENU_LOOKS, type MenuLook } from "../ui/menus.ts";
 import { planColors } from "../ui/theme.ts";
 import { SURROUNDINGS, type ExoCardConfig, type SWITCHES } from "./config.ts";
 
@@ -198,6 +199,15 @@ export class ExoCardEditor extends LitElement {
         ...DAYTIMES.map((value) => ({ value, label: t(`plan.daytime_${value}`) })),
       ],
       change: (value) => this.change({ daytime: value || undefined }),
+    })}
+    ${selectField<MenuLook | "">({
+      label: t("card_editor.menus"),
+      value: this.config!.menus ?? "",
+      options: [
+        { value: "", label: t("card_editor.menus_free") },
+        ...MENU_LOOKS.map((value) => ({ value, label: t(`menus.${value}`) })),
+      ],
+      change: (value) => this.change({ menus: value || undefined }),
     })}`;
   }
 

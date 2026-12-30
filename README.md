@@ -121,6 +121,7 @@ camera: { azimuth: -30, polar: 50 } # where to look from in 3D, in degrees
 theme: neon # another look for this card: home, neon, blueprint, day, focus, synthwave, cozy, evening, winter, model, pastel, paper, night or ink
 theme_night: night # and another one while the sun is down
 daytime: auto # the light follows the sun. Or always day, or always night
+menus: modern # the look of the menus: modern or classic. Without it, everybody chooses under Options
 surroundings: house # start at the house (standard), with all of the garden (all), or without it (hidden)
 show_view_toggle: true # the button that switches between 2D and 3D
 show_room_names: true
@@ -138,6 +139,14 @@ kiosk: false # only the plan, without buttons
 ```
 
 <img src="docs/images/room.webp" alt="The devices of a room on a phone" width="300">
+
+## Two looks for the menus
+
+![The devices of a room in the modern look, next to the plan](docs/images/menus.webp)
+
+The menus have a **classic** look with the colours of your Home Assistant, and a **modern** one. To switch, open **Options** in the editor and tap **Modern menus**, or use the eye button in 3D. Every device remembers its own choice.
+
+In the modern look, a room has its devices in parts, with more to change: how warm the white of a lamp is, colours, the position of a blind and the modes of the heating. **Everything off** turns off the lights, fans and players of a room. Plugs, locks, doors, gates, the alarm and the heating stay as they are.
 
 ## Presets
 

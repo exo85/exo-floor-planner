@@ -1,6 +1,7 @@
 import { LitElement, css, html, type TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
 import { t } from "../i18n/editor.ts";
+import { Menus, inheritMenus } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import { icon } from "./icons.ts";
 
@@ -10,6 +11,7 @@ import { icon } from "./icons.ts";
  * @fires dialog-closed when the user closes it
  */
 export class ExoDialog extends LitElement {
+  protected readonly menus = new Menus(this);
   @property() heading = "";
 
   protected override firstUpdated(): void {
@@ -84,5 +86,6 @@ export class ExoDialog extends LitElement {
         font-weight: 500;
       }
     `,
+    inheritMenus,
   ];
 }

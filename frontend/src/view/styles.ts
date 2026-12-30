@@ -849,6 +849,23 @@ export const switchStyles = css`
     border-top: none;
     border-inline-start: 1px solid var(--ph-line);
   }
+  /* The modern look: a panel with round corners that lies on the plan. */
+  .modern exo-floor-planner-room-panel,
+  .modern exo-floor-planner-alarm,
+  .modern .side {
+    box-sizing: border-box;
+    border-radius: 22px 22px 0 0;
+  }
+  .plan-view.wide.modern exo-floor-planner-room-panel,
+  .plan-view.wide.modern exo-floor-planner-alarm,
+  .plan-view.wide.modern .side {
+    flex-basis: 372px;
+    min-height: calc(100% - 20px);
+    margin: 10px 10px 10px 0;
+    border: 1px solid var(--ph-line);
+    border-radius: 22px;
+    box-shadow: 0 6px 24px rgba(5, 12, 28, 0.28);
+  }
   .icon-button.switch {
     font: inherit;
     font-size: 15px;

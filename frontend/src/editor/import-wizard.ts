@@ -22,6 +22,7 @@ import { t } from "../i18n/editor.ts";
 import { ImportError } from "../import/files.ts";
 import type { DrawingReader } from "../import/reader.ts";
 import { ROLE_COLORS, renderDrawing } from "../import/render-drawing.ts";
+import { Menus } from "../ui/menus.ts";
 import type { ExoEditorCanvas } from "./canvas.ts";
 import { renderCounts } from "./counts.ts";
 import { EditorState } from "./editor-state.ts";
@@ -71,6 +72,7 @@ const PREVIEW_SIDE = 3000;
  * @fires import-closed when the user stops
  */
 export class ExoImport extends LitElement implements ToolHost {
+  protected readonly menus = new Menus(this);
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) source!: ImportSource;
   /** The plan in the editor. */

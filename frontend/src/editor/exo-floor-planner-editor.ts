@@ -57,6 +57,7 @@ import { DrawingReader } from "../import/reader.ts";
 import { renderDrawing } from "../import/render-drawing.ts";
 import { choose, confirm } from "../ui/confirm.ts";
 import { readHardware } from "../view/hardware.ts";
+import { Menus, chooseMenus } from "../ui/menus.ts";
 import type { ExoEditorCanvas } from "./canvas.ts";
 import { readDraft, removeDraft, writeDraft } from "./drafts.ts";
 import { EditorState } from "./editor-state.ts";
@@ -182,6 +183,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
   /** With `undo`, a button brings back what was there before. It is the plan of that moment. */
   @state() private message: { text: string; bad: boolean; undo?: Plan } | null = null;
   @state() private menuOpen = false;
+  private readonly menus = new Menus(this);
   @state() private settingsOpen = false;
   /** The 3D view next to the plan. `loading` until its code is there. */
   @state() private preview: "off" | "loading" | "on" = "off";
@@ -1723,6 +1725,15 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
             : nothing
         }
         ${entry("home", "menu.home", () => void this.showHome())}
+        <button
+          type="button"
+          role="menuitemcheckbox"
+          class="toggle"
+          aria-checked=${this.menus.isModern}
+          @click=${() => chooseMenus(this.menus.isModern ? "classic" : "modern")}
+        >
+          ${icon("menus")}<span>${t("menu.modern")}</span>
+        </button>
         <hr />
         ${entry("versions", "menu.versions", () => void this.showVersions())}
         ${entry("backup", "menu.backup", () => {

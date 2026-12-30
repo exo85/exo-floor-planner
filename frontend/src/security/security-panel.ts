@@ -6,6 +6,7 @@ import type { Seer } from "../core/sights.ts";
 import { t as word } from "../i18n/index.ts";
 import { t } from "../i18n/security.ts";
 import { icon, iconPath } from "../ui/icons.ts";
+import { Menus, modernMenus } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import { securityColors, toneColor } from "./colors.ts";
 import { SECURITY_TABS, type Entry, type Group, type Page, type SecurityTab } from "./pages.ts";
@@ -41,6 +42,7 @@ const percent = (part: number): number =>
  * @fires security-place with the id of a room or an area outside
  */
 export class ExoSecurityPanel extends LitElement {
+  protected readonly menus = new Menus(this);
   @property({ attribute: false }) state!: SecurityState;
   @property({ type: Boolean, reflect: true }) dark = false;
 
@@ -406,5 +408,6 @@ export class ExoSecurityPanel extends LitElement {
         outline-offset: 2px;
       }
     `,
+    modernMenus,
   ];
 }

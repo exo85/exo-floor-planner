@@ -31,9 +31,11 @@ import {
 import type { QuarterTurn } from "../core/view.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
 import type { HomeAssistant } from "../data/hass.ts";
+import { climateEntities } from "../data/room-climate.ts";
 import { roomEntities } from "../data/room-entities.ts";
 import type { PlanRoom } from "../heat/rooms.ts";
 import { t } from "../i18n/index.ts";
+import { fixedMenus, menuLook, onMenus } from "../ui/menus.ts";
 import { AlarmView } from "./alarm-view.ts";
 import { EnergyView } from "./energy-view.ts";
 import { HeatView } from "./heat-view.ts";
@@ -129,6 +131,7 @@ export class ViewSwitch implements ReactiveController {
   private readonly media: MediaView;
   private readonly presets: PresetView;
   private events: PlanEvents | null = null;
+  private stopMenus: (() => void) | null = null;
   private floorId = "";
 
   /** There is another theme, or another sky, for the night. */
@@ -285,6 +288,14 @@ export class ViewSwitch implements ReactiveController {
     this.presets.follow(hass);
   }
 
+  hostConnected(): void {
+    this.stopMenus = onMenus(() => this.host.requestUpdate());
+  }
+
+  private get isModern(): boolean {
+    return (fixedMenus(this.host) ?? menuLook()) === "modern";
+  }
+
   hostUpdated(): void {
     const box = this.host.renderRoot.querySelector<HTMLElement>(".plan-view");
     if (box === this.box) return;
@@ -312,10 +323,13 @@ export class ViewSwitch implements ReactiveController {
       this.alarm.watched(plan?.alarm_entity ?? null),
     ];
     const room = findPlace(floor, roomId);
-    return room && hass ? [...groups, new Set(roomEntities(hass, floor, room))] : groups;
+    if (!room || !hass) return groups;
+    const ids = roomEntities(hass, floor, room);
+    return [...groups, new Set([...ids, ...climateEntities(hass, room, ids)])];
   }
 
   hostDisconnected(): void {
+    this.stopMenus?.();
     this.sizes.disconnect();
     this.box = null;
     clearTimeout(this.timer);
@@ -533,7 +547,7 @@ export class ViewSwitch implements ReactiveController {
       queueMicrotask(() => this.host.requestUpdate());
     }
     return html`<div
-      class=${classMap({ "plan-view": true, warns: phase === "triggered" || warnings.isDanger })}
+      class=${classMap({ "plan-view": true, modern: this.isModern, warns: phase === "triggered" || warnings.isDanger })}
       @alarm-opened=${openAlarm}
       @media-opened=${openMedia}
     >
@@ -601,7 +615,7 @@ export class ViewSwitch implements ReactiveController {
       </div>
       ${hass ? alarm.renderPanel(plan, floor.id, hass, isDark, colors, around) : nothing}
       ${energy.renderPanel()} ${heat.renderPanel()} ${people.renderPanel()}
-      ${layerView?.renderPanel() ?? nothing} ${presets.renderPanel(colors)}
+      ${layerView?.renderPanel() ?? nothing} ${presets.renderPanel(isDark, colors)}
       ${media.renderPanel(isDark, colors, shown.showPlayerCards && shown.showDevices ? floor : null)}
       ${
         shown.roomPanel &&

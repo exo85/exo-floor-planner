@@ -8,6 +8,7 @@ import type { HomeAssistant } from "../data/hass.ts";
 import { problemName, valueText } from "../data/names.ts";
 import { t } from "../i18n/wiring.ts";
 import { icon, iconPath } from "../ui/icons.ts";
+import { Menus, modernMenus } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import { iconOf } from "./marks.ts";
 import { circuitName, itemInRoom } from "./names.ts";
@@ -30,6 +31,7 @@ const TABS: readonly WiringTab[] = ["power", "switches", "data"];
  * @fires wiring-choice with a `WiringChoice`
  */
 export class ExoWiringPanel extends LitElement {
+  protected readonly menus = new Menus(this);
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) plan!: Plan;
   /** On all floors. */
@@ -435,5 +437,6 @@ export class ExoWiringPanel extends LitElement {
         outline-offset: 2px;
       }
     `,
+    modernMenus,
   ];
 }

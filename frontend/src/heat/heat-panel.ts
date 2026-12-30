@@ -9,6 +9,7 @@ import { entityName, valueText } from "../data/names.ts";
 import type { RoomSensors } from "../data/room-sensors.ts";
 import { t } from "../i18n/heat.ts";
 import { icon } from "../ui/icons.ts";
+import { Menus, modernMenus } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import type { PlanRoom } from "./rooms.ts";
 import { degreesText, heatText, timesText, type Words } from "./text.ts";
@@ -27,6 +28,7 @@ interface Row {
  * @fires heat-show with the room
  */
 export class ExoHeatPanel extends LitElement {
+  protected readonly menus = new Menus(this);
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) map!: HeatMap;
   @property({ attribute: false }) rooms: readonly PlanRoom[] = [];
@@ -352,6 +354,7 @@ export class ExoHeatPanel extends LitElement {
         outline-offset: 2px;
       }
     `,
+    modernMenus,
   ];
 }
 

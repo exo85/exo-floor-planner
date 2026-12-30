@@ -13,6 +13,7 @@ import { confirm } from "../ui/confirm.ts";
 import { define } from "../ui/define.ts";
 import { icon } from "../ui/icons.ts";
 import { presetIcon } from "../ui/preset-icons.ts";
+import { Menus, modernMenus } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 
 export const presetName = (preset: Preset): string => preset.name || t("unnamed");
@@ -28,7 +29,9 @@ const canStart = (hass: HomeAssistant, id: string): boolean => {
  * @fires presets-closed
  */
 export class ExoPresets extends LitElement {
+  protected readonly menus = new Menus(this);
   @property({ attribute: false }) hass!: HomeAssistant;
+  @property({ type: Boolean, reflect: true }) dark = false;
   @property({ attribute: false }) presets: readonly Preset[] = [];
   /** What somebody chose: an id, `auto` or `none`. */
   @property({ attribute: false }) choice = "auto";
@@ -239,6 +242,7 @@ export class ExoPresets extends LitElement {
         }
       }
     `,
+    modernMenus,
   ];
 }
 
