@@ -55,6 +55,7 @@ import {
   OPEN_WARNINGS,
   ACTIONS,
   COUNT_PERIODS,
+  DAYTIMES,
   DEVICE_DISPLAYS,
   LIGHT_RANGE,
   DRAWER_PLACES,
@@ -85,6 +86,7 @@ import { t as word } from "../i18n/wiring.ts";
 import { confirm } from "../ui/confirm.ts";
 import { entityIconPath, iconPath } from "../ui/icons.ts";
 import type { EditorState } from "./editor-state.ts";
+import { periodField, valueFields, valueNames } from "./value-fields.ts";
 import {
   SIGNALS,
   colorField,
@@ -453,6 +455,13 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
       change: (theme) =>
         state.commit({ ...plan, theme_night: theme || null }, { merge: "plan.theme_night" }),
     })}
+    ${selectField({
+      label: t("plan.daytime"),
+      value: plan.daytime,
+      options: DAYTIMES.map((value) => ({ value, label: t(`plan.daytime_${value}`) })),
+      change: (daytime) => state.commit({ ...plan, daytime }, { merge: "plan.daytime" }),
+    })}
+    <p class="help">${t("plan.daytime_help")}</p>
     ${
       [plan.theme, plan.theme_night].some(
         (theme) => theme && paintOf(theme, null, false).takesAccent,
@@ -1404,9 +1413,9 @@ function renderPieceLink(
   const show = (display: Device["display"]): void => {
     for (const { id } of icons) set(host, "device", id, { display });
   };
-  const isLight = pieceButtons(state.committedFloor).some(
-    (b) => b.piece.id === f.id && givesLight(b),
-  );
+  const own = pieceButtons(state.committedFloor).find((b) => b.piece.id === f.id);
+  const isLight = own !== undefined && givesLight(own);
+  const taps = (own?.device.tap_action?.action ?? "toggle") === "toggle";
   // With an icon, the light comes from there.
   const light = (isShown ? null : f.light) ?? icons[0]?.light ?? null;
   const setLight = (next: number | null): void => {
@@ -1418,7 +1427,7 @@ function renderPieceLink(
     value: f.entity ? name : null,
     placeholder: t("field.choose"),
     clearLabel: t("field.clear", { name }),
-    clear: () => change({ entity: null }),
+    clear: () => change({ entity: null, show_state: false, values: [], tap_action: null }),
     choose: () => {
       void host
         .pickEntity({
@@ -1435,7 +1444,8 @@ function renderPieceLink(
   ${
     f.entity && isSwitch(f.entity)
       ? html`<p class="help">
-            ${t("furniture.switches", { name })} ${isShown ? t("furniture.has_icon") : nothing}
+            ${t(taps ? "furniture.switches" : "furniture.tap_plug", { name })}
+            ${isShown ? t("furniture.has_icon") : nothing}
           </p>
           ${
             icons.length > 0
@@ -1450,7 +1460,27 @@ function renderPieceLink(
         ? html`<p class="help">${t("furniture.light_help")}</p>`
         : nothing
   }
-  ${isLight ? lightField(light, setLight) : nothing}`;
+  ${
+    f.entity && isSwitch(f.entity)
+      ? actionField(t("furniture.tap"), f.tap_action, (tap_action) => change({ tap_action }))
+      : nothing
+  }
+  ${isLight ? lightField(light, setLight) : nothing}
+  ${
+    f.entity
+      ? html`${
+          // A player shows what it plays anyway.
+          domainOf(f.entity) === "media_player"
+            ? nothing
+            : checkField({
+                label: t("furniture.show_state"),
+                value: f.show_state,
+                change: (show_state) => change({ show_state }),
+              })
+        }
+        ${valueFields(host, { kind: "furniture", id: f.id }, f, f.entity)}`
+      : nothing
+  }`;
   return section("link", label, content, {
     icon: isLamp ? "light" : "link",
     open: isLamp,
@@ -1738,6 +1768,7 @@ function renderPeriod(
       change: (value) => change({ period: value === "meter" ? null : value }),
     })}
     <p class="help">${t(d.period ? "device.period_help" : "device.period_meter_help")}</p>
+    ${periodField(d, change)}
     ${
       others.length > 0
         ? html`<div class="buttons">
@@ -1888,19 +1919,6 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
   const planned = plannedKind(d.entity_id);
   if (planned) return renderPlanned(host, d, planned);
   const change = (patch: Partial<Device>): void => set(host, "device", d.id, patch);
-  const actionField = (label: string, field: "tap_action" | "hold_action"): TemplateResult => {
-    const now = d[field];
-    return html`${selectField<ActionType | "default">({
-      label,
-      value: now?.action ?? "default",
-      options: [
-        { value: "default", label: t("action.default") },
-        ...ACTIONS.map((value) => ({ value, label: t(`action.${value}`) })),
-      ],
-      change: (action) => change({ [field]: action === "default" ? null : { action } }),
-    })}
-    ${now ? renderActionDetails(now, (action) => change({ [field]: action })) : nothing}`;
-  };
   const basics = html`${linkField({
     label: t("device.entity"),
     value: entityName(hass, d.entity_id),
@@ -1959,6 +1977,15 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
       hint: entityName(hass, d.entity_id),
     })}
     ${renderCamera(host, d, change)}
+    ${section(
+      "values",
+      t("values.title"),
+      valueFields(host, { kind: "device", id: d.id }, d, d.entity_id),
+      {
+        icon: "value",
+        hint: d.values.length > 0 ? valueNames(hass, d, deviceName(hass, d)) : null,
+      },
+    )}
     ${
       period === nothing && thresholds === nothing
         ? nothing
@@ -1984,8 +2011,8 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
     ${section(
       "actions",
       t("device.actions"),
-      html`${actionField(t("device.tap"), "tap_action")}
-      ${actionField(t("device.hold"), "hold_action")}`,
+      html`${actionField(t("device.tap"), d.tap_action, (tap_action) => change({ tap_action }))}
+      ${actionField(t("device.hold"), d.hold_action, (hold_action) => change({ hold_action }))}`,
       {
         icon: "tap",
         hint: [d.tap_action, d.hold_action]
@@ -1996,6 +2023,22 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
     ${renderItemButtons(host, false)}
   `;
 }
+
+const actionField = (
+  label: string,
+  now: DeviceAction | null,
+  change: (action: DeviceAction | null) => void,
+): TemplateResult =>
+  html`${selectField<ActionType | "default">({
+    label,
+    value: now?.action ?? "default",
+    options: [
+      { value: "default", label: t("action.default") },
+      ...ACTIONS.map((value) => ({ value, label: t(`action.${value}`) })),
+    ],
+    change: (action) => change(action === "default" ? null : { action }),
+  })}
+  ${now ? renderActionDetails(now, change) : nothing}`;
 
 function renderActionDetails(
   now: DeviceAction,
@@ -2025,6 +2068,14 @@ function renderActionDetails(
 }
 
 export const inspectorStyles = css`
+  .one-value {
+    margin-bottom: 4px;
+    padding-inline-start: 10px;
+    border-inline-start: 2px solid var(--ph-line);
+  }
+  .row.words {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
   .thresholds {
     margin-bottom: 16px;
   }

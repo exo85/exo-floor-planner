@@ -496,7 +496,9 @@ test("a counter shows this month, from the statistics of Home Assistant", async 
   const errors = watchErrors(page);
   await login(page, "/plan-demo/0");
   const card = page.locator("exo-floor-planner-card");
-  const marker = card.locator("[data-device]").filter({ hasText: "kWh" });
+  const marker = card
+    .locator("[data-device]:not([data-device^='piece:'])")
+    .filter({ hasText: "kWh" });
   await expect(marker).toHaveText(/^\s*[\d.]+\s*kWh\s*this month\s*$/);
   // docker/setup.mjs invents 0.08 kWh for every hour from 7 to 19.
   const now = new Date();

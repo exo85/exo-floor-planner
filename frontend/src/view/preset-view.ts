@@ -10,7 +10,7 @@ import {
 import { mdiPaletteSwatchVariant } from "@mdi/js";
 import { isHeatKind } from "../core/heat.ts";
 import { choosePreset, toNextTime } from "../core/presets.ts";
-import type { Plan, Preset } from "../core/types.ts";
+import type { Daytime, Plan, Preset } from "../core/types.ts";
 import type { ViewKind } from "../core/view-choice.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
 import type { HomeAssistant } from "../data/hass.ts";
@@ -47,6 +47,7 @@ export class PresetView implements ReactiveController {
   private readonly chosen = new Map<string, string>();
   /** Somebody wants the other view while this preset is shown. */
   private otherView: ViewKind | null = null;
+  private otherDaytime: Daytime | null = null;
   private window: ExoPresets | null = null;
   private opened = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -130,15 +131,16 @@ export class PresetView implements ReactiveController {
       remembers: option === "button" && !shown.isKiosk,
     };
     const preset = this.find();
-    if (preset?.id !== this.now?.id) this.otherView = null;
+    if (preset?.id !== this.now?.id) this.otherView = this.otherDaytime = null;
     this.now = preset;
     this.wait();
     this.fill();
     if (!preset) return shown;
-    const { theme, layer, view } = preset;
+    const { theme, daytime, layer, view } = preset;
     return {
       ...shown,
       ...(theme ? { theme, themeNight: null } : {}),
+      fixedDaytime: daytime && (this.otherDaytime ?? daytime),
       // A weak tablet stays in 2D, unless somebody there presses the button.
       fixedView: view && (this.otherView ?? (view === "3d" ? "auto" : "2d")),
       showNames: shown.showNames && preset.names,
@@ -157,6 +159,13 @@ export class PresetView implements ReactiveController {
     return true;
   }
 
+  /** The same for the light. */
+  turnLight(daytime: Daytime): boolean {
+    if (!this.now?.daytime) return false;
+    this.otherDaytime = daytime;
+    return true;
+  }
+
   private choose(choice: string): void {
     const { planId, remembers } = this.shown!;
     this.chosen.set(planId, choice);
@@ -164,7 +173,7 @@ export class PresetView implements ReactiveController {
       writeSettings({ presets: { ...readSettings().presets, [planId]: choice } });
     }
     this.opened = false;
-    this.otherView = null;
+    this.otherView = this.otherDaytime = null;
     this.around.onOpen();
     this.host.requestUpdate();
   }

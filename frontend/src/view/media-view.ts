@@ -9,7 +9,8 @@ import {
 } from "lit";
 import { showMoreInfo } from "../data/actions.ts";
 import type { HomeAssistant } from "../data/hass.ts";
-import { isPlaying, shownDevices } from "../core/media.ts";
+import { isPlaying } from "../core/media.ts";
+import { shownDevices } from "../core/plates.ts";
 import type { Floor } from "../core/types.ts";
 import type { ExoMediaPanel, ExoPlayerCards } from "../media/index.ts";
 import { chipBoxes } from "./chip-boxes.ts";

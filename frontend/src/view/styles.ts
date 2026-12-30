@@ -226,6 +226,81 @@ export const markerStyles = css`
       0 1px 3px rgba(0, 0, 0, 0.28),
       0 0 0 1.5px var(--on);
   }
+  /* More values in the same button: next to it, one below the other. */
+  .device.rich {
+    gap: calc(var(--marker) * 0.18);
+    width: max-content;
+    max-width: none;
+    height: auto;
+    min-height: var(--marker);
+    padding: 2px calc(var(--marker) * 0.36) 2px 2px;
+    box-sizing: border-box;
+    text-align: start;
+  }
+  .device.rich.value,
+  .device.rich.bare {
+    padding-inline-start: calc(var(--marker) * 0.3);
+  }
+  .device.rich.on:not(.value):not(.tinted) {
+    background: var(--ph-surface);
+    color: var(--ph-text);
+    box-shadow:
+      0 1px 3px rgba(0, 0, 0, 0.28),
+      0 0 0 1.5px var(--on);
+  }
+  .device .core {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--marker) - 4px);
+    height: calc(var(--marker) - 4px);
+    border-radius: 50%;
+  }
+  .device.on:not(.tinted) .core {
+    background: var(--on);
+    color: var(--on-text, #fff);
+  }
+  .device .extras {
+    display: grid;
+    flex: none;
+    color: var(--ph-text);
+    font-size: calc(var(--marker) * 0.2 + 6px);
+    font-style: normal;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .device.tinted .extras {
+    color: inherit;
+  }
+  .device .extras b {
+    font-weight: 500;
+  }
+  .device .extras span {
+    font-size: inherit;
+  }
+  .device .extras em,
+  .device .extras small {
+    font-size: 0.82em;
+    font-style: normal;
+    font-weight: 400;
+    opacity: 0.8;
+  }
+  .device .extras .wrong {
+    color: var(--ph-error);
+  }
+  .device.value.rich .extras {
+    padding-inline-start: calc(var(--marker) * 0.18);
+    border-inline-start: 1px solid rgba(128, 128, 128, 0.5);
+  }
+  /* From far away, every button says only one thing. */
+  .no-notes .device.rich.value .extras,
+  .no-notes .device.rich.media .extras,
+  .no-notes .device .extras b + b,
+  .no-notes .device .extras em,
+  .no-notes .device .extras small {
+    display: none;
+  }
   /* What a player plays: its cover, and the title. From far away, only the cover when it waits. */
   .device.media {
     gap: calc(var(--marker) * 0.16);
@@ -370,6 +445,19 @@ export const markerStyles = css`
     display: block;
     width: 14px;
     height: 14px;
+  }
+  .leads {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .leads path {
+    fill: var(--ph-surface);
+    stroke: var(--ph-surface);
+    stroke-width: 1.5;
+    filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.7));
   }
   .way {
     position: absolute;

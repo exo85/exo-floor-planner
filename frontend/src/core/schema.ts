@@ -6,10 +6,12 @@
 import { roundMm } from "./geometry/vec.ts";
 import {
   COUNT_PERIODS,
+  DAYTIMES,
   ACTIONS,
   DEVICE_DISPLAYS,
   DRAWER_PLACES,
   LIGHT_RANGE,
+  MOST_VALUES,
   EMPTY_BACKGROUND,
   FLOOR_MATERIALS,
   HEAT_SCALES,
@@ -63,6 +65,7 @@ export const LIMITS = {
   coordinate: 10000,
   text: 200,
   thresholds: 10,
+  values: MOST_VALUES,
   /** Sensors of one piece. */
   doors: 40,
   /** Doors, or drawers, of one piece. */
@@ -289,6 +292,20 @@ const hole = object({
 /** How strong its light is on the plan, in percent of the usual one. */
 const light = optional(orNull(number(LIGHT_RANGE[0], LIGHT_RANGE[1])), null);
 
+/** More values in the button of a device or a piece of furniture. */
+const values = optional(
+  list(
+    object({
+      entity: required(entityId),
+      name: optional(orNull(text), null),
+      period: optional(orNull(oneOf(COUNT_PERIODS)), null),
+    }),
+    LIMITS.values,
+  ),
+  [],
+);
+const showPeriod = optional(yesOrNo, true);
+
 const furniture = object({
   id: required(id),
   type: required(id),
@@ -308,6 +325,10 @@ const furniture = object({
   entity: optional(orNull(entityId), null),
   door_entities: optional(list(orNull(entityId), LIMITS.doors), []),
   light,
+  tap_action: optional(orNull(action), null),
+  show_state: optional(yesOrNo, false),
+  values,
+  show_period: showPeriod,
 });
 
 const threshold = object({ from: required(number(-1e9, 1e9)), color: required(color) });
@@ -335,6 +356,8 @@ const device = object({
   outline_on: optional(orNull(color), null),
   outline_off: optional(orNull(color), null),
   period: optional(orNull(oneOf(COUNT_PERIODS)), null),
+  show_period: showPeriod,
+  values,
   light,
   camera: optional(orNull(camera), null),
 });
@@ -395,6 +418,7 @@ const preset = object({
   name: optional(text, ""),
   icon: optional(oneOf(PRESET_ICONS), "star"),
   theme: optional(orNull(oneOf(THEMES)), null),
+  daytime: optional(orNull(oneOf(DAYTIMES)), null),
   view: optional(orNull(oneOf(PRESET_VIEWS)), null),
   layer: optional(orNull(oneOf(PRESET_LAYERS)), null),
   devices: optional(yesOrNo, true),
@@ -413,6 +437,7 @@ const plan = object({
   north: optional(number(-360, 360), 0),
   theme: optional(oneOf(THEMES), "home"),
   theme_night: optional(orNull(oneOf(THEMES)), null),
+  daytime: optional(oneOf(DAYTIMES), "auto"),
   accent: optional(orNull(color), null),
   alarm_entity: optional(orNull(entityId), null),
   main_box: optional(orNull(id), null),
@@ -514,6 +539,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   14: (plan) => plan,
   // 16 knows how strong the light of a lamp is on the plan.
   15: (plan) => plan,
+  // 17 knows more values in one button, and what furniture tells about its device.
+  16: (plan) => plan,
 };
 
 export function migrate(

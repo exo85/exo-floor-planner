@@ -20,12 +20,13 @@ import {
 } from "../core/geometry/polygon.ts";
 import { distance } from "../core/geometry/vec.ts";
 import { besides, placeLabels, type Box, type LabelRequest } from "../core/labels.ts";
-import { isPlaying, linkedPlayers, mediaNow, shownDevices } from "../core/media.ts";
+import { isPlaying, mediaNow } from "../core/media.ts";
 import { pieceButtons, type PieceButton } from "../core/piece-buttons.ts";
 import { sensorDoors, type SensorDoor } from "../core/piece-doors.ts";
+import { linkedDevices, shownDevices, type ShownDevice } from "../core/plates.ts";
 import { sunIsDown } from "../core/sun.ts";
 import { paintOf, type Paint } from "../core/themes.ts";
-import type { Device, Floor, Furniture, Point, Plan, ThemeId } from "../core/types.ts";
+import type { Daytime, Device, Floor, Furniture, Point, Plan, ThemeId } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
 import { fireEvent, runDeviceAction, showMoreInfo } from "../data/actions.ts";
 import { CountedValues } from "../data/counted-values.ts";
@@ -33,12 +34,13 @@ import type { HomeAssistant } from "../data/hass.ts";
 import { countedText, deviceName, entityName, problemName, stateText } from "../data/names.ts";
 import { t } from "../i18n/index.ts";
 import { renderDeviceMarker } from "./device-marker.ts";
+import { countedOf, extraLines, lettersOf, type ExtraLine } from "./extra-values.ts";
 import { DOUBLE_TAP_MS } from "./taps.ts";
 
 /** A tap this close to a device still counts, so small icons are easy to hit. */
+const TAP_REACH = 14;
 /** Small lamps are as easy to hit as a button. */
 const PIECE_REACH = 20;
-const TAP_REACH = 14;
 const LABEL_SIZE = 12;
 /** Metres around places that somebody should look at, to see where that is. */
 const PLACES_AROUND = 2.5;
@@ -139,6 +141,8 @@ export abstract class ExoPlanView extends LitElement {
   @property({ attribute: false }) theme: ThemeId = "home";
   /** Another colour for the glowing lines of some themes. */
   @property({ attribute: false }) accent: string | null = null;
+  /** Day or night, whatever the sun does. */
+  @property({ attribute: false }) daytime: Daytime = "auto";
   /** On a dashboard, one finger can also scroll the page. */
   @property({ type: Boolean }) scrollPage = false;
   @property({ type: Boolean }) showRoomNames = true;
@@ -157,6 +161,8 @@ export abstract class ExoPlanView extends LitElement {
   @property({ type: Boolean }) wholeGarden = false;
 
   private spots: ReadonlyMap<string, Point | null> = new Map();
+  /** Lines from values that had to move away to their piece of furniture. */
+  private leads = "";
   /** Devices with a card. */
   private carded: ReadonlySet<string> = new Set();
   /** Where something that plays went, away from other devices. */
@@ -250,7 +256,7 @@ export abstract class ExoPlanView extends LitElement {
 
   /** All colours of the plan. The same object as long as nothing changes. */
   protected get paint(): Paint {
-    return paintOf(this.theme, this.accent, this.dark);
+    return paintOf(this.theme, this.accent, this.dark, this.daytime);
   }
 
   /** A theme brings its own colours for everything on top of the plan. */
@@ -278,7 +284,9 @@ export abstract class ExoPlanView extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (this.floor) this.geometry = floorGeometry(this.floor);
-    if (this.hass) this.counted.follow(this.hass, this.showDevices ? this.shownDevices : []);
+    if (this.hass) {
+      this.counted.follow(this.hass, this.showDevices ? this.shownDevices.flatMap(countedOf) : []);
+    }
     if (this.players) this.players.onLayout = () => this.placeMarkers();
     if (changed.has("overlay") && this.overlay) {
       this.overlay.onLayout = () => {
@@ -309,6 +317,7 @@ export abstract class ExoPlanView extends LitElement {
     stage.classList.toggle("no-notes", !this.hasNotes);
     stage.classList.toggle("edits", this.editing);
     this.spots = this.findSpots();
+    this.renderRoot.querySelector(".leads path")?.setAttribute("d", this.leads);
     for (const element of root.querySelectorAll<HTMLElement>("[data-device]")) {
       const id = element.dataset["device"]!;
       if (this.spots.has(id)) put(element, this.spots.get(id)!);
@@ -411,10 +420,10 @@ export abstract class ExoPlanView extends LitElement {
   }
 
   /** The editor also shows what is only planned. */
-  private get shownDevices(): readonly Device[] {
+  private get shownDevices(): readonly ShownDevice[] {
     const floor = this.geometry?.floor;
     if (!floor) return [];
-    return this.editing ? [...floor.devices, ...linkedPlayers(floor)] : shownDevices(floor);
+    return this.editing ? [...floor.devices, ...linkedDevices(floor)] : shownDevices(floor);
   }
 
   private plays({ entity_id, display }: Device): boolean {
@@ -429,30 +438,35 @@ export abstract class ExoPlanView extends LitElement {
   private findSpots(): Map<string, Point | null> {
     const spots = new Map<string, Point | null>();
     const { editing } = this;
-    const players: Device[] = [];
+    /** What finds a place next to other devices: titles of players, and values on furniture. */
+    const movers: ShownDevice[] = [];
     const all: { device: Device; at: Point | null }[] = [];
     for (const device of this.shownDevices) {
       const at = this.screenOf([device.x, device.y], device.z);
       spots.set(device.id, at);
-      if (editing || domainOf(device.entity_id) !== "media_player") continue;
+      if (editing) continue;
+      if (device.plate) movers.push(device);
+      if (domainOf(device.entity_id) !== "media_player") continue;
       all.push({ device, at });
-      if (this.plays(device)) players.push(device);
+      if (this.plays(device)) movers.push(device);
     }
     this.carded = this.players?.choose(all, this.size) ?? new Set();
-    if (players.length === 0) return spots;
+    this.leads = "";
+    if (movers.length === 0) return spots;
     const boxes = new Map<string, Box>();
     for (const device of this.shownDevices) {
       const at = spots.get(device.id);
       if (at && device.display !== "hidden") boxes.set(device.id, this.boxAt(device, at));
     }
-    for (const player of players) {
-      const [at, box] = [spots.get(player.id), boxes.get(player.id)];
-      if (!at || !box || this.carded.has(player.id)) continue;
-      boxes.delete(player.id);
-      const found = besides(box, [...boxes.values()], this.size.width, this.places.get(player.id));
-      this.places.set(player.id, found.place);
-      boxes.set(player.id, found.box);
-      spots.set(player.id, [found.box.x + box.w / 2, found.box.y + box.h / 2]);
+    for (const { id, plate } of movers) {
+      const [at, box] = [spots.get(id), boxes.get(id)];
+      if (!at || !box || this.carded.has(id)) continue;
+      boxes.delete(id);
+      const found = besides(box, [...boxes.values()], this.size.width, this.places.get(id));
+      this.places.set(id, found.place);
+      boxes.set(id, found.box);
+      spots.set(id, [found.box.x + box.w / 2, found.box.y + box.h / 2]);
+      if (plate) this.leads += leadOf(at, found.box);
     }
     return spots;
   }
@@ -465,16 +479,37 @@ export abstract class ExoPlanView extends LitElement {
     return title ?? (state && isPlaying(state) ? stateText(this.hass!, state) : null);
   }
 
+  private get letterWidth(): number {
+    return (this.markerSize * 0.2 + 6) * 0.56;
+  }
+
   /** A counter also says which time its number is about. */
   private counterWidth(device: Device): number {
     const state = this.hass?.states[device.entity_id];
     if (!state || device.display === "icon") return 0;
     const { value, period } = countedText(this.hass!, state, this.counted.of(device, this.hass!));
-    const letter = (this.markerSize * 0.2 + 6) * 0.56;
-    return period ? this.markerSize * 0.66 + 2 + letter * (value.length + 0.82 * period.length) : 0;
+    const letters = value.length + 0.82 * (period?.length ?? 0);
+    return period && device.show_period
+      ? this.markerSize * 0.66 + 2 + this.letterWidth * letters
+      : 0;
   }
 
-  private boxAt(device: Device, [x, y]: Point): Box {
+  private extrasOf(device: Device): ExtraLine[] {
+    const { hass } = this;
+    if (!hass || device.values.length === 0) return [];
+    return extraLines(hass, device, (value) => this.counted.of(value, hass));
+  }
+
+  /** The values that one sees next to the button. From far away, only some of them. */
+  private linesNow(device: ShownDevice): ExtraLine[] {
+    if (device.display === "picture") return [];
+    const lines = this.extrasOf(device);
+    if (this.hasNotes) return lines;
+    const saysMore = device.plate === "state" || saysValue(device) || this.plays(device);
+    return saysMore ? [] : lines.slice(0, 1).map((line) => ({ ...line, name: null, period: null }));
+  }
+
+  private boxAt(device: ShownDevice, [x, y]: Point): Box {
     // The same for every frame while the plan turns.
     const look = `${this.markerSize} ${this.hasNotes}`;
     if (look !== this.widthsFor) this.widths.clear();
@@ -490,13 +525,26 @@ export abstract class ExoPlanView extends LitElement {
     return { x: x - w / 2 - 2, y: y - h / 2 - 2, w: w + 4, h: h + 4 };
   }
 
-  private sizeOf(device: Device): Point {
+  private sizeOf(device: ShownDevice): Point {
+    const [w, h] = this.mainSizeOf(device);
+    const lines = this.linesNow(device);
+    if (lines.length === 0) return [w, h];
+    const { markerSize: marker, letterWidth } = this;
+    return [
+      w + marker * 0.5 + letterWidth * lettersOf(lines),
+      Math.max(h, lines.length * (marker * 0.2 + 6) * 1.25 + 6),
+    ];
+  }
+
+  /** Without the other values. */
+  private mainSizeOf(device: ShownDevice): Point {
+    if (device.plate === "values") return [0, this.markerSize];
     const plays = this.plays(device);
     const marker = plays ? this.playerSize : this.markerSize;
     if (device.display === "picture") return [marker * 3.2, marker * 1.8];
     const readable = this.hasNotes || (plays && !this.editing);
     const title = readable ? this.titleOf(device) : null;
-    const isValue = /^(sensor|climate)\./.test(device.entity_id);
+    const isValue = device.plate === "state" || saysValue(device);
     const w = title
       ? Math.min(marker * 2.6 + 46, marker * 1.4 + title.length * (marker * 0.07 + 3.8))
       : isValue
@@ -828,6 +876,11 @@ export abstract class ExoPlanView extends LitElement {
       (b) => b.device.id,
       (b) => this.renderPieceButton(b),
     )}
+    ${
+      this.showDevices && this.shownDevices.some((d) => d.plate)
+        ? html`<svg class="leads" aria-hidden="true"><path /></svg>`
+        : nothing
+    }
     ${this.overlay ?? nothing} ${this.floorPins.length > 0 ? this.renderPins() : nothing}
     ${
       this.showDevices
@@ -841,6 +894,7 @@ export abstract class ExoPlanView extends LitElement {
                 hass.states,
                 this.isSelected(d),
                 this.counted.of(d, hass),
+                this.extrasOf(d),
               ),
           )
         : nothing
@@ -924,6 +978,19 @@ function put(element: HTMLElement, at: Point | null): void {
   element.hidden = at === null;
   if (!at) return;
   element.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px) translate(-50%, -50%)`;
+}
+
+const saysValue = ({ entity_id }: Device): boolean => /^(sensor|climate)\./.test(entity_id);
+
+/** From the nearest edge of a box to a point, with a dot there. Nothing when the box covers it. */
+function leadOf([x, y]: Point, { x: left, y: top, w, h }: Box): string {
+  const from: Point = [
+    Math.min(left + w - h / 2, Math.max(left + h / 2, x)),
+    Math.min(top + h, Math.max(top, y)),
+  ];
+  if (x > left && x < left + w && y > top && y < top + h) return "";
+  const text = (p: Point): string => p.map((n) => n.toFixed(1)).join(" ");
+  return `M${text(from)}L${text([x, y])}m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0`;
 }
 
 /** The entity that opens when a door or window is tapped. */

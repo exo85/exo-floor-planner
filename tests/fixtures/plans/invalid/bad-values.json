@@ -1,0 +1,71 @@
+{
+  "problems": [
+    "floors[0].furniture[0].tap_action.action",
+    "floors[0].furniture[0].show_state",
+    "floors[0].furniture[0].values",
+    "floors[0].devices[0].show_period",
+    "floors[0].devices[0].values[0].entity",
+    "floors[0].devices[0].values[1].name",
+    "floors[0].devices[0].values[1].period"
+  ],
+  "plan": {
+    "schema": 17,
+    "floors": [
+      {
+        "id": "a",
+        "furniture": [
+          {
+            "id": "f",
+            "type": "fridge",
+            "x": 0,
+            "y": 0,
+            "w": 0.6,
+            "d": 0.6,
+            "h": 1.8,
+            "entity": "switch.fridge",
+            "tap_action": {
+              "action": "explode"
+            },
+            "show_state": "yes",
+            "values": [
+              {
+                "entity": "sensor.v1"
+              },
+              {
+                "entity": "sensor.v2"
+              },
+              {
+                "entity": "sensor.v3"
+              },
+              {
+                "entity": "sensor.v4"
+              },
+              {
+                "entity": "sensor.v5"
+              }
+            ]
+          }
+        ],
+        "devices": [
+          {
+            "id": "d",
+            "entity_id": "switch.plug",
+            "x": 0,
+            "y": 0,
+            "show_period": 1,
+            "values": [
+              {
+                "entity": "power"
+              },
+              {
+                "entity": "sensor.energy",
+                "period": "decade",
+                "name": 5
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

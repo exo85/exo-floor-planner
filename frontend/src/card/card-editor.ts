@@ -5,7 +5,7 @@ import type { CameraAngles } from "../core/camera.ts";
 import { ENERGY_OPTIONS } from "../core/energy.ts";
 import { HEAT_OPTIONS } from "../core/heat.ts";
 import { PEOPLE_OPTIONS } from "../core/people-option.ts";
-import { THEMES, type Plan } from "../core/types.ts";
+import { DAYTIMES, THEMES, type Daytime, type Plan } from "../core/types.ts";
 import { VIEW_OPTIONS } from "../core/view-choice.ts";
 import { fireEvent } from "../data/actions.ts";
 import type { HomeAssistant } from "../data/hass.ts";
@@ -189,7 +189,16 @@ export class ExoCardEditor extends LitElement {
             change: (value) => this.change({ theme_night: value || undefined }),
           })
         : nothing
-    }`;
+    }
+    ${selectField<Daytime | "">({
+      label: t("plan.daytime"),
+      value: this.config!.daytime ?? "",
+      options: [
+        { value: "", label: t("card_editor.daytime_plan") },
+        ...DAYTIMES.map((value) => ({ value, label: t(`plan.daytime_${value}`) })),
+      ],
+      change: (value) => this.change({ daytime: value || undefined }),
+    })}`;
   }
 
   private renderSwitch(name: SwitchName): TemplateResult {

@@ -329,8 +329,13 @@ export function entitiesOf(floor: Floor): ReadonlySet<string> {
     for (const d of floor.devices) {
       found.add(d.entity_id);
       if (d.camera?.motion_entity) found.add(d.camera.motion_entity);
+      for (const { entity } of d.values) found.add(entity);
     }
-    for (const f of floor.furniture) if (f.entity) found.add(f.entity);
+    for (const f of floor.furniture) {
+      if (!f.entity) continue;
+      found.add(f.entity);
+      for (const { entity } of f.values) found.add(entity);
+    }
     for (const d of sensorDoors(floor)) found.add(d.sensor);
     for (const o of floor.openings) {
       for (const id of [o.contact_entity, o.cover_entity, o.lock_entity]) if (id) found.add(id);

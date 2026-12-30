@@ -6,7 +6,13 @@ import { lightState, defaultTap, domainOf, type Rgb, type States } from "./devic
 import { furnitureParts, furnitureType, type Part, type Tone } from "./furniture.ts";
 import { box } from "./furniture/parts.ts";
 import { rotate } from "./geometry/vec.ts";
-import type { Device, Floor, Furniture } from "./types.ts";
+import {
+  USUAL_BUTTON,
+  type Device,
+  type DeviceAction,
+  type Floor,
+  type Furniture,
+} from "./types.ts";
 
 export interface PieceButton {
   readonly piece: Furniture;
@@ -50,6 +56,7 @@ export function pieceButtons(floor: Floor): readonly PieceButton[] {
       const own = floor.devices.find((d) => d.entity_id === entity);
       const [x, y, z] = lightAt(piece);
       const device: Device = {
+        ...USUAL_BUTTON,
         id: `button:${piece.id}`,
         entity_id: entity,
         x,
@@ -57,16 +64,9 @@ export function pieceButtons(floor: Floor): readonly PieceButton[] {
         z,
         display: "hidden",
         label: own?.label ?? null,
-        tap_action: own?.tap_action ?? null,
+        tap_action: piece.tap_action ?? own?.tap_action ?? usualTap(piece, entity),
         hold_action: own?.hold_action ?? null,
-        thresholds: null,
-        color_on: null,
-        color_off: null,
-        outline_on: null,
-        outline_off: null,
-        period: null,
         light: piece.light ?? own?.light ?? null,
-        camera: null,
       };
       return [{ piece, device, hasIcon: own !== undefined && own.display !== "hidden" }];
     });
@@ -74,6 +74,15 @@ export function pieceButtons(floor: Floor): readonly PieceButton[] {
   }
   return found;
 }
+
+/**
+ * A lamp on a plug is switched with a tap. A fridge or a washing machine on one is not: a tap
+ * by accident would cut its power.
+ */
+const usualTap = (piece: Furniture, entity: string): DeviceAction | null =>
+  domainOf(entity) === "switch" && !isLampPiece(piece.type) && litParts(piece).length === 0
+    ? { action: "more-info" }
+    : null;
 
 /** The middle of what shines, or of the whole piece. */
 function lightAt(f: Furniture): [x: number, y: number, z: number] {

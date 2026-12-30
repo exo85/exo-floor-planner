@@ -22,7 +22,14 @@ import {
   unit,
 } from "./geometry/vec.ts";
 import { idMaker } from "./ids.ts";
-import { USUAL_LOOK, type Floor, type Furniture, type Ground, type Point } from "./types.ts";
+import {
+  NO_LINKS,
+  USUAL_LOOK,
+  type Floor,
+  type Furniture,
+  type Ground,
+  type Point,
+} from "./types.ts";
 
 const FENCE_TYPES: ReadonlySet<string> = new Set(FENCES.map((f) => f.type));
 const GATE_TYPES: ReadonlySet<string> = new Set(GATES.map((f) => f.type));
@@ -62,8 +69,7 @@ const newPart = (id: string, type: string, a: Point, b: Point): Furniture => {
   const { d, h, z } = furnitureType(type)!;
   const plain = { id, type, x: 0, y: 0, w: 1, d, h, z, rotation: 0 };
   const look = { color: null, wood_color: null, ...USUAL_LOOK };
-  const links = { entity: null, door_entities: [], light: null };
-  return between({ ...plain, ...look, ...links }, a, b);
+  return between({ ...plain, ...look, ...NO_LINKS }, a, b);
 };
 
 /** A fence from corner to corner. */

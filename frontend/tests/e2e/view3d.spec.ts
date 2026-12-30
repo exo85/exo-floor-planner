@@ -187,6 +187,39 @@ test("doors move with their sensor, and day and night follow the sun", async ({ 
   expect(errors).toEqual([]);
 });
 
+test("one can have daylight in the rooms while it is dark outside", async ({ page }) => {
+  const errors = await open(page);
+  await setState(page, "sun.sun", "below_horizon", { elevation: -30, azimuth: 0 });
+  await button(page, "Show in 3D").click();
+  await rests(page);
+  const light = (): Promise<number> =>
+    view(page).evaluate(
+      (v) => (v as unknown as { scene: { sky: { intensity: number } } }).scene.sky.intensity,
+    );
+  expect(await light()).toBeLessThan(1);
+  await button(page, "What is shown").click();
+  const choice = page.getByRole("group", { name: "Light" });
+  await expect(choice.getByRole("button", { name: "Automatic" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await choice.getByRole("button", { name: "Day" }).click();
+  await expect.poll(light).toBeGreaterThan(2);
+  // The sun has nothing to say any more, and this screen remembers it.
+  await setState(page, "sun.sun", "above_horizon", { elevation: 1, azimuth: 90 });
+  await rests(page);
+  expect(await light()).toBeGreaterThan(2);
+  await page.reload();
+  await expect(view(page).locator("canvas")).toBeVisible();
+  await expect.poll(light).toBeGreaterThan(2);
+  await button(page, "What is shown").click();
+  await choice.getByRole("button", { name: "Night" }).click();
+  await expect.poll(light).toBeLessThan(1);
+  await choice.getByRole("button", { name: "Automatic" }).click();
+  await expect.poll(light).toBeGreaterThan(1);
+  expect(errors).toEqual([]);
+});
+
 test("the sun is right at once, also when it moved while the plan was in 2D", async ({ page }) => {
   await open(page);
   await setState(page, "sun.sun", "below_horizon", { elevation: -30, azimuth: 0 });

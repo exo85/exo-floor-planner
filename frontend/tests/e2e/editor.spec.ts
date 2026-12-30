@@ -413,7 +413,9 @@ test("a counter says which time its number is about, and one can choose it", asy
   await editor.tap(x, y);
   const period = page.getByLabel("What the number counts");
   await expect(period).toHaveValue("month");
-  const marker = page.locator("[data-device]").filter({ hasText: "kWh" });
+  const marker = page
+    .locator("[data-device][title^='Washing machine energy']")
+    .filter({ hasText: "kWh" });
   await expect(marker).toHaveText(/^\s*[\d.]+ kWh\s*this month\s*$/);
   await period.selectOption("Meter reading, as the sensor shows it");
   await expect(marker).toHaveText(/^\s*123 kWh\s*meter\s*$/);

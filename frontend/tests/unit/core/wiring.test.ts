@@ -13,7 +13,15 @@ import {
 } from "../../../src/core/ops.ts";
 import { onlyRooms } from "../../../src/core/part.ts";
 import { parsePlan } from "../../../src/core/schema.ts";
-import type { Device, Furniture, Plan, Point } from "../../../src/core/types.ts";
+import {
+  NO_LINKS,
+  USUAL_BUTTON,
+  USUAL_LOOK,
+  type Device,
+  type Furniture,
+  type Plan,
+  type Point,
+} from "../../../src/core/types.ts";
 import {
   addCircuit,
   addWiring,
@@ -37,18 +45,7 @@ const device = (id: string, entity_id: string, x: number, y: number): Device => 
   x,
   y,
   z: 2.4,
-  display: "auto",
-  label: null,
-  tap_action: null,
-  hold_action: null,
-  thresholds: null,
-  color_on: null,
-  color_off: null,
-  outline_on: null,
-  outline_off: null,
-  period: null,
-  light: null,
-  camera: null,
+  ...USUAL_BUTTON,
 });
 
 const piece = (id: string, type: string, x: number, y: number): Furniture => ({
@@ -63,13 +60,8 @@ const piece = (id: string, type: string, x: number, y: number): Furniture => ({
   h: 0.7,
   color: null,
   wood_color: null,
-  part_colors: {},
-  doors: null,
-  drawers: null,
-  drawers_at: null,
-  entity: null,
-  door_entities: [],
-  light: null,
+  ...USUAL_LOOK,
+  ...NO_LINKS,
 });
 
 /** One room of 6 × 4 m, with a fuse box in the corner. */

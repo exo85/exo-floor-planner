@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 
 export type Point = readonly [x: number, y: number];
 
@@ -233,7 +233,26 @@ export interface Furniture {
   readonly entity: string | null;
   /** For lamps: see `light` of a device. */
   readonly light: number | null;
+  /** The same as for a device. `null`: a lamp switches its light. */
+  readonly tap_action: DeviceAction | null;
+  /** Whether one can read on the plan what `entity` says, for example "On". */
+  readonly show_state: boolean;
+  /** What else one can read there. Both only with an `entity`. */
+  readonly values: readonly ExtraValue[];
+  readonly show_period: boolean;
 }
+
+/** One more value in the button of a device, for example what a plug measures. */
+export interface ExtraValue {
+  readonly entity: string;
+  /** A word in front of it. `null`: only the value. */
+  readonly name: string | null;
+  /** The same as `period` of a device. */
+  readonly period: CountPeriod | null;
+}
+
+/** So many lines are still easy to read. */
+export const MOST_VALUES = 4;
 
 /** How strong the light of a lamp can be on the plan, in percent. */
 export const LIGHT_RANGE = [5, 400] as const;
@@ -244,6 +263,17 @@ export const USUAL_LOOK = {
   doors: null,
   drawers: null,
   drawers_at: null,
+} as const satisfies Partial<Furniture>;
+
+/** A piece that is not linked to anything. */
+export const NO_LINKS = {
+  entity: null,
+  door_entities: [],
+  light: null,
+  tap_action: null,
+  show_state: false,
+  values: [],
+  show_period: true,
 } as const satisfies Partial<Furniture>;
 
 /** From this value on, a sensor has this colour. */
@@ -291,11 +321,33 @@ export interface Device {
   readonly outline_off: string | null;
   /** For counters: what they have counted in this time. `null`: what the sensor itself shows. */
   readonly period: CountPeriod | null;
+  /** Whether the button also says which time that is, such as "this month". */
+  readonly show_period: boolean;
+  /** More values in the same button, usually of the same device. */
+  readonly values: readonly ExtraValue[];
   /** For lamps: how strong their light is on the plan, in percent. `null`: 100, the usual one. */
   readonly light: number | null;
   /** Null for everything that is not a camera, and for a camera without a direction. */
   readonly camera: DeviceCamera | null;
 }
+
+/** A device where nobody has chosen anything about its button. */
+export const USUAL_BUTTON = {
+  display: "auto",
+  label: null,
+  tap_action: null,
+  hold_action: null,
+  thresholds: null,
+  color_on: null,
+  color_off: null,
+  outline_on: null,
+  outline_off: null,
+  period: null,
+  show_period: true,
+  values: [],
+  light: null,
+  camera: null,
+} as const satisfies Partial<Device>;
 
 /** An opening in the floor, for example above the stairs. One sees the floor below. */
 export interface Hole {
@@ -438,6 +490,10 @@ export type PresetLayer = (typeof PRESET_LAYERS)[number];
 export const PRESET_MOMENTS = ["day", "night", "time", "away", "armed", "entity"] as const;
 export type PresetMoment = (typeof PRESET_MOMENTS)[number];
 
+/** The light on the plan. `auto` follows the sun of Home Assistant. */
+export const DAYTIMES = ["auto", "day", "night"] as const;
+export type Daytime = (typeof DAYTIMES)[number];
+
 export const PRESET_VIEWS = ["2d", "3d"] as const;
 
 /** A look of the plan with a name. `null` everywhere: as without a preset. */
@@ -446,6 +502,7 @@ export interface Preset {
   readonly name: string;
   readonly icon: PresetIcon;
   readonly theme: ThemeId | null;
+  readonly daytime: Daytime | null;
   readonly view: (typeof PRESET_VIEWS)[number] | null;
   readonly layer: PresetLayer | null;
   /** Whether the buttons of devices, and the names of rooms, are on the plan. */
@@ -469,6 +526,7 @@ export interface Plan {
   readonly theme: ThemeId;
   /** Another look while the sun is down. */
   readonly theme_night: ThemeId | null;
+  readonly daytime: Daytime;
   /** For themes with glowing lines. `null`: the colour of the theme. */
   readonly accent: string | null;
   /** The alarm of this home. Its shield is on every plan. */

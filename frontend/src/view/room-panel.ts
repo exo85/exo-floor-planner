@@ -6,9 +6,10 @@ import { luminance, parseHex } from "../core/colors.ts";
 import { deviceState, domainOf, isActive, problemOf } from "../core/device-state.ts";
 import type { EntityState } from "../core/entity-state.ts";
 import { canDo, mediaNow, mediaVolume } from "../core/media.ts";
+import { shownDevices } from "../core/plates.ts";
 import { valueColor } from "../core/thresholds.ts";
 import { findPlace } from "../core/floor-geometry.ts";
-import type { Floor, Place } from "../core/types.ts";
+import { USUAL_BUTTON, type Floor, type Place } from "../core/types.ts";
 import { callEntity, openEntity, showMoreInfo } from "../data/actions.ts";
 import { CountedValues } from "../data/counted-values.ts";
 import type { HomeAssistant } from "../data/hass.ts";
@@ -25,6 +26,7 @@ import { t } from "../i18n/index.ts";
 import { ICONS, entityIconPath, icon, iconPath, type IconName } from "../ui/icons.ts";
 import { sliders } from "../ui/sliders.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
+import { countedOf, extraLines } from "./extra-values.ts";
 
 /** Bits of `supported_features`, from the entity models of Home Assistant. */
 const COVER = { open: 1, close: 2, stop: 8 };
@@ -91,7 +93,9 @@ export class ExoRoomPanel extends LitElement {
     const ids = roomEntities(hass, floor, room);
     this.counted.follow(
       hass,
-      floor.devices.filter((d) => ids.includes(d.entity_id)),
+      shownDevices(floor)
+        .filter((d) => ids.includes(d.entity_id))
+        .flatMap(countedOf),
     );
     const lights = ids.flatMap((id) => {
       const entity = hass.states[id];
@@ -157,6 +161,9 @@ export class ExoRoomPanel extends LitElement {
             ? `${stateText(hass, entity)}, ${valueText(hass, entity)}`
             : [stateText(hass, entity), mediaNow(playerOf(entity)).title].filter(Boolean).join(": ")
           : "";
+    // Also what the furniture tells about it.
+    const values = shownDevices(this.floor!).find((d) => d.entity_id === id && d.values.length > 0);
+    const more = values ? extraLines(hass, values, (value) => this.counted.of(value, hass)) : [];
     const level = entity ? valueColor(placed, count?.state ?? entity) : null;
     const tint = look.tint ?? look.outline;
     const color =
@@ -177,6 +184,7 @@ export class ExoRoomPanel extends LitElement {
         <span>
           <b>${name}</b>
           <small>${level ? html`<em style=${`background:${level}`}></em>` : nothing}${words}</small>
+          ${more.map((line) => html`<small class="more">${line.words}</small>`)}
         </span>
       </button>
       ${entity && !problemOf(entity) ? this.renderControl(entity) : this.renderStart(entity)}
@@ -607,21 +615,4 @@ export class ExoRoomPanel extends LitElement {
 }
 
 /** For entities that are not on the plan. */
-const PLAIN_DEVICE = {
-  id: "",
-  x: 0,
-  y: 0,
-  z: 0,
-  display: "auto",
-  label: null,
-  tap_action: null,
-  hold_action: null,
-  thresholds: null,
-  color_on: null,
-  color_off: null,
-  outline_on: null,
-  outline_off: null,
-  period: null,
-  light: null,
-  camera: null,
-} as const;
+const PLAIN_DEVICE = { id: "", x: 0, y: 0, z: 0, ...USUAL_BUTTON } as const;

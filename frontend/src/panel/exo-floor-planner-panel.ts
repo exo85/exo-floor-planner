@@ -250,6 +250,7 @@ export class ExoPanel extends LitElement {
       wholeGarden: false,
       theme: null,
       themeNight: null,
+      daytime: null,
       roomId: this.roomId,
       rotation: 0,
       scrollPage: false,

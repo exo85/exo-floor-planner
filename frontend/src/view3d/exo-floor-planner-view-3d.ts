@@ -25,7 +25,7 @@ import { WALL_MODES, type WallMode } from "../core/cutaway.ts";
 import { findPlace, floorGeometry, isEmpty } from "../core/floor-geometry.ts";
 import { boundsOf, type Bounds } from "../core/geometry/polygon.ts";
 import { daylight, fixedLight } from "../core/sun.ts";
-import type { Point } from "../core/types.ts";
+import { DAYTIMES, type Point } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
 import { fireEvent } from "../data/actions.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
@@ -67,6 +67,8 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   @property({ attribute: false }) startAngles: CameraAngles | null = null;
   /** The button to choose walls, floors and the camera. */
   @property({ attribute: false }) withOptions = true;
+  /** One can choose the time of the day. */
+  @property({ attribute: false }) withDaytime = false;
   /** The small preview in the editor: only for looking, taps never switch anything. */
   @property({ type: Boolean }) preview = false;
 
@@ -289,7 +291,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     if (!scene) return;
     const own = changed as PropertyValues;
     const sameFloor = (changed.get("floor") as { id: string } | undefined)?.id === this.floor?.id;
-    const repaint = ["dark", "theme", "accent"].some((key) => own.has(key));
+    const repaint = ["dark", "theme", "accent", "daytime"].some((key) => own.has(key));
     if (repaint) scene.setDaylight(this.light);
     if (repaint || ["floor", "plan", "walls", "floorMode"].some((key) => own.has(key))) {
       scene.setFloors(this.shownFloors(), this.hass?.states ?? null, this.paint);
@@ -534,6 +536,16 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
                         this.floorMode = floors;
                         writeSettings({ floors });
                       },
+                    )
+                  : nothing
+              }
+              ${
+                this.withDaytime
+                  ? choice(
+                      t("view3d.daytime"),
+                      DAYTIMES.map((time) => [time, t(`daytime.${time}`)] as const),
+                      this.daytime,
+                      (detail) => this.dispatchEvent(new CustomEvent("daytime-chosen", { detail })),
                     )
                   : nothing
               }

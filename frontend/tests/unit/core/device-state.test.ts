@@ -16,7 +16,7 @@ import {
   type States,
 } from "../../../src/core/device-state.ts";
 import type { EntityState } from "../../../src/core/entity-state.ts";
-import type { Device } from "../../../src/core/types.ts";
+import { USUAL_BUTTON, type Device } from "../../../src/core/types.ts";
 import { floorGeometry } from "../../../src/core/floor-geometry.ts";
 import { lampsOf } from "../../../src/core/lamps.ts";
 import { door, floor, wall } from "./helpers.ts";
@@ -36,18 +36,7 @@ const device = (entity_id: string): Device => ({
   x: 0,
   y: 0,
   z: 1,
-  display: "auto",
-  label: null,
-  tap_action: null,
-  hold_action: null,
-  thresholds: null,
-  color_on: null,
-  color_off: null,
-  outline_on: null,
-  outline_off: null,
-  period: null,
-  light: null,
-  camera: null,
+  ...USUAL_BUTTON,
 });
 
 describe("problems are never shown as off", () => {

@@ -198,7 +198,11 @@ function groundFloor(empty: Floor): Floor {
       .put("bookshelf", [0.8, 0.4], { w: 1.1 })
       .put("plant", [5.5, 0.55])
       .put("plant", [0.55, 4.7], { w: 0.4, d: 0.4, h: 0.9 })
-      .put("dishwasher", [6.45, 0.5], { entity: "sensor.dishwasher_power" })
+      .put("dishwasher", [6.45, 0.5], {
+        entity: "sensor.dishwasher_power",
+        show_state: true,
+        values: [{ entity: "sensor.dishwasher_energy", name: null, period: "day" }],
+      })
       .put("kitchen_counter", [7.45, 0.5], {
         w: 1.3,
         doors: 1,
@@ -524,7 +528,12 @@ function attic(empty: Floor): Floor {
     .device("sensor.studio_temperature", [4.8, 2])
     .device("light.cinema_strip", [6.95, 3.4], { z: 0.5 })
     .device("light.storage_light", [8.6, 6.6])
-    .device("switch.server_rack", [10.2, 5.4])
+    .device("switch.server_rack", [10.2, 5.4], {
+      values: [
+        { entity: "sensor.server_power", name: null, period: null },
+        { entity: "sensor.server_energy", name: null, period: "month" },
+      ],
+    })
     .device("binary_sensor.attic_smoke", [3.2, 5]).floor;
 }
 

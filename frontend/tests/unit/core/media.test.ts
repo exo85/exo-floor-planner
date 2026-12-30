@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EntityState } from "../../../src/core/entity-state.ts";
-import {
-  linkedPlayers,
-  mediaNow,
-  mediaPosition,
-  shownDevices,
-  timeText,
-} from "../../../src/core/media.ts";
+import { mediaNow, mediaPosition, timeText } from "../../../src/core/media.ts";
+import { linkedDevices, shownDevices } from "../../../src/core/plates.ts";
 import type { Floor } from "../../../src/core/types.ts";
 import { buildDemoPlan } from "../../../../preview/demo/build-plan.ts";
 
@@ -108,14 +103,14 @@ describe("players that are linked to furniture", () => {
   };
 
   it("are shown where the furniture is, each only once", () => {
-    const found = linkedPlayers(floor());
+    const found = linkedDevices(floor());
     expect(found.map((d) => [d.entity_id, d.x, d.y])).toEqual([["media_player.tv", 1, 2]]);
   });
 
   it("are not shown twice when they are on the plan as a device too", () => {
-    const device = { ...linkedPlayers(floor())[0]!, id: "own", display: "hidden" as const };
+    const device = { ...linkedDevices(floor())[0]!, id: "own", display: "hidden" as const };
     const both = { ...floor(), devices: [device] };
-    expect(linkedPlayers(both)).toEqual([]);
+    expect(linkedDevices(both)).toEqual([]);
     expect(shownDevices(both)).toEqual([device]);
   });
 });

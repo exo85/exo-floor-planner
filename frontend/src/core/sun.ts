@@ -2,6 +2,7 @@
 import type { Point3 } from "./camera.ts";
 import type { Rgb, States } from "./device-state.ts";
 import { mixRgb } from "./colors.ts";
+import type { Daytime } from "./types.ts";
 
 export interface Daylight {
   /** To the sun, in plan coordinates, length 1. */
@@ -44,6 +45,10 @@ export const sunIsDown = (states: States | null | undefined): boolean | null => 
   const sun = states?.["sun.sun"]?.state;
   return sun === "below_horizon" ? true : sun === "above_horizon" ? false : null;
 };
+
+/** Whether the plan shows the night. Null: nobody has chosen, and nobody knows. */
+export const isDark = (daytime: Daytime, states: States | null | undefined): boolean | null =>
+  daytime === "auto" ? sunIsDown(states) : daytime === "night";
 
 /** Without a sun in Home Assistant, it is a sunny afternoon. */
 const PLAIN = { elevation: 48, azimuth: 215 };

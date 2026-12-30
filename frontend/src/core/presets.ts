@@ -13,6 +13,7 @@ export const newPreset = (id: string, name: string, icon: PresetIcon = "star"): 
   name,
   icon,
   theme: null,
+  daytime: null,
   view: null,
   layer: null,
   devices: true,

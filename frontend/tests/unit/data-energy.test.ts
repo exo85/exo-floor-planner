@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { readSetup, type EnergySetup } from "../../src/core/energy.ts";
 import { addDevice, emptyPlan, updateFloor } from "../../src/core/ops.ts";
-import type { Plan } from "../../src/core/types.ts";
+import { NO_LINKS, USUAL_LOOK, type Plan } from "../../src/core/types.ts";
 import { completeSetup, loadSetup, powerSensorOf } from "../../src/data/energy.ts";
 import type { HomeAssistant } from "../../src/data/hass.ts";
 import {
@@ -277,12 +277,8 @@ function piece(id: string, type: string, x: number, y: number, entity: string | 
     rotation: 0,
     color: null,
     wood_color: null,
-    part_colors: {},
-    doors: null,
-    drawers: null,
-    drawers_at: null,
-    door_entities: [],
-    light: null,
+    ...USUAL_LOOK,
+    ...NO_LINKS,
     entity,
   };
 }

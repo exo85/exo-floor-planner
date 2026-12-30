@@ -5,7 +5,7 @@ import { deviceState } from "../../../src/core/device-state.ts";
 import { floorGeometry, standingOutside } from "../../../src/core/floor-geometry.ts";
 import { entitiesInRoom } from "../../../src/core/part.ts";
 import { area, pointInPolygon } from "../../../src/core/geometry/polygon.ts";
-import { shownDevices } from "../../../src/core/media.ts";
+import { shownDevices } from "../../../src/core/plates.ts";
 import { addDevice, addRoom, updateItem } from "../../../src/core/ops.ts";
 import { plannedId, plannedKind } from "../../../src/core/planned.ts";
 import {

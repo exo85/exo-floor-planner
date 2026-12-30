@@ -4,7 +4,7 @@ import { ENERGY_OPTIONS, type EnergyOption } from "../core/energy.ts";
 import { HEAT_OPTIONS, type HeatOption } from "../core/heat.ts";
 import { PEOPLE_OPTIONS, type PeopleOption } from "../core/people-option.ts";
 import type { PresetOption } from "../core/presets.ts";
-import { THEMES, type ThemeId } from "../core/types.ts";
+import { DAYTIMES, THEMES, type Daytime, type ThemeId } from "../core/types.ts";
 import { VIEW_OPTIONS, type ViewOption } from "../core/view-choice.ts";
 
 export const SURROUNDINGS = ["house", "all", "hidden"] as const;
@@ -24,6 +24,8 @@ export interface ExoCardConfig {
   readonly theme?: ThemeId;
   /** And another one while the sun is down. Only together with `theme`. */
   readonly theme_night?: ThemeId;
+  /** Light like by `day` or at `night`, or `auto` for what the sun does. */
+  readonly daytime?: Daytime;
   /** What is around the house: start at the `house` (standard), with `all`, or `hidden`. */
   readonly surroundings?: Surroundings;
   /** The button that switches between 2D and 3D. On by default. */
@@ -89,7 +91,7 @@ export function checkConfig(config: ExoCardConfig): void {
       throw new Error(`"${key}" must be text`);
     }
   }
-  const { rooms, view, camera, surroundings, energy, heatmap, people } = config;
+  const { rooms, view, camera, surroundings, energy, heatmap, people, daytime } = config;
   if (rooms !== undefined && !(Array.isArray(rooms) && rooms.every((r) => typeof r === "string"))) {
     throw new Error('"rooms" must be a list of room ids');
   }
@@ -113,6 +115,9 @@ export function checkConfig(config: ExoCardConfig): void {
     if (theme !== undefined && !THEMES.includes(theme)) {
       throw new Error(`"${key}" must be one of: ${THEMES.join(", ")}`);
     }
+  }
+  if (daytime !== undefined && !DAYTIMES.includes(daytime)) {
+    throw new Error(`"daytime" must be one of: ${DAYTIMES.join(", ")}`);
   }
   for (const key of SWITCHES) {
     if (config[key] !== undefined && typeof config[key] !== "boolean") {

@@ -54,6 +54,31 @@ export function motionSensorOf(hass: HomeAssistant, cameraId: string): string | 
   return found.find((id) => id.endsWith("_motion")) ?? found[0] ?? null;
 }
 
+/** What one wants to know most about a machine comes first. */
+const USEFUL = ["power", "energy", "duration", "timestamp", "water", "gas", "temperature"];
+
+/** What the same device measures as well, for more values in one button. */
+export function relatedValues(hass: HomeAssistant, entityId: string): string[] {
+  const device = hass.entities?.[entityId]?.device_id;
+  if (!device) return [];
+  const rank = (id: string): number => {
+    const found = USEFUL.indexOf(String(hass.states[id]?.attributes["device_class"]));
+    return found < 0 ? USEFUL.length : found;
+  };
+  return Object.values(hass.entities ?? {})
+    .filter(
+      (e) =>
+        e.device_id === device &&
+        e.entity_id !== entityId &&
+        !e.hidden &&
+        !e.entity_category &&
+        /^(sensor|binary_sensor)\./.test(e.entity_id) &&
+        e.entity_id in hass.states,
+    )
+    .map((e) => e.entity_id)
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
 export interface EntityOption {
   readonly id: string;
   readonly name: string;

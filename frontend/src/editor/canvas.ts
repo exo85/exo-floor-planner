@@ -7,7 +7,7 @@ import { boundsOf, type Bounds } from "../core/geometry/polygon.ts";
 import { rotate } from "../core/geometry/vec.ts";
 import { outlineOf } from "../core/hit-test.ts";
 import { trialOf } from "../core/lamps.ts";
-import { pieceOfPlayer } from "../core/media.ts";
+import { pieceOfLinked } from "../core/plates.ts";
 import type { ItemRef } from "../core/ops.ts";
 import type { Device, Point } from "../core/types.ts";
 import { circuitColor, linksOf, wiringItems, type WiringItem } from "../core/wiring.ts";
@@ -179,7 +179,7 @@ export class ExoEditorCanvas extends ExoView2d {
 
   override onTap(point: Point, event?: PointerEvent): void {
     if (!event) return;
-    const piece = pieceOfPlayer(this.deviceAt(point, 0)?.id ?? "");
+    const piece = pieceOfLinked(this.deviceAt(point, 0)?.id ?? "");
     const pointer = this.pointerWithName(point, event);
     // The button of a television selects the television, because it has no place of its own.
     const name = piece ? { ref: { kind: "furniture", id: piece } as const, at: point } : null;

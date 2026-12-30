@@ -1,8 +1,5 @@
 /** What a media player plays, and which of its buttons work. */
-import { domainOf } from "./device-state.ts";
 import type { EntityState } from "./entity-state.ts";
-import { plannedKind } from "./planned.ts";
-import type { Device, Floor } from "./types.ts";
 
 /** Bits of `supported_features`, from the entity model of Home Assistant. */
 export const MEDIA = {
@@ -98,58 +95,3 @@ export function timeText(seconds: number): string {
   const two = (value: number): string => String(value).padStart(2, "0");
   return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
 }
-
-const PIECE = "piece:";
-
-/** The piece of furniture that a button of `linkedPlayers` belongs to. */
-export const pieceOfPlayer = (deviceId: string): string | null =>
-  deviceId.startsWith(PIECE) ? deviceId.slice(PIECE.length) : null;
-
-const shown = new WeakMap<Floor, { linked: readonly Device[]; all: readonly Device[] }>();
-
-function find(floor: Floor): { linked: readonly Device[]; all: readonly Device[] } {
-  let found = shown.get(floor);
-  if (!found) {
-    const real = floor.devices.filter((d) => !plannedKind(d.entity_id));
-    const placed = new Set(real.map((d) => d.entity_id));
-    const linked = floor.furniture.flatMap((f): Device[] => {
-      const { entity } = f;
-      if (!entity || domainOf(entity) !== "media_player" || placed.has(entity)) return [];
-      placed.add(entity);
-      return [
-        {
-          id: `${PIECE}${f.id}`,
-          entity_id: entity,
-          x: f.x,
-          y: f.y,
-          z: f.z + f.h,
-          display: "auto",
-          label: null,
-          tap_action: null,
-          hold_action: null,
-          thresholds: null,
-          color_on: null,
-          color_off: null,
-          outline_on: null,
-          outline_off: null,
-          period: null,
-          light: null,
-          camera: null,
-        },
-      ];
-    });
-    found = {
-      linked,
-      all:
-        linked.length || real.length < floor.devices.length ? [...real, ...linked] : floor.devices,
-    };
-    shown.set(floor, found);
-  }
-  return found;
-}
-
-/** The player of a television or a speaker. The furniture is its place on the plan. */
-export const linkedPlayers = (floor: Floor): readonly Device[] => find(floor).linked;
-
-/** All devices with a button on the plan, without the planned ones. */
-export const shownDevices = (floor: Floor): readonly Device[] => find(floor).all;

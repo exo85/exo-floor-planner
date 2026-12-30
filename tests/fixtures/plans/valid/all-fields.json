@@ -1,5 +1,5 @@
 {
-  "schema": 16,
+  "schema": 17,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -15,6 +15,7 @@
       "layer": "security",
       "devices": false,
       "names": false,
+      "daytime": "day",
       "run": "scene.good_night",
       "when": "time",
       "when_entity": "input_select.house_mode",
@@ -31,6 +32,7 @@
       "layer": null,
       "devices": true,
       "names": true,
+      "daytime": null,
       "run": null,
       "when": null,
       "when_entity": null,
@@ -132,7 +134,24 @@
           },
           "doors": 2,
           "drawers": 3,
-          "drawers_at": "left"
+          "drawers_at": "left",
+          "tap_action": {
+            "action": "toggle"
+          },
+          "show_state": true,
+          "show_period": false,
+          "values": [
+            {
+              "entity": "sensor.sofa_power",
+              "name": null,
+              "period": null
+            },
+            {
+              "entity": "sensor.sofa_energy",
+              "name": "Used",
+              "period": "year"
+            }
+          ]
         }
       ],
       "devices": [
@@ -164,7 +183,15 @@
           "outline_off": "#101010",
           "period": null,
           "light": 250,
-          "camera": null
+          "camera": null,
+          "show_period": true,
+          "values": [
+            {
+              "entity": "sensor.example_energy",
+              "name": "<i>Used</i>",
+              "period": "day"
+            }
+          ]
         },
         {
           "id": "d2",
@@ -192,7 +219,9 @@
           "outline_off": "#43a047",
           "period": "month",
           "light": null,
-          "camera": null
+          "camera": null,
+          "show_period": false,
+          "values": []
         },
         {
           "id": "d3",
@@ -216,7 +245,9 @@
             "angle": 110,
             "range": 7.5,
             "motion_entity": "binary_sensor.example_motion"
-          }
+          },
+          "show_period": true,
+          "values": []
         }
       ],
       "ha_floor_id": "ground",
@@ -295,6 +326,7 @@
   ],
   "theme": "neon",
   "theme_night": "night",
+  "daytime": "night",
   "accent": "#ff0088",
   "heat": {
     "temperature": {

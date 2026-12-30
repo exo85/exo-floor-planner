@@ -193,6 +193,7 @@ export class ExoCard extends LitElement {
       wholeGarden: config?.surroundings === "all",
       theme: config?.theme ?? null,
       themeNight: config?.theme_night ?? null,
+      daytime: config?.daytime ?? null,
       roomId: this.roomId,
       rotation: this.rotation,
       scrollPage: true,

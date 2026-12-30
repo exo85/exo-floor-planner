@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.20.0
+
+**One button for a whole device, furniture that tells what it does, and daylight at night.**
+
+- **Two buttons of the same device become one.** Select a button in the editor and open **More values in this button**. If
+  the device has another button on the plan, **Combine with …** puts both together, for example a switch and the energy it
+  used. A button can have up to four more values, also from other devices, each with a word of your own in front.
+- **“This month” can be hidden.** Switch off **Show the time it is about**, and only the number stays. Whoever points at the
+  button, or opens the list of the room, can still read it.
+- **Furniture with a linked device can show its state and values**: that the washing machine is on, and how much power it
+  needs right now. Select the piece and look at **Linked device**.
+- **Day, night or automatic light.** With **Always day**, the rooms stay bright when it is dark outside. Set it for the whole
+  plan (next to the theme), for one card (`daytime`), or in a preset. For your own screen, use the eye button in 3D.
+  Themes with light from everywhere, such as Neon, have no day and no night.
+
+Changed: a tap on furniture whose linked device is a **plug** now opens the window of the plug instead of switching it, so
+nobody cuts the power of a fridge by accident. Lamps still switch. Who wants the old way chooses **Switch on or off** under **Tap on
+this piece**.
+
 ## 0.19.0
 
 **Light that looks right, and 80 more lamps.**

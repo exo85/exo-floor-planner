@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 16
+SCHEMA_VERSION: Final = 17
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -23,6 +23,7 @@ MAX_TEXT: Final = 200
 MAX_THRESHOLDS: Final = 10
 # Sensors of one piece of furniture.
 MAX_DOORS: Final = 40
+MAX_VALUES: Final = 4
 # Doors, or drawers, of one piece of furniture.
 MAX_FRONT: Final = 12
 MAX_SENSORS: Final = 50
@@ -60,6 +61,7 @@ PRESET_LAYERS: Final = (
 )
 PRESET_MOMENTS: Final = ("day", "night", "time", "away", "armed", "entity")
 PRESET_VIEWS: Final = ("2d", "3d")
+DAYTIMES: Final = ("auto", "day", "night")
 
 FLOOR_MATERIALS: Final = (
     "wood",
@@ -457,6 +459,22 @@ _hole = _object(
 # How strong its light is on the plan, in percent of the usual one.
 _light = _optional(_or_none(_number(5, 400)), None)
 
+# More values in the button of a device or a piece of furniture.
+_values = _optional(
+    _list(
+        _object(
+            {
+                "entity": _required(_entity_id),
+                "name": _optional(_or_none(_text), None),
+                "period": _optional(_or_none(_one_of(COUNT_PERIODS)), None),
+            }
+        ),
+        MAX_VALUES,
+    ),
+    [],
+)
+_show_period = _optional(_yes_or_no, True)
+
 _furniture = _object(
     {
         "id": _required(_id),
@@ -477,6 +495,10 @@ _furniture = _object(
         "entity": _optional(_or_none(_entity_id), None),
         "door_entities": _optional(_list(_or_none(_entity_id), MAX_DOORS), []),
         "light": _light,
+        "tap_action": _optional(_or_none(_action), None),
+        "show_state": _optional(_yes_or_no, False),
+        "values": _values,
+        "show_period": _show_period,
     }
 )
 
@@ -513,6 +535,8 @@ _device = _object(
         "outline_on": _optional(_or_none(_color), None),
         "outline_off": _optional(_or_none(_color), None),
         "period": _optional(_or_none(_one_of(COUNT_PERIODS)), None),
+        "show_period": _show_period,
+        "values": _values,
         "light": _light,
         "camera": _optional(_or_none(_camera), None),
     }
@@ -583,6 +607,7 @@ _preset = _object(
         "name": _optional(_text, ""),
         "icon": _optional(_one_of(PRESET_ICONS), "star"),
         "theme": _optional(_or_none(_one_of(THEMES)), None),
+        "daytime": _optional(_or_none(_one_of(DAYTIMES)), None),
         "view": _optional(_or_none(_one_of(PRESET_VIEWS)), None),
         "layer": _optional(_or_none(_one_of(PRESET_LAYERS)), None),
         "devices": _optional(_yes_or_no, True),
@@ -603,6 +628,7 @@ _plan = _object(
         "north": _optional(_number(-360, 360), 0),
         "theme": _optional(_one_of(THEMES), "home"),
         "theme_night": _optional(_or_none(_one_of(THEMES)), None),
+        "daytime": _optional(_one_of(DAYTIMES), "auto"),
         "accent": _optional(_or_none(_color), None),
         "alarm_entity": _optional(_or_none(_entity_id), None),
         "main_box": _optional(_or_none(_id), None),
@@ -714,6 +740,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     14: lambda plan: plan,
     # 16 knows how strong the light of a lamp is on the plan.
     15: lambda plan: plan,
+    # 17 knows more values in one button, and what furniture tells about its device.
+    16: lambda plan: plan,
 }
 
 

@@ -148,6 +148,27 @@ test("devices and names can be left out, and 3D can come with it", async ({ page
   await expect(view2d(page)).toBeVisible();
 });
 
+test("a preset can bring its own light, and somebody can still change it", async ({ page }) => {
+  await open(page);
+  await setState(page, "sun.sun", "above_horizon", { elevation: 40, azimuth: 180 });
+  await setPresets(page, when("away", { theme: null, daytime: "night" }));
+  await page.getByRole("button", { name: "Show in 3D" }).click();
+  await expect(view3d(page).locator("canvas")).toBeVisible();
+  const light = (): Promise<string> =>
+    view3d(page).evaluate((v) => (v as unknown as { daytime: string }).daytime);
+  expect(await light()).toBe("auto");
+  await choose(page, "Away");
+  await expect.poll(light).toBe("night");
+  await page.getByRole("button", { name: "What is shown" }).click();
+  await page.getByRole("group", { name: "Light" }).getByRole("button", { name: "Day" }).click();
+  await expect.poll(light).toBe("day");
+  // Only for this preset. Nobody asked for daylight everywhere.
+  await choose(page, "Usual look");
+  await expect.poll(light).toBe("auto");
+  await choose(page, "Away");
+  await expect.poll(light).toBe("night");
+});
+
 test("a preset starts its scene, and a lock in it asks first", async ({ page }) => {
   await open(page);
   await chip(page).click();

@@ -22,6 +22,8 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **Media players**: what plays, with cover, pause, next and volume, next to the television or speaker on your plan. Tap it for source, position and more.
 - **Electrical installation**: which breaker feeds which sockets, lamps and devices, which switch turns on which lamp, and where the network sockets are.
 - **Security**: what your cameras and motion sensors see, what two of them see, and the blind spots. Which doors and windows are open, what sets off the alarm in each mode, and which rooms have no smoke detector. Try out a camera on the plan before you buy it.
+- **Several values in one button**, also on furniture: that the washing machine is on, what it needs right now, and what it used this month.
+- **Day, night or automatic light**: the rooms can stay bright when it is dark outside.
 - **Presets**: a look with a name, for example Night, Away or Security. It can start a scene, and appear by itself at the right moment.
 - **Warnings**: smoke, gas and water at once, and open windows when nobody is at home, when the alarm is on, or when it rains.
 - **Tap to control**: tap a lamp to switch it, or a room to see all of its devices. Locks, gates, garage doors and the alarm always ask first.
@@ -118,6 +120,7 @@ view: auto # 2d (standard), 3d, or auto: 3D, but 2D on weak devices
 camera: { azimuth: -30, polar: 50 } # where to look from in 3D, in degrees
 theme: neon # another look for this card: home, neon, blueprint, day, focus, synthwave, cozy, evening, winter, model, pastel, paper, night or ink
 theme_night: night # and another one while the sun is down
+daytime: auto # the light follows the sun. Or always day, or always night
 surroundings: house # start at the house (standard), with all of the garden (all), or without it (hidden)
 show_view_toggle: true # the button that switches between 2D and 3D
 show_room_names: true

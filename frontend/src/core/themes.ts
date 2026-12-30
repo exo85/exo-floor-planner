@@ -6,7 +6,7 @@ import { darken, lighten, luminance, mixRgb, parseHex, toHex, toneColor } from "
 import type { Rgb } from "./device-state.ts";
 import type { Part, Tone } from "./furniture.ts";
 import { floorFinish, recolor, wallFinish, type Finish } from "./surfaces.ts";
-import type { FloorMaterial, Furniture, ThemeId, WallMaterial } from "./types.ts";
+import type { Daytime, FloorMaterial, Furniture, ThemeId, WallMaterial } from "./types.ts";
 
 /** Colours around the plan. They replace those of Home Assistant. */
 export interface StageColors {
@@ -221,6 +221,8 @@ const GREENS: ReadonlySet<Tone> = new Set<Tone>([
 const sky = (...colors: readonly [string, string, string, string, string]): string =>
   `linear-gradient(180deg, ${colors.map((c, i) => `${c} ${[0, 29, 44, 62, 100][i]}%`).join(", ")})`;
 
+const DAY_SKY = sky("#4a82d0", "#7aa6e0", "#a3c5ea", "#b9cede", "#c3ced6");
+const NIGHT_SKY = sky("#1c2f4a", "#1b2636", "#2c3a4c", "#14161c", "#272630");
 const CYAN = "#37e0ff";
 const NAVY = { surface: "#0f172a", text: "#e8eefc", quiet: "#8fa3c4", border: "#24345a" };
 /** Names lie on dark plates, also in bright themes. */
@@ -376,8 +378,8 @@ const LOOKS: Readonly<Record<ThemeId, Theme>> = {
   cozy: {
     dark: false,
     stage: {
-      back: sky("#4a82d0", "#7aa6e0", "#a3c5ea", "#b9cede", "#c3ced6"),
-      nightBack: sky("#1c2f4a", "#1b2636", "#2c3a4c", "#14161c", "#272630"),
+      back: DAY_SKY,
+      nightBack: NIGHT_SKY,
       surface: "#fffaf3",
       text: "#43352a",
       quiet: "#857161",
@@ -680,8 +682,40 @@ const calmer = (finish: Finish): Finish => {
   return pattern ? { ...finish, pattern: { ...pattern, spread: pattern.spread * 0.45 } } : finish;
 };
 
-function makePaint(theme: ThemeId, accent: string | null, darkHome: boolean): Paint {
-  const look = LOOKS[theme];
+/** A theme as it is by day or at night. Light from everywhere knows neither. */
+function lookAt(look: Theme, daytime: Daytime): Theme {
+  const { light, stage, shade } = look;
+  if (daytime === "auto" || light === "even") return look;
+  if (daytime === "night") {
+    return {
+      ...look,
+      light: "night",
+      stage: stage && { ...stage, back: stage.nightBack ?? (look.dark ? stage.back : NIGHT_SKY) },
+      ...(shade ? { shade: { ...shade, dusk: shade.dusk ?? dusk(0.75) } } : {}),
+    };
+  }
+  const { paper: _, ...bright } = look;
+  const back = stage && (light === "night" ? DAY_SKY : stage.back);
+  return {
+    ...bright,
+    light: "day",
+    stage: stage && withoutNight({ ...stage, back: back! }),
+    ...(shade ? { shade: { ...shade, shadow: shade.shadow || 0.34, dusk: null } } : {}),
+  };
+}
+
+function withoutNight(stage: StageColors): StageColors {
+  const { nightBack: _, ...rest } = stage;
+  return rest;
+}
+
+function makePaint(
+  theme: ThemeId,
+  accent: string | null,
+  darkHome: boolean,
+  daytime: Daytime,
+): Paint {
+  const look = lookAt(LOOKS[theme], daytime);
   const dark = look.dark ?? darkHome;
   const own = look.takesAccent ? accent : null;
   const follows = look.dark === null && dark;
@@ -714,7 +748,7 @@ function makePaint(theme: ThemeId, accent: string | null, darkHome: boolean): Pa
     : PARTS;
 
   return {
-    key: `${theme}${own ?? ""}${dark ? "d" : "l"}`,
+    key: `${theme}${own ?? ""}${dark ? "d" : "l"}${daytime}`,
     theme,
     dark,
     stage: look.stage && own ? { ...look.stage, accent: own, onAccent: inkOn(own) } : look.stage,
@@ -754,12 +788,18 @@ function makePaint(theme: ThemeId, accent: string | null, darkHome: boolean): Pa
 
 const paints = new Map<string, Paint>();
 
-export function paintOf(theme: ThemeId, accent: string | null, darkHome: boolean): Paint {
-  const key = `${theme}|${accent}|${darkHome}`;
+export function paintOf(
+  theme: ThemeId,
+  accent: string | null,
+  darkHome: boolean,
+  daytime: Daytime = "auto",
+): Paint {
+  const time = LOOKS[theme].light === "even" ? "auto" : daytime;
+  const key = `${theme}|${accent}|${darkHome}|${time}`;
   let paint = paints.get(key);
   if (!paint) {
     if (paints.size > 40) paints.clear();
-    paint = makePaint(theme, accent, darkHome);
+    paint = makePaint(theme, accent, darkHome, time);
     paints.set(key, paint);
   }
   return paint;

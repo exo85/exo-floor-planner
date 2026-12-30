@@ -12,9 +12,26 @@ const files = (kind: string): [string, unknown][] =>
     JSON.parse(readFileSync(`${dir}${kind}/${name}`, "utf8")),
   ]);
 
+/** Before version 17, a button had one value, and furniture told nothing about its device. */
+const oneValue = (old: Plan): Plan["floors"] =>
+  old.floors.map((f) => ({
+    ...f,
+    devices: f.devices.map((d) => ({ ...d, show_period: true, values: [] })),
+    furniture: f.furniture.map((piece) => ({
+      ...piece,
+      tap_action: null,
+      show_state: false,
+      values: [],
+      show_period: true,
+    })),
+  }));
+
+/** And the light always followed the sun. */
+const unlit = (old: Plan): Plan["presets"] => old.presets.map((p) => ({ ...p, daytime: null }));
+
 /** Before version 16, all lamps gave the usual light. */
 const usualLight = (old: Plan): Plan["floors"] =>
-  old.floors.map((f) => ({
+  oneValue(old).map((f) => ({
     ...f,
     devices: f.devices.map((d) => ({ ...d, light: null })),
     furniture: f.furniture.map((piece) => ({ ...piece, light: null })),
@@ -127,6 +144,7 @@ describe("parsePlan", () => {
     expect(result.plan).toEqual({
       ...old,
       schema: SCHEMA_VERSION,
+      daytime: "auto",
       main_box: null,
       warn_open: "useful",
       presets: [],
@@ -145,6 +163,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        daytime: "auto",
         main_box: null,
         warn_open: "useful",
         presets: [],
@@ -172,6 +191,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        daytime: "auto",
         main_box: null,
         warn_open: "useful",
         presets: [],
@@ -190,6 +210,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        daytime: "auto",
         main_box: null,
         warn_open: "useful",
         presets: [],
@@ -208,6 +229,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        daytime: "auto",
         main_box: null,
         warn_open: "useful",
         presets: [],
@@ -226,6 +248,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        daytime: "auto",
         main_box: null,
         warn_open: "useful",
         presets: [],
@@ -244,6 +267,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        daytime: "auto",
         main_box: null,
         warn_open: "useful",
         presets: [],
@@ -261,6 +285,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        daytime: "auto",
         main_box: null,
         warn_open: "useful",
         presets: [],
@@ -277,6 +302,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        daytime: "auto",
         main_box: null,
         warn_open: "useful",
         presets: [],
@@ -292,6 +318,7 @@ describe("parsePlan", () => {
       plan: {
         ...old,
         schema: SCHEMA_VERSION,
+        daytime: "auto",
         main_box: null,
         warn_open: "useful",
         presets: [],
@@ -311,7 +338,13 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-14.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, presets: [], floors: usualLight(old) },
+      plan: {
+        ...old,
+        schema: SCHEMA_VERSION,
+        daytime: "auto",
+        presets: [],
+        floors: usualLight(old),
+      },
     });
   });
 
@@ -319,7 +352,27 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-15.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, floors: usualLight(old) },
+      plan: {
+        ...old,
+        schema: SCHEMA_VERSION,
+        daytime: "auto",
+        presets: unlit(old),
+        floors: usualLight(old),
+      },
+    });
+  });
+
+  test("a plan of version 16 stays as it is: every button has one value", () => {
+    const old = files("valid").find(([name]) => name === "version-16.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: {
+        ...old,
+        schema: SCHEMA_VERSION,
+        daytime: "auto",
+        presets: unlit(old),
+        floors: oneValue(old),
+      },
     });
   });
 

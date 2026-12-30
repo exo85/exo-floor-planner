@@ -18,9 +18,16 @@ import type { PresetOption } from "../core/presets.ts";
 import { findPlace } from "../core/floor-geometry.ts";
 import { watchedEntities } from "../core/device-state.ts";
 import { chooseView, type ViewKind, type ViewOption } from "../core/view-choice.ts";
-import { sunIsDown } from "../core/sun.ts";
+import { isDark as showsNight } from "../core/sun.ts";
 import { paintOf, themeNow, type Paint } from "../core/themes.ts";
-import type { Floor, Plan, Point, ThemeId } from "../core/types.ts";
+import {
+  DAYTIMES,
+  type Daytime,
+  type Floor,
+  type Plan,
+  type Point,
+  type ThemeId,
+} from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
 import type { HomeAssistant } from "../data/hass.ts";
@@ -52,6 +59,8 @@ export interface ShownPlan {
   /** Instead of the themes of the plan, for this card only. */
   readonly theme: ThemeId | null;
   readonly themeNight: ThemeId | null;
+  /** Instead of the light of the plan, for this card only. */
+  readonly daytime: Daytime | null;
   readonly roomId: string | null;
   readonly rotation: QuarterTurn;
   /** On a dashboard, one finger also scrolls the page. */
@@ -85,6 +94,7 @@ export interface ShownPlan {
   readonly isKiosk: boolean;
   /** From the preset: instead of the view that somebody at this screen likes. */
   readonly fixedView?: ViewOption | null;
+  readonly fixedDaytime?: Daytime | null;
   /** From the preset: a layer that stays on the plan without its window. */
   readonly pinned?: "security" | "wiring" | null;
 }
@@ -103,6 +113,7 @@ export class ViewSwitch implements ReactiveController {
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** When the browser does not allow to remember anything. */
   private readonly chosen = new Map<string, ViewKind>();
+  private readonly daytimes = new Map<string, Daytime>();
   /** Somebody pressed the button, so the camera flies from above to the side. */
   private pressed = false;
 
@@ -122,6 +133,8 @@ export class ViewSwitch implements ReactiveController {
 
   /** There is another theme, or another sky, for the night. */
   private followsSun = false;
+  /** Day and night do not look the same. */
+  private hasDaytimes = false;
 
   private box: HTMLElement | null = null;
   private readonly sizes = new ResizeObserver(([entry]) => {
@@ -215,6 +228,7 @@ export class ViewSwitch implements ReactiveController {
   closeWindows(): void {
     this.closeAllBut();
     this.presets.reset();
+    this.daytimes.clear();
   }
 
   private closeAllBut(...open: readonly { close(): void }[]): void {
@@ -375,11 +389,36 @@ export class ViewSwitch implements ReactiveController {
     this.host.requestUpdate();
   }
 
+  /** What somebody at this screen chose, or the preset, the card or the plan. */
+  private daytime({ planId, plan, daytime, fixedDaytime }: ShownPlan): Daytime {
+    if (fixedDaytime) return fixedDaytime;
+    const saved = daytime ?? readSettings().daytime?.[planId];
+    return this.daytimes.get(planId) ?? DAYTIMES.find((d) => d === saved) ?? plan.daytime;
+  }
+
+  private chooseDaytime({ planId, daytime, isKiosk }: ShownPlan, next: Daytime): void {
+    if (!this.presets.turnLight(next)) {
+      this.daytimes.set(planId, next);
+      if (daytime === null && !isKiosk) {
+        writeSettings({ daytime: { ...readSettings().daytime, [planId]: next } });
+      }
+    }
+    this.host.requestUpdate();
+  }
+
   /** The theme that is shown now. */
-  paint({ plan, hass, dark, theme, themeNight }: ShownPlan): Paint {
+  paint(shown: ShownPlan): Paint {
+    const { plan, hass, dark, theme, themeNight } = shown;
     const [day, night] = theme ? [theme, themeNight] : [plan.theme, plan.theme_night];
-    const paint = paintOf(themeNow(day, night, sunIsDown(hass?.states)), plan.accent, dark);
-    this.followsSun = night !== null || paint.stage?.nightBack !== undefined;
+    const daytime = this.daytime(shown);
+    const now = themeNow(day, night, showsNight(daytime, hass?.states));
+    const paint = paintOf(now, plan.accent, dark, daytime);
+    const before = this.followsSun;
+    this.followsSun =
+      daytime === "auto" && (night !== null || paint.stage?.nightBack !== undefined);
+    // Nobody followed the sun until now, so what is known about it can be hours old.
+    if (this.followsSun && !before) queueMicrotask(() => this.host.requestUpdate());
+    this.hasDaytimes = night !== null || paint.light !== "even";
     return paint;
   }
 
@@ -403,6 +442,7 @@ export class ViewSwitch implements ReactiveController {
   render(shown: ShownPlan, { onRoom, onFloor }: PlanEvents): TemplateResult {
     const { plan, floor, hass, roomId, rotation, scrollPage } = shown;
     const { theme, dark: isDark } = this.paint(shown);
+    const daytime = this.daytime(shown);
     const { alarm, energy, heat, people, wiring, security, warnings, media, presets } = this;
     this.floorId = floor.id;
     this.events = { onRoom, onFloor };
@@ -508,6 +548,7 @@ export class ViewSwitch implements ReactiveController {
                 .dark=${isDark}
                 .theme=${theme}
                 .accent=${plan.accent}
+                .daytime=${daytime}
                 .selectedRoom=${roomId}
                 .rotation=${rotation}
                 .flyIn=${this.pressed}
@@ -522,6 +563,9 @@ export class ViewSwitch implements ReactiveController {
                 .alsoShow=${alsoShow}
                 .startAngles=${shown.camera}
                 .withOptions=${shown.viewOptions}
+                .withDaytime=${this.hasDaytimes}
+                @daytime-chosen=${(event: CustomEvent<Daytime>) =>
+                  this.chooseDaytime(shown, event.detail)}
                 @room-selected=${select}
                 @view-failed=${this.fail}
               ></exo-floor-planner-view-3d>`
@@ -533,6 +577,7 @@ export class ViewSwitch implements ReactiveController {
                 .dark=${isDark}
                 .theme=${theme}
                 .accent=${plan.accent}
+                .daytime=${daytime}
                 .selectedRoom=${roomId}
                 .rotation=${rotation}
                 .showRoomNames=${showNames}

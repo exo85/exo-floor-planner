@@ -423,6 +423,16 @@ test("a theme changes the plan, and another one comes when the sun goes down", a
     "stroke",
     /rgb\(255, 160, 74\)/,
   );
+  // One card can always show the day.
+  await card.evaluate((element) =>
+    (element as unknown as { setConfig(config: object): void }).setConfig({
+      type: "custom:exo-floor-planner-card",
+      theme: "blueprint",
+      theme_night: "neon",
+      daytime: "day",
+    }),
+  );
+  await expect(stage).toHaveAttribute("style", blueprint!);
   // The sky of a single theme follows the sun too.
   await sun("above_horizon");
   await card.evaluate((element) =>

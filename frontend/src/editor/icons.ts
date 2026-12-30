@@ -55,6 +55,7 @@ import {
   mdiThemeLightDark,
   mdiUnfoldMoreHorizontal,
   mdiNumeric,
+  mdiCallMerge,
 } from "@mdi/js";
 import type { SVGTemplateResult } from "lit";
 import { iconPath } from "../ui/icons.ts";
@@ -76,6 +77,7 @@ const ICONS = {
   furniture: mdiSofa,
   ground: mdiFlower,
   menu: mdiMenu,
+  merge: mdiCallMerge,
   minus: mdiMinus,
   opens: mdiChevronDown,
   about: mdiInformationOutline,

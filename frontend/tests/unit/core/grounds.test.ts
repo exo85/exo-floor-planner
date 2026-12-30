@@ -30,7 +30,7 @@ import {
 } from "../../../src/core/ops.ts";
 import { entitiesInRoom, onlyRooms, withoutSurroundings } from "../../../src/core/part.ts";
 import { snapPoint } from "../../../src/core/snap.ts";
-import type { Device, Floor, Point } from "../../../src/core/types.ts";
+import { USUAL_BUTTON, type Device, type Floor, type Point } from "../../../src/core/types.ts";
 import { door, floor } from "./helpers.ts";
 
 const LAWN: Point[] = [
@@ -52,18 +52,7 @@ const lamp = (id: string, x: number, y: number): Device => ({
   x,
   y,
   z: 2,
-  display: "auto",
-  label: null,
-  tap_action: null,
-  hold_action: null,
-  thresholds: null,
-  color_on: null,
-  color_off: null,
-  outline_on: null,
-  outline_off: null,
-  period: null,
-  light: null,
-  camera: null,
+  ...USUAL_BUTTON,
 });
 
 /** A house of 5 by 4 metres with a terrace below it, on a large lawn. */

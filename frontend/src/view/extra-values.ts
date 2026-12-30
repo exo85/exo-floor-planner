@@ -1,0 +1,83 @@
+/** More values in the button of a device: "430 W", or "Used 23 kWh this month". */
+import { html, nothing, type TemplateResult } from "lit";
+import { problemOf } from "../core/device-state.ts";
+import type { Device, ExtraValue } from "../core/types.ts";
+import type { Counted } from "../data/counted-values.ts";
+import type { HomeAssistant } from "../data/hass.ts";
+import { countedText, deviceName, entityName, nameInRoom, problemName } from "../data/names.ts";
+
+/** What a counter has counted. The same as `CountedValues.of`. */
+export type CountOf = (value: Pick<Device, "entity_id" | "period">) => Counted | null | undefined;
+
+export interface ExtraLine {
+  readonly entity: string;
+  /** Before the value, when somebody has chosen a word for it. */
+  readonly name: string | null;
+  readonly value: string;
+  /** Null as well when nobody wants to see it. */
+  readonly period: string | null;
+  readonly isProblem: boolean;
+  /** Everything that is known, for a tooltip, a screen reader and the list of a room. */
+  readonly words: string;
+}
+
+/** What `CountedValues` has to ask for. */
+export const countedOf = (d: Device): Pick<Device, "entity_id" | "period">[] => [
+  d,
+  ...d.values.map(({ entity, period }) => ({ entity_id: entity, period })),
+];
+
+export function extraLines(hass: HomeAssistant, device: Device, countOf: CountOf): ExtraLine[] {
+  return device.values.map((extra) => lineOf(hass, device, extra, countOf));
+}
+
+function lineOf(
+  hass: HomeAssistant,
+  device: Device,
+  { entity, name, period }: ExtraValue,
+  countOf: CountOf,
+): ExtraLine {
+  const state = hass.states[entity];
+  const problem = problemOf(state);
+  // "Washing machine power" next to the washing machine is only "Power".
+  const said = name ?? nameInRoom(entityName(hass, entity), deviceName(hass, device));
+  if (!state || problem) {
+    const value = problemName(problem ?? "missing");
+    return { entity, name, value, period: null, isProblem: true, words: `${said}: ${value}` };
+  }
+  const text = countedText(hass, state, countOf({ entity_id: entity, period }));
+  const words = [text.value, text.period, text.problem && `(${text.problem})`];
+  return {
+    entity,
+    name,
+    value: text.value,
+    period: device.show_period ? text.period : null,
+    isProblem: false,
+    words: `${said}: ${words.filter(Boolean).join(" ")}`,
+  };
+}
+
+export const renderExtras = (lines: readonly ExtraLine[]): TemplateResult | typeof nothing =>
+  lines.length === 0
+    ? nothing
+    : html`<i class="extras"
+        >${lines.map(
+          (line) =>
+            html`<b class=${line.isProblem ? "wrong" : ""} data-value=${line.entity}
+              >${line.name ? html`<em>${line.name}</em> ` : nothing}<span>${line.value}</span>${
+                line.period ? html` <small>${line.period}</small>` : nothing
+              }</b
+            >`,
+        )}</i
+      >`;
+
+/** About as many letters as the longest line has. Small ones count less. */
+export const lettersOf = (lines: readonly ExtraLine[]): number =>
+  lines.reduce(
+    (most, { name, value, period }) =>
+      Math.max(
+        most,
+        value.length + (name ? name.length + 1 : 0) + (period ? 0.82 * period.length + 1 : 0),
+      ),
+    0,
+  );

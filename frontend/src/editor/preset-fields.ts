@@ -6,6 +6,7 @@ import { isHeatKind } from "../core/heat.ts";
 import { idMaker } from "../core/ids.ts";
 import { newPreset } from "../core/presets.ts";
 import {
+  DAYTIMES,
   PRESET_ICONS,
   PRESET_LAYERS,
   PRESET_MOMENTS,
@@ -127,6 +128,15 @@ export function presetFields(options: {
             change: (theme) => set({ theme: theme || null }, "theme"),
           })}
           ${selectField({
+            label: t("plan.daytime"),
+            value: preset.daytime ?? "",
+            options: [
+              { value: "", label: t("preset.usual") },
+              ...DAYTIMES.map((value) => ({ value, label: t(`plan.daytime_${value}`) })),
+            ],
+            change: (daytime) => set({ daytime: daytime || null }),
+          })}
+          ${selectField({
             label: t("preset.view"),
             value: preset.view ?? "",
             options: [
@@ -135,21 +145,21 @@ export function presetFields(options: {
             ],
             change: (view) => set({ view: view || null }),
           })}
+          ${selectField({
+            label: t("preset.layer"),
+            value: preset.layer ?? "",
+            options: [
+              { value: "", label: t("preset.layer_none") },
+              ...PRESET_LAYERS.map((value) => ({
+                value,
+                label: isHeatKind(value)
+                  ? t("preset.layer_heat", { name: t(`preset.heat.${value}`) })
+                  : t(`preset.layer.${value}`),
+              })),
+            ],
+            change: (layer) => set({ layer: layer || null }),
+          })}
         </div>
-        ${selectField({
-          label: t("preset.layer"),
-          value: preset.layer ?? "",
-          options: [
-            { value: "", label: t("preset.layer_none") },
-            ...PRESET_LAYERS.map((value) => ({
-              value,
-              label: isHeatKind(value)
-                ? t("preset.layer_heat", { name: t(`preset.heat.${value}`) })
-                : t(`preset.layer.${value}`),
-            })),
-          ],
-          change: (layer) => set({ layer: layer || null }),
-        })}
         ${checkField({
           label: t("preset.devices"),
           value: preset.devices,

@@ -3,6 +3,9 @@
  * leaves the old one alone, so undo only has to remember the old plan.
  */
 import {
+  MOST_VALUES,
+  NO_LINKS,
+  USUAL_BUTTON,
   USUAL_LOOK,
   EMPTY_BACKGROUND,
   SCHEMA_VERSION,
@@ -108,6 +111,7 @@ export const emptyPlan = (name: string, floorName: string): Plan => ({
   north: 0,
   theme: "home",
   theme_night: null,
+  daytime: "auto",
   accent: null,
   alarm_entity: null,
   heat: {},
@@ -542,9 +546,7 @@ export function addFurniture(
     color: null,
     wood_color: null,
     ...USUAL_LOOK,
-    entity: null,
-    door_entities: [],
-    light: null,
+    ...NO_LINKS,
   };
   return { id, floor: { ...floor, furniture: [...floor.furniture, piece] } };
 }
@@ -606,17 +608,7 @@ export function addDevice(
     x,
     y,
     z: (planned ? PLANNED_HEIGHTS[planned] : DEVICE_HEIGHTS[domain]) ?? 1,
-    display: "auto",
-    label: null,
-    tap_action: null,
-    hold_action: null,
-    thresholds: null,
-    color_on: null,
-    color_off: null,
-    outline_on: null,
-    outline_off: null,
-    period: null,
-    light: null,
+    ...USUAL_BUTTON,
     camera:
       domain === "camera" || planned === "camera"
         ? { ...newCamera(floor, [x, y]), motion_entity: motion }
@@ -916,4 +908,33 @@ export function sendToFloor(
     next = updateFloor(next, from, () => deleteItems(source, [...refs, ...inside]));
   }
   return { plan: next, refs: pasted.refs };
+}
+
+/**
+ * One button instead of two: the value of another device moves into the button of this one, or
+ * to this piece of furniture, and the other button is gone. Nothing happens without space for it.
+ */
+export function takeOver(
+  plan: Plan,
+  floorId: string,
+  into: ItemRef & { readonly kind: "device" | "furniture" },
+  from: { readonly floorId: string; readonly id: string },
+): Plan {
+  const device = plan.floors
+    .find((f) => f.id === from.floorId)
+    ?.devices.find((d) => d.id === from.id);
+  const floor = plan.floors.find((f) => f.id === floorId);
+  const item = floor && findItem(floor, into);
+  if (!device || !item) return plan;
+  const own = item.values.map((v) => v.entity);
+  if (!own.includes(device.entity_id) && own.length >= MOST_VALUES) return plan;
+  const { entity_id: entity, period } = device;
+  const values = [...item.values, { entity, name: null, period }, ...device.values]
+    .filter((v, i, all) => all.findIndex((o) => o.entity === v.entity) === i)
+    .slice(0, MOST_VALUES);
+  const show_period = item.show_period && device.show_period;
+  const less = updateFloor(plan, from.floorId, (f) =>
+    deleteItems(f, [{ kind: "device", id: from.id }]),
+  );
+  return updateFloor(less, floorId, (f) => updateItem(f, into, { values, show_period }));
 }

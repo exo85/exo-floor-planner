@@ -1488,6 +1488,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
                   .dark=${this.dark}
                   .theme=${state.plan.theme}
                   .accent=${state.plan.accent}
+                  .daytime=${state.plan.daytime}
                   @view-failed=${this.stopPreview}
                 ></exo-floor-planner-view-3d>`
               : nothing

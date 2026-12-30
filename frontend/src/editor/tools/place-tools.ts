@@ -5,7 +5,7 @@ import { fenceAt, insertGate } from "../../core/fences.ts";
 import { normalizeDegrees, rotate, roundPoint } from "../../core/geometry/vec.ts";
 import { addDevice, addFurniture } from "../../core/ops.ts";
 import { snapFurnitureToWall, snapPoint } from "../../core/snap.ts";
-import { USUAL_LOOK, type Furniture, type Point } from "../../core/types.ts";
+import { NO_LINKS, USUAL_LOOK, type Furniture, type Point } from "../../core/types.ts";
 import { paintOf } from "../../core/themes.ts";
 import { renderPiece } from "../../view2d/layers.ts";
 import { t } from "../../i18n/editor.ts";
@@ -97,9 +97,7 @@ export class FurnitureTool implements Tool {
       color: null,
       wood_color: null,
       ...USUAL_LOOK,
-      door_entities: [],
-      light: null,
-      entity: null,
+      ...NO_LINKS,
     };
     return svg`<g class="ghost">${renderPiece(piece, paintOf("home", null, dark))}</g>`;
   }

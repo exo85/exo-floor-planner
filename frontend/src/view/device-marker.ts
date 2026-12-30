@@ -7,20 +7,22 @@ import { deviceState, type States } from "../core/device-state.ts";
 import { isPlaying, mediaNow } from "../core/media.ts";
 import { valueColor } from "../core/thresholds.ts";
 import { plannedKind } from "../core/planned.ts";
-import type { Device } from "../core/types.ts";
+import type { ShownDevice } from "../core/plates.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import type { Counted } from "../data/counted-values.ts";
 import { countedText, deviceName, problemName, stateText, valueText } from "../data/names.ts";
 import { t } from "../i18n/index.ts";
 import { ICONS, entityIconPath, iconPath } from "../ui/icons.ts";
 import { ownPicture } from "./camera-picture.ts";
+import { renderExtras, type ExtraLine } from "./extra-values.ts";
 
 export function renderDeviceMarker(
   hass: HomeAssistant,
-  device: Device,
+  device: ShownDevice,
   states: States,
   selected = false,
   counted?: Counted | null,
+  extras: readonly ExtraLine[] = [],
 ): TemplateResult {
   const state = states[device.entity_id];
   const view = deviceState(device, states);
@@ -37,6 +39,7 @@ export function renderDeviceMarker(
   const isPlayer = view.domain === "media_player" && !view.problem;
   const media = mediaNow(isPlayer ? state : undefined);
   const words = [now, view.motion ? t("state.motion") : null, media.title, media.detail]
+    .concat(extras.map((line) => line.words))
     .filter(Boolean)
     .join(", ");
   const playing = isPlayer && isPlaying(state);
@@ -49,6 +52,8 @@ export function renderDeviceMarker(
     !view.problem &&
     ownPicture(hass, state?.attributes["entity_picture"]) !== null;
   const showValue = view.asLabel && !view.problem && !showMedia && state;
+  const onlyExtras = device.plate === "values" && !view.problem;
+  const isRich = extras.length > 0 && !showPicture;
   const level = showValue ? valueColor(device, count?.state ?? state) : null;
   const color = view.tint ? parseHex(view.tint) : (view.light?.color ?? null);
 
@@ -59,6 +64,9 @@ export function renderDeviceMarker(
       value: Boolean(showValue),
       picture: showPicture,
       media: showMedia,
+      rich: isRich,
+      plate: device.plate !== undefined,
+      bare: onlyExtras,
       playing: showMedia && playing,
       motion: view.motion,
       on: view.active,
@@ -96,10 +104,17 @@ export function renderDeviceMarker(
           ? html`${renderCover(cover, renderIcon(hass, device, states))}<span>${title}</span>`
           : showValue
             ? html`<span>${count?.value ?? valueText(hass, state)}</span>${
-                  count?.period ? html`<small>${count.period}</small>` : nothing
+                  count?.period && device.show_period
+                    ? html`<small>${count.period}</small>`
+                    : nothing
                 }`
-            : renderIcon(hass, device, states)
+            : onlyExtras
+              ? nothing
+              : isRich
+                ? html`<i class="core">${renderIcon(hass, device, states)}</i>`
+                : renderIcon(hass, device, states)
     }
+    ${isRich ? renderExtras(extras) : nothing}
     ${view.problem ? html`<i class="badge">${iconPath(ICONS.alert)}</i>` : nothing}
   </button>`;
 }
@@ -120,7 +135,7 @@ const renderCover = (url: string | null, under: TemplateResult): TemplateResult 
     }</i
   >`;
 
-function renderIcon(hass: HomeAssistant, device: Device, states: States): TemplateResult {
+function renderIcon(hass: HomeAssistant, device: ShownDevice, states: States): TemplateResult {
   const state = states[device.entity_id];
   if (plannedKind(device.entity_id)) return iconPath(entityIconPath(device.entity_id));
   if (!state) return html`${iconPath(ICONS.missing)}`;

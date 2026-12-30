@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                           | If missing            |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `16`.                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `17`.                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                          | **required**          |
@@ -25,6 +25,7 @@ The smallest plan is:
 | `accent`       | Colour of the lines of some themes                                                                                                | `null`                |
 | `alarm_entity` | The alarm whose shield is on the plan: an `alarm_control_panel`                                                                   | `null`                |
 | `main_box`     | `id` of the fuse box where all cables start, when there are several                                                               | `null`: the first one |
+| `daytime`      | `auto`: the light follows the sun. `day` or `night`: always like that                                                             | `auto`                |
 | `warn_open`    | When the plan warns about open windows: `useful` (nobody is at home, the alarm is on, or it rains), `always` or `never`           | `"useful"`            |
 | `heat`         | Colours of the heat maps, see below                                                                                               | `{}`                  |
 | `people`       | How people are shown, see below                                                                                                   | `[]`                  |
@@ -54,6 +55,7 @@ being in it. A `device_tracker` is only shown when it is in the list.
 | `name`                      |                                                                                                                                                                  | `""`                 |
 | `icon`                      | `day`, `night`, `away`, `holiday`, `security`, `energy`, `home`, `movie`, `party`, `work` or `star`                                                              | `"star"`             |
 | `theme`                     | One of the themes                                                                                                                                                | `null`               |
+| `daytime`                   | `auto`, `day` or `night`, instead of the light of the plan                                                                                                       | `null`               |
 | `view`                      | `2d` or `3d`                                                                                                                                                     | `null`               |
 | `layer`                     | What is on the plan: `energy`, `people`, `security`, `wiring`, or a heat map: `temperature`, `difference`, `humidity`, `co2`, `air`, `power`, `efficiency`       | `null`               |
 | `devices`, `names`          | Whether the buttons of devices, and the names of rooms, are shown                                                                                                | `true`               |
@@ -170,6 +172,12 @@ for example a TV. If a tap can switch this device, such as a light, the piece is
 are when there are doors too: `above`, `below`, `left` or `right`, and `null` is where they fit best. Pieces without a front
 ignore these.
 
+With an `entity`, a piece can also tell something on the plan: `show_state` (usually `false`) shows its state, such as
+“On”, and `values` up to four other values, for example what a plug measures. `show_period` is the same as for a device.
+`tap_action` is what a tap on the piece does, like the one of a device. `null` is the usual: it switches a light, a fan or
+a lamp. When something else is on a plug, it only opens the window of that plug, so that nobody cuts the power of a fridge
+by accident.
+
 `light` is how strong the light of a lamp is on the plan, in percent, like the one of a device. It counts for the light
 in `entity`, when that has no icon of its own.
 
@@ -212,7 +220,13 @@ An unknown type is shown as a box.
 | `color_on`, `color_off`     | Background of its button while it is on (open, unlocked, at home) and while it is off. What is never on or off, such as a sensor, uses `color_off`. `null` for the usual one. Problems and alerts keep their own look | `null`       |
 | `outline_on`, `outline_off` | The line around its button, in the same way                                                                                                                                                                           | `null`       |
 | `period`                    | For a counter, such as kilowatt hours: `day`, `week`, `month`, `quarter` or `year`, from its start until now. `null` for what the sensor itself shows                                                                 | `null`       |
+| `show_period`               | Whether the button also says which time its values are about, such as “this month”                                                                                                                                    | `true`       |
+| `values`                    | Up to 4 more values in the same button: see below                                                                                                                                                                     | `[]`         |
 | `light`                     | For a lamp: how strong its light is on the plan, in percent, 5 to 400. `null` is the usual light, like 100                                                                                                            | `null`       |
+
+`values` are more values in the same button, usually of the same device:
+`[{ "entity": "sensor.plug_energy", "name": "Used", "period": "month" }]`. `name` is a word in front of the value, or `null`.
+`period` is the same as for the device itself.
 
 `camera` is where a camera looks, or `null`: `{ "direction": 45, "angle": 90, "range": 6, "motion_entity": null }`.
 `direction` 0 looks down the plan, clockwise. `angle` is how wide it sees, `range` how many metres the plan shows,
@@ -274,6 +288,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `14`    | `warn_open`; `camera` also for motion sensors; planned equipment                                                                                                                     |
 | `15`    | `presets`                                                                                                                                                                            |
 | `16`    | `light` for devices and furniture                                                                                                                                                    |
+| `17`    | `values` and `show_period` for devices and furniture; `tap_action` and `show_state` for furniture; `daytime`                                                                         |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 
