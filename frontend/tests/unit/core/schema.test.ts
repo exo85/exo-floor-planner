@@ -12,9 +12,17 @@ const files = (kind: string): [string, unknown][] =>
     JSON.parse(readFileSync(`${dir}${kind}/${name}`, "utf8")),
   ]);
 
+/** Before version 18, nobody could choose the text, the icon and the size of a button. */
+const usualButtons = (old: Plan): Plan["floors"] =>
+  old.floors.map((f) => ({
+    ...f,
+    devices: f.devices.map((d) => ({ ...d, style: null })),
+    furniture: f.furniture.map((piece) => ({ ...piece, style: null, plate_colors: {} })),
+  }));
+
 /** Before version 17, a button had one value, and furniture told nothing about its device. */
 const oneValue = (old: Plan): Plan["floors"] =>
-  old.floors.map((f) => ({
+  usualButtons(old).map((f) => ({
     ...f,
     devices: f.devices.map((d) => ({ ...d, show_period: true, values: [] })),
     furniture: f.furniture.map((piece) => ({
@@ -373,6 +381,14 @@ describe("parsePlan", () => {
         presets: unlit(old),
         floors: oneValue(old),
       },
+    });
+  });
+
+  test("a plan of version 17 stays as it is: all buttons have their usual look", () => {
+    const old = files("valid").find(([name]) => name === "version-17.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, floors: usualButtons(old) },
     });
   });
 

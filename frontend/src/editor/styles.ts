@@ -1,5 +1,6 @@
 import { css, type CSSResultGroup } from "lit";
 import { iconButtons, planColors } from "../ui/theme.ts";
+import { buttonFieldStyles } from "./button-fields.ts";
 import { fieldStyles } from "./fields.ts";
 import { finishStyles } from "./finish-fields.ts";
 import { heatFieldStyles } from "./heat-fields.ts";
@@ -639,6 +640,7 @@ export const editorStyles: CSSResultGroup = [
   planColors,
   iconButtons,
   fieldStyles,
+  buttonFieldStyles,
   finishStyles,
   heatFieldStyles,
   inspectorStyles,

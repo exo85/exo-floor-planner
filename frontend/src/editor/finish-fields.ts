@@ -356,9 +356,12 @@ export function usedColors(plan: Plan): string[] {
     for (const g of floor.grounds) add(g.color);
     for (const f of floor.furniture) {
       [f.color, f.wood_color, ...Object.values(f.part_colors)].forEach(add);
+      Object.values(f.plate_colors).forEach(add);
+      if (f.style) [f.style.fill_on, f.style.fill_off].forEach(add);
     }
     for (const d of floor.devices) {
       [d.color_on, d.color_off, d.outline_on, d.outline_off].forEach(add);
+      if (d.style) [d.style.fill_on, d.style.fill_off].forEach(add);
     }
   }
   return [...found];

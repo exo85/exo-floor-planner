@@ -20,7 +20,7 @@ const worker = `assets/${readdirSync(join(root, "assets")).find((f) => f.startsW
 const LIMITS = [
   { name: "Card with 2D view", file: entries.card, limit: 535 },
   { name: "Sidebar page", file: entries.panel, limit: 660 },
-  { name: "Editor", file: chunk("editor"), limit: 975, later: true },
+  { name: "Editor", file: chunk("editor"), limit: 985, later: true },
   { name: "3D view", file: chunk("view3d"), limit: 1150, later: true },
   { name: "Alarm window", file: chunk("alarm"), limit: 560, later: true },
   { name: "Heat maps", file: chunk("heat"), limit: 545, later: true },

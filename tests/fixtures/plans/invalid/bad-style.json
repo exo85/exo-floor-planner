@@ -1,0 +1,55 @@
+{
+  "problems": [
+    "floors[0].furniture[0].plate_colors.color_on",
+    "floors[0].devices[0].style.text",
+    "floors[0].devices[0].style.size",
+    "floors[0].devices[0].style.icon",
+    "floors[0].devices[0].style.fill_on",
+    "floors[0].devices[0].style.opacity",
+    "floors[0].devices[1].style"
+  ],
+  "plan": {
+    "schema": 18,
+    "floors": [
+      {
+        "id": "a",
+        "furniture": [
+          {
+            "id": "f",
+            "type": "fridge",
+            "x": 0,
+            "y": 0,
+            "w": 0.6,
+            "d": 0.6,
+            "h": 1.8,
+            "plate_colors": {
+              "color_on": "red"
+            }
+          }
+        ],
+        "devices": [
+          {
+            "id": "d",
+            "entity_id": "switch.plug",
+            "x": 0,
+            "y": 0,
+            "style": {
+              "text": "a\nb\nc\nd\ne",
+              "size": 1000,
+              "icon": "<svg onload=alert(1)>",
+              "fill_on": "url(https://example.com)",
+              "opacity": -1
+            }
+          },
+          {
+            "id": "e",
+            "entity_id": "switch.other",
+            "x": 0,
+            "y": 0,
+            "style": "big"
+          }
+        ]
+      }
+    ]
+  }
+}

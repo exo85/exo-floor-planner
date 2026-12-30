@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.22.0
+
+**Buttons on the plan look the way you want.**
+
+Select a device in the editor. The box **Text and icon** is new, and **Colours of the button** can do more:
+
+- **Your own text in a button, with line breaks.** Press Enter for a new line, up to four of them.
+- **Size of the text**, from half to three times the usual size. This also works for values such as the temperature.
+- **Your own icon**, with the icon search of Home Assistant.
+- **Everything below each other** puts the icon, your text and all values in one column. This makes wide buttons narrow.
+- **A gradient**: choose a background, then a second colour and a direction.
+- **A see-through background**, up to nothing but the text and the icon. The text stays easy to read. When a device has a
+  problem or an alert, its button is never see-through.
+
+Sizes, colours and transparency can be copied to all devices of the same kind with one tap. What furniture tells about its
+device, for example the washing machine, has the same choices.
+
 ## 0.21.0
 
 **A second, modern look for all menus, and a button to switch between the two.**

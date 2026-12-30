@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 17
+SCHEMA_VERSION: Final = 18
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -24,6 +24,8 @@ MAX_THRESHOLDS: Final = 10
 # Sensors of one piece of furniture.
 MAX_DOORS: Final = 40
 MAX_VALUES: Final = 4
+# Own words in one button.
+MAX_LINES: Final = 4
 # Doors, or drawers, of one piece of furniture.
 MAX_FRONT: Final = 12
 MAX_SENSORS: Final = 50
@@ -125,6 +127,7 @@ DEVICE_DISPLAYS: Final = ("auto", "icon", "label", "picture", "hidden")
 MEASURES: Final = ("temperature", "humidity", "co2", "air", "power", "energy")
 ROOM_SENSORS: Final = (*MEASURES, "presence")
 PART_ROLES: Final = ("top", "body", "front", "handle", "legs", "cushion")
+BUTTON_COLORS: Final = ("color_on", "outline_on", "color_off", "outline_off")
 COUNT_PERIODS: Final = ("day", "week", "month", "quarter", "year")
 DRAWER_PLACES: Final = ("above", "below", "left", "right")
 PERSON_ICONS: Final = (
@@ -475,6 +478,38 @@ _values = _optional(
 )
 _show_period = _optional(_yes_or_no, True)
 
+
+def _lines(value: Any, path: str, problems: list[Problem]) -> Any:
+    """Check own words in a button."""
+    if isinstance(value, str) and value.count("\n") >= MAX_LINES:
+        problems.append(Problem(path, f"must not have more than {MAX_LINES} lines"))
+    return _text(value, path, problems)
+
+
+_icon = _pattern(
+    r"[a-z][a-z0-9-]{0,40}:[a-z0-9_-]{1,80}",
+    "must be the name of an icon like mdi:water-boiler",
+)
+
+# What somebody has chosen about a button, next to its colours.
+_style = _optional(
+    _or_none(
+        _object(
+            {
+                "text": _optional(_or_none(_lines), None),
+                "stacked": _optional(_yes_or_no, False),
+                "size": _optional(_number(50, 300), 100),
+                "icon": _optional(_or_none(_icon), None),
+                "fill_on": _optional(_or_none(_color), None),
+                "fill_off": _optional(_or_none(_color), None),
+                "turn": _optional(_number(-360, 360), 180),
+                "opacity": _optional(_number(0, 100), 100),
+            }
+        )
+    ),
+    None,
+)
+
 _furniture = _object(
     {
         "id": _required(_id),
@@ -499,6 +534,8 @@ _furniture = _object(
         "show_state": _optional(_yes_or_no, False),
         "values": _values,
         "show_period": _show_period,
+        "style": _style,
+        "plate_colors": _optional(_some(BUTTON_COLORS, _color), {}),
     }
 )
 
@@ -538,6 +575,7 @@ _device = _object(
         "show_period": _show_period,
         "values": _values,
         "light": _light,
+        "style": _style,
         "camera": _optional(_or_none(_camera), None),
     }
 )
@@ -742,6 +780,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     15: lambda plan: plan,
     # 17 knows more values in one button, and what furniture tells about its device.
     16: lambda plan: plan,
+    # 18 knows the text, the icon, the size and the background of buttons.
+    17: lambda plan: plan,
 }
 
 

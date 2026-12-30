@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                           | If missing            |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `17`.                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `18`.                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                          | **required**          |
@@ -174,6 +174,9 @@ ignore these.
 
 With an `entity`, a piece can also tell something on the plan: `show_state` (usually `false`) shows its state, such as
 “On”, and `values` up to four other values, for example what a plug measures. `show_period` is the same as for a device.
+`style` is how this looks, like the `style` of a device, and `plate_colors` has its colours: `color_on`, `color_off`,
+`outline_on` and `outline_off`, also like for a device. What is missing in `plate_colors` has the usual colour.
+
 `tap_action` is what a tap on the piece does, like the one of a device. `null` is the usual: it switches a light, a fan or
 a lamp. When something else is on a plug, it only opens the window of that plug, so that nobody cuts the power of a fridge
 by accident.
@@ -227,6 +230,18 @@ An unknown type is shown as a box.
 `values` are more values in the same button, usually of the same device:
 `[{ "entity": "sensor.plug_energy", "name": "Used", "period": "month" }]`. `name` is a word in front of the value, or `null`.
 `period` is the same as for the device itself.
+
+`style` is what else somebody has chosen about the button, or `null`:
+
+| Field                 | Meaning                                                                                                                              | If missing |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| `text`                | Own words in the button, up to 4 lines                                                                                               | `null`     |
+| `stacked`             | Everything in it is one below the other                                                                                              | `false`    |
+| `size`                | Of its text, in percent, 50 to 300                                                                                                   | `100`      |
+| `icon`                | An icon of Home Assistant, such as `mdi:water-boiler`. `null` for the one of the device                                              | `null`     |
+| `fill_on`, `fill_off` | A second colour: the background goes from `color_on` to `fill_on`, and from `color_off` to `fill_off`. Nothing without the first one | `null`     |
+| `turn`                | Where it goes, in degrees: 0 is up, 90 to the right                                                                                  | `180`      |
+| `opacity`             | Of the background, in percent. Problems and alerts are never see-through                                                             | `100`      |
 
 `camera` is where a camera looks, or `null`: `{ "direction": 45, "angle": 90, "range": 6, "motion_entity": null }`.
 `direction` 0 looks down the plan, clockwise. `angle` is how wide it sees, `range` how many metres the plan shows,
@@ -289,6 +304,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `15`    | `presets`                                                                                                                                                                            |
 | `16`    | `light` for devices and furniture                                                                                                                                                    |
 | `17`    | `values` and `show_period` for devices and furniture; `tap_action` and `show_state` for furniture; `daytime`                                                                         |
+| `18`    | `style` for devices and furniture, and `plate_colors` for furniture                                                                                                                  |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

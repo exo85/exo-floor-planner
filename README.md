@@ -223,6 +223,10 @@ There are two ways to put a player on the plan, and one is enough: place it from
 
 Covers are only loaded from your own Home Assistant, never from the internet. When there is none, you see an icon.
 
+## Buttons that look the way you want
+
+Select a device in the editor. In the box **Text and icon**, you can write your own text in its button (press Enter for a new line), choose the size of the text and an icon of Home Assistant, and put everything below each other. In **Colours of the button**, there is a background and an outline for on and for off, a second colour for a gradient, and a slider for a see-through background. The values on furniture have the same choices.
+
 ## Lamps and furniture as buttons
 
 A lamp on your plan can be the button for its own light. In the editor, tap the lamp and choose **Its light**: a light, or the smart plug that it hangs on. From then on, a tap on the lamp switches it, in 2D and in 3D, and it glows while it is on. Hold it for brightness and colour.

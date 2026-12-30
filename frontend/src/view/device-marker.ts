@@ -2,7 +2,8 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { luminance, parseHex, toHex } from "../core/colors.ts";
+import { buttonLook } from "../core/button-look.ts";
+import { luminance, toHex } from "../core/colors.ts";
 import { deviceState, type States } from "../core/device-state.ts";
 import { isPlaying, mediaNow } from "../core/media.ts";
 import { valueColor } from "../core/thresholds.ts";
@@ -14,7 +15,7 @@ import { countedText, deviceName, problemName, stateText, valueText } from "../d
 import { t } from "../i18n/index.ts";
 import { ICONS, entityIconPath, iconPath } from "../ui/icons.ts";
 import { ownPicture } from "./camera-picture.ts";
-import { renderExtras, type ExtraLine } from "./extra-values.ts";
+import { renderCaption, renderExtras, type ExtraLine } from "./extra-values.ts";
 
 export function renderDeviceMarker(
   hass: HomeAssistant,
@@ -38,7 +39,14 @@ export function renderDeviceMarker(
         : "";
   const isPlayer = view.domain === "media_player" && !view.problem;
   const media = mediaNow(isPlayer ? state : undefined);
-  const words = [now, view.motion ? t("state.motion") : null, media.title, media.detail]
+  const look = buttonLook(device, view);
+  const words = [
+    look.lines.join(" "),
+    now,
+    view.motion ? t("state.motion") : null,
+    media.title,
+    media.detail,
+  ]
     .concat(extras.map((line) => line.words))
     .filter(Boolean)
     .join(", ");
@@ -53,9 +61,16 @@ export function renderDeviceMarker(
     ownPicture(hass, state?.attributes["entity_picture"]) !== null;
   const showValue = view.asLabel && !view.problem && !showMedia && state;
   const onlyExtras = device.plate === "values" && !view.problem;
-  const isRich = extras.length > 0 && !showPicture;
+  const caption = showPicture ? [] : look.lines;
+  const isRich = (extras.length > 0 || caption.length > 0) && !showPicture;
+  // An own icon also stands in front of a value.
+  const mark =
+    look.icon && (showValue || onlyExtras)
+      ? html`<i class="mark">${renderIcon(hass, device, states, look.icon)}</i>`
+      : nothing;
   const level = showValue ? valueColor(device, count?.state ?? state) : null;
-  const color = view.tint ? parseHex(view.tint) : (view.light?.color ?? null);
+  const color = look.fill ? null : (view.light?.color ?? null);
+  const isStyled = look.fill?.startsWith("linear") || look.opacity < 1;
 
   return html`<button
     type="button"
@@ -65,6 +80,11 @@ export function renderDeviceMarker(
       picture: showPicture,
       media: showMedia,
       rich: isRich,
+      stacked: look.stacked && isRich,
+      sized: look.size !== 1,
+      styled: isStyled,
+      faint: look.opacity < 1,
+      clear: look.opacity < 0.5,
       plate: device.plate !== undefined,
       bare: onlyExtras,
       playing: showMedia && playing,
@@ -83,15 +103,25 @@ export function renderDeviceMarker(
     aria-label=${`${name}, ${words}`}
     title=${`${name}: ${words}`}
     style=${styleMap({
-      "--on": color
-        ? toHex(color)
-        : view.motion
-          ? "var(--ph-error)"
-          : `var(--state-${view.domain}-active-color, var(--ph-on))`,
-      ...(color ? { "--on-text": luminance(color) > 0.55 ? "#1d1d1d" : "#ffffff" } : {}),
+      "--on": view.tint
+        ? view.tint
+        : color
+          ? toHex(color)
+          : view.motion
+            ? "var(--ph-error)"
+            : `var(--state-${view.domain}-active-color, var(--ph-on))`,
+      ...(look.ink
+        ? { "--on-text": look.ink }
+        : color
+          ? { "--on-text": luminance(color) > 0.55 ? "#1d1d1d" : "#ffffff" }
+          : {}),
+      ...(isStyled && look.fill ? { "--fill": look.fill } : {}),
+      ...(look.opacity < 1 ? { "--fill-opacity": String(look.opacity) } : {}),
+      ...(look.size === 1 ? {} : { "--words": String(look.size) }),
       ...(view.outline ? { "--line": view.outline } : {}),
     })}
   >
+    ${mark} ${showValue ? renderCaption(caption) : nothing}
     ${level ? html`<i class="level" style=${styleMap({ background: level })}></i>` : nothing}
     ${
       showPicture
@@ -101,7 +131,9 @@ export function renderDeviceMarker(
             .pixels=${320}
           ></exo-floor-planner-camera>`
         : showMedia
-          ? html`${renderCover(cover, renderIcon(hass, device, states))}<span>${title}</span>`
+          ? html`${renderCover(cover, renderIcon(hass, device, states, look.icon))}<span
+                >${title}</span
+              >`
           : showValue
             ? html`<span>${count?.value ?? valueText(hass, state)}</span>${
                   count?.period && device.show_period
@@ -111,10 +143,10 @@ export function renderDeviceMarker(
             : onlyExtras
               ? nothing
               : isRich
-                ? html`<i class="core">${renderIcon(hass, device, states)}</i>`
-                : renderIcon(hass, device, states)
+                ? html`<i class="core">${renderIcon(hass, device, states, look.icon)}</i>`
+                : renderIcon(hass, device, states, look.icon)
     }
-    ${isRich ? renderExtras(extras) : nothing}
+    ${isRich ? renderExtras(extras, showValue ? [] : caption) : nothing}
     ${view.problem ? html`<i class="badge">${iconPath(ICONS.alert)}</i>` : nothing}
   </button>`;
 }
@@ -135,10 +167,16 @@ const renderCover = (url: string | null, under: TemplateResult): TemplateResult 
     }</i
   >`;
 
-function renderIcon(hass: HomeAssistant, device: ShownDevice, states: States): TemplateResult {
+function renderIcon(
+  hass: HomeAssistant,
+  device: ShownDevice,
+  states: States,
+  own: string | null,
+): TemplateResult {
   const state = states[device.entity_id];
   if (plannedKind(device.entity_id)) return iconPath(entityIconPath(device.entity_id));
   if (!state) return html`${iconPath(ICONS.missing)}`;
+  if (own && customElements.get("ha-icon")) return html`<ha-icon .icon=${own}></ha-icon>`;
   if (state.entity_id.startsWith("person.")) {
     const picture = ownPicture(hass, state.attributes["entity_picture"]);
     if (picture) return html`<img src=${picture} alt="" draggable="false" />`;

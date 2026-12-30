@@ -57,11 +57,21 @@ function lineOf(
   };
 }
 
-export const renderExtras = (lines: readonly ExtraLine[]): TemplateResult | typeof nothing =>
-  lines.length === 0
+/** Own words in front of a value. */
+export const renderCaption = (words: readonly string[]): TemplateResult | typeof nothing =>
+  words.length === 0 ? nothing : html`<i class="extras caption">${words.map(renderWords)}</i>`;
+
+// A line without words still needs its height.
+const renderWords = (words: string): TemplateResult => html`<u>${words || "\u00a0"}</u>`;
+
+export const renderExtras = (
+  lines: readonly ExtraLine[],
+  words: readonly string[] = [],
+): TemplateResult | typeof nothing =>
+  lines.length + words.length === 0
     ? nothing
     : html`<i class="extras"
-        >${lines.map(
+        >${words.map(renderWords)}${lines.map(
           (line) =>
             html`<b class=${line.isProblem ? "wrong" : ""} data-value=${line.entity}
               >${line.name ? html`<em>${line.name}</em> ` : nothing}<span>${line.value}</span>${

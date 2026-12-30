@@ -12,7 +12,7 @@ import {
 } from "../core/arrange.ts";
 import { live } from "lit/directives/live.js";
 import { toneColor } from "../core/colors.ts";
-import { defaultTap, domainOf, hasTwoStates } from "../core/device-state.ts";
+import { defaultTap, domainOf } from "../core/device-state.ts";
 import { givesLight, isLampPiece, pieceButtons } from "../core/piece-buttons.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
 import { furnitureParts, rolesOf } from "../core/furniture.ts";
@@ -41,7 +41,6 @@ import {
   type ItemRef,
   type ItemTypes,
 } from "../core/ops.ts";
-import { deviceKind, type DeviceKind } from "../core/device-kinds.ts";
 import { roomKey, type EnergySetup } from "../core/energy.ts";
 import { isFence, isGate, isRun, sameLook, wholeFence } from "../core/fences.ts";
 import { floorAbove, isOpen, isStairs, stairwell } from "../core/stairwell.ts";
@@ -80,7 +79,7 @@ import {
 } from "../core/types.ts";
 import { areaName, motionSensorOf, placeableEntities } from "../data/entities.ts";
 import type { HomeAssistant } from "../data/hass.ts";
-import { deviceName, entityName, twoStates } from "../data/names.ts";
+import { deviceName, entityName } from "../data/names.ts";
 import { t, type EditorTextKey } from "../i18n/editor.ts";
 import { t as word } from "../i18n/wiring.ts";
 import { confirm } from "../ui/confirm.ts";
@@ -88,7 +87,6 @@ import { entityIconPath, iconPath } from "../ui/icons.ts";
 import type { EditorState } from "./editor-state.ts";
 import { periodField, valueFields, valueNames } from "./value-fields.ts";
 import {
-  SIGNALS,
   colorField,
   floorField,
   oneWallField,
@@ -98,6 +96,7 @@ import {
   turnField,
 } from "./finish-fields.ts";
 import { heatScaleFields, kindOf, roomSensorFields, sensorsOf } from "./heat-fields.ts";
+import { buttonColorSection, buttonTextSection, type StyledButton } from "./button-fields.ts";
 import {
   countField,
   button,
@@ -1488,6 +1487,29 @@ function renderPieceLink(
   });
 }
 
+/** Only when it tells something about its device on the plan. */
+function renderPlateLook(
+  host: InspectorHost,
+  f: Furniture,
+  change: (patch: Partial<Furniture>) => void,
+): TemplateResult | typeof nothing {
+  if (!f.entity || !(f.show_state || f.values.length > 0)) return nothing;
+  const styled: StyledButton = {
+    device: null,
+    entity: f.entity,
+    style: f.style,
+    colors: { ...NO_COLORS, ...f.plate_colors },
+    change: ({ colors, ...rest }) => {
+      const all = Object.entries({ ...f.plate_colors, ...colors });
+      const plate_colors = Object.fromEntries(all.filter(([, color]) => color));
+      change({ ...(colors ? { plate_colors } : {}), ...rest });
+    },
+  };
+  return html`${buttonTextSection(host, styled)} ${buttonColorSection(host, styled)}`;
+}
+
+const NO_COLORS = { color_on: null, color_off: null, outline_on: null, outline_off: null } as const;
+
 function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
   const { state } = host;
   const change = (patch: Partial<Furniture>): void => set(host, "furniture", f.id, patch);
@@ -1579,7 +1601,7 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
     }
     ${renderFront(f, change)} ${renderPieceDoors(host, f, change)}
     ${isLampPiece(f.type) ? nothing : renderPieceLink(host, f, change)}
-    ${renderItemButtons(host, true)}
+    ${renderPlateLook(host, f, change)} ${renderItemButtons(host, true)}
   `;
 }
 
@@ -1658,73 +1680,6 @@ function renderThresholds(
         </div>`
       : nothing
   }`;
-}
-
-const BUTTON_COLORS = ["color_on", "outline_on", "color_off", "outline_off"] as const;
-
-/** The background of its button and the line around it, also for each of its two states. */
-function renderButtonColors(
-  { hass, state }: InspectorHost,
-  d: Device,
-  change: (patch: Partial<Device>) => void,
-): TemplateResult {
-  const { plan } = state;
-  const hasTwo = hasTwoStates(d.entity_id);
-  const kindOf = (id: string): DeviceKind => deviceKind(id, hass.states[id]);
-  const kind = kindOf(d.entity_id);
-  const colors = Object.fromEntries(BUTTON_COLORS.map((name) => [name, d[name]]));
-  const others = devicesOf(plan).filter(
-    (o) =>
-      kindOf(o.entity_id) === kind &&
-      hasTwoStates(o.entity_id) === hasTwo &&
-      BUTTON_COLORS.some((name) => o[name] !== d[name]),
-  );
-  const used = usedColors(plan);
-  const fields = (when: "on" | "off", word: string | null): TemplateResult => {
-    const [back, line] = [`color_${when}`, `outline_${when}`] as const;
-    const label = (name: "background" | "outline"): string =>
-      word ? t(`device.${name}_when`, { state: word }) : t(`device.${name}`);
-    return html`${
-      // A picture covers all of its button.
-      d.display === "picture"
-        ? nothing
-        : colorField({
-            label: label("background"),
-            value: d[back],
-            standard: when === "on" ? "#ffc107" : "#ffffff",
-            standardPaint:
-              when === "on"
-                ? `var(--state-${domainOf(d.entity_id)}-active-color, var(--ph-on))`
-                : "var(--ph-surface)",
-            palette: SIGNALS,
-            used,
-            change: (color) => change({ [back]: color }),
-          })
-    }
-    ${colorField({
-      label: label("outline"),
-      value: d[line],
-      standard: "#ffffff",
-      standardPaint: "var(--ph-surface)",
-      palette: SIGNALS,
-      used,
-      change: (color) => change({ [line]: color }),
-    })}`;
-  };
-  const [on, off] = twoStates(hass, d.entity_id);
-  const content = html`${hasTwo ? html`${fields("on", on)} ${fields("off", off)}` : fields("off", null)}
-  ${
-    others.length > 0 && BUTTON_COLORS.some((name) => d[name] !== null)
-      ? html`<div class="buttons">
-          ${button(
-            t("device.colors_all", { kind: t(`kind.${kind}`), count: others.length }),
-            () => changeDevices(state, others, colors),
-            { icon: "copy" },
-          )}
-        </div>`
-      : nothing
-  }`;
-  return section("button_colors", t("device.button_colors"), content, { icon: "palette" });
 }
 
 const devicesOf = (plan: Plan): Device[] => plan.floors.flatMap((f) => f.devices);
@@ -1967,6 +1922,13 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
     change: (z) => change({ z }),
   })}
   ${host.state.plan.circuits.length > 0 ? deviceBreaker(host, d.entity_id) : nothing}`;
+  const styled: StyledButton = {
+    device: d,
+    entity: d.entity_id,
+    style: d.style,
+    colors: d,
+    change: ({ colors, ...rest }) => change({ ...colors, ...rest }),
+  };
   const period = renderPeriod(host, d, change);
   const thresholds = renderThresholds(d, hass, change);
   return html`
@@ -2007,7 +1969,7 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
           )
         : nothing
     }
-    ${renderButtonColors(host, d, change)}
+    ${buttonTextSection(host, styled)} ${buttonColorSection(host, styled)}
     ${section(
       "actions",
       t("device.actions"),

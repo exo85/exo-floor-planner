@@ -1,5 +1,5 @@
 {
-  "schema": 17,
+  "schema": 18,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -151,7 +151,21 @@
               "name": "Used",
               "period": "year"
             }
-          ]
+          ],
+          "style": {
+            "text": null,
+            "stacked": false,
+            "size": 50,
+            "icon": null,
+            "fill_on": "#ff7043",
+            "fill_off": "#263238",
+            "turn": 45,
+            "opacity": 0
+          },
+          "plate_colors": {
+            "color_on": "#224466",
+            "outline_off": "#abcdef"
+          }
         }
       ],
       "devices": [
@@ -191,7 +205,17 @@
               "name": "<i>Used</i>",
               "period": "day"
             }
-          ]
+          ],
+          "style": {
+            "text": "Boiler\n<b>upstairs</b>",
+            "stacked": true,
+            "size": 150,
+            "icon": "mdi:water-boiler",
+            "fill_on": "#ff7043",
+            "fill_off": "#263238",
+            "turn": 45,
+            "opacity": 60
+          }
         },
         {
           "id": "d2",
@@ -221,7 +245,8 @@
           "light": null,
           "camera": null,
           "show_period": false,
-          "values": []
+          "values": [],
+          "style": null
         },
         {
           "id": "d3",
@@ -247,7 +272,8 @@
             "motion_entity": "binary_sensor.example_motion"
           },
           "show_period": true,
-          "values": []
+          "values": [],
+          "style": null
         }
       ],
       "ha_floor_id": "ground",

@@ -29,6 +29,8 @@ const onPiece = (f: Furniture, entity_id: string): Device => ({
   tap_action: { action: "more-info" },
   values: f.values,
   show_period: f.show_period,
+  style: f.style,
+  ...f.plate_colors,
 });
 
 const shown = new WeakMap<Floor, { linked: readonly ShownDevice[]; all: readonly ShownDevice[] }>();

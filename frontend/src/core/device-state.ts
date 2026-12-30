@@ -231,6 +231,10 @@ export interface DeviceState {
   readonly alert: boolean;
   /** Shows its value as text instead of an icon. */
   readonly asLabel: boolean;
+  /** Whether it has the colours for "on". Only for what has two states. */
+  readonly isOn: boolean;
+  /** No problem, no alert, and nothing moves: it can look like somebody wants it. */
+  readonly isQuiet: boolean;
   /** The background that somebody chose for this state. Never for a problem or an alert. */
   readonly tint: string | null;
   /** The same for the line around its button. */
@@ -262,6 +266,8 @@ export function deviceState(device: Device, states: States): DeviceState {
     problem,
     light: domain === "light" && active ? lightState(state) : null,
     alert,
+    isOn,
+    isQuiet,
     tint: isQuiet ? device[isOn ? "color_on" : "color_off"] : null,
     outline: isQuiet ? device[isOn ? "outline_on" : "outline_off"] : null,
     asLabel:

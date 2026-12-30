@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 export type Point = readonly [x: number, y: number];
 
@@ -240,7 +240,47 @@ export interface Furniture {
   /** What else one can read there. Both only with an `entity`. */
   readonly values: readonly ExtraValue[];
   readonly show_period: boolean;
+  /** How its state and its values look on the plan. */
+  readonly style: ButtonStyle | null;
+  /** The colours for that. The same as for a device. */
+  readonly plate_colors: Partial<Record<ButtonColor, string>>;
 }
+
+/** The background of a button and the line around it, each for on and off. */
+export const BUTTON_COLORS = ["color_on", "outline_on", "color_off", "outline_off"] as const;
+export type ButtonColor = (typeof BUTTON_COLORS)[number];
+
+/** What else somebody can choose about a button on the plan. */
+export interface ButtonStyle {
+  /** Own words in the button, in up to 4 lines. */
+  readonly text: string | null;
+  /** Everything in it is one below the other. */
+  readonly stacked: boolean;
+  /** Of its text, in percent. */
+  readonly size: number;
+  /** An icon of Home Assistant, such as `mdi:water-boiler`. `null`: the one of the device. */
+  readonly icon: string | null;
+  /** The background goes from `color_on` to this colour, and from `color_off` to the other. */
+  readonly fill_on: string | null;
+  readonly fill_off: string | null;
+  /** Where it goes: 0 is up, 90 to the right. */
+  readonly turn: number;
+  /** Of the background, in percent. 0: one sees only the icon and the text. */
+  readonly opacity: number;
+}
+
+export const PLAIN_BUTTON: ButtonStyle = {
+  text: null,
+  stacked: false,
+  size: 100,
+  icon: null,
+  fill_on: null,
+  fill_off: null,
+  turn: 180,
+  opacity: 100,
+};
+export const TEXT_RANGE = [50, 300] as const;
+export const MOST_LINES = 4;
 
 /** One more value in the button of a device, for example what a plug measures. */
 export interface ExtraValue {
@@ -274,6 +314,8 @@ export const NO_LINKS = {
   show_state: false,
   values: [],
   show_period: true,
+  style: null,
+  plate_colors: {},
 } as const satisfies Partial<Furniture>;
 
 /** From this value on, a sensor has this colour. */
@@ -327,6 +369,7 @@ export interface Device {
   readonly values: readonly ExtraValue[];
   /** For lamps: how strong their light is on the plan, in percent. `null`: 100, the usual one. */
   readonly light: number | null;
+  readonly style: ButtonStyle | null;
   /** Null for everything that is not a camera, and for a camera without a direction. */
   readonly camera: DeviceCamera | null;
 }
@@ -346,6 +389,7 @@ export const USUAL_BUTTON = {
   show_period: true,
   values: [],
   light: null,
+  style: null,
   camera: null,
 } as const satisfies Partial<Device>;
 

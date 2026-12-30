@@ -25,7 +25,11 @@ import {
   ROOM_SENSORS,
   OPENING_TYPES,
   OPEN_WARNINGS,
+  BUTTON_COLORS,
+  MOST_LINES,
+  PLAIN_BUTTON,
   SCHEMA_VERSION,
+  TEXT_RANGE,
   THEMES,
   WALL_MATERIALS,
   WIRING_KINDS,
@@ -306,6 +310,35 @@ const values = optional(
 );
 const showPeriod = optional(yesOrNo, true);
 
+/** Own words in a button. */
+const lines: Check = (v, path, report) => {
+  if (typeof v === "string" && v.split("\n").length > MOST_LINES) {
+    report(path, `must not have more than ${MOST_LINES} lines`);
+  }
+  return text(v, path, report);
+};
+
+const icon = pattern(
+  /^[a-z][a-z0-9-]{0,40}:[a-z0-9_-]{1,80}$/,
+  "must be the name of an icon like mdi:water-boiler",
+);
+
+const style = optional(
+  orNull(
+    object({
+      text: optional(orNull(lines), PLAIN_BUTTON.text),
+      stacked: optional(yesOrNo, PLAIN_BUTTON.stacked),
+      size: optional(number(TEXT_RANGE[0], TEXT_RANGE[1]), PLAIN_BUTTON.size),
+      icon: optional(orNull(icon), PLAIN_BUTTON.icon),
+      fill_on: optional(orNull(color), PLAIN_BUTTON.fill_on),
+      fill_off: optional(orNull(color), PLAIN_BUTTON.fill_off),
+      turn: optional(turn, PLAIN_BUTTON.turn),
+      opacity: optional(number(0, 100), PLAIN_BUTTON.opacity),
+    }),
+  ),
+  null,
+);
+
 const furniture = object({
   id: required(id),
   type: required(id),
@@ -329,6 +362,8 @@ const furniture = object({
   show_state: optional(yesOrNo, false),
   values,
   show_period: showPeriod,
+  style,
+  plate_colors: optional(some(BUTTON_COLORS, color), {}),
 });
 
 const threshold = object({ from: required(number(-1e9, 1e9)), color: required(color) });
@@ -359,6 +394,7 @@ const device = object({
   show_period: showPeriod,
   values,
   light,
+  style,
   camera: optional(orNull(camera), null),
 });
 
@@ -541,6 +577,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   15: (plan) => plan,
   // 17 knows more values in one button, and what furniture tells about its device.
   16: (plan) => plan,
+  // 18 knows the text, the icon, the size and the background of buttons.
+  17: (plan) => plan,
 };
 
 export function migrate(

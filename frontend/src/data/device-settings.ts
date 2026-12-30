@@ -14,6 +14,7 @@ export const SECTIONS = [
   "arrange",
   "breakers",
   "button_colors",
+  "button_text",
   "camera",
   "colors",
   "device",

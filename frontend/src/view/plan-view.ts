@@ -26,7 +26,16 @@ import { sensorDoors, type SensorDoor } from "../core/piece-doors.ts";
 import { linkedDevices, shownDevices, type ShownDevice } from "../core/plates.ts";
 import { sunIsDown } from "../core/sun.ts";
 import { paintOf, type Paint } from "../core/themes.ts";
-import type { Daytime, Device, Floor, Furniture, Point, Plan, ThemeId } from "../core/types.ts";
+import {
+  PLAIN_BUTTON,
+  type Daytime,
+  type Device,
+  type Floor,
+  type Furniture,
+  type Plan,
+  type Point,
+  type ThemeId,
+} from "../core/types.ts";
 import type { Size } from "../core/view.ts";
 import { fireEvent, runDeviceAction, showMoreInfo } from "../data/actions.ts";
 import { CountedValues } from "../data/counted-values.ts";
@@ -526,14 +535,21 @@ export abstract class ExoPlanView extends LitElement {
   }
 
   private sizeOf(device: ShownDevice): Point {
-    const [w, h] = this.mainSizeOf(device);
+    const { markerSize: marker } = this;
+    const style = device.style ?? PLAIN_BUTTON;
+    const size = style.size / 100;
+    const [width, h] = this.mainSizeOf(device);
+    const w = width > marker ? width * size : width;
     const lines = this.linesNow(device);
-    if (lines.length === 0) return [w, h];
-    const { markerSize: marker, letterWidth } = this;
-    return [
-      w + marker * 0.5 + letterWidth * lettersOf(lines),
-      Math.max(h, lines.length * (marker * 0.2 + 6) * 1.25 + 6),
-    ];
+    const words = device.display === "picture" ? [] : (style.text ?? "").trim().split("\n");
+    const own = words.reduce((most, line) => Math.max(most, line.length), 0);
+    const count = lines.length + (own > 0 ? words.length : 0);
+    if (count === 0) return [w, Math.max(h, (marker * 0.2 + 6) * 1.25 * size)];
+    const wide = this.letterWidth * size * Math.max(own, lettersOf(lines));
+    const high = count * (marker * 0.2 + 6) * 1.25 * size + 6;
+    return style.stacked
+      ? [Math.max(w, wide + marker * 0.6), h + high]
+      : [w + marker * 0.5 + wide, Math.max(h, high)];
   }
 
   /** Without the other values. */

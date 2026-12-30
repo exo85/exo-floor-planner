@@ -697,6 +697,56 @@ test("the electrical installation: a breaker is live, and the server checks it",
   expect(errors).toEqual([]);
 });
 
+test("a button gets an icon from the search of Home Assistant", async ({ page }) => {
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  type Saved = { revision: number; plan: Plan };
+  const get = (id: string): Promise<Saved> =>
+    ha.ws<Saved>({ type: "exo_floor_planner/plan/get", plan_id: id });
+  const [{ id }] = (await ha.ws<{ id: string }[]>({ type: "exo_floor_planner/plan/list" })) as [
+    { id: string },
+  ];
+  const before = await get(id);
+  const device = before.plan.floors[0]!.devices.find((d) => d.entity_id.startsWith("light."))!;
+  try {
+    await login(page, "/exo-floor-planner");
+    await page.getByRole("button", { name: "Edit" }).click();
+    const button = page.locator(`exo-floor-planner-editor [data-device="${device.id}"]`);
+    // In the editor, the plan itself takes the taps.
+    await expect(button).toBeVisible();
+    const box = (await button.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const inspector = page.getByRole("complementary", { name: "Properties" });
+    await inspector.locator("summary", { hasText: "Text and icon" }).click();
+    await inspector.getByLabel("Own text in the button").fill("Two\nlines");
+    const search = inspector.locator("ha-selector", { hasText: "Own icon" });
+    await expect(search.locator("ha-icon-picker")).toBeVisible();
+    await search.locator("ha-icon-picker").click();
+    await expect(page.locator("ha-icon-picker input").last()).toBeFocused();
+    await page.keyboard.type("water-boiler");
+    await page.getByText("mdi:water-boiler", { exact: true }).first().click();
+    await expect(button.locator("ha-icon svg")).toBeVisible();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+    // The server keeps both.
+    const { plan } = await get(id);
+    expect(plan.floors[0]!.devices.find((d) => d.id === device.id)!.style).toMatchObject({
+      text: "Two\nlines",
+      icon: "mdi:water-boiler",
+    });
+  } finally {
+    const { revision } = await get(id);
+    await ha.ws({
+      type: "exo_floor_planner/plan/save",
+      plan_id: id,
+      base_revision: revision,
+      plan: before.plan,
+    });
+    ha.close();
+  }
+  expect(errors).toEqual([]);
+});
+
 test("a player that is only linked to furniture is shown, and opens its window", async ({
   page,
 }) => {

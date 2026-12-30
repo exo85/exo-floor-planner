@@ -194,6 +194,7 @@ export const markerStyles = css`
     object-fit: cover;
     pointer-events: none;
   }
+  .device ha-icon,
   .device ha-state-icon {
     display: flex;
     color: inherit;
@@ -208,7 +209,7 @@ export const markerStyles = css`
     min-width: var(--marker);
     padding: 0 calc(var(--marker) * 0.28);
     box-sizing: border-box;
-    font-size: calc(var(--marker) * 0.2 + 6px);
+    font-size: calc((var(--marker) * 0.2 + 6px) * var(--words, 1));
     font-weight: 500;
     white-space: nowrap;
     color: var(--ph-text);
@@ -265,7 +266,7 @@ export const markerStyles = css`
     display: grid;
     flex: none;
     color: var(--ph-text);
-    font-size: calc(var(--marker) * 0.2 + 6px);
+    font-size: calc((var(--marker) * 0.2 + 6px) * var(--words, 1));
     font-style: normal;
     line-height: 1.25;
     white-space: nowrap;
@@ -289,9 +290,97 @@ export const markerStyles = css`
   .device .extras .wrong {
     color: var(--ph-error);
   }
-  .device.value.rich .extras {
+  .device.value.rich:not(.stacked) .extras:not(.caption) {
     padding-inline-start: calc(var(--marker) * 0.18);
     border-inline-start: 1px solid rgba(128, 128, 128, 0.5);
+  }
+  /* Own words, and an own icon in front of a value. */
+  .device .extras u {
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .device .mark {
+    display: flex;
+    flex: none;
+    --mdc-icon-size: calc(var(--marker) * 0.2 + 9px);
+  }
+  .device .mark svg {
+    width: var(--mdc-icon-size);
+    height: var(--mdc-icon-size);
+  }
+  .device.value .mark {
+    margin-inline-end: calc(var(--marker) * 0.12);
+  }
+  .device.value.rich .mark {
+    margin: 0;
+  }
+  .device.sized.value,
+  .device.sized.media {
+    height: auto;
+    min-height: var(--marker);
+    padding-block: 2px;
+    line-height: 1.25;
+  }
+  .device.stacked {
+    flex-direction: column;
+    gap: 0;
+    max-width: none;
+    padding: 4px calc(var(--marker) * 0.3) 5px;
+    border-radius: calc(var(--marker) * 0.34);
+    line-height: 1.25;
+    text-align: center;
+  }
+  .device.stacked .extras {
+    justify-items: center;
+  }
+  .device.stacked.value .level {
+    margin: 0 0 2px;
+  }
+  .device.stacked small {
+    margin: 0;
+  }
+  /* The background has its own box, so that it can be see-through without the text. */
+  .device.styled {
+    isolation: isolate;
+    background: transparent !important;
+  }
+  .device.styled::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--fill, var(--ph-surface));
+    opacity: var(--fill-opacity, 1);
+  }
+  .device.styled.tinted::before,
+  .device.styled.on:not(.value):not(.rich):not(.media)::before {
+    background: var(--fill, var(--on));
+  }
+  .device.faint:not(.outlined):not(.selected) {
+    box-shadow: none;
+  }
+  .device.faint.on.value:not(.outlined),
+  .device.faint.on.rich:not(.outlined),
+  .device.faint.on.media:not(.outlined) {
+    box-shadow: 0 0 0 1.5px var(--on);
+  }
+  /* What is behind it can be bright or dark. */
+  .device.clear.clear.clear,
+  .device.clear.clear.clear .extras {
+    color: var(--ph-text);
+    text-shadow:
+      0 0 3px var(--ph-surface),
+      0 0 3px var(--ph-surface),
+      0 0 5px var(--ph-surface);
+  }
+  .device.clear.on:not(.value):not(.rich):not(.media):not(.tinted) {
+    color: var(--on);
+  }
+  .device.clear svg,
+  .device.clear ha-icon,
+  .device.clear ha-state-icon {
+    filter: drop-shadow(0 0 1.5px var(--ph-surface));
   }
   /* From far away, every button says only one thing. */
   .no-notes .device.rich.value .extras,
@@ -305,7 +394,7 @@ export const markerStyles = css`
   .device.media {
     gap: calc(var(--marker) * 0.16);
     width: max-content;
-    max-width: calc(var(--marker) * 2.6 + 46px);
+    max-width: calc((var(--marker) * 2.6 + 46px) * var(--words, 1));
     padding: 0 calc(var(--marker) * 0.3) 0 2px;
     box-sizing: border-box;
     background: var(--ph-surface);
@@ -351,7 +440,7 @@ export const markerStyles = css`
     flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
-    font-size: calc(var(--marker) * 0.14 + 7px);
+    font-size: calc((var(--marker) * 0.14 + 7px) * var(--words, 1));
     font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;

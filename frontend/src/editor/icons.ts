@@ -57,6 +57,7 @@ import {
   mdiTextureBox,
   mdiThemeLightDark,
   mdiUnfoldMoreHorizontal,
+  mdiFormatText,
   mdiNumeric,
   mdiCallMerge,
 } from "@mdi/js";
@@ -124,6 +125,7 @@ const ICONS = {
   theme: mdiThemeLightDark,
   unfold: mdiUnfoldMoreHorizontal,
   value: mdiNumeric,
+  text: mdiFormatText,
 } as const;
 export type IconName = keyof typeof ICONS;
 
