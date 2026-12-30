@@ -3,7 +3,7 @@ import { floorGeometry, placeAt } from "./floor-geometry.ts";
 import { sensorDoors } from "./piece-doors.ts";
 import { plannedKind } from "./planned.ts";
 import { shownDevices } from "./plates.ts";
-import type { Floor, Plan, Point } from "./types.ts";
+import { travelEntities, type Floor, type Plan, type Point } from "./types.ts";
 
 export interface PlaceInHome {
   /** An entity, or `room:` and the id of the room. Stays the same when the plan changes. */
@@ -57,7 +57,7 @@ function* onFloor(floor: Floor): Generator<PlaceInHome> {
   };
   for (const d of shownDevices(floor)) yield* device(d.entity_id, [d.x, d.y], d.z);
   for (const f of floor.furniture) {
-    for (const entity of [f.entity, ...f.chores.map((c) => c.entity)]) {
+    for (const entity of [f.entity, ...f.chores.map((c) => c.entity), ...travelEntities(f)]) {
       yield* device(entity, [f.x, f.y], f.z + f.h);
     }
   }

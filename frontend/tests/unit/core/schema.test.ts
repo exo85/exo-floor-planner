@@ -44,6 +44,7 @@ const forAll = (old: Plan): Plan["floors"] =>
       model: null,
       screen: null,
       chores: [],
+      travel: null,
       out: 100,
     })),
     devices: f.devices.map((d) => ({ ...d, ...all })),
@@ -53,9 +54,15 @@ const NO_WEATHER = { weather: "auto", sunlight: true, lengths: "auto" };
 /** Before version 26, no roof had solar modules. */
 const noSolar = (floors: Plan["floors"]): Plan["floors"] =>
   noChores(floors).map((f) => ({ ...f, roof: f.roof && { ...f.roof, solar: [] } }));
+/** Before version 28, nobody knew where a robot or a car is. */
+const noTravel = (floors: Plan["floors"]): Plan["floors"] =>
+  floors.map((f) => ({ ...f, furniture: f.furniture.map((p) => ({ ...p, travel: null })) }));
 /** Before version 27, no furniture told about the work at home. */
 const noChores = (floors: Plan["floors"]): Plan["floors"] =>
-  floors.map((f) => ({ ...f, furniture: f.furniture.map((p) => ({ ...p, chores: [] })) }));
+  noTravel(floors).map((f) => ({
+    ...f,
+    furniture: f.furniture.map((p) => ({ ...p, chores: [] })),
+  }));
 /** Before version 25, nobody chose what a screen shows. */
 const noScreens = (floors: Plan["floors"]): Plan["floors"] =>
   noSolar(floors).map((f) => ({
@@ -569,6 +576,14 @@ describe("parsePlan", () => {
     expect(parsePlan(old)).toEqual({
       ok: true,
       plan: { ...old, schema: SCHEMA_VERSION, floors: noChores(old.floors) },
+    });
+  });
+
+  test("a plan of version 27 stays as it is: every car is where it was drawn", () => {
+    const old = files("valid").find(([name]) => name === "version-27.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, floors: noTravel(old.floors) },
     });
   });
 

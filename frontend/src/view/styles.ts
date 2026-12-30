@@ -344,10 +344,10 @@ export const markerStyles = css`
     font-weight: 700;
   }
   /* What bins, plants and machines tell. */
-  .device.chores {
+  .device.notes {
     min-height: calc(var(--marker) * 0.8);
   }
-  .device.chores .line {
+  .device.notes .line {
     line-height: 1.35;
   }
   .device .sign {

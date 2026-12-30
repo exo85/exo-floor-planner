@@ -18,6 +18,7 @@ import {
 import { roomKey } from "../core/energy.ts";
 import { isGate, isRun } from "../core/fences.ts";
 import { type Part, type Tone } from "../core/furniture.ts";
+import { robotMiddle, robotParts, travelKind } from "../core/travel.ts";
 import { sharedArea } from "../core/geometry/cut.ts";
 import { rectangle, signedArea } from "../core/geometry/polygon.ts";
 import { add, along, cross, distance, scale, sub } from "../core/geometry/vec.ts";
@@ -336,9 +337,13 @@ function renderPart(part: Part, f: Furniture, paint: Paint, hangs: boolean): SVG
 
 const topOf = (p: Part): number => p.z + p.h + p.rise;
 
-export function renderPiece(f: Furniture, paint: Paint): SVGTemplateResult {
+export function renderPiece(
+  f: Furniture,
+  paint: Paint,
   // The cloth of an awning with a drive is drawn as far out as it is.
-  const parts = stillParts(f, ["roll", "fold"]).sort((a, b) => topOf(a) - topOf(b));
+  shown: readonly Part[] = stillParts(f, ["roll", "fold"]),
+): SVGTemplateResult {
+  const parts = [...shown].sort((a, b) => topOf(a) - topOf(b));
   // One looks through what hangs on the wall, to see the counter below it.
   const hangs = parts.every((p) => f.z + p.z > 1);
   return svg`<g opacity=${hangs ? HANGING : nothing}
@@ -388,12 +393,34 @@ function renderStairArrow({ w, d }: Furniture): SVGTemplateResult {
 export function renderFurniture(
   geometry: FloorGeometry,
   paint: Paint,
-  hide?: (f: Furniture) => boolean,
+  /** What is somewhere else: a car that is away, or a robot that drives. */
+  hasLeft?: (f: Furniture) => boolean,
 ): SVGTemplateResult {
   const top = (f: Furniture): number => f.z + f.h;
   const pieces = [...geometry.floor.furniture].sort((a, b) => Math.sign(top(a) - top(b)));
   return svg`<g class="furniture">
-    ${pieces.map((f) => (hide?.(f) ? nothing : renderPiece(f, paint)))}
+    ${pieces.map((f) => {
+      if (!hasLeft?.(f)) return renderPiece(f, paint);
+      // Where a car usually stands, one still sees that it belongs there.
+      return travelKind(f.type) === "vehicle"
+        ? svg`<g class="away">${renderPiece(f, paint)}</g>`
+        : renderPiece(f, paint, robotParts(f).still);
+    })}
+  </g>`;
+}
+
+/** Robots that are not at their dock. The view puts them where they are. */
+export function renderRobots(
+  robots: readonly (readonly [key: string, piece: Furniture])[],
+  paint: Paint,
+): SVGTemplateResult {
+  return svg`<g class="furniture">
+    ${robots.map(([key, f]) => {
+      const [x, y] = robotMiddle(f);
+      return svg`<g data-robot=${key}><g transform="translate(${n(-x)} ${n(-y)})">
+        ${robotParts(f).robot.map((p) => renderPart(p, f, paint, false))}
+      </g></g>`;
+    })}
   </g>`;
 }
 

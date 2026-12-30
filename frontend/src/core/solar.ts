@@ -169,17 +169,29 @@ const panesOfPiece = (piece: Furniture): SolarPane[] =>
 export const piecePanes = (floor: Floor): SolarPane[] =>
   floor.furniture.filter((f) => SOLAR_TYPES.includes(f.type)).flatMap(panesOfPiece);
 
-const known = new WeakMap<Floor, { above: Floor | undefined; panes: readonly SolarPane[] }>();
+/** The floors next to one. */
+export interface Neighbours {
+  readonly above?: Floor | undefined;
+  readonly below?: Floor | undefined;
+}
+
+export const neighboursOf = (floors: readonly Floor[], i: number): Neighbours => ({
+  above: floors[i + 1],
+  below: floors[i - 1],
+});
+
+const known = new WeakMap<Floor, Neighbours & { panes: readonly SolarPane[] }>();
 
 /** The modules on the roof of a floor. */
-export function roofPanesOf(floor: Floor, above: Floor | undefined): readonly SolarPane[] {
+export function roofPanesOf(floor: Floor, { above, below }: Neighbours): readonly SolarPane[] {
   const { roof } = floor;
   if (!roof || roof.solar.length === 0) return [];
   const before = known.get(floor);
-  if (before && before.above === above) return before.panes;
-  const faces = roofFaces(floorGeometry(floor), roof, above ? floorGeometry(above) : null);
+  if (before && before.above === above && before.below === below) return before.panes;
+  const geometryOf = (f: Floor | undefined) => (f ? floorGeometry(f) : null);
+  const faces = roofFaces(floorGeometry(floor), roof, geometryOf(above), geometryOf(below));
   const panes = roofPanes(faces, roof.solar);
-  known.set(floor, { above, panes });
+  known.set(floor, { above, below, panes });
   return panes;
 }
 
@@ -194,7 +206,7 @@ export function solarWatts(plan: Plan): number {
   if (watts === undefined) {
     const { floors } = plan;
     watts = floors
-      .flatMap((floor, i) => [...roofPanesOf(floor, floors[i + 1]), ...piecePanes(floor)])
+      .flatMap((floor, i) => [...roofPanesOf(floor, neighboursOf(floors, i)), ...piecePanes(floor)])
       .reduce((sum, pane) => sum + areaOf(pane) * WATTS, 0);
     most.set(plan, watts);
   }
@@ -216,7 +228,9 @@ export function solarSpot({ floors }: Plan): Spot | null {
     }
   }
   for (const [i, floor] of floors.entries()) {
-    const middles = roofPanesOf(floor, floors[i + 1]).map((pane) => middleOf(pane.corners));
+    const middles = roofPanesOf(floor, neighboursOf(floors, i)).map((pane) =>
+      middleOf(pane.corners),
+    );
     if (middles.length === 0) continue;
     const mean = (k: 0 | 1 | 2): number =>
       middles.reduce((sum, m) => sum + m[k], 0) / middles.length;

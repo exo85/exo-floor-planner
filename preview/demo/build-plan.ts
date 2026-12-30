@@ -199,6 +199,10 @@ function groundFloor(empty: Floor): Floor {
       .put("armchair", [4.6, 3.7], { rotation: 90, color: "#c2855a" })
       .put("bookshelf", [0.8, 0.4], { w: 1.1 })
       .put("plant", [5.5, 0.55], { chores: [chore("sensor.living_room_plant")] })
+      .put("vacuum_dock", [5.75, 2.1], {
+        entity: "vacuum.robot_vacuum",
+        travel: { place: "sensor.robot_vacuum_room", battery: null, charging: null },
+      })
       .put("plant", [0.55, 4.7], { w: 0.4, d: 0.4, h: 0.9 })
       .put("dishwasher", [6.45, 0.5], {
         entity: "sensor.dishwasher_power",
@@ -243,7 +247,15 @@ function groundFloor(empty: Floor): Floor {
       .put("laundry_basket", [10.7, 8])
       .put("fuse_box", [8.8, 7.85])
       .put("coat_rack", [7.6, 4.4], { w: 0.9 })
-      .put("car", [12.9, 5.6], { rotation: 0, color: "#7c93a6" })
+      .put("car", [12.9, 5.6], {
+        rotation: 0,
+        color: "#7c93a6",
+        travel: {
+          place: "binary_sensor.car_at_home",
+          battery: "sensor.car_battery",
+          charging: "binary_sensor.car_charging",
+        },
+      })
       .put("storage_rack", [13.2, 2.75], { w: 2, color: "#7d93a8" })
       .put("bicycle", [11.65, 5.2], { free: true, color: "#c2553f" })
       .put("battery", [14.65, 6.3])

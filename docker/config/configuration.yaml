@@ -59,6 +59,9 @@ input_boolean:
     name: "Mailbox (control)"
   demo_post:
     name: "Post in the mailbox"
+  demo_car:
+    name: "Car at home (control)"
+    initial: true
   demo_hall_motion:
     name: "Hall motion (control)"
   demo_porch_motion:
@@ -71,6 +74,16 @@ input_boolean:
     name: "Attic smoke (control)"
   demo_heating:
     name: "Heating (control)"
+
+input_select:
+  demo_vacuum:
+    name: "Robot vacuum (control)"
+    options: [docked, cleaning, returning, paused, error]
+    initial: docked
+  demo_vacuum_room:
+    name: "Robot vacuum room (control)"
+    options: [Kitchen, Living Room]
+    initial: Kitchen
 
 timer:
   demo_dryer:
@@ -278,10 +291,23 @@ template:
   - vacuum:
       - name: Robot vacuum
         unique_id: robot_vacuum
-        start: []
-        stop: []
-        pause: []
-        return_to_base: []
+        state: "{{ states('input_select.demo_vacuum') }}"
+        start:
+          - action: input_select.select_option
+            target: { entity_id: input_select.demo_vacuum }
+            data: { option: cleaning }
+        stop:
+          - action: input_select.select_option
+            target: { entity_id: input_select.demo_vacuum }
+            data: { option: paused }
+        pause:
+          - action: input_select.select_option
+            target: { entity_id: input_select.demo_vacuum }
+            data: { option: paused }
+        return_to_base:
+          - action: input_select.select_option
+            target: { entity_id: input_select.demo_vacuum }
+            data: { option: docked }
   - binary_sensor:
       - name: Front door
         unique_id: front_door
@@ -307,6 +333,14 @@ template:
         unique_id: fridge_door
         device_class: door
         state: "{{ is_state('input_boolean.demo_fridge_door', 'on') }}"
+      - name: Car at home
+        unique_id: car_at_home
+        state: "{{ is_state('input_boolean.demo_car', 'on') }}"
+      - name: Car is charging
+        unique_id: car_charging
+        default_entity_id: binary_sensor.car_charging
+        device_class: battery_charging
+        state: "off"
       - name: Wardrobe door
         unique_id: wardrobe_door
         device_class: door
@@ -336,6 +370,15 @@ template:
         device_class: smoke
         state: "{{ is_state('input_boolean.demo_attic_smoke', 'on') }}"
   - sensor:
+      - name: Robot vacuum room
+        unique_id: robot_vacuum_room
+        state: "{{ states('input_select.demo_vacuum_room') }}"
+      - name: Car battery
+        unique_id: car_battery
+        device_class: battery
+        state_class: measurement
+        unit_of_measurement: "%"
+        state: "72"
       - name: Paper bin
         unique_id: paper_bin
         device_class: date

@@ -553,8 +553,8 @@ test("every theme works in 3D, and gives back what the one before used", async (
       theme,
     );
     await rests(page);
-    // One of them is the picture on the TV.
-    expect((await memory()).calls).toBeLessThan(42);
+    // One of them is the picture on the TV, and some are the car and the robot, which can move.
+    expect((await memory()).calls).toBeLessThan(46);
     // Also readable when Home Assistant itself is light.
     if (text) await expect(button(page, "Stacked")).toHaveCSS("color", text);
   }

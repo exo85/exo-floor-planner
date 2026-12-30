@@ -47,7 +47,18 @@ import { CountedValues } from "../data/counted-values.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { countedText, deviceName, entityName, problemName, stateText } from "../data/names.ts";
 import { t } from "../i18n/index.ts";
-import { choreLetters, choreTag, isChoreTag, renderChoreTag, type ChoreTag } from "./chore-tag.ts";
+import { roomNames } from "../data/room-names.ts";
+import { choreTag } from "./chore-tag.ts";
+import { isNoteTag, renderNoteTag, tagLetters, type NoteTag } from "./note-tag.ts";
+import { travelTag } from "./travel-tag.ts";
+import {
+  canLeave,
+  robotPose,
+  travelNow,
+  travelRoute,
+  type Pose,
+  type TravelNow,
+} from "../core/travel.ts";
 import { renderDeviceMarker } from "./device-marker.ts";
 import {
   countedOf,
@@ -67,6 +78,8 @@ const LABEL_SIZE = 12;
 /** Metres around places that somebody should look at, to see where that is. */
 const PLACES_AROUND = 2.5;
 const ALSO_AROUND = 0.7;
+/** 15 pictures in a second are enough for a robot that drives slowly. */
+const PICTURE_MS = 62;
 /** Small text below the name of a room. Only on a large plan, in pixels for each metre. */
 const NOTE_SIZE = 11;
 const NOTES_FROM = 31;
@@ -282,6 +295,7 @@ export abstract class ExoPlanView extends LitElement {
     super.connectedCallback();
     // What a machine still needs has changed in the meantime.
     if (this.hasUpdated && this.minute === undefined) this.followChores();
+    if (this.hasUpdated) this.followTravellers();
   }
 
   override disconnectedCallback(): void {
@@ -289,6 +303,8 @@ export abstract class ExoPlanView extends LitElement {
     clearTimeout(this.roomTimer);
     clearTimeout(this.minute);
     this.minute = undefined;
+    cancelAnimationFrame(this.driving);
+    this.driving = 0;
   }
 
   /** All colours of the plan. The same object as long as nothing changes. */
@@ -359,7 +375,7 @@ export abstract class ExoPlanView extends LitElement {
   private readonly counted = new CountedValues(this);
 
   /** What furniture tells about the work at home, and when one has to look again. */
-  private choreTags: readonly ChoreTag[] = [];
+  private noteTags: readonly NoteTag[] = [];
   private choresFor = "";
   private minute: ReturnType<typeof setTimeout> | undefined;
 
@@ -371,18 +387,86 @@ export abstract class ExoPlanView extends LitElement {
     const words = found.map(({ piece, notes }) => `${piece.id}${sayAll(notes)}`).join();
     const isNew = words !== this.choresFor;
     this.choresFor = words;
-    this.choreTags = found.map(choreTag);
+    this.noteTags = found.map(choreTag);
     return isNew;
   }
 
   /** Minutes go by without any news from Home Assistant, and at midnight, "tomorrow" is over. */
   private readonly followChores = (): void => {
     this.minute = undefined;
+    const tags = this.noteTags;
     if (this.findChores()) this.requestUpdate();
+    else this.noteTags = tags;
     if (this.editing || !this.isConnected) return;
     if (!this.floor?.furniture.some((f) => f.chores.length > 0)) return;
     this.minute = setTimeout(this.followChores, 60_000 - (Date.now() % 60_000) + 50);
   };
+
+  // -------------------------------------------------------------------------------------
+  // Robots and vehicles
+
+  /** The floors that one sees. */
+  protected get travelFloors(): readonly Floor[] {
+    return this.floor ? [this.floor] : [];
+  }
+
+  /** What is not where it was drawn, by `floor/piece`. Null: it is not here at all. */
+  protected absent: ReadonlyMap<string, TravelNow> = new Map();
+  private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
+  private driving = 0;
+  private lastPicture = 0;
+
+  private findTravellers(): void {
+    const { hass, floor } = this;
+    const absent = new Map<string, TravelNow>();
+    if (hass && !this.editing) {
+      for (const one of this.travelFloors) {
+        const movable = one.furniture.filter((f) => f.travel || canLeave(f));
+        if (movable.length === 0) continue;
+        const geometry = floorGeometry(one);
+        const rooms = roomNames(hass, one);
+        for (const piece of movable) {
+          const now = travelNow(piece, hass.states, rooms, geometry);
+          if (!now) continue;
+          const hasLeft =
+            now.isAway || (now.room !== null && travelRoute(geometry, now.room, piece) !== null);
+          if (hasLeft) absent.set(`${one.id}/${piece.id}`, now);
+          if (now.note && one === floor)
+            this.noteTags = [...this.noteTags, travelTag(piece, now.note)];
+        }
+      }
+    }
+    this.absent = absent;
+  }
+
+  /** Puts them where they are. Cheap, because it runs many times in a second. */
+  protected abstract placeTravellers(poses: ReadonlyMap<string, Pose | null>): void;
+
+  private showTravellers(): void {
+    const poses = new Map<string, Pose | null>();
+    for (const [key, now] of this.absent) {
+      const floor = this.travelFloors.find((f) => key === `${f.id}/${now.piece.id}`);
+      if (!floor) continue;
+      const time = this.calm.matches ? now.since : Date.now();
+      poses.set(key, now.isAway ? null : robotPose(floorGeometry(floor), now, time));
+    }
+    this.placeTravellers(poses);
+  }
+
+  private readonly drive = (time: number): void => {
+    this.driving = requestAnimationFrame(this.drive);
+    if (time - this.lastPicture < PICTURE_MS) return;
+    this.lastPicture = time;
+    this.showTravellers();
+  };
+
+  private followTravellers(): void {
+    const drives =
+      this.isConnected && !this.calm.matches && [...this.absent.values()].some((n) => n.drives);
+    if (drives === this.driving > 0) return;
+    cancelAnimationFrame(this.driving);
+    this.driving = drives ? requestAnimationFrame(this.drive) : 0;
+  }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (this.floor) this.geometry = floorGeometry(this.floor);
@@ -391,6 +475,7 @@ export abstract class ExoPlanView extends LitElement {
     }
     this.findChores();
     if (this.minute === undefined) this.followChores();
+    this.findTravellers();
     if (this.players) this.players.onLayout = () => this.placeMarkers();
     if (changed.has("overlay") && this.overlay) {
       this.overlay.onLayout = () => {
@@ -401,6 +486,8 @@ export abstract class ExoPlanView extends LitElement {
   }
 
   protected override updated(_changed: PropertyValues<this>): void {
+    this.showTravellers();
+    this.followTravellers();
     this.labels = null;
     this.widths.clear();
   }
@@ -530,8 +617,8 @@ export abstract class ExoPlanView extends LitElement {
     if (!floor) return [];
     const all = this.editing
       ? [...floor.devices, ...linkedDevices(floor)]
-      : this.choreTags.length > 0
-        ? [...shownDevices(floor), ...this.choreTags]
+      : this.noteTags.length > 0
+        ? [...shownDevices(floor), ...this.noteTags]
         : shownDevices(floor);
     return this.showsInside ? all : all.filter((d) => this.isInView([d.x, d.y]));
   }
@@ -570,7 +657,7 @@ export abstract class ExoPlanView extends LitElement {
     }
     for (const mover of movers) {
       const { id, plate } = mover;
-      const weight = isChoreTag(mover) ? 4 : 1;
+      const weight = isNoteTag(mover) ? 4 : 1;
       const [at, box] = [spots.get(id), boxes.get(id)];
       if (!at || !box || this.carded.has(id)) continue;
       boxes.delete(id);
@@ -639,10 +726,10 @@ export abstract class ExoPlanView extends LitElement {
 
   private sizeOf(device: ShownDevice): Point {
     const { markerSize: marker } = this;
-    if (isChoreTag(device)) {
-      const high = device.notes.length * (marker * 0.2 + 6) * 1.35 + 6;
+    if (isNoteTag(device)) {
+      const high = device.lines.length * (marker * 0.2 + 6) * 1.35 + 6;
       return [
-        marker * 0.6 + this.letterWidth * choreLetters(device.notes),
+        marker * 0.6 + this.letterWidth * tagLetters(device.lines),
         Math.max(marker * 0.8, high),
       ];
     }
@@ -1084,8 +1171,8 @@ export abstract class ExoPlanView extends LitElement {
             this.shownDevices.filter((d) => this.editing || d.display !== "hidden"),
             (d) => d.id,
             (d) =>
-              isChoreTag(d)
-                ? renderChoreTag(d, entityName(hass, d.entity_id))
+              isNoteTag(d)
+                ? renderNoteTag(d, entityName(hass, d.entity_id))
                 : renderDeviceMarker(
                     hass,
                     d,

@@ -6,7 +6,15 @@ import { isCloth } from "./furniture/rolled.ts";
 import type { EntityState } from "./entity-state.ts";
 import { plannedKind } from "./planned.ts";
 import { sensorDoors, type SensorDoor } from "./piece-doors.ts";
-import type { ActionType, Device, DeviceAction, Floor, Furniture, Opening } from "./types.ts";
+import {
+  travelEntities,
+  type ActionType,
+  type Device,
+  type DeviceAction,
+  type Floor,
+  type Furniture,
+  type Opening,
+} from "./types.ts";
 
 export type States = Readonly<Record<string, EntityState | undefined>>;
 export type Rgb = readonly [r: number, g: number, b: number];
@@ -349,6 +357,7 @@ export function entitiesOf(floor: Floor): ReadonlySet<string> {
     for (const f of floor.furniture) {
       for (const id of screenEntities(f)) found.add(id);
       for (const { entity } of f.chores) found.add(entity);
+      for (const id of travelEntities(f)) found.add(id);
       if (!f.entity) continue;
       found.add(f.entity);
       for (const { entity } of f.values) found.add(entity);

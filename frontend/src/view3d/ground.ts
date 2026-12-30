@@ -11,6 +11,7 @@ import {
 import { darken, lighten } from "../core/colors.ts";
 import type { FloorGeometry } from "../core/floor-geometry.ts";
 import { furnitureParts, type Part } from "../core/furniture.ts";
+import { canLeave, stayingParts } from "../core/travel.ts";
 import { add, rotate } from "../core/geometry/vec.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
 import { rectangle } from "../core/geometry/polygon.ts";
@@ -180,7 +181,9 @@ export function shadeTexture(geometry: FloorGeometry, bounds: Bounds): CanvasTex
   for (const f of geometry.floor.furniture) {
     // Flat things, and what hangs on the wall.
     if (f.h < 0.05 || f.z > 0.3) continue;
-    const outlines = furnitureParts(f).map((part) => footprint(f, part));
+    // A car that leaves would leave its dark spot behind.
+    const parts = canLeave(f) ? stayingParts(f) : furnitureParts(f);
+    const outlines = parts.map((part) => footprint(f, part));
     blurred(0.22, 0.42, () => outlines.forEach((outline) => trace(c, outline)));
   }
   const texture = new CanvasTexture(canvas);

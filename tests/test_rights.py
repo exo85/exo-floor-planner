@@ -215,6 +215,21 @@ def test_chores_do_not_tell_about_hidden_things() -> None:
     assert "sensor.paper" in access["hidden_entities"]
 
 
+def test_a_car_does_not_tell_about_hidden_things() -> None:
+    """Its battery is not named to somebody who may not see it, and vice versa."""
+    plan = small()
+    part(plan, "devices", "d1")["seen_by"] = [ANNA]
+    entity = part(plan, "devices", "d1")["entity_id"]
+    links = {"place": "device_tracker.car", "battery": entity, "charging": None}
+    part(plan, "furniture", "shelf")["travel"] = links
+    got, _ = seen(plan)
+    left = part(got, "furniture", "shelf")["travel"]
+    assert left == {**links, "battery": None}
+    part(plan, "furniture", "shelf")["seen_by"] = []
+    _, access = seen(plan)
+    assert "device_tracker.car" in access["hidden_entities"]
+
+
 def test_a_device_for_some_people() -> None:
     """For all others it is not there, wherever it is used."""
     plan = small()

@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                                           | If missing            |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `27`.                                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `28`.                                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                                          | **required**          |
@@ -147,15 +147,15 @@ Lawn, terrace, paths and so on. They have no walls and can lie under the house. 
 
 A roof follows the rooms of its floor, where no other floor is above. So only its kind is stored, not its shape.
 
-| Field      | Meaning                                                                  | If missing |
-| ---------- | ------------------------------------------------------------------------ | ---------- |
-| `style`    | `flat`, `gable`, `hip` (four sides) or `shed` (one side)                 | `gable`    |
-| `pitch`    | How steep it is, 1 to 70 degrees                                         | `35`       |
-| `overhang` | How far it hangs over the walls, 0 to 3 metres                           | `0.4`      |
-| `turn`     | Degrees, used in quarters. `0`: the ridge goes along the longer side     | `0`        |
-| `eaves`    | Height of the walls below it, for an attic. `null`: as high as the floor | `null`     |
-| `color`    | `null`: clay tiles                                                       | `null`     |
-| `solar`    | Sides with solar modules: `top`, `right`, `bottom`, `left` of the plan   | `[]`       |
+| Field      | Meaning                                                                    | If missing |
+| ---------- | -------------------------------------------------------------------------- | ---------- |
+| `style`    | `flat`, `gable`, `hip` (four sides) or `shed` (one side)                   | `gable`    |
+| `pitch`    | How steep it is, 1 to 70 degrees                                           | `35`       |
+| `overhang` | How far it hangs over the walls, 0 to 3 metres                             | `0.4`      |
+| `turn`     | Degrees, used in quarters. `0`: the ridge goes along the longer side       | `0`        |
+| `eaves`    | Height of the walls below it, from 0, for an attic. `null`: like the walls | `null`     |
+| `color`    | `null`: clay tiles                                                         | `null`     |
+| `solar`    | Sides with solar modules: `top`, `right`, `bottom`, `left` of the plan     | `[]`       |
 
 ## Holes in the floor
 
@@ -246,6 +246,10 @@ screen shows its `shows`. An `event`, a `button` or an `input_button` has no sta
 a number of days; `limit` is how many days before, usually 1), a `mailbox` and a `parcel_box` when post is there, plants
 when their soil is dryer than `limit` percent (usually 20), and machines such as a `washing_machine` how long they still need.
 Other pieces ignore it.
+
+`travel` is what Home Assistant knows about a robot (`robot_vacuum`, `vacuum_dock`, `mower_station`) or a vehicle (also `own_model`):
+`place`, `battery` and `charging`, each an entity or `null`. For a robot, `place` has the name of the room where it is, and `entity` is the
+robot itself. For a vehicle, `place` says whether it is here: a tracker, a person, or something that is on. `null`: it is always where it was drawn.
 
 With an `entity`, a piece can also tell something on the plan: `show_state` (usually `false`) shows its state, such as
 “On”, and `values` up to four other values, for example what a plug measures. `show_period` is the same as for a device.
@@ -395,6 +399,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `25`    | `screen` for furniture                                                                                                                                                               |
 | `26`    | `solar` for roofs                                                                                                                                                                    |
 | `27`    | `chores` for furniture                                                                                                                                                               |
+| `28`    | `travel` for furniture                                                                                                                                                               |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

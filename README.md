@@ -23,7 +23,8 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **People in rooms**: who is in which room, which rooms are in use, when somebody was there last, and the last 24 hours.
 - **Media players**: what plays, with cover, pause, next and volume, next to the television or speaker on your plan. Tap it for source, position and more.
 - **Pictures on screens**: in 3D, the TV shows what it plays, and the camera at the door when somebody rings.
-- **The work at home**: when bins go out, post in the letterbox, thirsty plants, and how long the washing machine still needs.
+- **Household routines**: when bins go out, post in the letterbox, thirsty plants, and how long the washing machine still needs.
+- **Robot vacuum and car**: the robot drives through the room that it cleans, and the car is gone while it is away.
 - **Electrical installation**: which breaker feeds which sockets, lamps and devices, which switch turns on which lamp, and where the network sockets are.
 - **Security**: what your cameras and motion sensors see, what two of them see, and the blind spots. Which doors and windows are open, what sets off the alarm in each mode, and which rooms have no smoke detector. Try out a camera on the plan before you buy it.
 - **Several values in one button**, also on furniture: that the washing machine is on, what it needs right now, and what it used this month.
@@ -233,7 +234,7 @@ Covers are only loaded from your own Home Assistant, never from the internet. Wh
 
 ## Bins, post, plants and machines
 
-Select a piece in the editor and open the box **Work at home**. A tag next to it then says what there is to do, and is gone when
+Select a piece in the editor and open the box **Household routines**. A tag next to it then says what there is to do, and is gone when
 there is nothing.
 
 - **Bins**: a calendar, a date, or a sensor with the days until they are collected. When one calendar has all bins, choose it
@@ -241,6 +242,15 @@ there is nothing.
 - **Letterbox**: a sensor or a helper that is on when post is there, or a counter.
 - **Plants**: a sensor for the moisture of the soil, and below which percentage the plant is thirsty.
 - **Machines**: the time when they are ready, the minutes that are left, or a timer.
+
+## The robot vacuum and the car
+
+- **Robot vacuum**: put a vacuum dock on the plan, link your robot to it, and open the box **The robot and its way**. While it
+  cleans, it drives through the room that its sensor names. The way is only an example, because Home Assistant does not say
+  where exactly it is. Without a sensor for the room, it stays at its dock, and a tag says that it cleans.
+- **Robot mower**: link it to a mower station. It drives on the lawn where the station stands.
+- **Car, motorcycle, bicycle and others**: in the box **Is it at home?**, choose a tracker, a sensor or a helper. While it is
+  away, it is gone in 3D and pale in 2D. A tag can say how full its battery is.
 
 ## Buttons that look the way you want
 
@@ -276,6 +286,7 @@ Your Home Assistant checks this itself, so what is hidden is not in the plan tha
 - **Weather:** clouds make the sun weaker. In 3D you see rain, snow and fog, and snow stays on the ground and on the roof. A small button shows the weather and the temperature; a tap opens the forecast of Home Assistant. This needs a weather entity. The first one is taken, or choose one in the editor under **Home**, in the box **Theme**.
 - **Windows glow at night** in the colour of the lamps behind them.
 - **Roofs:** in the editor, tap an empty place next to the house and open the box **Roof**. Choose flat, gable, hip or lean-to, for each floor. The roof follows your rooms, and is only there where no other floor is above. To see it in 3D, press the eye button and choose **From outside**. A tap on the house goes back in.
+- **An attic:** add a floor and choose a roof for it. Without walls, the roof stands on the floor, and a floor where nothing is drawn gets the shape of the one below. For low walls, tick **Low walls below the roof** and choose their height.
 - **Solar modules:** in the box **Roof**, tick the sides that have them. As many as fit are put on the roof. They glow with what the sun gives right now, and the number floats above them. The panels, the carport and the terrace roof with solar modules from the furniture list do the same.
 
 ## Lamps and furniture as buttons

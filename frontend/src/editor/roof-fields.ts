@@ -18,6 +18,8 @@ export function roofFields(options: {
 }): TemplateResult {
   const { floor, used, change, show } = options;
   const { roof } = floor;
+  // Without them, the roof stands on the floor.
+  const hasWalls = floor.walls.length > 0;
   const set = (patch: Partial<Roof>, merge: string): void =>
     change({ ...(roof ?? PLAIN_ROOF), ...patch }, `roof.${merge}`);
   return html`${selectField<RoofStyle | "none">({
@@ -58,19 +60,23 @@ export function roofFields(options: {
               max: 3,
               change: (overhang) => set({ overhang }, "overhang"),
             })}
-            ${checkField({
-              label: t("roof.low_walls"),
-              value: roof.eaves !== null,
-              change: (low) =>
-                set({ eaves: low ? Math.min(LOW_WALLS, floor.height) : null }, "low"),
-            })}
             ${
-              roof.eaves === null
+              hasWalls
+                ? checkField({
+                    label: t("roof.low_walls"),
+                    value: roof.eaves !== null,
+                    change: (low) =>
+                      set({ eaves: low ? Math.min(LOW_WALLS, floor.height) : null }, "low"),
+                  })
+                : html`<p class="help">${t("roof.on_floor")}</p>`
+            }
+            ${
+              roof.eaves === null || !hasWalls
                 ? nothing
                 : numberField({
                     label: t("roof.eaves"),
                     value: roof.eaves,
-                    min: 0.1,
+                    min: 0,
                     max: floor.height,
                     change: (eaves) => set({ eaves }, "eaves"),
                   })

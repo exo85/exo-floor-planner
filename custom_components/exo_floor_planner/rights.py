@@ -201,6 +201,7 @@ def _entities_of(item: Json) -> set[str]:
         *item.get("door_entities", ()),
         *(value["entity"] for value in item.get("values", ())),
         *(chore["entity"] for chore in item.get("chores", ())),
+        *(item.get("travel") or {}).values(),
     }
     # A screen can also show a file.
     return {entity for entity in found if entity and "." in entity}
@@ -267,6 +268,8 @@ def _forget(plan: Json, hidden: set[str], buttons: set[str]) -> None:
                     if not {rule["entity"], rule["shows"]} & hidden
                 ]
             piece["chores"] = [c for c in piece["chores"] if c["entity"] not in hidden]
+            if piece["travel"]:
+                without(piece["travel"], "place", "battery", "charging")
             piece["door_entities"] = [
                 None if entity in hidden else entity
                 for entity in piece["door_entities"]

@@ -24,6 +24,7 @@ import {
 } from "three";
 import { ScreenPictures } from "./screen-pictures.ts";
 import { LiveSolar } from "./live-solar.ts";
+import type { Pose } from "../core/travel.ts";
 import type { LoadedModel } from "./own-models.ts";
 import { FIELD_OF_VIEW, cameraAxes, type Box3, type Camera, type Point3 } from "../core/camera.ts";
 import { toHex } from "../core/colors.ts";
@@ -54,10 +55,13 @@ export interface ShownFloor {
   readonly roof?: ShownRoof | undefined;
   /** The next one, which its roof leaves free. */
   readonly above?: Floor | undefined;
+  /** Its shape is the one of the roof when nothing is drawn on this floor. */
+  readonly below?: Floor | undefined;
   readonly fromOutside?: boolean;
 }
 
 export interface ShownRoof {
+  readonly bounds: Bounds;
   readonly faces: readonly RoofFace[];
   readonly eaves: number;
   readonly top: number;
@@ -217,6 +221,7 @@ export class PlanScene {
       this.models.map(({ floor, model }) => ({
         floor: floor.geometry.floor,
         above: floor.above,
+        below: floor.below,
         group: model.group,
         z: floor.z,
         hasRoof: floor.roof !== undefined,
@@ -224,6 +229,7 @@ export class PlanScene {
       })),
     );
     this.updateWalls(before.length === 0);
+    this.setTravellers(this.poses);
     this.fitSun();
     this.redrawShadows();
   }
@@ -294,6 +300,20 @@ export class PlanScene {
       if (lamps || doors) this.invalidate();
     }
   }
+
+  /** Where robots and vehicles are, by `floor/piece`. */
+  setTravellers(poses: ReadonlyMap<string, Pose | null>): void {
+    this.poses = poses;
+    for (const { floor, model } of this.models) {
+      // Through a hole, one does not see it well enough to care.
+      if (model.isBehind) continue;
+      const { id } = floor.geometry.floor;
+      const { moved, shadows } = model.setTravellers((piece) => poses.get(`${id}/${piece}`));
+      if (shadows) this.shadowsOld = true;
+      if (moved) this.invalidate();
+    }
+  }
+  private poses: ReadonlyMap<string, Pose | null> = new Map();
 
   /** The colours of a heat map by `roomKey`, or null for the floors as they are. */
   setTints(tints: RoomTints | null, noValue: string): void {
@@ -386,7 +406,8 @@ export class PlanScene {
   ): Box3 | null {
     const boxes = this.models.flatMap(({ floor }): Box3[] => {
       if (floor.through && !withBehind) return [];
-      const b = boundsOfFloor(floor.geometry);
+      // An attic where nothing is drawn has only its roof.
+      const b = boundsOfFloor(floor.geometry) ?? floor.roof?.bounds;
       return b
         ? [
             {

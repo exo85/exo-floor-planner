@@ -1,0 +1,29 @@
+{
+  "problems": [
+    "floors[0].furniture[0].travel.place",
+    "floors[0].furniture[0].travel.battery",
+    "floors[0].furniture[0].travel.charging",
+    "floors[0].furniture[1].travel"
+  ],
+  "plan": {
+    "schema": 28,
+    "floors": [
+      {
+        "id": "a",
+        "furniture": [
+          {
+            "id": "f",
+            "type": "car",
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "d": 1,
+            "h": 1,
+            "travel": { "place": "car", "battery": 5, "charging": "A.b" }
+          },
+          { "id": "g", "type": "car", "x": 0, "y": 0, "w": 1, "d": 1, "h": 1, "travel": "here" }
+        ]
+      }
+    ]
+  }
+}

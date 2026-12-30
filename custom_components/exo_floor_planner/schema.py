@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 27
+SCHEMA_VERSION: Final = 28
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -649,6 +649,14 @@ _chore = _object(
     }
 )
 
+_travel = _object(
+    {
+        "place": _optional(_or_none(_entity_id), None),
+        "battery": _optional(_or_none(_entity_id), None),
+        "charging": _optional(_or_none(_entity_id), None),
+    }
+)
+
 _furniture = _object(
     {
         "id": _required(_id),
@@ -671,6 +679,7 @@ _furniture = _object(
         "model": _optional(_or_none(_model), None),
         "screen": _optional(_or_none(_screen), None),
         "chores": _optional(_list(_chore, MAX_CHORES), []),
+        "travel": _optional(_or_none(_travel), None),
         "out": _optional(_number(0, 100), 100),
         "entity": _optional(_or_none(_entity_id), None),
         "door_entities": _optional(_list(_or_none(_entity_id), MAX_DOORS), []),
@@ -764,7 +773,7 @@ _roof = _object(
         "pitch": _optional(_number(1, 70), 35),
         "overhang": _optional(_number(0, 3), 0.4),
         "turn": _optional(_turn, 0),
-        "eaves": _optional(_or_none(_number(0.1, 100)), None),
+        "eaves": _optional(_or_none(_number(0, 100)), None),
         "color": _optional(_or_none(_color), None),
         "solar": _optional(_list(_one_of(ROOF_SIDES), len(ROOF_SIDES)), []),
     }
@@ -776,7 +785,7 @@ _floor = _object(
         "name": _optional(_text, ""),
         "ha_floor_id": _optional(_or_none(_text), None),
         "elevation": _optional(_number(-1000, 1000), 0),
-        "height": _optional(_number(0.5, 100), 2.5),
+        "height": _optional(_number(0.1, 100), 2.5),
         "background": _optional(_background, EMPTY_BACKGROUND),
         "outside_color": _optional(_or_none(_color), None),
         "outside_material": _optional(_one_of(WALL_MATERIALS), "paint"),
@@ -977,6 +986,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     25: lambda plan: plan,
     # 27 knows what furniture tells about the work at home.
     26: lambda plan: plan,
+    # 28 knows where robots and vehicles are.
+    27: lambda plan: plan,
 }
 
 

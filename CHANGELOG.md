@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.34.0
+
+**The robot vacuum and the car.** Your plan now shows where they are, in 2D and 3D.
+
+- **Robot vacuum**: put a **vacuum dock** from the furniture list on the plan, link your robot to it, and open the new box **The
+  robot and its way**. While it cleans, it drives through the room that its sensor names, around the furniture. A small tag says
+  what it does and how full it is. When it is stuck, it stands still and the tag says "Needs help".
+- **Robot mower**: the same for the mower station. It drives on the lawn where its station stands.
+- **Car, motorcycle, bicycle and others**: open the new box **Is it at home?** and choose a tracker, a sensor or a helper. While it
+  is away, it is gone in 3D and pale in 2D. The tag can also say how full the battery is and whether it is charging.
+
+The way of a robot is only an example, because Home Assistant does not say where exactly it is. Without a sensor for the room,
+the robot stays at its dock and the plan only says that it cleans.
+
+**A roof near the floor.** An attic does not need walls any more:
+
+- When a floor has no outer walls, its roof stands on the floor. Before, it floated in the air when you deleted the walls.
+- A new floor where nothing is drawn can be only a roof. It covers the floor below it.
+- With walls, you can choose any height for them below the roof, down to 0. A floor can also be lower than 1 m.
+- From outside, furniture and lamps that are higher than the roof do not stick out of it any more.
+
+**A better name.** The box "Work at home" is now called **Household routines**.
+
 ## 0.33.0
 
 **The work at home, on your plan.** Bins, letterboxes, plants and machines now say what there is to do, with a small tag next to

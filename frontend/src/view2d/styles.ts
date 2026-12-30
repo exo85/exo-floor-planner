@@ -53,6 +53,9 @@ export const planStyles = css`
   .furniture {
     stroke-width: 0.75;
   }
+  .away {
+    opacity: 0.25;
+  }
   .run {
     fill: none;
     stroke-width: 2;

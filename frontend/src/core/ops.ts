@@ -187,7 +187,14 @@ export function addFloor(
         grounds: [],
         furniture: source.furniture
           .filter((f) => source.rooms.some((r) => pointInPolygon([f.x, f.y], r.points)))
-          .map((f) => ({ ...f, entity: null, screen: null, chores: [], door_entities: [] })),
+          .map((f) => ({
+            ...f,
+            entity: null,
+            screen: null,
+            chores: [],
+            travel: null,
+            door_entities: [],
+          })),
         devices: [],
         wiring: [],
       }

@@ -119,3 +119,38 @@ test("a card without the weather", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Where is…?", exact: true })).toBeVisible();
   await expect(chip(page)).toHaveCount(0);
 });
+
+test("an attic without walls has its roof on the floor", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  await page.locator(".floors .floor", { hasText: "Attic" }).click();
+  const top = (): Promise<number | undefined> =>
+    page.locator("exo-floor-planner-view-3d[preview]").evaluate((view) => {
+      const { house } = view as unknown as { house: { roof?: { eaves: number } }[] };
+      return house[house.length - 1]?.roof?.eaves;
+    });
+  await page.getByLabel("Shape").selectOption("gable");
+  await expect.poll(top).toBeGreaterThan(2);
+  await page.getByLabel("Low walls below the roof").check();
+  await page.getByLabel("Height of these walls").fill("0");
+  await page.getByLabel("Height of these walls").press("Enter");
+  await expect.poll(top).toBe(0);
+  expect((await editor.save()).floors[2]!.roof!.eaves).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("a new floor where nothing is drawn can be only a roof", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  await editor.button("Add a floor").click();
+  await page.getByRole("button", { name: /empty/i }).click();
+  await page.getByLabel("Shape").selectOption("gable");
+  await expect(page.getByText("the roof stands on the floor")).toBeVisible();
+  const faces = (): Promise<number | undefined> =>
+    page.locator("exo-floor-planner-view-3d[preview]").evaluate((view) => {
+      const { house } = view as unknown as { house: { roof?: { faces: unknown[] } }[] };
+      return house[house.length - 1]?.roof?.faces.length;
+    });
+  await expect.poll(faces).toBeGreaterThan(10);
+  expect(errors).toEqual([]);
+});

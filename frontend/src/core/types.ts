@@ -6,7 +6,7 @@
 import type { LengthSystem } from "./lengths.ts";
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 27;
+export const SCHEMA_VERSION = 28;
 
 export type Point = readonly [x: number, y: number];
 
@@ -275,6 +275,8 @@ export interface Furniture {
   readonly screen: ScreenChoice | null;
   /** What it tells about the work at home. Only for bins, letterboxes, plants and machines. */
   readonly chores: readonly Chore[];
+  /** Where it is right now. Only for robots and vehicles. */
+  readonly travel: Travel | null;
   /** Sensors of its doors, drawers and lids: from the top down, and from left to right. */
   readonly door_entities: readonly (string | null)[];
   readonly entity: string | null;
@@ -303,6 +305,18 @@ export interface Chore {
   /** Bins: so many days before. Plants: thirsty below so many percent. `null`: the usual. */
   readonly limit: number | null;
 }
+
+/** What Home Assistant knows about a robot or a vehicle. */
+export interface Travel {
+  /** Robots: the name of the room where it is. Vehicles: whether it is here. */
+  readonly place: string | null;
+  /** Percent. */
+  readonly battery: string | null;
+  readonly charging: string | null;
+}
+
+export const travelEntities = ({ travel }: Pick<Furniture, "travel">): string[] =>
+  travel ? [travel.place, travel.battery, travel.charging].filter((id) => id !== null) : [];
 
 /** A piece can tell about so many. */
 export const MOST_CHORES = 6;
@@ -485,6 +499,7 @@ export const NO_LINKS = {
   entity: null,
   screen: null,
   chores: [],
+  travel: null,
   door_entities: [],
   light: null,
   tap_action: null,

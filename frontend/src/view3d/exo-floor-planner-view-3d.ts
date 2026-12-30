@@ -35,8 +35,14 @@ import {
 } from "../core/floor-geometry.ts";
 import { boundsOf, hull, pointInPolygon, type Bounds } from "../core/geometry/polygon.ts";
 import { powerText } from "../core/energy.ts";
-import { eavesOf, roofFaces } from "../core/roof.ts";
-import { solarPart, solarWatts as mostWatts } from "../core/solar.ts";
+import { eavesOf, floorUnder, roofFaces } from "../core/roof.ts";
+import {
+  neighboursOf,
+  solarPart,
+  solarWatts as mostWatts,
+  type Neighbours,
+} from "../core/solar.ts";
+import type { Pose } from "../core/travel.ts";
 import { DAYTIMES, type Floor, type Point } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
 import { weatherEntity } from "../core/weather.ts";
@@ -327,6 +333,14 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     this.elevation = this.shownFloors().find((f) => f.geometry === this.geometry)?.z ?? 0;
   }
 
+  protected override get travelFloors(): readonly Floor[] {
+    return this.shownFloors().map(({ geometry }) => geometry.floor);
+  }
+
+  protected override placeTravellers(poses: ReadonlyMap<string, Pose | null>): void {
+    this.scene?.setTravellers(poses);
+  }
+
   /** From the bottom to the top. */
   private shownFloors(): ShownFloor[] {
     const { geometry, plan, shownMode: floorMode, below } = this;
@@ -350,14 +364,17 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
       }));
     }
     if (floorMode === "outside") {
-      return floors.map((f, i) => ({
-        geometry: geometryOf(i),
-        z: f.elevation - base,
-        walls: "full",
-        fromOutside: true,
-        roof: roofOf(geometryOf(i), floors[i + 1]),
-        above: floors[i + 1],
-      }));
+      return floors.map((f, i) => {
+        const roof = roofOf(geometryOf(i), neighboursOf(floors, i));
+        return {
+          geometry: roof?.geometry ?? geometryOf(i),
+          z: f.elevation - base,
+          walls: "full",
+          fromOutside: true,
+          roof,
+          ...neighboursOf(floors, i),
+        };
+      });
     }
     // One looks into the top one. The walls below carry it.
     return floors.slice(0, active + 1).map((f, i) => ({
@@ -659,7 +676,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
         @focusin=${this.onFocusIn}
       >
         ${this.renderWeather()} ${this.renderSunNote()}
-        ${isEmpty(floor) ? html`<p class="empty">${t("view.empty_floor")}</p>` : nothing}
+        ${isEmpty(floor) && this.showsInside ? html`<p class="empty">${t("view.empty_floor")}</p>` : nothing}
         ${this.renderMarkers()} ${this.withOptions ? this.renderControls() : nothing}
       </div>
       ${this.renderPlayers()}`;
@@ -943,27 +960,29 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
   ];
 }
 
-const roofs = new WeakMap<
-  FloorGeometry,
-  { above: Floor | undefined; roof: ShownRoof | undefined }
->();
+/** A roof, and the floor without what would stick out of it. */
+type OwnRoof = ShownRoof & { readonly geometry: FloorGeometry };
+const roofs = new WeakMap<FloorGeometry, Neighbours & { roof: OwnRoof | undefined }>();
 
-/** Calculated once for a floor and the one above it. */
-function roofOf(geometry: FloorGeometry, above: Floor | undefined): ShownRoof | undefined {
+/** Calculated once for a floor and those next to it. */
+function roofOf(geometry: FloorGeometry, { above, below }: Neighbours): OwnRoof | undefined {
   const known = roofs.get(geometry);
-  if (known && known.above === above) return known.roof;
+  if (known && known.above === above && known.below === below) return known.roof;
   const { roof } = geometry.floor;
-  const faces = roof ? roofFaces(geometry, roof, above ? floorGeometry(above) : null) : [];
+  const near = (f: Floor | undefined) => (f ? floorGeometry(f) : null);
+  const faces = roof ? roofFaces(geometry, roof, near(above), near(below)) : [];
   const shown =
     roof && faces.length > 0
       ? {
+          geometry: floorGeometry(floorUnder(geometry.floor, faces)),
           faces,
+          bounds: boundsOf(faces.flatMap((f) => f.points.map(([x, y]): Point => [x, y])))!,
           eaves: above ? geometry.floor.height : eavesOf(geometry, roof),
           top: Math.max(...faces.flatMap((f) => f.points.map((p) => p[2]))),
           color: roof.color,
         }
       : undefined;
-  roofs.set(geometry, { above, roof: shown });
+  roofs.set(geometry, { above, below, roof: shown });
   return shown;
 }
 

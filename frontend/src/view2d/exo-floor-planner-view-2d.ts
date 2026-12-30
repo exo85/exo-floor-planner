@@ -10,7 +10,8 @@ import { glowsOf } from "../core/piece-buttons.ts";
 import { sightsOf } from "../core/sights.ts";
 import { shadows, sunPatches } from "../core/sunshine.ts";
 import type { Daylight } from "../core/sun.ts";
-import type { Floor, Point } from "../core/types.ts";
+import type { Pose } from "../core/travel.ts";
+import type { Floor, Furniture, Point } from "../core/types.ts";
 import {
   fitView,
   svgTransform,
@@ -34,6 +35,7 @@ import {
   renderPatterns,
   renderPieceDoors,
   renderPieceGlows,
+  renderRobots,
   renderRooms,
   renderTints,
   renderShadows,
@@ -278,6 +280,21 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
     return this.planStates;
   }
 
+  private get robots(): (readonly [key: string, piece: Furniture])[] {
+    return [...this.absent].flatMap(([key, { piece, isAway }]) =>
+      isAway ? [] : [[key, piece] as const],
+    );
+  }
+
+  protected override placeTravellers(poses: ReadonlyMap<string, Pose | null>): void {
+    for (const element of this.renderRoot.querySelectorAll<SVGElement>("[data-robot]")) {
+      const pose = poses.get(element.dataset["robot"]!);
+      if (!pose) continue;
+      const [x, y, turn] = [...pose.at, pose.angle].map((v) => v.toFixed(3));
+      element.setAttribute("transform", `translate(${x} ${y}) rotate(${turn})`);
+    }
+  }
+
   private daylight: { key: string; light: Daylight } | null = null;
 
   /** The same object as long as the sun stands still. Null: this plan shows no sunlight. */
@@ -295,6 +312,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
     const { geometry, hass, paint, floor, planStates, litStates, below } = this;
     if (!geometry || !hass || !floor) return nothing;
     const { sunlight } = this;
+    const left = [...this.absent.values()].map((now) => now.piece.id);
     const snows = !this.editing && !paint.ink && this.sky.falls === "snow";
     return html`<div
         class=${this.stageClass}
@@ -328,7 +346,10 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
             )}
             ${sunlight ? renderSunshine(sunPatches(geometry, planStates, sunlight), sunlight) : nothing}
             ${guard([geometry, paint, below], () => renderHoles(geometry, below, paint))}
-            ${guard([geometry, paint], () => renderFurniture(geometry, paint))}
+            ${guard([geometry, paint, left.join()], () =>
+              renderFurniture(geometry, paint, (f) => left.includes(f.id)),
+            )}
+            ${guard([geometry, paint, left.join()], () => renderRobots(this.robots, paint))}
             ${renderPieceDoors(geometry, planStates, paint)}
             ${litStates && !this.tints ? renderGlows(lampsOf(geometry, litStates), paint) : nothing}
             ${litStates && !this.tints ? renderPieceGlows(glowsOf(floor, litStates)) : nothing}

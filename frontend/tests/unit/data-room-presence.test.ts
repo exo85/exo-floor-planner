@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { roomKey } from "../../src/core/energy.ts";
-import { addDevice, emptyPlan, updateFloor } from "../../src/core/ops.ts";
+import { addDevice, addFurniture, emptyPlan, updateFloor } from "../../src/core/ops.ts";
 import type { Person, Plan, Room } from "../../src/core/types.ts";
 import type { HomeAssistant } from "../../src/data/hass.ts";
 import { findPresence, peopleOf } from "../../src/data/room-presence.ts";
@@ -59,6 +59,20 @@ test("sensors are found on the plan and in the area", () => {
   expect(found.get(key(p, "kitchen"))).toEqual(["binary_sensor.kitchen"]);
   // On the plan it stands in the other room, and that is what counts.
   expect(found.get(key(p, "office"))).toEqual(["binary_sensor.moved"]);
+});
+
+test("a sensor that says whether the car is here is nobody", () => {
+  const hass = home({
+    "binary_sensor.kitchen": ["off", motion, inKitchen],
+    "binary_sensor.car": ["on", { device_class: "presence" }, inKitchen],
+  });
+  const p = updateFloor(plan(), plan().floors[0]!.id, (f) => {
+    const { floor } = addFurniture(f, "car", [2, 2]);
+    const travel = { place: "binary_sensor.car", battery: null, charging: null };
+    return { ...floor, furniture: floor.furniture.map((c) => ({ ...c, travel })) };
+  });
+  const found = findPresence(hass, p);
+  expect(found.get(key(p, "kitchen"))).toEqual(["binary_sensor.kitchen"]);
 });
 
 test("what somebody chose for a room wins, also nothing", () => {

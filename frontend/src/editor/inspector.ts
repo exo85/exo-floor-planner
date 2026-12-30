@@ -120,6 +120,7 @@ import { icon } from "./icons.ts";
 import { peopleFields } from "./people-fields.ts";
 import { presetFields } from "./preset-fields.ts";
 import { choreSection } from "./chore-fields.ts";
+import { travelSection } from "./travel-fields.ts";
 import { screenSection } from "./screen-fields.ts";
 import { floorSeenSection, rightsSection, seenSection } from "./rights-fields.ts";
 import { panelHead, section } from "./section.ts";
@@ -350,7 +351,7 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
     ${numberField({
       label: t("floor.height"),
       value: floor.height,
-      min: 1,
+      min: 0.1,
       max: 20,
       change: (height) =>
         state.commit(setFloorHeight(plan, floor.id, height), { merge: "floor.height" }),
@@ -564,7 +565,7 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
         : nothing
     }
     ${
-      floor.walls.length > 0
+      floor.walls.length > 0 || floor.rooms.length > 0 || state.floorBelow?.rooms.length
         ? section(
             "roof",
             t("roof.title"),
@@ -1737,6 +1738,15 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
       },
       f,
       (chores) => change({ chores }),
+    )}
+    ${travelSection(
+      {
+        hass: host.hass,
+        pick: (title, filter) => host.pickEntity({ title, area: null, filter, everything: true }),
+      },
+      state.committedFloor,
+      f,
+      change,
     )}
     ${screenSection(
       {

@@ -13,11 +13,16 @@ export function findPresence(
   hass: HomeAssistant,
   plan: Plan,
 ): ReadonlyMap<string, readonly string[]> {
+  // The car in the garage is nobody, even when its sensor has the same kind.
+  const things = new Set(
+    plan.floors.flatMap((f) => f.furniture.flatMap(({ travel }) => travel?.place ?? [])),
+  );
+  const notices = (id: string): boolean => isPresence(hass.states[id]) && !things.has(id);
   const rooms = plan.floors.flatMap((floor) =>
     floor.rooms.map((room) => ({
       key: roomKey(floor.id, room.id),
       room,
-      placed: entitiesInRoom(floor, room).filter((id) => isPresence(hass.states[id])),
+      placed: entitiesInRoom(floor, room).filter(notices),
     })),
   );
   const onPlan = new Set(rooms.flatMap((r) => r.placed));
@@ -25,7 +30,7 @@ export function findPresence(
   for (const state of Object.values(hass.states)) {
     const id = state.entity_id;
     const entry = hass.entities?.[id];
-    if (!isPresence(state) || entry?.hidden || entry?.entity_category || onPlan.has(id)) continue;
+    if (!notices(id) || entry?.hidden || entry?.entity_category || onPlan.has(id)) continue;
     const area = areaOf(hass, id);
     if (area) inAreas.set(area, [...(inAreas.get(area) ?? []), id]);
   }

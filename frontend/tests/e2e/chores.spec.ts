@@ -1,8 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { Editor, open, setState } from "./helpers.ts";
 
-const tag = (page: Page, text: string | RegExp) =>
-  page.locator(".device.chores", { hasText: text });
+const tag = (page: Page, text: string | RegExp) => page.locator(".device.notes", { hasText: text });
 
 test("bins, post, plants and machines say what there is to do, in 2D and in 3D", async ({
   page,
@@ -12,7 +11,7 @@ test("bins, post, plants and machines say what there is to do, in 2D and in 3D",
     await expect(tag(page, text)).toHaveCount(1);
   }
   // The other bin is only collected in 9 days.
-  await expect(page.locator(".device.chores", { hasText: "Garden" })).toHaveCount(0);
+  await expect(page.locator(".device.notes", { hasText: "Garden" })).toHaveCount(0);
 
   await setState(page, "input_boolean.demo_post", "off", {});
   await expect(tag(page, "Post")).toHaveCount(0);

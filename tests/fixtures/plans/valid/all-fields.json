@@ -1,5 +1,5 @@
 {
-  "schema": 27,
+  "schema": 28,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -178,6 +178,11 @@
             { "entity": "sensor.paper_bin", "name": "Paper", "color": "#3366aa", "limit": 2 },
             { "entity": "calendar.waste" }
           ],
+          "travel": {
+            "place": "device_tracker.car",
+            "battery": "sensor.car_battery",
+            "charging": "binary_sensor.car_charging"
+          },
           "out": 100,
           "screen": {
             "shows": "ffeeddccbbaa99887766554433221100",
@@ -230,6 +235,7 @@
           "units": null,
           "model": null,
           "chores": [],
+          "travel": null,
           "out": 100,
           "screen": null
         },
@@ -274,6 +280,7 @@
           ],
           "model": null,
           "chores": [],
+          "travel": null,
           "out": 100,
           "screen": null
         },
@@ -333,6 +340,7 @@
             ]
           },
           "chores": [],
+          "travel": null,
           "out": 100,
           "screen": null
         },
@@ -366,6 +374,7 @@
           "units": null,
           "model": null,
           "chores": [],
+          "travel": null,
           "out": 35,
           "screen": null
         }

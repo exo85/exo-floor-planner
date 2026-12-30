@@ -101,6 +101,7 @@ export const AREAS: Readonly<
         battery_level: 100,
         supported_features: 8192 + 16 + 4,
       }),
+      entity("sensor.robot_vacuum_room", "Robot vacuum room", "Kitchen"),
       entity("scene.movie_night", "Movie night", "unknown"),
     ],
   },
@@ -184,6 +185,9 @@ export const AREAS: Readonly<
       light("garage_light", "Garage light", false),
       cover("garage_door", "Garage door", 0, "garage"),
       sensor("garage_temperature", "Garage temperature", "11.2", "°C", "temperature"),
+      contact("car_at_home", "Car at home", true, "presence"),
+      contact("car_charging", "Car is charging", false, "battery_charging"),
+      sensor("car_battery", "Car battery", "72", "%", "battery"),
       entity("camera.demo_camera", "Garage camera", "idle", {
         entity_picture: "camera:garage",
       }),

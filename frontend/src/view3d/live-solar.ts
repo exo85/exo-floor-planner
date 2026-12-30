@@ -29,6 +29,7 @@ const WIDE = 1.1;
 export interface SolarFloor {
   readonly floor: Floor;
   readonly above: Floor | undefined;
+  readonly below: Floor | undefined;
   readonly group: Object3D;
   /** Height of the floor in the scene. */
   readonly z: number;
@@ -51,13 +52,13 @@ export class LiveSolar {
   constructor(private readonly changed: () => void) {}
 
   setFloors(floors: readonly SolarFloor[]): void {
-    const known = floors.flatMap((f) => [f.group, f.z, f.hasRoof, f.above]);
+    const known = floors.flatMap((f) => [f.group, f.z, f.hasRoof, f.above, f.below]);
     if (known.length === this.known.length && known.every((k, i) => k === this.known[i])) return;
     this.known = known;
     this.clear();
-    this.panes = floors.flatMap(({ floor, above, group, z, hasRoof, isBehind }) => {
+    this.panes = floors.flatMap(({ floor, above, below, group, z, hasRoof, isBehind }) => {
       if (isBehind) return [];
-      const roof = hasRoof ? roofPanesOf(floor, above) : [];
+      const roof = hasRoof ? roofPanesOf(floor, { above, below }) : [];
       const pieces = piecePanes(floor);
       this.add(group, roof, THICK, false);
       for (const clear of [false, true]) {

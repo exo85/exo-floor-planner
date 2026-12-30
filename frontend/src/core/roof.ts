@@ -4,10 +4,11 @@
  * roof of its own, and where two of them cross, one sees a valley as on a real house.
  */
 import type { Point3 } from "./camera.ts";
+import { wallSides } from "./cutaway.ts";
 import type { FloorGeometry } from "./floor-geometry.ts";
 import { pointInPolygon } from "./geometry/polygon.ts";
 import { rotate } from "./geometry/vec.ts";
-import type { Point, Roof } from "./types.ts";
+import type { Floor, Furniture, Point, Roof } from "./types.ts";
 
 /** When nobody chose one: clay tiles. */
 export const ROOF_COLOR = "#9a4f3c";
@@ -146,20 +147,138 @@ export function roofAreas(geometry: FloorGeometry, above: FloorGeometry | null):
   return found;
 }
 
-/** The height of the walls below the roof. */
-export const eavesOf = (geometry: FloorGeometry, roof: Roof): number =>
-  Math.min(geometry.floor.height, roof.eaves ?? geometry.floor.height);
+function outerWalls(geometry: FloorGeometry): FloorGeometry["walls"] {
+  const sides = wallSides(geometry);
+  return geometry.walls.filter((_, i) => sides[i]!.left !== sides[i]!.right);
+}
+
+/** The height of the walls below the roof. Without outer walls, it stands on the floor. */
+export function eavesOf(geometry: FloorGeometry, roof: Roof): number {
+  const outer = outerWalls(geometry);
+  return Math.min(
+    geometry.floor.height,
+    roof.eaves ?? geometry.floor.height,
+    Math.max(0, ...outer.map((w) => w.height)),
+  );
+}
+
+/** An attic where nothing is drawn has the shape of the floor below it. */
+export const hasNoShape = (floor: Pick<Floor, "rooms" | "walls">): boolean =>
+  floor.rooms.length === 0 && floor.walls.length === 0;
 
 /** All faces of the roof of a floor. `z` is above this floor. */
 export function roofFaces(
   geometry: FloorGeometry,
   roof: Roof,
   above: FloorGeometry | null,
+  below: FloorGeometry | null = null,
 ): RoofFace[] {
-  const eaves = eavesOf(geometry, roof);
-  // Out to the outer side of the walls.
-  const wall = Math.max(0, ...geometry.walls.map((w) => w.wall.thickness)) / 2;
+  if (!below || outerWalls(geometry).length > 0) {
+    return facesOn(geometry, roof, above, eavesOf(geometry, roof), halfWall(geometry));
+  }
+  // Without own outer walls, it is on the walls of the floor below, from where these end.
+  const { elevation, height } = below.floor;
+  const start = Math.min(0, elevation + height - geometry.floor.elevation);
+  const wall = halfWall(below);
+  if (hasNoShape(geometry.floor)) return facesOn(below, roof, above, start, wall);
+  const strips = roofAreas(geometry, above).flatMap((area) => stripsOf(area, wall, start));
+  return [...facesOn(geometry, roof, above, 0, wall), ...strips];
+}
+
+/** The edge of a floor, up to the roof that stands on it. */
+function stripsOf({ center, w, d, turn }: RoofArea, wall: number, start: number): RoofFace[] {
+  if (start > -0.01) return [];
+  const [a, b] = [w / 2 + wall, d / 2 + wall];
+  const at = (x: number, y: number): Point => {
+    const [u, v] = rotate([x, y], turn);
+    return [center[0] + u, center[1] + v];
+  };
+  const corners = [at(-a, -b), at(a, -b), at(a, b), at(-a, b)];
+  const outwards: Point[] = [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+  ];
+  return corners.map((p, i) => {
+    const q = corners[(i + 1) % 4]!;
+    return {
+      points: [
+        [...p, start],
+        [...q, start],
+        [...q, 0],
+        [...p, 0],
+      ],
+      normal: [...rotate(outwards[i]!, turn), 0],
+      tone: "wall",
+      row: 0,
+    };
+  });
+}
+
+/** From the middle of the walls to their outer side. */
+const halfWall = (geometry: FloorGeometry): number =>
+  Math.max(0, ...geometry.walls.map((w) => w.wall.thickness)) / 2;
+
+function facesOn(
+  geometry: FloorGeometry,
+  roof: Roof,
+  above: FloorGeometry | null,
+  eaves: number,
+  wall: number,
+): RoofFace[] {
   return roofAreas(geometry, above).flatMap((area) => facesOf(area, roof, eaves, wall));
+}
+
+/** Half the height of a lamp, in metres. */
+const LAMP = 0.15;
+
+/** How high the upper side of the roof is above a place. Null: there is no roof. */
+function roofHeight(faces: readonly RoofFace[], at: Point): number | null {
+  let highest: number | null = null;
+  for (const { points, normal, tone } of faces) {
+    if (
+      tone !== "roof" ||
+      !pointInPolygon(
+        at,
+        points.map(([x, y]): Point => [x, y]),
+      )
+    )
+      continue;
+    const [x, y, z] = points[0]!;
+    const height = z - (normal[0] * (at[0] - x) + normal[1] * (at[1] - y)) / normal[2];
+    if (highest === null || height > highest) highest = height;
+  }
+  return highest;
+}
+
+/**
+ * The floor as one sees it from outside: without the furniture and lamps below the roof that are
+ * higher than it, because they would stick out. What stands on the roof stays.
+ */
+export function floorUnder(floor: Floor, faces: readonly RoofFace[]): Floor {
+  const sticksOut = (f: Furniture): boolean => {
+    const middle = roofHeight(faces, [f.x, f.y]);
+    if (middle === null || f.z >= middle) return false;
+    return [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].some(([u, v]) => {
+      const [x, y] = rotate([(u! * f.w) / 2, (v! * f.d) / 2], f.rotation);
+      return f.z + f.h > (roofHeight(faces, [f.x + x, f.y + y]) ?? Infinity);
+    });
+  };
+  const furniture = floor.furniture.filter((f) => !sticksOut(f));
+  const devices = floor.devices.filter(
+    (d) =>
+      !d.entity_id.startsWith("light.") ||
+      d.z + LAMP <= (roofHeight(faces, [d.x, d.y]) ?? Infinity),
+  );
+  const isSame =
+    furniture.length === floor.furniture.length && devices.length === floor.devices.length;
+  return isSame ? floor : { ...floor, furniture, devices };
 }
 
 function facesOf(area: RoofArea, roof: Roof, eaves: number, wall: number): RoofFace[] {

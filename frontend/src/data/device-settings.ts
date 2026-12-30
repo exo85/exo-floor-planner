@@ -39,6 +39,7 @@ export const SECTIONS = [
   "room",
   "sensors",
   "size",
+  "travel",
   "stairs",
   "supply",
   "theme",

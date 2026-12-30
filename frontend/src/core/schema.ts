@@ -446,6 +446,12 @@ const chore = object({
   limit: optional(orNull(number(0, 100)), null),
 });
 
+const travel = object({
+  place: optional(orNull(entityId), null),
+  battery: optional(orNull(entityId), null),
+  charging: optional(orNull(entityId), null),
+});
+
 const furniture = object({
   id: required(id),
   type: required(id),
@@ -467,6 +473,7 @@ const furniture = object({
   model: optional(orNull(model), null),
   screen: optional(orNull(screen), null),
   chores: optional(list(chore, MOST_CHORES), []),
+  travel: optional(orNull(travel), null),
   out: optional(number(0, 100), 100),
   entity: optional(orNull(entityId), null),
   door_entities: optional(list(orNull(entityId), LIMITS.doors), []),
@@ -546,7 +553,7 @@ const roof = object({
   pitch: optional(number(1, 70), 35),
   overhang: optional(number(0, 3), 0.4),
   turn: optional(turn, 0),
-  eaves: optional(orNull(number(0.1, 100)), null),
+  eaves: optional(orNull(number(0, 100)), null),
   color: optional(orNull(color), null),
   solar: optional(list(oneOf(ROOF_SIDES), ROOF_SIDES.length), []),
 });
@@ -556,7 +563,7 @@ const floor = object({
   name: optional(text, ""),
   ha_floor_id: optional(orNull(text), null),
   elevation: optional(number(-1000, 1000), 0),
-  height: optional(number(0.5, 100), 2.5),
+  height: optional(number(0.1, 100), 2.5),
   background: optional(background, EMPTY_BACKGROUND),
   outside_color: optional(orNull(color), null),
   outside_material: optional(oneOf(WALL_MATERIALS), "paint"),
@@ -739,6 +746,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   25: (plan) => plan,
   // 27 knows what furniture tells about the work at home.
   26: (plan) => plan,
+  // 28 knows where robots and vehicles are.
+  27: (plan) => plan,
 };
 
 export function migrate(

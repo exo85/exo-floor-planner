@@ -406,9 +406,16 @@ a motor it stays out.
 the shadow in 2D. Rain, snow and fog are pictures that CSS moves in front of the canvas, so 3D draws nothing new for them.
 
 `core/roof.ts` covers the rooms without another floor above with rectangles that go through the whole house. Each has a roof
-of its own, and where two of them cross there is a valley. "From outside" is one of the `FLOOR_MODES` of the 3D view:
+of its own, and where two of them cross there is a valley. Without outer walls, a roof stands on the floor, and an attic
+where nothing is drawn has the shape of the floor below. `floorUnder` leaves out what would stick out of the roof. "From outside" is one of the `FLOOR_MODES` of the 3D view:
 everything inside is hidden (`showsInside`), and it goes back to the rooms when somebody wants to see something in them, for
 example a pin or a heat map.
+
+## What moves on the plan
+
+`core/travel.ts` knows where a robot or a car is. The place of a robot depends only on the time, so every screen shows the
+same, and nothing has to be stored. `view/plan-view.ts` moves them about 16 times in a second, only while one drives, and not
+at all for people who do not like motion. The 3D view moves only the corners of that piece.
 
 ## How to publish a version
 

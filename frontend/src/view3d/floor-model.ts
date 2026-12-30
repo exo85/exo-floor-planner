@@ -58,7 +58,6 @@ import {
   doorMotion,
   drawerWay,
   sensorDoors,
-  stillParts,
   type PieceDoor,
   type SensorDoor,
   type Vertex,
@@ -67,6 +66,15 @@ import { ROOF_COLOR, type RoofFace } from "../core/roof.ts";
 import { findFaces } from "../core/rooms.ts";
 import { sightsOf, type Sight } from "../core/sights.ts";
 import type { Finish } from "../core/surfaces.ts";
+import {
+  canLeave,
+  homePose,
+  leavingParts,
+  robotMiddle,
+  stayingParts,
+  travelKind,
+  type Pose,
+} from "../core/travel.ts";
 import { pieceColor, type EdgeLines, type Paint, type PartColors } from "../core/themes.ts";
 import type { Floor, Furniture, Ground, Point } from "../core/types.ts";
 import { shadeTexture } from "./ground.ts";
@@ -298,11 +306,83 @@ export class FloorModel {
     this.selected = this.add(new BufferGeometry(), this.selection);
     this.selected.visible = false;
     this.selected.renderOrder = 1;
+    for (const f of geometry.floor.furniture) if (!f.model && canLeave(f)) this.addTraveller(f);
     if (isBehind) this.group.traverse(hideBehindHole);
     for (const piece of geometry.floor.furniture) {
       if (piece.model) this.placeOwn(piece, modelOf(piece.model.id) ?? null);
     }
   }
+
+  /** A robot or a vehicle is drawn on its own, around its middle, and then put where it is. */
+  private addTraveller(piece: Furniture): void {
+    const [x, y] = travelKind(piece.type) === "robot" ? robotMiddle(piece) : [0, 0];
+    const middle: Point = [-x, -y];
+    const solid = new MeshBuilder();
+    const glass = new MeshBuilder();
+    const lines = new LineBuilder(this.paint.lines?.strength[3]);
+    for (const part of leavingParts(piece)) {
+      const lifted = raised(part, piece.z);
+      const target = part.tone === "glass" || part.clear ? glass : solid;
+      target.part(middle, 0, lifted, this.colorOf(part, piece));
+      if (this.paint.lines) lines.part(middle, 0, lifted, this.paint.lines.pieces);
+    }
+    // A robot is low, and its shadow would need a new picture every time it moves.
+    const objects: (Mesh | LineSegments)[] = [
+      this.add(solid.build(), this.solid, travelKind(piece.type) === "vehicle"),
+    ];
+    if (!glass.isEmpty) objects.push(this.add(glass.build(), this.glass));
+    if (!lines.isEmpty) {
+      const material = lineMaterial(this.uniforms, this.paint);
+      this.others.push(material);
+      const mesh = new LineSegments(lines.build(), material);
+      mesh.frustumCulled = false;
+      mesh.matrixAutoUpdate = false;
+      mesh.renderOrder = 4;
+      this.group.add(mesh);
+      objects.push(mesh);
+    }
+    const drawn = objects.map(({ geometry }) =>
+      ["position", "normal"].map((name) => geometry.getAttribute(name).array.slice()),
+    );
+    const traveller: Traveller = { piece, objects, drawn, pose: null };
+    this.travellers.push(traveller);
+    putAt(traveller, homePose(piece));
+  }
+
+  /**
+   * Puts robots and vehicles where they are, by the ids of their pieces. Null: not here. What is
+   * missing is where it was drawn. Returns whether something moved, and whether shadows changed.
+   */
+  setTravellers(poseOf: (id: string) => Pose | null | undefined): {
+    moved: boolean;
+    shadows: boolean;
+  } {
+    let [moved, shadows] = [false, false];
+    for (const traveller of this.travellers) {
+      const { piece, pose: before } = traveller;
+      const next = poseOf(piece.id);
+      const pose = next === undefined ? homePose(piece) : next;
+      if (samePose(pose, before)) continue;
+      putAt(traveller, pose);
+      moved = true;
+      shadows ||= pose === null || before === null;
+    }
+    const gone = new Set(
+      this.geometry.floor.furniture
+        .filter((f) => f.model && poseOf(f.id) === null)
+        .map((f) => f.id),
+    );
+    for (const [id, { objects }] of this.own) {
+      if (gone.has(id) === this.gone.has(id)) continue;
+      for (const object of objects) object.visible = !gone.has(id);
+      moved = shadows = true;
+    }
+    this.gone = gone;
+    return { moved, shadows };
+  }
+  private readonly travellers: Traveller[] = [];
+  /** Vehicles with an own 3D model that are away. */
+  private gone: ReadonlySet<string> = new Set();
 
   /** The file of an own 3D model is there. Returns whether a piece on this floor has it. */
   showModel(id: string, model: LoadedModel): boolean {
@@ -357,6 +437,7 @@ export class FloorModel {
       thing.frustumCulled = false;
       thing.matrixAutoUpdate = false;
       if (this.isBehind) hideBehindHole(thing);
+      thing.visible = !this.gone.has(piece.id);
       this.group.add(thing);
     }
     this.own.set(piece.id, { objects, materials });
@@ -483,7 +564,7 @@ export class FloorModel {
     for (const f of floor.furniture) {
       if (f.model) continue;
       const wall = this.fenceNumber(f);
-      for (const part of stillParts(f)) {
+      for (const part of stayingParts(f)) {
         lines.part([f.x, f.y], f.rotation, raised(part, f.z), thin, wall);
       }
     }
@@ -547,7 +628,7 @@ export class FloorModel {
       if (f.model) continue;
       const wall = this.fenceNumber(f);
       const solid = wall >= 0 ? fences : solids;
-      for (const part of stillParts(f)) {
+      for (const part of stayingParts(f)) {
         const target = part.tone === "glass" ? glass : part.clear ? sheer : solid;
         const color = this.colorOf(part, f);
         target.part([f.x, f.y], f.rotation, raised(part, f.z), color, { wall });
@@ -1114,6 +1195,44 @@ function sightFans(sights: readonly Sight[]): BufferGeometry {
 }
 
 /** Models start at 0. This is where they hang. */
+/** A robot or a vehicle that is drawn on its own. */
+interface Traveller {
+  readonly piece: Furniture;
+  readonly objects: readonly (Mesh | LineSegments)[];
+  /** Places and directions of all corners, as if its middle was at 0. */
+  readonly drawn: readonly (readonly ArrayLike<number>[])[];
+  pose: Pose | null;
+}
+
+const samePose = (a: Pose | null, b: Pose | null): boolean =>
+  a === b ||
+  (a !== null && b !== null && a.at[0] === b.at[0] && a.at[1] === b.at[1] && a.angle === b.angle);
+
+/**
+ * The light of lamps depends on where corners are on the floor, so the corners themselves move.
+ * There are only some hundred of them.
+ */
+function putAt(traveller: Traveller, pose: Pose | null): void {
+  traveller.pose = pose;
+  const { objects, drawn } = traveller;
+  for (const object of objects) object.visible = pose !== null;
+  if (!pose) return;
+  const angle = (pose.angle * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  objects.forEach(({ geometry }, i) => {
+    ["position", "normal"].forEach((name, k) => {
+      const from = drawn[i]![k]!;
+      const attribute = geometry.getAttribute(name) as BufferAttribute;
+      const [x0, y0] = k === 0 ? pose.at : [0, 0];
+      for (let j = 0; j < from.length; j += 3) {
+        attribute.array[j] = x0 + from[j]! * cos - from[j + 2]! * sin;
+        attribute.array[j + 2] = y0 + from[j]! * sin + from[j + 2]! * cos;
+      }
+      attribute.needsUpdate = true;
+    });
+  });
+}
+
 const raised = (part: Part, z: number): Part => (z ? { ...part, z: part.z + z } : part);
 
 /** What one sees where the door was: the inside, or the box of a drawer. */

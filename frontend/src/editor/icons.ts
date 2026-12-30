@@ -1,5 +1,7 @@
 import {
   mdiBroom,
+  mdiCar,
+  mdiRobotVacuum,
   mdiArrowDown,
   mdiArrowUp,
   mdiArchiveArrowDownOutline,
@@ -119,6 +121,8 @@ const ICONS = {
   alarm: mdiShieldHomeOutline,
   camera: mdiCctv,
   chores: mdiBroom,
+  robot: mdiRobotVacuum,
+  car: mdiCar,
   screen: mdiTelevision,
   awning: mdiStorefrontOutline,
   front: mdiCupboardOutline,

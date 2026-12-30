@@ -20,7 +20,7 @@
           "style": "onion",
           "pitch": 89,
           "turn": "left",
-          "eaves": 0,
+          "eaves": -1,
           "solar": ["left", "south"]
         }
       },

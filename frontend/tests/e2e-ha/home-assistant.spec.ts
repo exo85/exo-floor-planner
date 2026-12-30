@@ -314,7 +314,7 @@ test("bins, post, plants and machines: a real calendar, a real timer and a real 
   await call("input_boolean", "turn_on", "input_boolean.demo_post");
 
   await login(page, "/plan-demo/0");
-  const tags = page.locator("exo-floor-planner-view-2d").first().locator(".device.chores");
+  const tags = page.locator("exo-floor-planner-view-2d").first().locator(".device.notes");
   await expect(tags.filter({ hasText: /(39|40) min/ })).toHaveCount(1);
   await expect(tags.filter({ hasText: "Current Event: today" })).toHaveCount(1);
   await expect(tags.filter({ hasText: "Needs water" })).toHaveCount(1);
@@ -1287,4 +1287,35 @@ test("somebody else sees less, and may only edit when an administrator allows it
     await ha.ws({ type: "config/auth/delete", user_id: user.id });
     ha.close();
   }
+});
+
+test("the robot vacuum drives when somebody starts it, and the car leaves", async ({ page }) => {
+  test.slow();
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  const call = (service: string, entity_id: string): Promise<unknown> => {
+    const [domain, action] = service.split(".");
+    return ha.ws({ type: "call_service", domain, service: action, target: { entity_id } });
+  };
+  await call("input_boolean.turn_on", "input_boolean.demo_car");
+  await login(page, "/plan-demo/0");
+  const view = page.locator("exo-floor-planner-view-2d").first();
+  const tags = view.locator(".device.notes");
+  const robot = view.locator("[data-robot]");
+  await expect(tags.filter({ hasText: "72 %" })).toHaveCount(1);
+  await expect(robot).toHaveCount(0);
+  await call("vacuum.start", "vacuum.robot_vacuum");
+  await expect(tags.filter({ hasText: "Cleaning: Kitchen" })).toHaveCount(1);
+  const place = (): Promise<string | null> => robot.getAttribute("transform");
+  const before = await place();
+  await expect.poll(place).not.toBe(before);
+  await call("vacuum.return_to_base", "vacuum.robot_vacuum");
+  await expect(robot).toHaveCount(0);
+  await call("input_boolean.turn_off", "input_boolean.demo_car");
+  await expect(tags.filter({ hasText: "Away" })).toHaveCount(1);
+  await expect(view.locator("g.away")).toHaveCount(1);
+  await call("input_boolean.turn_on", "input_boolean.demo_car");
+  await expect(view.locator("g.away")).toHaveCount(0);
+  expect(errors).toEqual([]);
+  ha.close();
 });

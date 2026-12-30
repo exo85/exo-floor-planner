@@ -32,6 +32,14 @@ function planOf(
         name: "a",
         height: 2.5,
         rooms: outlines.map((points, i) => ({ id: `r${i}`, points })),
+        walls: outlines.flatMap((points, i) =>
+          points.map((a, k) => ({
+            id: `w${i}-${k}`,
+            a,
+            b: points[(k + 1) % points.length],
+            thickness: 0.01,
+          })),
+        ),
         roof: roof && { ...PLAIN_ROOF, ...roof },
         furniture: furniture.map((f, i) => ({ id: `f${i}`, ...f })),
       },
