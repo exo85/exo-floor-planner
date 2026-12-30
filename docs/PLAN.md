@@ -257,17 +257,19 @@ search words in `editor.en.json` and an entry in `PLAN_FORMAT.md`. A test checks
 
 ## How to publish a version
 
-1. Put the same new version into `manifest.json`, `package.json` and `package-lock.json`, and write what is new
-   under that version in `CHANGELOG.md`. People read these notes before they update.
-2. Commit, push, and wait until CI is green.
-3. Publish it in one of two ways:
-   - On GitHub: **Releases > Draft a new release**, type the new tag `v1.2.3`, write what is new, and press
-     **Publish release**.
-   - In a terminal: `git tag v1.2.3 && git push origin v1.2.3`. The notes come from `CHANGELOG.md`, and a version
-     like `1.3.0-beta.1` becomes a pre-release.
+**A new version number on `main` is a release.** Nobody has to press a button any more, so everything has to be tested
+before that commit is pushed. Everybody who has installed Exo Floor Planner is offered the update.
 
-Both start the workflow "Release". It runs all checks again, compares the versions, builds, and adds the file
-`exo_floor_planner.zip`. That takes about ten minutes. Without this file, nobody can install the release.
+1. Finish and push the changes without touching the version. Wait until CI is green.
+2. Put the same new version into `manifest.json`, `package.json` and `package-lock.json`, and write what is new
+   under that version in `CHANGELOG.md`. People read these notes before they update.
+3. Commit and push that. The workflow "Release" sees that there is no tag for this version, runs all checks again,
+   builds, and publishes it with `exo_floor_planner.zip` and the notes from `CHANGELOG.md`. That takes about ten minutes.
+
+When a check fails, nothing is published. The next push to `main` tries again. A version like `1.3.0-beta.1` becomes a
+pre-release. A push without a new version publishes nothing.
+
+A tag (`git tag v1.2.3 && git push origin v1.2.3`) and **Releases > Draft a new release** on GitHub still work.
 
 Everybody can install the newest release with "Add from link".
 Being listed in the Marketplace for everyone is a separate step, which only the owner can take: a pull request

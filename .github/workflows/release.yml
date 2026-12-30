@@ -1,26 +1,62 @@
 name: Release
 
-# Push a tag like v0.1.0 to publish that version, or publish a release with that tag on the
-# page of GitHub. The Marketplace offers published releases, not tags.
+# A new version number in manifest.json on `main` publishes that version, as soon as all checks
+# have passed. Everybody who has installed Exo Floor Planner is then offered the update.
+# A tag like v0.1.0 does the same, and so does a release that somebody makes on the page of GitHub.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
 
 permissions:
   contents: read
 
 jobs:
+  version:
+    name: Is this a new version?
+    # Not in copies of this repository.
+    if: ${{ github.repository == 'exo85/exo-floor-planner' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      is_new: ${{ steps.version.outputs.is_new }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        name: Compare the version with the published ones
+        run: |
+          tag="v$(jq -er .version custom_components/exo_floor_planner/manifest.json)"
+          is_new=true
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            # On its own line, so that everything stops when GitHub does not answer.
+            known="$(git ls-remote --tags origin "refs/tags/$tag")"
+            if [ -n "$known" ]; then is_new=false; fi
+          fi
+          echo "$tag, new: $is_new"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "is_new=$is_new" >> "$GITHUB_OUTPUT"
+
   checks:
     name: Checks
+    needs: version
+    if: ${{ needs.version.outputs.is_new == 'true' }}
     uses: ./.github/workflows/ci.yml
 
   release:
     name: Publish
-    needs: checks
+    needs: [version, checks]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Never two at the same time. The second one sees that there is nothing left to do.
+    concurrency:
+      group: publish
     permissions:
       contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -30,18 +66,21 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Compare the versions and pack
-        run: npm run pack -- "$GITHUB_REF_NAME"
+        run: npm run pack -- "$TAG"
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         # A version like 1.2.0-beta.1 becomes a pre-release.
-        # Somebody who used the page of GitHub has made the release already. Then only the
-        # file is missing.
         run: |
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" exo_floor_planner.zip --clobber
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Somebody has made the release on the page of GitHub. Then only the file is missing,
+            # and the run for its tag adds it. A file that is there already is never replaced
+            # by one from a later commit.
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              gh release upload "$TAG" exo_floor_planner.zip --clobber
+            fi
             exit
           fi
-          case "$GITHUB_REF_NAME" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
-          gh release create "$GITHUB_REF_NAME" exo_floor_planner.zip --verify-tag "$kind" \
-            --title "Exo Floor Planner ${GITHUB_REF_NAME#v}" --notes-file release-notes.md
+          case "$TAG" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
+          gh release create "$TAG" exo_floor_planner.zip --target "$GITHUB_SHA" "$kind" \
+            --title "Exo Floor Planner ${TAG#v}" --notes-file release-notes.md

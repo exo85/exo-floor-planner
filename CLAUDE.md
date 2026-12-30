@@ -63,7 +63,8 @@ pytest                 # needs requirements_test.txt in a Python 3.14 environmen
 - What changes every second (power, countdown) has its own small element or canvas. It must not draw the plan again.
 - Register elements only with `ui/define.ts`, because two of our files can need the same one.
 - `HA_VERSION=2026.12 npm run ha` starts the oldest supported version.
-- How to publish a version: `docs/PLAN.md`.
+- **A new version in `manifest.json` on `main` publishes a release to everybody**, without another click. Push it only
+  when everything is tested. How: `docs/PLAN.md`.
 - `tsconfig` allows ES2021 only. This keeps functions out that old wall tablets do not have.
 - `npm run demo-plan` writes the demo house to `tests/fixtures`. Run it after changing it.
 - `npm run samples` writes the invented DXF and PDF files for the import tests. The flat in them is
