@@ -343,6 +343,22 @@ export const markerStyles = css`
   .device .extras .line b {
     font-weight: 700;
   }
+  /* What bins, plants and machines tell. */
+  .device.chores {
+    min-height: calc(var(--marker) * 0.8);
+  }
+  .device.chores .line {
+    line-height: 1.35;
+  }
+  .device .sign {
+    display: flex;
+    padding: 0.12em;
+    border-radius: 0.35em;
+  }
+  .device .sign svg {
+    width: 1.15em;
+    height: 1.15em;
+  }
   .device .mark {
     display: flex;
     flex: none;

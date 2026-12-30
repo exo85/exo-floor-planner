@@ -26,6 +26,7 @@ import { isCloth } from "../core/furniture/rolled.ts";
 import { isPlaying, mediaNow } from "../core/media.ts";
 import { pieceButtons, type PieceButton } from "../core/piece-buttons.ts";
 import { sensorDoors, type SensorDoor } from "../core/piece-doors.ts";
+import { choresOn, sayAll, type PieceChores } from "../core/chores.ts";
 import { linkedDevices, shownDevices, type ShownDevice } from "../core/plates.ts";
 import { daylight, fixedLight, sunIsDown, type Daylight } from "../core/sun.ts";
 import { skyOf, type Sky } from "../core/weather.ts";
@@ -46,6 +47,7 @@ import { CountedValues } from "../data/counted-values.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { countedText, deviceName, entityName, problemName, stateText } from "../data/names.ts";
 import { t } from "../i18n/index.ts";
+import { choreLetters, choreTag, isChoreTag, renderChoreTag, type ChoreTag } from "./chore-tag.ts";
 import { renderDeviceMarker } from "./device-marker.ts";
 import {
   countedOf,
@@ -276,9 +278,17 @@ export abstract class ExoPlanView extends LitElement {
     return false;
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // What a machine still needs has changed in the meantime.
+    if (this.hasUpdated && this.minute === undefined) this.followChores();
+  }
+
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     clearTimeout(this.roomTimer);
+    clearTimeout(this.minute);
+    this.minute = undefined;
   }
 
   /** All colours of the plan. The same object as long as nothing changes. */
@@ -348,11 +358,39 @@ export abstract class ExoPlanView extends LitElement {
 
   private readonly counted = new CountedValues(this);
 
+  /** What furniture tells about the work at home, and when one has to look again. */
+  private choreTags: readonly ChoreTag[] = [];
+  private choresFor = "";
+  private minute: ReturnType<typeof setTimeout> | undefined;
+
+  /** Returns whether one reads something else now. */
+  private findChores(): boolean {
+    const { floor, hass } = this;
+    const found: PieceChores[] =
+      floor && hass && !this.editing ? choresOn(floor, hass.states, Date.now()) : [];
+    const words = found.map(({ piece, notes }) => `${piece.id}${sayAll(notes)}`).join();
+    const isNew = words !== this.choresFor;
+    this.choresFor = words;
+    this.choreTags = found.map(choreTag);
+    return isNew;
+  }
+
+  /** Minutes go by without any news from Home Assistant, and at midnight, "tomorrow" is over. */
+  private readonly followChores = (): void => {
+    this.minute = undefined;
+    if (this.findChores()) this.requestUpdate();
+    if (this.editing || !this.isConnected) return;
+    if (!this.floor?.furniture.some((f) => f.chores.length > 0)) return;
+    this.minute = setTimeout(this.followChores, 60_000 - (Date.now() % 60_000) + 50);
+  };
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (this.floor) this.geometry = floorGeometry(this.floor);
     if (this.hass) {
       this.counted.follow(this.hass, this.showDevices ? this.shownDevices.flatMap(countedOf) : []);
     }
+    this.findChores();
+    if (this.minute === undefined) this.followChores();
     if (this.players) this.players.onLayout = () => this.placeMarkers();
     if (changed.has("overlay") && this.overlay) {
       this.overlay.onLayout = () => {
@@ -490,7 +528,11 @@ export abstract class ExoPlanView extends LitElement {
   private get shownDevices(): readonly ShownDevice[] {
     const floor = this.geometry?.floor;
     if (!floor) return [];
-    const all = this.editing ? [...floor.devices, ...linkedDevices(floor)] : shownDevices(floor);
+    const all = this.editing
+      ? [...floor.devices, ...linkedDevices(floor)]
+      : this.choreTags.length > 0
+        ? [...shownDevices(floor), ...this.choreTags]
+        : shownDevices(floor);
     return this.showsInside ? all : all.filter((d) => this.isInView([d.x, d.y]));
   }
 
@@ -526,11 +568,13 @@ export abstract class ExoPlanView extends LitElement {
       const at = spots.get(device.id);
       if (at && device.display !== "hidden") boxes.set(device.id, this.boxAt(device, at));
     }
-    for (const { id, plate } of movers) {
+    for (const mover of movers) {
+      const { id, plate } = mover;
+      const weight = isChoreTag(mover) ? 4 : 1;
       const [at, box] = [spots.get(id), boxes.get(id)];
       if (!at || !box || this.carded.has(id)) continue;
       boxes.delete(id);
-      const found = besides(box, [...boxes.values()], this.size.width, this.places.get(id));
+      const found = besides(box, [...boxes.values()], this.size.width, this.places.get(id), weight);
       this.places.set(id, found.place);
       boxes.set(id, found.box);
       spots.set(id, [found.box.x + box.w / 2, found.box.y + box.h / 2]);
@@ -595,6 +639,13 @@ export abstract class ExoPlanView extends LitElement {
 
   private sizeOf(device: ShownDevice): Point {
     const { markerSize: marker } = this;
+    if (isChoreTag(device)) {
+      const high = device.notes.length * (marker * 0.2 + 6) * 1.35 + 6;
+      return [
+        marker * 0.6 + this.letterWidth * choreLetters(device.notes),
+        Math.max(marker * 0.8, high),
+      ];
+    }
     const style = device.style ?? PLAIN_BUTTON;
     const size = style.size / 100;
     if (style.rows && this.hass && device.display !== "picture") {
@@ -1033,14 +1084,16 @@ export abstract class ExoPlanView extends LitElement {
             this.shownDevices.filter((d) => this.editing || d.display !== "hidden"),
             (d) => d.id,
             (d) =>
-              renderDeviceMarker(
-                hass,
-                d,
-                hass.states,
-                this.isSelected(d),
-                this.counted.of(d, hass),
-                this.extrasOf(d),
-              ),
+              isChoreTag(d)
+                ? renderChoreTag(d, entityName(hass, d.entity_id))
+                : renderDeviceMarker(
+                    hass,
+                    d,
+                    hass.states,
+                    this.isSelected(d),
+                    this.counted.of(d, hass),
+                    this.extrasOf(d),
+                  ),
           )
         : nothing
     }

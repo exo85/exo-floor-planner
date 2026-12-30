@@ -43,6 +43,7 @@ const forAll = (old: Plan): Plan["floors"] =>
       ...NO_PARTS,
       model: null,
       screen: null,
+      chores: [],
       out: 100,
     })),
     devices: f.devices.map((d) => ({ ...d, ...all })),
@@ -51,7 +52,10 @@ const forAll = (old: Plan): Plan["floors"] =>
 const NO_WEATHER = { weather: "auto", sunlight: true, lengths: "auto" };
 /** Before version 26, no roof had solar modules. */
 const noSolar = (floors: Plan["floors"]): Plan["floors"] =>
-  floors.map((f) => ({ ...f, roof: f.roof && { ...f.roof, solar: [] } }));
+  noChores(floors).map((f) => ({ ...f, roof: f.roof && { ...f.roof, solar: [] } }));
+/** Before version 27, no furniture told about the work at home. */
+const noChores = (floors: Plan["floors"]): Plan["floors"] =>
+  floors.map((f) => ({ ...f, furniture: f.furniture.map((p) => ({ ...p, chores: [] })) }));
 /** Before version 25, nobody chose what a screen shows. */
 const noScreens = (floors: Plan["floors"]): Plan["floors"] =>
   noSolar(floors).map((f) => ({
@@ -557,6 +561,14 @@ describe("parsePlan", () => {
     expect(parsePlan(old)).toEqual({
       ok: true,
       plan: { ...old, schema: SCHEMA_VERSION, floors: noSolar(old.floors) },
+    });
+  });
+
+  test("a plan of version 26 stays as it is: no bin says when it goes out", () => {
+    const old = files("valid").find(([name]) => name === "version-26.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, floors: noChores(old.floors) },
     });
   });
 

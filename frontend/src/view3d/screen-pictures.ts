@@ -45,7 +45,7 @@ export interface ScreenFloor {
   readonly isBehind: boolean;
 }
 
-export class LiveScreens {
+export class ScreenPictures {
   private screens: Live[] = [];
   private groups: readonly Object3D[] = [];
   private hass: HomeAssistant | undefined;

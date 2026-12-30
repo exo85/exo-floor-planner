@@ -45,6 +45,10 @@ const cover = (id: string, name: string, position: number, device_class: string)
     supported_features: 1 + 2 + 4 + 8,
   });
 
+const tomorrow = new Date(Date.now() + 24 * 60 * 60_000).toLocaleDateString("sv");
+const inMinutes = (minutes: number): string =>
+  new Date(Date.now() + minutes * 60_000).toISOString();
+
 /** Areas with their floor and the entities in them. */
 export const AREAS: Readonly<
   Record<string, { name: string; floor: string; entities: EntityState[] }>
@@ -89,6 +93,7 @@ export const AREAS: Readonly<
         source_list: ["Demo films", "Television", "HDMI 1"],
         supported_features: 1 + 2 + 4 + 8 + 16 + 32 + 128 + 256 + 2048 + 16384,
       }),
+      sensor("living_room_plant", "Living room plant moisture", "14", "%", "moisture"),
       cover("living_room_blind_left", "Living room blind left", 100, "shutter"),
       cover("living_room_blind_right", "Living room blind right", 40, "shutter"),
       contact("terrace_door", "Terrace door", false, "door"),
@@ -166,6 +171,9 @@ export const AREAS: Readonly<
     entities: [
       entity("light.utility_room_light", "Utility room light", "unavailable"),
       entity("switch.washing_machine", "Washing machine", "off"),
+      entity("sensor.washing_machine_ready", "Washing machine ready at", inMinutes(42), {
+        device_class: "timestamp",
+      }),
       contact("utility_room_leak", "Utility room leak", false, "moisture"),
     ],
   },
@@ -188,6 +196,9 @@ export const AREAS: Readonly<
       light("terrace_light", "Terrace light", true, { color_temp_kelvin: 2700, brightness: 200 }),
       light("path_light", "Path light", false),
       contact("mailbox", "Mailbox", true, "opening"),
+      entity("input_boolean.demo_post", "Post in the mailbox", "on"),
+      entity("sensor.paper_bin", "Paper bin", tomorrow, { device_class: "date" }),
+      entity("sensor.garden_waste", "Garden waste", "9", { unit_of_measurement: "d" }),
       // The name of a camera that the demo of Home Assistant has as well.
       entity("camera.demo_camera_without_stream", "Front door camera", "idle", {
         entity_picture: "camera:front_door",

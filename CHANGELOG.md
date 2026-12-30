@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.33.0
+
+**The work at home, on your plan.** Bins, letterboxes, plants and machines now say what there is to do, with a small tag next to
+them in 2D and 3D. Select the piece in the editor and open the new box **Work at home**:
+
+- **Bins** say when they are collected: "Paper: tomorrow". Choose a calendar, a date, or a sensor with the days until then. One
+  piece can have up to six bins, each with its own name and colour, and you choose how many days before the tag appears.
+- **Letterbox and parcel box**: "Post" while there is some, also with the number of letters.
+- **Plants**, in the house and in the garden: "Needs water" when their soil is too dry. You choose the limit.
+- **Washing machine, dryer, dishwasher, oven and others**: how long they still need, and "Ready" when they are done. This works
+  with a time, with minutes, and with a timer of Home Assistant.
+
+When there is nothing to do, there is no tag. Tap one to see its details. What there is to do is also at the top of the window
+**What happened**, under **Needs attention**.
+
 ## 0.32.0
 
 **Solar modules that live.** The box **Roof** in the editor has something new: tick the sides that have **Solar modules**, and the

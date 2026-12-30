@@ -22,6 +22,7 @@ import { labelPoint } from "../../frontend/src/core/geometry/polygon.ts";
 import { newPreset } from "../../frontend/src/core/presets.ts";
 import { stairsFromBelow } from "../../frontend/src/core/stairwell.ts";
 import type {
+  Chore,
   Device,
   Floor,
   FloorMaterial,
@@ -197,7 +198,7 @@ function groundFloor(empty: Floor): Floor {
       .put("tv", [2.2, 4.9], { w: 1.8, entity: "media_player.living_room" })
       .put("armchair", [4.6, 3.7], { rotation: 90, color: "#c2855a" })
       .put("bookshelf", [0.8, 0.4], { w: 1.1 })
-      .put("plant", [5.5, 0.55])
+      .put("plant", [5.5, 0.55], { chores: [chore("sensor.living_room_plant")] })
       .put("plant", [0.55, 4.7], { w: 0.4, d: 0.4, h: 0.9 })
       .put("dishwasher", [6.45, 0.5], {
         entity: "sensor.dishwasher_power",
@@ -238,7 +239,7 @@ function groundFloor(empty: Floor): Floor {
       .put("toilet", [10.6, 5.1])
       .put("washbasin", [9.9, 4.5], { w: 0.5, d: 0.4 })
       .put("washing_machine", [9.6, 6.4])
-      .put("washing_machine", [10.3, 6.4])
+      .put("washing_machine", [10.3, 6.4], { chores: [chore("sensor.washing_machine_ready")] })
       .put("laundry_basket", [10.7, 8])
       .put("fuse_box", [8.8, 7.85])
       .put("coat_rack", [7.6, 4.4], { w: 0.9 })
@@ -319,10 +320,18 @@ function groundFloor(empty: Floor): Floor {
       .put("flower_bed", [1.8, 9.15], { free: true, w: 2.2, d: 0.7, color: "#c2557a" })
       .put("flower_bed", [4.2, 9.15], { free: true, w: 2.2, d: 0.7, color: "#d3a03a" })
       .put("trampoline", [18.8, 0.4], { free: true, color: "#35677a" })
-      .put("waste_bins", [15.9, 8.9], { free: true, rotation: 0 })
+      .put("waste_bins", [15.9, 8.9], {
+        free: true,
+        rotation: 0,
+        chores: [
+          chore("sensor.paper_bin", "Paper", "#3f78b5"),
+          chore("sensor.garden_waste", "Garden", "#4f8a4c"),
+        ],
+      })
       .put("mailbox", [9.6, 14.2], {
         free: true,
         color: "#a8493c",
+        chores: [chore("input_boolean.demo_post")],
         door_entities: ["binary_sensor.mailbox"],
       })
       // The lamps themselves are the buttons. There is no icon for them.
@@ -367,6 +376,13 @@ function groundFloor(empty: Floor): Floor {
       .device("light.terrace_light", [4.6, -0.7], { z: 2.2 }).floor
   );
 }
+
+const chore = (entity: string, name: string | null = null, color: string | null = null): Chore => ({
+  entity,
+  name,
+  color,
+  limit: null,
+});
 
 function firstFloor(empty: Floor): Floor {
   return new FloorBuilder({ ...empty, name: "First floor", ha_floor_id: "first_floor" })

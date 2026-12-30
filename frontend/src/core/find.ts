@@ -56,7 +56,11 @@ function* onFloor(floor: Floor): Generator<PlaceInHome> {
     return [{ key: entity, kind: "device", entity, floorId, roomId, at, z, area: [at] }];
   };
   for (const d of shownDevices(floor)) yield* device(d.entity_id, [d.x, d.y], d.z);
-  for (const f of floor.furniture) yield* device(f.entity, [f.x, f.y], f.z + f.h);
+  for (const f of floor.furniture) {
+    for (const entity of [f.entity, ...f.chores.map((c) => c.entity)]) {
+      yield* device(entity, [f.x, f.y], f.z + f.h);
+    }
+  }
   for (const { opening, center } of geometry.openings) {
     const z = opening.sill + opening.height / 2;
     for (const entity of [opening.cover_entity, opening.lock_entity, opening.contact_entity]) {

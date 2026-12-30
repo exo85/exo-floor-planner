@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 26
+SCHEMA_VERSION: Final = 27
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -33,6 +33,7 @@ MAX_FRONT: Final = 12
 MAX_UNITS: Final = 24
 MAX_LAYERS: Final = 8
 MAX_SCREEN_RULES: Final = 10
+MAX_CHORES: Final = 6
 MAX_LAYER_POINTS: Final = 40
 MAX_SENSORS: Final = 50
 MAX_PEOPLE: Final = 50
@@ -639,6 +640,15 @@ _screen = _object(
     }
 )
 
+_chore = _object(
+    {
+        "entity": _required(_entity_id),
+        "name": _optional(_or_none(_text), None),
+        "color": _optional(_or_none(_color), None),
+        "limit": _optional(_or_none(_number(0, 100)), None),
+    }
+)
+
 _furniture = _object(
     {
         "id": _required(_id),
@@ -660,6 +670,7 @@ _furniture = _object(
         "units": _optional(_or_none(_list(_unit, MAX_UNITS, 1)), None),
         "model": _optional(_or_none(_model), None),
         "screen": _optional(_or_none(_screen), None),
+        "chores": _optional(_list(_chore, MAX_CHORES), []),
         "out": _optional(_number(0, 100), 100),
         "entity": _optional(_or_none(_entity_id), None),
         "door_entities": _optional(_list(_or_none(_entity_id), MAX_DOORS), []),
@@ -964,6 +975,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     24: lambda plan: plan,
     # 26 has solar modules on roofs.
     25: lambda plan: plan,
+    # 27 knows what furniture tells about the work at home.
+    26: lambda plan: plan,
 }
 
 

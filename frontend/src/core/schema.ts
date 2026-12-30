@@ -19,6 +19,7 @@ import {
   STEPS_RANGE,
   UNIT_WIDTH,
   LIGHT_RANGE,
+  MOST_CHORES,
   MOST_SCREEN_RULES,
   MOST_VALUES,
   EMPTY_BACKGROUND,
@@ -438,6 +439,13 @@ const screen = object({
   ),
 });
 
+const chore = object({
+  entity: required(entityId),
+  name: optional(orNull(text), null),
+  color: optional(orNull(color), null),
+  limit: optional(orNull(number(0, 100)), null),
+});
+
 const furniture = object({
   id: required(id),
   type: required(id),
@@ -458,6 +466,7 @@ const furniture = object({
   units: optional(orNull(list(unit, MOST_UNITS, 1)), null),
   model: optional(orNull(model), null),
   screen: optional(orNull(screen), null),
+  chores: optional(list(chore, MOST_CHORES), []),
   out: optional(number(0, 100), 100),
   entity: optional(orNull(entityId), null),
   door_entities: optional(list(orNull(entityId), LIMITS.doors), []),
@@ -728,6 +737,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   24: (plan) => plan,
   // 26 has solar modules on roofs.
   25: (plan) => plan,
+  // 27 knows what furniture tells about the work at home.
+  26: (plan) => plan,
 };
 
 export function migrate(

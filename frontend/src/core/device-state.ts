@@ -348,6 +348,7 @@ export function entitiesOf(floor: Floor): ReadonlySet<string> {
     }
     for (const f of floor.furniture) {
       for (const id of screenEntities(f)) found.add(id);
+      for (const { entity } of f.chores) found.add(entity);
       if (!f.entity) continue;
       found.add(f.entity);
       for (const { entity } of f.values) found.add(entity);

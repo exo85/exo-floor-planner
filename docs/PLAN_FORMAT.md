@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                                           | If missing            |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `26`.                                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `27`.                                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                                          | **required**          |
@@ -242,6 +242,11 @@ numbers of a layer are parts of the size of the piece, 0 to 1, from the left, th
 `rules` are up to 10 exceptions, and the first one that is true wins: while `entity` has the `state` (usually `"on"`), the
 screen shows its `shows`. An `event`, a `button` or an `input_button` has no state to wait for: it counts for one minute.
 
+`chores` is what a piece tells about the work at home, up to six of them: `entity`, a `name`, a `color`, and a `limit` from 0 to 100. All but `entity` can be `null`. It depends on the `type`: bins say when they are collected (`entity` is a calendar, a date or
+a number of days; `limit` is how many days before, usually 1), a `mailbox` and a `parcel_box` when post is there, plants
+when their soil is dryer than `limit` percent (usually 20), and machines such as a `washing_machine` how long they still need.
+Other pieces ignore it.
+
 With an `entity`, a piece can also tell something on the plan: `show_state` (usually `false`) shows its state, such as
 “On”, and `values` up to four other values, for example what a plug measures. `show_period` is the same as for a device.
 `style` is how this looks, like the `style` of a device, and `plate_colors` has its colours: `color_on`, `color_off`,
@@ -389,6 +394,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `24`    | `out` and `model` for furniture                                                                                                                                                      |
 | `25`    | `screen` for furniture                                                                                                                                                               |
 | `26`    | `solar` for roofs                                                                                                                                                                    |
+| `27`    | `chores` for furniture                                                                                                                                                               |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

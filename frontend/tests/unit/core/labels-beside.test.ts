@@ -32,6 +32,14 @@ describe("the place of a player next to other devices", () => {
     expect((Math.max(0, wide) * Math.max(0, high)) / (w * h)).toBeLessThan(0.3);
   });
 
+  it("covers nothing of another text when it is told that this matters more", () => {
+    const [title, others] = [player, [box(305, 100, 100, 28)]];
+    expect(besides(title, others, SCREEN).box).toEqual(title);
+    const { x, y, w, h } = besides(title, others, SCREEN, 0, 4).box;
+    const isFree = x + w <= 255 || y + h <= 86 || y >= 114;
+    expect(isFree).toBe(true);
+  });
+
   it("stays at its last place as long as that is free, so that it does not jump", () => {
     const first = besides(player, [box(200, 100), box(200, 68, 200)], SCREEN);
     expect(middle(first.box)).toEqual([200, 132]);

@@ -1,0 +1,48 @@
+{
+  "problems": [
+    "floors[0].furniture[0].chores[0].entity",
+    "floors[0].furniture[0].chores[0].name",
+    "floors[0].furniture[0].chores[0].color",
+    "floors[0].furniture[0].chores[0].limit",
+    "floors[0].furniture[0].chores[1].entity",
+    "floors[0].furniture[1].chores"
+  ],
+  "plan": {
+    "schema": 27,
+    "floors": [
+      {
+        "id": "a",
+        "furniture": [
+          {
+            "id": "f",
+            "type": "waste_bins",
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "d": 1,
+            "h": 1,
+            "chores": [{ "entity": "paper", "name": 5, "color": "blue", "limit": 101 }, {}]
+          },
+          {
+            "id": "g",
+            "type": "waste_bins",
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "d": 1,
+            "h": 1,
+            "chores": [
+              { "entity": "sensor.a0" },
+              { "entity": "sensor.a1" },
+              { "entity": "sensor.a2" },
+              { "entity": "sensor.a3" },
+              { "entity": "sensor.a4" },
+              { "entity": "sensor.a5" },
+              { "entity": "sensor.a6" }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

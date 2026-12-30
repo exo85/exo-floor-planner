@@ -22,7 +22,7 @@ import {
   WebGLRenderer,
   type Texture,
 } from "three";
-import { LiveScreens } from "./live-screens.ts";
+import { ScreenPictures } from "./screen-pictures.ts";
 import { LiveSolar } from "./live-solar.ts";
 import type { LoadedModel } from "./own-models.ts";
 import { FIELD_OF_VIEW, cameraAxes, type Box3, type Camera, type Point3 } from "../core/camera.ts";
@@ -127,7 +127,7 @@ export class PlanScene {
   /** Floors and walls with the same finish share their picture. */
   private readonly textures = new Map<string, Texture>();
   private readonly ownModels = new Map<string, LoadedModel>();
-  readonly screens = new LiveScreens(() => this.invalidate());
+  readonly screens = new ScreenPictures(() => this.invalidate());
   readonly solar = new LiveSolar(() => this.invalidate());
   private models: { floor: ShownFloor; model: FloorModel }[] = [];
   private size: Size = { width: 0, height: 0 };

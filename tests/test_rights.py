@@ -197,6 +197,24 @@ def test_a_hidden_screen_hides_its_camera() -> None:
     assert "f" * 32 not in access["hidden_entities"]
 
 
+def test_chores_do_not_tell_about_hidden_things() -> None:
+    """A bin does not name a sensor that somebody may not see."""
+    plan = small()
+    part(plan, "devices", "d1")["seen_by"] = [ANNA]
+    chore = {"name": None, "color": None, "limit": None}
+    entity = part(plan, "devices", "d1")["entity_id"]
+    part(plan, "furniture", "shelf")["chores"] = [
+        {**chore, "entity": entity},
+        {**chore, "entity": "sensor.paper"},
+    ]
+    got, _ = seen(plan)
+    left = part(got, "furniture", "shelf")["chores"]
+    assert left == [{**chore, "entity": "sensor.paper"}]
+    part(plan, "furniture", "shelf")["seen_by"] = []
+    _, access = seen(plan)
+    assert "sensor.paper" in access["hidden_entities"]
+
+
 def test_a_device_for_some_people() -> None:
     """For all others it is not there, wherever it is used."""
     plan = small()

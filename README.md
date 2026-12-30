@@ -23,6 +23,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **People in rooms**: who is in which room, which rooms are in use, when somebody was there last, and the last 24 hours.
 - **Media players**: what plays, with cover, pause, next and volume, next to the television or speaker on your plan. Tap it for source, position and more.
 - **Pictures on screens**: in 3D, the TV shows what it plays, and the camera at the door when somebody rings.
+- **The work at home**: when bins go out, post in the letterbox, thirsty plants, and how long the washing machine still needs.
 - **Electrical installation**: which breaker feeds which sockets, lamps and devices, which switch turns on which lamp, and where the network sockets are.
 - **Security**: what your cameras and motion sensors see, what two of them see, and the blind spots. Which doors and windows are open, what sets off the alarm in each mode, and which rooms have no smoke detector. Try out a camera on the plan before you buy it.
 - **Several values in one button**, also on furniture: that the washing machine is on, what it needs right now, and what it used this month.
@@ -230,6 +231,17 @@ There are two ways to put a player on the plan, and one is enough: place it from
 
 Covers are only loaded from your own Home Assistant, never from the internet. When there is none, you see an icon.
 
+## Bins, post, plants and machines
+
+Select a piece in the editor and open the box **Work at home**. A tag next to it then says what there is to do, and is gone when
+there is nothing.
+
+- **Bins**: a calendar, a date, or a sensor with the days until they are collected. When one calendar has all bins, choose it
+  once and leave the name empty: the tag says what the calendar says.
+- **Letterbox**: a sensor or a helper that is on when post is there, or a counter.
+- **Plants**: a sensor for the moisture of the soil, and below which percentage the plant is thirsty.
+- **Machines**: the time when they are ready, the minutes that are left, or a timer.
+
 ## Buttons that look the way you want
 
 Select a device in the editor. In the box **Text and icon**, you can write your own text in its button (press Enter for a new line), choose the size of the text and an icon of Home Assistant, and put everything below each other. In **Colours of the button**, there is a background and an outline for on and for off, a second colour for a gradient, and a slider for a see-through background. The values on furniture have the same choices.
@@ -239,7 +251,7 @@ To say exactly what stands where, tap **Decide about every line** in the same bo
 ## Find and switch quickly
 
 - **Where is…?** The button with the magnifier finds devices and rooms on all floors. Tap one, and the plan shows it with a ring around it. With the star, it becomes a favourite: those are there as soon as you open the search. Everybody has their own, and Home Assistant keeps them for all of your devices.
-- **What happened?** The button with the clock lists what doors, locks, the alarm, people and motion sensors did while you were away, or in the last 24 hours or 7 days. Tap a line, and the plan shows the place. Above the list are weak batteries and devices that cannot be reached.
+- **What happened?** The button with the clock lists what doors, locks, the alarm, people and motion sensors did while you were away, or in the last 24 hours or 7 days. Tap a line, and the plan shows the place. Above the list are bins to put out, post, thirsty plants, weak batteries and devices that cannot be reached.
 - **Swipe over a lamp** to make it brighter (to the right) or darker (to the left). This also works on a lamp of your furniture, in 2D and in 3D. It needs a light that can be dimmed.
 - **Two quick taps on a room** turn all of its lights off, or on when none was on. It is the same list of lights that you see when you tap the room once.
 

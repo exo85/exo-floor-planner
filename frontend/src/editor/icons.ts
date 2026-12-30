@@ -1,4 +1,5 @@
 import {
+  mdiBroom,
   mdiArrowDown,
   mdiArrowUp,
   mdiArchiveArrowDownOutline,
@@ -117,6 +118,7 @@ const ICONS = {
   wiring: mdiFlashOutline,
   alarm: mdiShieldHomeOutline,
   camera: mdiCctv,
+  chores: mdiBroom,
   screen: mdiTelevision,
   awning: mdiStorefrontOutline,
   front: mdiCupboardOutline,

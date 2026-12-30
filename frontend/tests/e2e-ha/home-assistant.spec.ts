@@ -281,6 +281,60 @@ test("a TV shows a real camera in 3D, and an own picture when a rule is true", a
   ha.close();
 });
 
+test("bins, post, plants and machines: a real calendar, a real timer and a real helper", async ({
+  page,
+}) => {
+  test.slow();
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  type Summary = { id: string; revision: number };
+  type Saved = { revision: number; plan: Plan };
+  const [before] = await ha.ws<Summary[]>({ type: "exo_floor_planner/plan/list" });
+  const plan_id = before!.id;
+  const get = (): Promise<Saved> => ha.ws<Saved>({ type: "exo_floor_planner/plan/get", plan_id });
+  const call = (domain: string, service: string, entity_id: string): Promise<unknown> =>
+    ha.ws({ type: "call_service", domain, service, target: { entity_id } });
+  const chore = (entity: string) => [{ entity, name: null, color: null, limit: null }];
+  const { plan, revision } = await get();
+  const [first, ...others] = plan.floors;
+  const furniture = first!.furniture.map((f) =>
+    f.type === "washing_machine" && f.chores.length > 0
+      ? { ...f, chores: chore("timer.demo_dryer") }
+      : f.type === "waste_bins"
+        ? { ...f, chores: chore("calendar.calendar_2") }
+        : f,
+  );
+  await ha.ws({
+    type: "exo_floor_planner/plan/save",
+    plan_id,
+    base_revision: revision,
+    plan: { ...plan, floors: [{ ...first!, furniture }, ...others] },
+  });
+  await call("timer", "start", "timer.demo_dryer");
+  await call("input_boolean", "turn_on", "input_boolean.demo_post");
+
+  await login(page, "/plan-demo/0");
+  const tags = page.locator("exo-floor-planner-view-2d").first().locator(".device.chores");
+  await expect(tags.filter({ hasText: /(39|40) min/ })).toHaveCount(1);
+  await expect(tags.filter({ hasText: "Current Event: today" })).toHaveCount(1);
+  await expect(tags.filter({ hasText: "Needs water" })).toHaveCount(1);
+  await expect(tags.filter({ hasText: "Post" })).toHaveCount(1);
+  await call("input_boolean", "turn_off", "input_boolean.demo_post");
+  await expect(tags.filter({ hasText: "Post" })).toHaveCount(0);
+  await call("timer", "cancel", "timer.demo_dryer");
+  await expect(tags.filter({ hasText: "min" })).toHaveCount(0);
+  expect(errors).toEqual([]);
+
+  // Leave the test system as it was.
+  await ha.ws({
+    type: "exo_floor_planner/plan/restore",
+    plan_id,
+    revision: before!.revision,
+    base_revision: (await get()).revision,
+  });
+  ha.close();
+});
+
 test("the card is live: a lamp changes in both directions", async ({ page }) => {
   const ha = await connect(url);
   const lamp = "light.kitchen_ceiling";

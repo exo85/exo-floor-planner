@@ -7,7 +7,6 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- The household: bins, post, plants, appliances
 - The robot vacuum and the car on the plan
 - Kiosk mode for wall tablets: full screen, and darker at night
 - Then version 1.0.0

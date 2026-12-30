@@ -119,6 +119,7 @@ import {
 import { icon } from "./icons.ts";
 import { peopleFields } from "./people-fields.ts";
 import { presetFields } from "./preset-fields.ts";
+import { choreSection } from "./chore-fields.ts";
 import { screenSection } from "./screen-fields.ts";
 import { floorSeenSection, rightsSection, seenSection } from "./rights-fields.ts";
 import { panelHead, section } from "./section.ts";
@@ -1729,6 +1730,14 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
     }
     ${renderBuild(f, change)} ${renderFront(f, change)} ${renderPieceDoors(host, f, change)}
     ${isLampPiece(f.type) ? nothing : renderPieceLink(host, f, change)}
+    ${choreSection(
+      {
+        hass: host.hass,
+        pick: (title, filter) => host.pickEntity({ title, area: null, filter, everything: true }),
+      },
+      f,
+      (chores) => change({ chores }),
+    )}
     ${screenSection(
       {
         hass: host.hass,

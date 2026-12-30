@@ -61,13 +61,15 @@ const PLACES = [
 
 /**
  * Finds a place for a picture with a text, so that it hides no other device. `last` is the place
- * that it had: it stays there if it can, so that it does not jump while the plan turns.
+ * that it had: it stays there if it can, so that it does not jump while the plan turns. A higher
+ * `weight` is for a text that nobody can read any more when a part of it is hidden.
  */
 export function besides(
   box: Box,
   others: readonly Box[],
   screen: number,
   last = 0,
+  weight = 1,
 ): { readonly place: number; readonly box: Box } {
   const middle = box.x + box.w / 2;
   // At the edge it moves in, but only while its own place can be seen.
@@ -86,7 +88,7 @@ export function besides(
   for (const place of PLACES.keys()) {
     const there = at(place);
     const cost = others.reduce(
-      (sum, other) => sum + hides(there, other),
+      (sum, other) => sum + weight * hides(there, other),
       PLACES[place]![2] - (place === last && place !== 0 ? 0.2 : 0),
     );
     if (cost < least) [best, least] = [{ place, box: there }, cost];

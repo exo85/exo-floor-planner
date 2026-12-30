@@ -6,7 +6,7 @@
  * writes the notes of this version from CHANGELOG.md to release-notes.md.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -32,6 +32,15 @@ if (tag) {
   writeFileSync(join(root, "release-notes.md"), `${notes.split(/^## /m)[0].trim()}\n`);
 }
 
+const built = join(folder, "frontend/entrypoints.json");
+if (!existsSync(built)) stop("run npm run build first");
+// An old card with a new server refuses every plan.
+const source = join(root, "frontend/src");
+const newest = readdirSync(source, { recursive: true }).map((file) => statSync(join(source, file)));
+if (newest.some((file) => file.isFile() && file.mtimeMs > statSync(built).mtimeMs)) {
+  stop("the app has changed since it was built: run npm run build first");
+}
+
 rmSync(zip, { force: true });
 // The files are at the top level of the zip, without a folder around them.
 execFileSync("zip", ["-qr", zip, ".", "-x", "*__pycache__*", "*.pyc", ".*"], { cwd: folder });
@@ -55,7 +64,6 @@ const unexpected = files.filter((file) =>
   /\.(ts|map|dxf|pdf|dwg|env|log)$|(^|\/)(local|tests?|node_modules)\//.test(file),
 );
 if (unexpected.length) stop(`these files do not belong in the zip: ${unexpected.join(", ")}`);
-if (!existsSync(join(folder, "frontend"))) stop("run npm run build first");
 console.log(
   `ok   exo_floor_planner.zip ${version}: ${files.length} files, ${(statSync(zip).size / 1e6).toFixed(1)} MB`,
 );

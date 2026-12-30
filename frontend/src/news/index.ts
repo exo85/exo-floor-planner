@@ -14,10 +14,11 @@ import {
   mdiShieldOffOutline,
 } from "@mdi/js";
 import { property, state } from "lit/decorators.js";
+import { choresOn, type ChoreNote } from "../core/chores.ts";
 import { placesIn, type PlaceInHome } from "../core/find.ts";
-import { findPlace } from "../core/floor-geometry.ts";
+import { findPlace, floorGeometry, placeAt } from "../core/floor-geometry.ts";
 import type { Away, News, NewsKind } from "../core/news.ts";
-import type { Plan } from "../core/types.ts";
+import type { Plan, Point } from "../core/types.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { entityName } from "../data/names.ts";
 import {
@@ -34,6 +35,7 @@ import { define } from "../ui/define.ts";
 import { icon, iconPath } from "../ui/icons.ts";
 import { Menus, modernMenus } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
+import { choreSign, choreText } from "../view/chore-tag.ts";
 
 const SINCE = ["away", "day", "week"] as const;
 type Since = (typeof SINCE)[number];
@@ -201,6 +203,27 @@ export class ExoNews extends LitElement {
     });
   }
 
+  /** What somebody has to do. A machine that still runs is not one of them. */
+  private get chores(): { readonly place: PlaceInHome; readonly note: ChoreNote }[] {
+    return this.plan.floors.flatMap((floor) =>
+      choresOn(floor, this.hass.states, Date.now()).flatMap(({ piece, notes }) => {
+        const at: Point = [piece.x, piece.y];
+        const place = {
+          key: `chores:${piece.id}`,
+          kind: "device" as const,
+          floorId: floor.id,
+          roomId: placeAt(floorGeometry(floor), at)?.id ?? null,
+          at,
+          z: piece.z + piece.h,
+          area: [at],
+        };
+        return notes
+          .filter((note) => note.say !== "left" && note.say !== "days")
+          .map((note) => ({ note, place: { ...place, entity: note.entity } }));
+      }),
+    );
+  }
+
   private renderNews(): TemplateResult {
     const { found, hass, plan } = this;
     if (found.status !== "ready") {
@@ -245,6 +268,7 @@ export class ExoNews extends LitElement {
 
   override render(): TemplateResult {
     const trouble = troubles(this.hass, this.plan);
+    const { chores } = this;
     return html`<section aria-label=${t("title")}>
       <header>
         <h2>${t("title")}</h2>
@@ -260,8 +284,16 @@ export class ExoNews extends LitElement {
       </header>
       <h3>${t("attention")}</h3>
       ${
-        trouble.length > 0
+        trouble.length + chores.length > 0
           ? html`<ul class="trouble">
+              ${chores.map(({ place, note }) =>
+                this.renderRow(
+                  place,
+                  entityName(this.hass, note.entity),
+                  choreSign(note),
+                  choreText(note),
+                ),
+              )}
               ${trouble.map((one) => this.renderTrouble(one))}
             </ul>`
           : html`<p>${t("all_fine")}</p>`

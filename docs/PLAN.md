@@ -125,7 +125,9 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
   itself (`glb.py`): nothing may point to another file or address.
 - **Solar modules rest, their light moves.** `core/solar.ts` fills the slopes of a roof with modules. `view3d/live-solar.ts` lets
   them glow in 12 steps, and draws the light that runs over them on a canvas of its own, so the house is not drawn again.
-- **Screens are painted on a canvas.** `core/screens.ts` says what a screen shows and until when, and `view3d/live-screens.ts`
+- **What there is to do is a tag, not a device.** `core/chores.ts` reads calendars, dates, numbers and timers, and
+  `view/plan-view.ts` looks again at every full minute while a floor has such furniture. Only a new text is drawn.
+- **Screens are painted on a canvas.** `core/screens.ts` says what a screen shows and until when, and `view3d/screen-pictures.ts`
   paints it and draws the plan once more. Between two pictures, 3D stands still. There is one timer for all cameras and
   doorbells, and none while nobody sees the plan.
 - **An open room with several names is not divided automatically.** Nobody can know where the kitchen ends.

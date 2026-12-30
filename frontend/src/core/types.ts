@@ -6,7 +6,7 @@
 import type { LengthSystem } from "./lengths.ts";
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 26;
+export const SCHEMA_VERSION = 27;
 
 export type Point = readonly [x: number, y: number];
 
@@ -273,6 +273,8 @@ export interface Furniture {
   readonly model: OwnModel | null;
   /** Only for pieces with a screen. `null`: what its player plays, if it has one. */
   readonly screen: ScreenChoice | null;
+  /** What it tells about the work at home. Only for bins, letterboxes, plants and machines. */
+  readonly chores: readonly Chore[];
   /** Sensors of its doors, drawers and lids: from the top down, and from left to right. */
   readonly door_entities: readonly (string | null)[];
   readonly entity: string | null;
@@ -291,6 +293,19 @@ export interface Furniture {
   readonly plate_colors: Partial<Record<ButtonColor, string>>;
   readonly seen_by: SeenBy;
 }
+
+/** One bin, the post, the soil of a plant, or a machine. What it means depends on the piece. */
+export interface Chore {
+  readonly entity: string;
+  /** Which bin it is. `null`: as the calendar calls it. */
+  readonly name: string | null;
+  readonly color: string | null;
+  /** Bins: so many days before. Plants: thirsty below so many percent. `null`: the usual. */
+  readonly limit: number | null;
+}
+
+/** A piece can tell about so many. */
+export const MOST_CHORES = 6;
 
 /** While `entity` has this state, the screen shows something else. */
 export interface ScreenRule {
@@ -469,6 +484,7 @@ export const USUAL_LOOK = {
 export const NO_LINKS = {
   entity: null,
   screen: null,
+  chores: [],
   door_entities: [],
   light: null,
   tap_action: null,
