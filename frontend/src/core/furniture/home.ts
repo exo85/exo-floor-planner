@@ -1,5 +1,6 @@
 /** Kitchen, bath, utility room, hobbies, garden, vehicles, and parts of the building. */
 import {
+  as,
   ball,
   box,
   cabinet,
@@ -80,8 +81,10 @@ export const KITCHEN: readonly FurnitureType[] = [
     return [
       box(0, -d / 2 + depth / 2 - 0.01, 0, w, depth - 0.04, h - 0.04, "main", 0),
       box(w / 2 - depth / 2 + 0.01, depth / 2, 0, depth - 0.04, d - depth, h - 0.04, "main", 0),
-      box(0, -d / 2 + depth / 2, h - 0.04, w, depth, 0.04, "wood", 0.01),
-      box(w / 2 - depth / 2, depth / 2, h - 0.04, depth, d - depth, 0.04, "wood", 0.01),
+      ...as("top", [
+        box(0, -d / 2 + depth / 2, h - 0.04, w, depth, 0.04, "wood", 0.01),
+        box(w / 2 - depth / 2, depth / 2, h - 0.04, depth, d - depth, 0.04, "wood", 0.01),
+      ]),
     ];
   }),
   kitchen.wall("kitchen_sink", [1, 0.62, 0.9], (w, d, h) => [
@@ -124,7 +127,7 @@ export const KITCHEN: readonly FurnitureType[] = [
     const depth = d - 0.45;
     return [
       box(0, -d / 2 + depth * 0.42, 0, w - 0.08, depth * 0.76, h - 0.05, "main", 0.01),
-      box(0, -d / 2 + depth / 2, h - 0.05, w, depth, 0.05, "wood", 0.02),
+      ...as("top", [box(0, -d / 2 + depth / 2, h - 0.05, w, depth, 0.05, "wood", 0.02)]),
       ...hob(0, -d / 2 + depth * 0.4, h, 0.7, depth * 0.5),
       ...row(3, w * 0.9, (x) => [
         round(x, d / 2 - 0.19, 0, 0.32, 0.32, 0.02, "metal"),

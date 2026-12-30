@@ -208,11 +208,11 @@ export class PlanScene {
   }
 
   private readonly textureOf = (finish: Finish): Texture => {
-    let texture = this.textures.get(finish.key);
+    let texture = this.textures.get(finish.picture);
     if (!texture) {
       const sharp = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
       texture = finishTexture(finish, sharp);
-      this.textures.set(finish.key, texture);
+      this.textures.set(finish.picture, texture);
     }
     return texture;
   };

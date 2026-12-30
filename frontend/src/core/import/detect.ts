@@ -390,6 +390,7 @@ function toFloor(
       height: null,
       color: null,
       material: null,
+      turn: 0,
     });
     for (const o of c.openings) {
       const { type, hinge, swing, sure } = o.finding;
@@ -428,8 +429,10 @@ function toFloor(
       points,
       floor_material: "wood" as const,
       floor_color: null,
+      floor_turn: 0,
       wall_material: "paint" as const,
       wall_color: null,
+      wall_turn: 0,
       sensors: {},
     };
   });

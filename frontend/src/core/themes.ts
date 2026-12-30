@@ -4,9 +4,9 @@
  */
 import { darken, lighten, luminance, mixRgb, parseHex, toHex, toneColor } from "./colors.ts";
 import type { Rgb } from "./device-state.ts";
-import type { Tone } from "./furniture.ts";
+import type { Part, Tone } from "./furniture.ts";
 import { floorFinish, recolor, wallFinish, type Finish } from "./surfaces.ts";
-import type { FloorMaterial, ThemeId, WallMaterial } from "./types.ts";
+import type { FloorMaterial, Furniture, ThemeId, WallMaterial } from "./types.ts";
 
 /** Colours around the plan. They replace those of Home Assistant. */
 export interface StageColors {
@@ -643,11 +643,31 @@ export interface Paint {
   readonly paperFloor: (color: string) => string;
   readonly paperPiece: (color: string) => string;
   /** `index` is the number of the room on its floor. */
-  readonly floor: (material: FloorMaterial, color: string | null, index: number) => Finish;
-  readonly ground: (material: FloorMaterial, color: string | null, index: number) => Finish;
-  readonly wall: (material: WallMaterial, color: string | null) => Finish;
-  readonly piece: (tone: Tone, color: string | null, wood: string | null) => string;
+  readonly floor: PaintFloor;
+  readonly ground: PaintFloor;
+  readonly wall: (material: WallMaterial, color: string | null, turn?: number) => Finish;
+  /** `own` is the colour of one part, instead of the two of the piece. */
+  readonly piece: (
+    tone: Tone,
+    color: string | null,
+    wood: string | null,
+    own?: string | null,
+  ) => string;
 }
+
+type PaintFloor = (
+  material: FloorMaterial,
+  color: string | null,
+  index: number,
+  turn?: number,
+) => Finish;
+
+/** The colour of a part of a piece of furniture. */
+export const pieceColor = (
+  paint: Paint,
+  { tone, role }: Pick<Part, "tone" | "role">,
+  f: Pick<Furniture, "color" | "wood_color" | "part_colors">,
+): string => paint.piece(tone, f.color, f.wood_color, role ? (f.part_colors[role] ?? null) : null);
 
 const same = (color: string): string => color;
 
@@ -712,17 +732,20 @@ function makePaint(theme: ThemeId, accent: string | null, darkHome: boolean): Pa
     parts,
     paperFloor: onPaper(0.68),
     paperPiece: onPaper(0.38),
-    floor: (material, color) =>
-      plain ? drawn(floorFinish(material, null), floorOf(material)) : floorFinish(material, color),
-    ground: (material, color, index) =>
+    floor: (material, color, _, turn) =>
+      plain
+        ? drawn(floorFinish(material, null, turn), floorOf(material))
+        : floorFinish(material, color, turn),
+    ground: (material, color, index, turn) =>
       plain
         ? // A little different from each other, so that a path can be seen on the lawn.
-          drawn(floorFinish(material, null), lighten(floorOf(material), index % 2 ? 0.03 : 0))
-        : floorFinish(material, color),
-    wall: (material, color) =>
-      plain ? drawn(wallFinish("paint", null), NIGHT.wall) : wallFinish(material, color),
-    piece: (tone, color, wood) => {
-      if (!plain || tone === "shade" || tone === "fire") return toneColor(tone, color, wood);
+          drawn(floorFinish(material, null, turn), lighten(floorOf(material), index % 2 ? 0.03 : 0))
+        : floorFinish(material, color, turn),
+    wall: (material, color, turn) =>
+      plain ? drawn(wallFinish("paint", null), NIGHT.wall) : wallFinish(material, color, turn),
+    piece: (tone, color, wood, own) => {
+      if (!plain) return own ?? toneColor(tone, color, wood);
+      if (tone === "shade" || tone === "fire") return toneColor(tone, color, wood);
       const base = NIGHT_TONES[tone];
       return look.keepsGreen && GREENS.has(tone) ? base : plain(base);
     },

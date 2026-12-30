@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 11
+SCHEMA_VERSION: Final = 12
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -21,7 +21,10 @@ MAX_POINTS: Final = 1000
 MAX_COORDINATE: Final = 10000
 MAX_TEXT: Final = 200
 MAX_THRESHOLDS: Final = 10
-MAX_DOORS: Final = 24
+# Sensors of one piece of furniture.
+MAX_DOORS: Final = 40
+# Doors, or drawers, of one piece of furniture.
+MAX_FRONT: Final = 12
 MAX_SENSORS: Final = 50
 MAX_PEOPLE: Final = 50
 MAX_CIRCUITS: Final = 200
@@ -89,6 +92,8 @@ OPENING_TYPES: Final = ("door", "window", "sliding_door", "garage_door", "openin
 DEVICE_DISPLAYS: Final = ("auto", "icon", "label", "picture", "hidden")
 MEASURES: Final = ("temperature", "humidity", "co2", "air", "power", "energy")
 ROOM_SENSORS: Final = (*MEASURES, "presence")
+PART_ROLES: Final = ("top", "body", "front", "handle", "legs", "cushion")
+DRAWER_PLACES: Final = ("above", "below", "left", "right")
 PERSON_ICONS: Final = (
     "person",
     "man",
@@ -336,6 +341,9 @@ def _some(names: tuple[str, ...], check: Check) -> Check:
     return _object({name: Field(check) for name in names})
 
 
+# How far a texture is turned, in degrees.
+_turn = _number(-360, 360)
+
 _heat_range = _object(
     {"from": _required(_number(-1e6, 1e6)), "to": _required(_number(-1e6, 1e6))}
 )
@@ -349,8 +357,10 @@ _room = _object(
         "points": _required(_list(_point, MAX_POINTS, 3)),
         "floor_material": _optional(_one_of(FLOOR_MATERIALS), "wood"),
         "floor_color": _optional(_or_none(_color), None),
+        "floor_turn": _optional(_turn, 0),
         "wall_material": _optional(_one_of(WALL_MATERIALS), "paint"),
         "wall_color": _optional(_or_none(_color), None),
+        "wall_turn": _optional(_turn, 0),
         "sensors": _optional(_some(ROOM_SENSORS, _list(_entity_id, MAX_SENSORS)), {}),
     }
 )
@@ -364,6 +374,7 @@ _wall = _object(
         "height": _optional(_or_none(_number(0.01, 100)), None),
         "color": _optional(_or_none(_color), None),
         "material": _optional(_or_none(_one_of(WALL_MATERIALS)), None),
+        "turn": _optional(_turn, 0),
     }
 )
 
@@ -393,6 +404,7 @@ _ground = _object(
         "points": _required(_list(_point, MAX_POINTS, 3)),
         "material": _optional(_one_of(FLOOR_MATERIALS), "grass"),
         "color": _optional(_or_none(_color), None),
+        "turn": _optional(_turn, 0),
         "height": _optional(_number(0, 10), 0),
     }
 )
@@ -417,6 +429,10 @@ _furniture = _object(
         "rotation": _optional(_number(-360, 360), 0),
         "color": _optional(_or_none(_color), None),
         "wood_color": _optional(_or_none(_color), None),
+        "part_colors": _optional(_some(PART_ROLES, _color), {}),
+        "doors": _optional(_or_none(_whole(0, MAX_FRONT)), None),
+        "drawers": _optional(_or_none(_whole(0, MAX_FRONT)), None),
+        "drawers_at": _optional(_or_none(_one_of(DRAWER_PLACES)), None),
         "entity": _optional(_or_none(_entity_id), None),
         "door_entities": _optional(_list(_or_none(_entity_id), MAX_DOORS), []),
     }
@@ -493,6 +509,7 @@ _floor = _object(
         "background": _optional(_background, EMPTY_BACKGROUND),
         "outside_color": _optional(_or_none(_color), None),
         "outside_material": _optional(_one_of(WALL_MATERIALS), "paint"),
+        "outside_turn": _optional(_turn, 0),
         "rooms": _optional(_list(_room, MAX_ROOMS), []),
         "walls": _optional(_list(_wall, MAX_WALLS), []),
         "openings": _optional(_list(_opening, MAX_ITEMS), []),
@@ -605,6 +622,9 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     9: lambda plan: plan,
     # 11 knows the electrical installation: breakers, and what hangs on them.
     10: lambda plan: plan,
+    # 12 has turned textures, the number of doors and drawers, and colours for parts of
+    # furniture.
+    11: lambda plan: plan,
 }
 
 

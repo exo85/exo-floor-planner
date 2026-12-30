@@ -3,6 +3,7 @@
  * sensor, and where they are when they are open. Both views draw them from here.
  */
 import { furnitureParts } from "./furniture.ts";
+import { FRONTS, frontDoors } from "./furniture/fronts.ts";
 import type { Door, DoorKind, Part, Tone } from "./furniture/parts.ts";
 import { hull } from "./geometry/polygon.ts";
 import { rotate } from "./geometry/vec.ts";
@@ -32,6 +33,62 @@ export function doorsOf(all: readonly Part[]): PieceDoor[] {
   return [...found]
     .map(([{ kind, inside }, parts]): PieceDoor => ({ kind, inside, parts }))
     .sort((a, b) => top(b) - top(a) || a.parts[0]!.x - b.parts[0]!.x);
+}
+
+/** The front of a piece whose number of doors and drawers one can choose. */
+export interface PieceFront {
+  readonly doors: number;
+  readonly drawers: number;
+  readonly canHaveDoors: boolean;
+  readonly at: readonly PieceDoor[];
+}
+
+const isDrawer = ({ kind }: PieceDoor): boolean => kind === "drawer";
+
+/** Null for a piece that always has the same doors, or none. */
+export function frontOf(f: Furniture): PieceFront | null {
+  const rule = FRONTS[f.type];
+  if (!rule) return null;
+  const parts = furnitureParts(f);
+  const front = new Set(frontDoors(f.type, parts).flat());
+  const at = doorsOf(parts).filter((door) => front.has(door.parts[0]!));
+  const drawers = at.filter(isDrawer).length;
+  return { doors: at.length - drawers, drawers, canHaveDoors: !rule.onlyDrawers, at };
+}
+
+type FrontPatch = Partial<Pick<Furniture, "doors" | "drawers" | "drawers_at">>;
+
+/**
+ * What changes with another number of doors or drawers. The third door keeps its sensor when it
+ * is still the third door, no matter how many drawers are above it.
+ */
+export function changeFront(f: Furniture, patch: FrontPatch): Partial<Furniture> {
+  const next = { ...f, ...patch };
+  const usual = frontOf({ ...f, doors: null, drawers: null, drawers_at: null });
+  const isUsual =
+    (next.doors ?? usual?.doors) === usual?.doors &&
+    (next.drawers ?? usual?.drawers) === usual?.drawers &&
+    next.drawers_at === null;
+  const front = {
+    doors: isUsual ? null : next.doors,
+    drawers: isUsual ? null : next.drawers,
+    drawers_at: next.drawers_at,
+  };
+  if (!f.door_entities.some(Boolean)) return front;
+  const [before, after] = [doorsOf(furnitureParts(f)), doorsOf(furnitureParts({ ...f, ...front }))];
+  const door_entities: (string | null)[] = after.map(() => null);
+  for (const drawers of [true, false]) {
+    const numbers = (doors: readonly PieceDoor[]): number[] =>
+      doors.flatMap((door, i) => (isDrawer(door) === drawers ? [i] : []));
+    const from = numbers(before);
+    numbers(after).forEach((to, i) => {
+      door_entities[to] = f.door_entities[from[i] ?? -1] ?? null;
+    });
+  }
+  while (door_entities.length > 0 && door_entities[door_entities.length - 1] === null) {
+    door_entities.pop();
+  }
+  return { ...front, door_entities };
 }
 
 /** How far a drawer comes out. */

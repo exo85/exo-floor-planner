@@ -15,6 +15,7 @@ export const wall = (id: string, a: Point, b: Point, thickness = 0.1): Wall => (
   height: null,
   color: null,
   material: null,
+  turn: 0,
 });
 
 export const room = (id: string, points: Point[]): Room => ({
@@ -25,8 +26,10 @@ export const room = (id: string, points: Point[]): Room => ({
   points,
   floor_material: "wood",
   floor_color: null,
+  floor_turn: 0,
   wall_material: "paint",
   wall_color: null,
+  wall_turn: 0,
   sensors: {},
 });
 
@@ -54,6 +57,7 @@ export const floor = (parts: Partial<Floor> = {}): Floor => ({
   background: EMPTY_BACKGROUND,
   outside_color: null,
   outside_material: "paint",
+  outside_turn: 0,
   rooms: [],
   walls: [],
   openings: [],

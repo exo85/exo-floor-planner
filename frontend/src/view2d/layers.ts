@@ -24,7 +24,7 @@ import type { Lamp } from "../core/lamps.ts";
 import { doorOutline, doorsOf, sensorDoors, stillParts } from "../core/piece-doors.ts";
 import type { Sight } from "../core/sights.ts";
 import { cellColor, wrapped, type Finish } from "../core/surfaces.ts";
-import type { Paint } from "../core/themes.ts";
+import { pieceColor, type Paint } from "../core/themes.ts";
 import type { Furniture, Point, WallMaterial } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
 import type { RoomTints } from "../view/plan-view.ts";
@@ -39,11 +39,15 @@ const line = (a: Point, b: Point): string => `M${xy(a)}L${xy(b)}`;
 // Floors
 
 const groundFinishes = (geometry: FloorGeometry, paint: Paint): Finish[] =>
-  geometry.grounds.map(({ ground }, i) => paint.ground(ground.material, ground.color, i));
+  geometry.grounds.map(({ ground }, i) =>
+    paint.ground(ground.material, ground.color, i, ground.turn),
+  );
 
 /** The finish of a room as it is on the screen. */
 const finishOf = (geometry: FloorGeometry, paint: Paint): Finish[] =>
-  geometry.rooms.map(({ room }, i) => paint.floor(room.floor_material, room.floor_color, i));
+  geometry.rooms.map(({ room }, i) =>
+    paint.floor(room.floor_material, room.floor_color, i, room.floor_turn),
+  );
 
 /** All cells of one colour in one path, so that a pattern is only a few elements. */
 export function renderPattern(finish: Finish, paint: Paint): SVGTemplateResult {
@@ -262,7 +266,7 @@ export function renderWalls(geometry: FloorGeometry, paint: Paint): SVGTemplateR
 const HANGING = 0.4;
 
 function renderPart(part: Part, f: Furniture, paint: Paint, hangs: boolean): SVGTemplateResult {
-  const fill = paint.paperPiece(paint.piece(part.tone, f.color, f.wood_color));
+  const fill = paint.paperPiece(pieceColor(paint, part, f));
   const opacity = part.tone === "glass" ? 0.45 : part.clear && !hangs ? 0.5 : 1;
   const edge = paint.ink?.pieces ?? darken(fill, paint.dark ? 0.35 : 0.22);
   const turn = part.turn ? `rotate(${n(part.turn)} ${n(part.x)} ${n(part.y)})` : nothing;
@@ -372,9 +376,7 @@ export function renderPieceDoors(
       if (door.kind !== "roll" || problem) {
         return svg`<path class=${problem ? "problem" : "open"} transform=${place} d=${d} />`;
       }
-      const cloth = paint.paperPiece(
-        paint.piece(door.parts[0]!.tone, piece.color, piece.wood_color),
-      );
+      const cloth = paint.paperPiece(pieceColor(paint, door.parts[0]!, piece));
       return svg`<path class="cloth" transform=${place} d=${d}
         style="fill:${cloth};stroke:${darken(cloth, 0.3)}" />`;
     })}

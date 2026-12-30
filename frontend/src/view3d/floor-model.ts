@@ -29,7 +29,7 @@ import {
   standingOutside,
 } from "../core/floor-geometry.ts";
 import { ball, box, round } from "../core/furniture/parts.ts";
-import { type Part, type Tone } from "../core/furniture.ts";
+import type { Part } from "../core/furniture.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
 import { cutOut, edgeInside } from "../core/geometry/cut.ts";
 import { area, edges, pointInPolygon, signedArea } from "../core/geometry/polygon.ts";
@@ -59,7 +59,7 @@ import {
 import { findFaces } from "../core/rooms.ts";
 import { sightsOf, type Sight } from "../core/sights.ts";
 import type { Finish } from "../core/surfaces.ts";
-import type { EdgeLines, Paint, PartColors } from "../core/themes.ts";
+import { pieceColor, type EdgeLines, type Paint, type PartColors } from "../core/themes.ts";
 import type { Floor, Furniture, Ground, Point } from "../core/types.ts";
 import { shadeTexture } from "./ground.ts";
 import { LampMap } from "./lamp-map.ts";
@@ -187,7 +187,7 @@ export class FloorModel {
     readonly isBehind = false,
   ) {
     this.textureOf = (finish) => {
-      this.finishes.add(finish.key);
+      this.finishes.add(finish.picture);
       return textureOf(finish);
     };
     this.geometry = geometry;
@@ -324,8 +324,11 @@ export class FloorModel {
               // Sides with a picture go into a mesh of their own.
               const picture = pictures.get(finish.key) ?? { finish, mesh: new MeshBuilder() };
               pictures.set(finish.key, picture);
-              const { w } = finish.pattern;
-              picture.mesh.side(a, b, [piece.z0, piece.z1], normal, (p) => along(p) / w, surface);
+              const { w, turn } = finish.pattern;
+              // A slanted pattern leans to the same side, from wherever one looks at the wall.
+              const isBack = turn && normal[0] * wall.normal[0] + normal[1] * wall.normal[1] < 0;
+              const u = (p: Point): number => (along(p) / w) * (isBack ? -1 : 1);
+              picture.mesh.side(a, b, [piece.z0, piece.z1], normal, u, surface);
               return null;
             },
           },
@@ -345,7 +348,7 @@ export class FloorModel {
     });
     if (!plain.isEmpty) this.addWallMesh(plain, null);
     for (const { finish, mesh } of pictures.values()) {
-      this.addWallMesh(mesh, { map: this.textureOf(finish), height: finish.pattern!.h });
+      this.addWallMesh(mesh, { map: this.textureOf(finish), ...finish.pattern! });
     }
   }
 
@@ -465,7 +468,7 @@ export class FloorModel {
       const solid = wall >= 0 ? fences : solids;
       for (const part of stillParts(f)) {
         const target = part.tone === "glass" ? glass : part.clear ? sheer : solid;
-        const color = this.colorOf(part.tone, f);
+        const color = this.colorOf(part, f);
         target.part([f.x, f.y], f.rotation, raised(part, f.z), color, { wall });
       }
     }
@@ -495,18 +498,16 @@ export class FloorModel {
     }
   }
 
-  private colorOf(tone: Tone, f: Furniture): string {
-    return tone === "glass"
-      ? this.paint.parts.glass
-      : this.paint.piece(tone, f.color, f.wood_color);
+  private colorOf(part: Part, f: Furniture): string {
+    return part.tone === "glass" ? this.paint.parts.glass : pieceColor(this.paint, part, f);
   }
 
   /** The floors of the rooms, with their pattern and soft shadows. */
   private addGround(): void {
     const byFinish = new Map<string, { finish: Finish; rooms: RoomGeometry[] }>();
     this.geometry.rooms.forEach((room, i) => {
-      const { floor_material, floor_color } = room.room;
-      const finish = this.paint.floor(floor_material, floor_color, i);
+      const { floor_material, floor_color, floor_turn } = room.room;
+      const finish = this.paint.floor(floor_material, floor_color, i, floor_turn);
       const group = byFinish.get(finish.key) ?? { finish, rooms: [] };
       group.rooms.push(room);
       byFinish.set(finish.key, group);
@@ -531,7 +532,7 @@ export class FloorModel {
     if (grounds.length === 0) return;
     const sides = new MeshBuilder();
     grounds.forEach(({ ground }, i) => {
-      const finish = this.paint.ground(ground.material, ground.color, i);
+      const finish = this.paint.ground(ground.material, ground.color, i, ground.turn);
       const z = groundHeight(ground, i);
       const material = groundMaterial(this.uniforms, this.paint, this.textureOf(finish));
       this.others.push(material);
@@ -679,7 +680,7 @@ export class FloorModel {
     const own = door.parts[0]!;
     if (open > 0.01) {
       for (const part of behindDoor(door, piece.d, open)) {
-        const color = this.colorOf(part.tone, piece);
+        const color = this.colorOf(part, piece);
         solid.part(middle, piece.rotation, raised(part, piece.z), color, surface);
       }
     }
@@ -697,7 +698,7 @@ export class FloorModel {
     for (const part of door.parts) {
       const marked = signal !== null && part.tone === own.tone;
       const target = part.clear ? cloths : part.tone === "glass" && !marked ? glass : solid;
-      const color = marked ? signal : this.colorOf(part.tone, piece);
+      const color = marked ? signal : this.colorOf(part, piece);
       const hung = raised(part, piece.z);
       target.moved(move, () => target.part(middle, piece.rotation, hung, color, surface));
     }
@@ -986,11 +987,13 @@ function sideFinishes(
   const on = (side: number): { finish: Finish; normal: Point } => {
     const at = add(center, scale(normal, side * (wall.thickness / 2 + 0.06)));
     const room = rooms.find((r) => pointInPolygon(at, r.room.points))?.room;
-    const [material, color] = room
-      ? [room.wall_material, room.wall_color]
-      : [floor.outside_material, floor.outside_color];
+    const [material, color, turn] = room
+      ? [room.wall_material, room.wall_color, room.wall_turn]
+      : [floor.outside_material, floor.outside_color, floor.outside_turn];
     return {
-      finish: paint.wall(wall.material ?? material, wall.color ?? (wall.material ? null : color)),
+      finish: wall.material
+        ? paint.wall(wall.material, wall.color, wall.turn)
+        : paint.wall(material, wall.color ?? color, turn),
       normal: scale(normal, side),
     };
   };

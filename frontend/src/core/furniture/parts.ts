@@ -6,6 +6,7 @@
  * wall, is at `-y`.
  */
 import { rotate } from "../geometry/vec.ts";
+import type { PartRole } from "../types.ts";
 
 export const TONES = [
   "main",
@@ -49,6 +50,8 @@ export interface Door {
   readonly kind: DoorKind;
   /** What one sees behind it. Null when there is something real behind it. */
   readonly inside: Tone | null;
+  /** Somebody has chosen how many of these there are. */
+  readonly chosen?: true;
 }
 
 export interface Part {
@@ -71,6 +74,8 @@ export interface Part {
   /** A roof that one looks through, because more important things are below it. */
   readonly clear: boolean;
   readonly door: Door | null;
+  /** What it is for people who choose colours. `null`: nothing of its own. */
+  readonly role: PartRole | null;
 }
 
 export const FURNITURE_GROUPS = [
@@ -145,7 +150,7 @@ export const group = (
 // ---------------------------------------------------------------------------------------
 // Shapes
 
-const PLAIN = { turn: 0, taper: 1, rise: 0, clear: false, door: null } as const;
+const PLAIN = { turn: 0, taper: 1, rise: 0, clear: false, door: null, role: null } as const;
 
 export const box = (
   x: number,
@@ -204,6 +209,10 @@ export const peak = (
   taper = 0,
 ): Part => ({ ...box(x, y, z, w, d, h, tone, 0), taper });
 
+/** Says what these parts are, for example the top of a counter. */
+export const as = (role: PartRole, parts: readonly Part[]): Part[] =>
+  parts.map((p) => ({ ...p, role }));
+
 /** One looks through these. */
 export const clear = (parts: readonly Part[]): Part[] => parts.map((p) => ({ ...p, clear: true }));
 
@@ -250,8 +259,11 @@ export const four = (make: (i: number, j: number) => Part): Part[] =>
 
 /** Four legs, a little inside the edges. */
 export const legs = (w: number, d: number, h: number, size = 0.05, tone: Tone = "wood"): Part[] =>
-  four((i, j) =>
-    box((i * (w - size * 2)) / 2, (j * (d - size * 2)) / 2, 0, size, size, h, tone, 0),
+  as(
+    "legs",
+    four((i, j) =>
+      box((i * (w - size * 2)) / 2, (j * (d - size * 2)) / 2, 0, size, size, h, tone, 0),
+    ),
   );
 
 /** `count` equal pieces next to each other over a width. */
@@ -276,8 +288,9 @@ export const opens = (
   kind: DoorKind,
   parts: readonly Part[],
   inside: Tone | null = "dark",
+  chosen = false,
 ): Part[] => {
-  const door: Door = { kind, inside };
+  const door: Door = chosen ? { kind, inside, chosen } : { kind, inside };
   return parts.map((p) => ({ ...p, door }));
 };
 
@@ -298,21 +311,25 @@ export const seat: MakeParts = (w, d, h) => {
     box(-w / 2 + arm / 2, 0, 0.1, arm, d, h * 0.66, "main", 0.07),
     box(w / 2 - arm / 2, 0, 0.1, arm, d, h * 0.66, "main", 0.07),
     ...row(count, inner, (x, each) => [
-      box(x, back / 2, h * 0.38, each - 0.02, d - back - 0.02, h * 0.14, "soft", 0.06),
-      box(x, -d / 2 + back + 0.05, h * 0.5, each - 0.06, 0.13, h * 0.38, "soft", 0.05),
+      ...as("cushion", [
+        box(x, back / 2, h * 0.38, each - 0.02, d - back - 0.02, h * 0.14, "soft", 0.06),
+        box(x, -d / 2 + back + 0.05, h * 0.5, each - 0.06, 0.13, h * 0.38, "soft", 0.05),
+      ]),
     ]),
   ];
 };
 
 export const table: MakeParts = (w, d, h) => [
   ...legs(w, d, h - 0.04, 0.06),
-  box(0, 0, h - 0.04, w, d, 0.04, "wood", 0.03),
+  ...as("top", [box(0, 0, h - 0.04, w, d, 0.04, "wood", 0.03)]),
 ];
 
 export const roundTable: MakeParts = (w, d, h) => [
-  round(0, 0, 0, w * 0.5, d * 0.5, 0.03, "wood"),
-  round(0, 0, 0.03, 0.1, 0.1, h - 0.07, "wood"),
-  round(0, 0, h - 0.04, w, d, 0.04, "wood"),
+  ...as("legs", [
+    round(0, 0, 0, w * 0.5, d * 0.5, 0.03, "wood"),
+    round(0, 0, 0.03, 0.1, 0.1, h - 0.07, "wood"),
+  ]),
+  ...as("top", [round(0, 0, h - 0.04, w, d, 0.04, "wood")]),
 ];
 
 export const chair: MakeParts = (w, d, h) => [
@@ -335,7 +352,7 @@ export const bed: MakeParts = (w, d, h) => {
     box(0, -d / 2 + 0.04, 0, w, 0.08, h, "wood", 0.02),
     box(0, 0.04, mattress * 0.6, w - 0.06, d - 0.12, mattress * 0.5, "white", 0.06),
     ...row(pillows, w - 0.16, (x, each) =>
-      box(x, -d / 2 + 0.34, mattress * 1.1, each - 0.1, 0.36, 0.1, "white", 0.08),
+      as("cushion", [box(x, -d / 2 + 0.34, mattress * 1.1, each - 0.1, 0.36, 0.1, "white", 0.08)]),
     ),
     box(0, d * 0.14, mattress * 1.08, w - 0.02, d * 0.68, 0.06, "main", 0.06),
   ];
@@ -402,7 +419,7 @@ export const counter: MakeParts = (w, d, h) => [
   ...row(Math.max(1, Math.round(w / 0.6)), w, (x, each, i) =>
     opens(hingeOf(i), [box(x, d / 2 - 0.03, 0.1, each - 0.02, 0.02, h - 0.2, "soft", 0)]),
   ),
-  box(0, 0, h - 0.04, w, d, 0.04, "wood", 0.01),
+  ...as("top", [box(0, 0, h - 0.04, w, d, 0.04, "wood", 0.01)]),
 ];
 
 /** Always the same, but without a pattern that one sees. From 0 to 1. */

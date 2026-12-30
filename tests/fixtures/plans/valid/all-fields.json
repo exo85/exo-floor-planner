@@ -1,5 +1,5 @@
 {
-  "schema": 11,
+  "schema": 12,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -31,7 +31,9 @@
           "floor_material": "wood",
           "wall_color": null,
           "floor_color": "#aabbcc",
-          "wall_material": "stripes"
+          "wall_material": "stripes",
+          "floor_turn": 45,
+          "wall_turn": 90
         }
       ],
       "walls": [
@@ -42,7 +44,8 @@
           "thickness": 0.12,
           "height": null,
           "color": "#112233",
-          "material": "metro"
+          "material": "metro",
+          "turn": 0
         }
       ],
       "openings": [
@@ -85,7 +88,14 @@
           "color": "#336699",
           "entity": "switch.sofa",
           "wood_color": "#8a5a33",
-          "door_entities": ["binary_sensor.left_door", null, "cover.hatch"]
+          "door_entities": ["binary_sensor.left_door", null, "cover.hatch"],
+          "part_colors": {
+            "top": "#aabbcc",
+            "handle": "#222222"
+          },
+          "doors": 2,
+          "drawers": 3,
+          "drawers_at": "left"
         }
       ],
       "devices": [
@@ -187,7 +197,8 @@
           ],
           "material": "grass",
           "color": null,
-          "height": 0
+          "height": 0,
+          "turn": 30
         },
         {
           "id": "g2",
@@ -202,7 +213,8 @@
           ],
           "material": "decking",
           "color": "#8a6a4c",
-          "height": 0.05
+          "height": 0.05,
+          "turn": 30
         }
       ],
       "wiring": [
@@ -228,7 +240,8 @@
           "circuit_id": null,
           "controls": []
         }
-      ]
+      ],
+      "outside_turn": 90
     }
   ],
   "theme": "neon",

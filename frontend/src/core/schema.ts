@@ -7,9 +7,12 @@ import { roundMm } from "./geometry/vec.ts";
 import {
   ACTIONS,
   DEVICE_DISPLAYS,
+  DRAWER_PLACES,
   EMPTY_BACKGROUND,
   FLOOR_MATERIALS,
   HEAT_SCALES,
+  MOST_DOORS,
+  PART_ROLES,
   PERSON_ICONS,
   ROOM_SENSORS,
   OPENING_TYPES,
@@ -53,7 +56,10 @@ export const LIMITS = {
   coordinate: 10000,
   text: 200,
   thresholds: 10,
-  doors: 24,
+  /** Sensors of one piece. */
+  doors: 40,
+  /** Doors, or drawers, of one piece. */
+  front: MOST_DOORS,
   sensors: 50,
   people: 50,
   circuits: 200,
@@ -201,6 +207,9 @@ const background = object({
 const some = (names: readonly string[], check: Check): Check =>
   object(Object.fromEntries(names.map((name) => [name, { check }])));
 
+/** How far a texture is turned. */
+const turn = number(-360, 360);
+
 const heatRange = object({
   from: required(number(-1e6, 1e6)),
   to: required(number(-1e6, 1e6)),
@@ -214,8 +223,10 @@ const room = object({
   points: required(list(point, LIMITS.points, 3)),
   floor_material: optional(oneOf(FLOOR_MATERIALS), "wood"),
   floor_color: optional(orNull(color), null),
+  floor_turn: optional(turn, 0),
   wall_material: optional(oneOf(WALL_MATERIALS), "paint"),
   wall_color: optional(orNull(color), null),
+  wall_turn: optional(turn, 0),
   sensors: optional(some(ROOM_SENSORS, list(entityId, LIMITS.sensors)), {}),
 });
 
@@ -227,6 +238,7 @@ const wall = object({
   height: optional(orNull(number(0.01, 100)), null),
   color: optional(orNull(color), null),
   material: optional(orNull(oneOf(WALL_MATERIALS)), null),
+  turn: optional(turn, 0),
 });
 
 const opening = object({
@@ -252,6 +264,7 @@ const ground = object({
   points: required(list(point, LIMITS.points, 3)),
   material: optional(oneOf(FLOOR_MATERIALS), "grass"),
   color: optional(orNull(color), null),
+  turn: optional(turn, 0),
   height: optional(number(0, 10), 0),
 });
 
@@ -272,6 +285,10 @@ const furniture = object({
   rotation: optional(number(-360, 360), 0),
   color: optional(orNull(color), null),
   wood_color: optional(orNull(color), null),
+  part_colors: optional(some(PART_ROLES, color), {}),
+  doors: optional(orNull(whole(0, LIMITS.front)), null),
+  drawers: optional(orNull(whole(0, LIMITS.front)), null),
+  drawers_at: optional(orNull(oneOf(DRAWER_PLACES)), null),
   entity: optional(orNull(entityId), null),
   door_entities: optional(list(orNull(entityId), LIMITS.doors), []),
 });
@@ -333,6 +350,7 @@ const floor = object({
   background: optional(background, EMPTY_BACKGROUND),
   outside_color: optional(orNull(color), null),
   outside_material: optional(oneOf(WALL_MATERIALS), "paint"),
+  outside_turn: optional(turn, 0),
   rooms: optional(list(room, LIMITS.rooms), []),
   walls: optional(list(wall, LIMITS.walls), []),
   openings: optional(list(opening, LIMITS.openings), []),
@@ -435,6 +453,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   9: (plan) => plan,
   // 11 knows the electrical installation: breakers, and what hangs on them.
   10: (plan) => plan,
+  // 12 has turned textures, the number of doors and drawers, and colours for parts of furniture.
+  11: (plan) => plan,
 };
 
 export function migrate(

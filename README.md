@@ -12,7 +12,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **One plan**: change a wall once, and both views have it.
 - **Inside and outside**: 771 pieces of furniture, textures for floors and walls, awnings that follow their motor, and a garden with terrace, pool, paths, driveway, and fences with gates.
 - **More than one floor**: stairs have a real hole in the floor above, and furniture can move from one floor to another.
-- **Your look**: own colours for walls, floors, furniture, and for switches that are on or off. 14 themes, from a neon sign to a blueprint or an evening at home, and another one for the night.
+- **Your look**: own colours for walls, floors, and switches that are on or off, and for the top, the sides, the fronts and the handles of furniture. Textures can be turned, and cabinets have as many doors and drawers as yours. 14 themes, from a neon sign to a blueprint or an evening at home, and another one for the night.
 - **Import a PDF or DXF plan**: walls, doors, windows, rooms, names and much of the furniture are found for you. You check them before anything is saved.
 - **Cameras**: see where they look and what they see, on the plan and in the list of a room. Red while something moves.
 - **Alarm system**: arm and disarm on the plan, and see what is open. When it goes off, you see where. With [Alarmo](https://github.com/nielsfaber/alarmo) or any other alarm of Home Assistant.
@@ -35,6 +35,8 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 ![The electrical installation of the ground floor: cables in the colours of their breakers, and next to it the list of all breakers](docs/images/wiring.webp)
 
 ![The house with its garden, terrace, pool and driveway in 3D](docs/images/garden.webp)
+
+![A kitchen in 3D with green fronts, golden handles, a dark top, and drawers left of a door](docs/images/kitchen.webp)
 
 ![Six of the themes: neon, synthwave, blueprint, evening, architect's model, wood and paper](docs/images/themes.webp)
 

@@ -14,8 +14,9 @@ import { live } from "lit/directives/live.js";
 import { toneColor } from "../core/colors.ts";
 import { domainOf, hasTwoStates } from "../core/device-state.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
-import { furnitureParts } from "../core/furniture.ts";
-import { doorsOf, type PieceDoor } from "../core/piece-doors.ts";
+import { furnitureParts, rolesOf } from "../core/furniture.ts";
+import { FRONTS } from "../core/furniture/fronts.ts";
+import { changeFront, doorsOf, frontOf, type PieceDoor } from "../core/piece-doors.ts";
 import { area, pointInPolygon } from "../core/geometry/polygon.ts";
 import { middle, normalizeDegrees } from "../core/geometry/vec.ts";
 import { isEmptyFloor, lineUp, moveFloor } from "../core/import/place.ts";
@@ -41,7 +42,7 @@ import { deviceKind, type DeviceKind } from "../core/device-kinds.ts";
 import { roomKey, type EnergySetup } from "../core/energy.ts";
 import { isFence, isGate, isRun, sameLook, wholeFence } from "../core/fences.ts";
 import { floorAbove, isOpen, isStairs, stairwell } from "../core/stairwell.ts";
-import { floorFinish, wallFinish } from "../core/surfaces.ts";
+import { canTurn, floorFinish, wallFinish } from "../core/surfaces.ts";
 import { paintOf } from "../core/themes.ts";
 import { THRESHOLD_COLORS, sortThresholds, usualThresholds } from "../core/thresholds.ts";
 import { normalizeFloor, wallLength } from "../core/topology.ts";
@@ -49,6 +50,8 @@ import { pasteWired } from "../core/wiring.ts";
 import {
   ACTIONS,
   DEVICE_DISPLAYS,
+  DRAWER_PLACES,
+  MOST_DOORS,
   OPENING_TYPES,
   THEMES,
   type ActionType,
@@ -59,6 +62,7 @@ import {
   type Ground,
   type Hole,
   type Opening,
+  type Plan,
   type Room,
   type Threshold,
   type Wall,
@@ -81,9 +85,18 @@ import {
   themeField,
   usedColors,
   wallField,
+  turnField,
 } from "./finish-fields.ts";
 import { heatScaleFields, kindOf, roomSensorFields, sensorsOf } from "./heat-fields.ts";
-import { button, checkField, linkField, numberField, selectField, textField } from "./fields.ts";
+import {
+  countField,
+  button,
+  checkField,
+  linkField,
+  numberField,
+  selectField,
+  textField,
+} from "./fields.ts";
 import { icon } from "./icons.ts";
 import { peopleFields } from "./people-fields.ts";
 import type { Look } from "./tools/room-tools.ts";
@@ -380,7 +393,14 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
               standard: wallFinish(floor.outside_material, null).base,
               used: usedColors(plan),
               change: (outside_color) => change({ outside_color }, "outside_color"),
-            })}`
+            })}
+            ${
+              canTurn("wall", floor.outside_material)
+                ? turnField(t("texture.turn"), floor.outside_turn, (outside_turn) =>
+                    change({ outside_turn }, "outside_turn"),
+                  )
+                : nothing
+            }`
         : nothing
     }
     <h2 id="home-settings">${t("plan.title")}</h2>
@@ -544,21 +564,27 @@ function renderRoom(host: InspectorHost, room: Room): TemplateResult {
             ${button(t("room.copy_look"), () => host.copyLook(room), { icon: "copy" })}
             ${button(t("rooms.select_more"), () => host.selectRooms(), { icon: "plus" })}
             ${button(t("room.floor_everywhere"), () => {
-              const { floor_material, floor_color } = room;
+              const { floor_material, floor_color, floor_turn } = room;
               state.commitFloor({
                 ...state.committedFloor,
                 rooms: state.committedFloor.rooms.map((r) => ({
                   ...r,
                   floor_material,
                   floor_color,
+                  floor_turn,
                 })),
               });
             })}
             ${button(t("room.walls_everywhere"), () => {
-              const { wall_material, wall_color } = room;
+              const { wall_material, wall_color, wall_turn } = room;
               state.commitFloor({
                 ...state.committedFloor,
-                rooms: state.committedFloor.rooms.map((r) => ({ ...r, wall_material, wall_color })),
+                rooms: state.committedFloor.rooms.map((r) => ({
+                  ...r,
+                  wall_material,
+                  wall_color,
+                  wall_turn,
+                })),
               });
             })}
           </div>`
@@ -597,6 +623,11 @@ function renderLook(
   const wall = common("wall_material");
   const wallColor = common("wall_color");
   const used = usedColors(state.plan);
+  const turnOf = (key: "floor_turn" | "wall_turn"): number => common(key) ?? first![key];
+  const turnLabel = (what: "floor" | "wall"): string =>
+    common(`${what}_turn`) === undefined
+      ? `${t(`texture.turn_${what}`)} (${t("rooms.different")})`
+      : t(`texture.turn_${what}`);
   return html`
     <h3>${t("room.look")}</h3>
     ${floorField(floor ?? null, floorColor ?? null, (floor_material) =>
@@ -611,6 +642,7 @@ function renderLook(
       used,
       change: (floor_color) => change({ floor_color }),
     })}
+    ${rooms.some((r) => canTurn("floor", r.floor_material)) ? turnField(turnLabel("floor"), turnOf("floor_turn"), (floor_turn) => change({ floor_turn })) : nothing}
     ${wallField(t("room.walls"), wall ?? null, wallColor ?? null, (wall_material) =>
       change({ wall_material, wall_color: null }),
     )}
@@ -622,6 +654,7 @@ function renderLook(
       used,
       change: (wall_color) => change({ wall_color }),
     })}
+    ${rooms.some((r) => canTurn("wall", r.wall_material)) ? turnField(turnLabel("wall"), turnOf("wall_turn"), (wall_turn) => change({ wall_turn })) : nothing}
   `;
 }
 
@@ -758,6 +791,7 @@ function renderGround(host: InspectorHost, ground: Ground): TemplateResult {
       used: usedColors(state.plan),
       change: (color) => change({ color }),
     })}
+    ${canTurn("floor", ground.material) ? turnField(t("texture.turn"), ground.turn, (turn) => change({ turn })) : nothing}
     ${numberField({
       label: t("ground.height"),
       value: ground.height * 100,
@@ -861,6 +895,7 @@ function renderWall(host: InspectorHost, wall: Wall): TemplateResult {
       used: usedColors(state.plan),
       change: (color) => set(host, "wall", wall.id, { color }),
     })}
+    ${wall.material && canTurn("wall", wall.material) ? turnField(t("texture.turn"), wall.turn, (turn) => set(host, "wall", wall.id, { turn })) : nothing}
     <p class="help">${t("wall.look_help")}</p>
     <div class="buttons">
       ${
@@ -1042,6 +1077,85 @@ function doorName(doors: readonly PieceDoor[], index: number): string {
   return t(`furniture.${what}_${beside ? (index ? "right" : "left") : index ? "lower" : "upper"}`);
 }
 
+/** The colours of the top, the fronts and so on. */
+function renderPartColors(
+  f: Furniture,
+  plan: Plan,
+  change: (patch: Partial<Furniture>) => void,
+): TemplateResult | typeof nothing {
+  const parts = furnitureParts(f);
+  const roles = rolesOf(parts);
+  if (roles.length === 0) return nothing;
+  const used = usedColors(plan);
+  return html`<details class="part-colors" ?open=${Object.keys(f.part_colors).length > 0}>
+    <summary>${t("part_color.title")}</summary>
+    ${roles.map((role) => {
+      const { tone } = parts.find((p) => p.role === role)!;
+      return colorField({
+        label: t(`part_color.${role}`),
+        value: f.part_colors[role] ?? null,
+        standard: toneColor(tone, f.color, f.wood_color),
+        standardLabel: t("part_color.as_piece"),
+        used,
+        change: (color) => {
+          const { [role]: _, ...others } = f.part_colors;
+          change({ part_colors: color ? { ...others, [role]: color } : others });
+        },
+      });
+    })}
+  </details>`;
+}
+
+/** How many doors and drawers a cabinet has. */
+function renderFront(
+  f: Furniture,
+  change: (patch: Partial<Furniture>) => void,
+): TemplateResult | typeof nothing {
+  const front = frontOf(f);
+  if (!front) return nothing;
+  const count = (name: "doors" | "drawers"): TemplateResult =>
+    countField({
+      label: t(`furniture.${name}_count`),
+      value: front[name],
+      max: MOST_DOORS,
+      change: (value) => change(changeFront(f, { [name]: value })),
+    });
+  const isChosen = f.doors !== null || f.drawers !== null || f.drawers_at !== null;
+  return html`<h3>${t("furniture.front")}</h3>
+    ${FRONTS[f.type]!.low ? html`<p class="help">${t("furniture.front_help")}</p>` : nothing}
+    <div class="row">${front.canHaveDoors ? count("doors") : nothing} ${count("drawers")}</div>
+    ${
+      front.doors > 0 && front.drawers > 0
+        ? selectField({
+            label: t("furniture.drawers_at"),
+            value: f.drawers_at ?? "usual",
+            options: (["usual", ...DRAWER_PLACES] as const).map((value) => ({
+              value,
+              label: t(`furniture.drawers_at.${value}`),
+            })),
+            change: (value) =>
+              change(
+                changeFront(f, {
+                  // A piece that has both already keeps its number.
+                  doors: front.doors,
+                  drawers: front.drawers,
+                  drawers_at: value === "usual" ? null : value,
+                }),
+              ),
+          })
+        : nothing
+    }
+    ${
+      isChosen
+        ? html`<div class="buttons">
+            ${button(t("furniture.front_usual"), () =>
+              change(changeFront(f, { doors: null, drawers: null, drawers_at: null })),
+            )}
+          </div>`
+        : nothing
+    }`;
+}
+
 /** One sensor for each door that has one. */
 function renderPieceDoors(
   host: InspectorHost,
@@ -1189,6 +1303,7 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
           })
         : nothing
     }
+    ${renderPartColors(f, state.plan, change)} ${renderFront(f, change)}
     ${renderPieceDoors(host, f, change)}
     ${linkField({
       label: t("furniture.entity"),

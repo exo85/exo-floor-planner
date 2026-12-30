@@ -1,6 +1,7 @@
 /** Form fields for the properties panel. */
 import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
+import { t } from "../i18n/editor.ts";
 import { icon } from "./icons.ts";
 
 /** Reads "3,5" and "3.5". People type what their keyboard has. */
@@ -49,6 +50,35 @@ export function numberField(options: {
     </span>
   </label>`;
 }
+
+/** A small number with buttons for one less and one more. */
+export const countField = (options: {
+  label: string;
+  value: number;
+  max: number;
+  change: (value: number) => void;
+}): TemplateResult => {
+  const { label, value, max, change } = options;
+  const step = (by: number, text: string, disabled: boolean): TemplateResult =>
+    html`<button
+      type="button"
+      class="icon-button"
+      aria-label=${`${label}: ${text}`}
+      title=${text}
+      ?disabled=${disabled}
+      @click=${() => change(value + by)}
+    >
+      ${icon(by > 0 ? "plus" : "minus")}
+    </button>`;
+  return html`<div class="field count" role="group" aria-label=${label}>
+    <span>${label}</span>
+    <div>
+      ${step(-1, t("field.less"), value <= 0)}
+      <output>${value}</output>
+      ${step(1, t("field.more"), value >= max)}
+    </div>
+  </div>`;
+};
 
 export const textField = (options: {
   label: string;
@@ -176,6 +206,18 @@ export const fieldStyles = css`
   .field select:focus {
     outline: 2px solid var(--ph-accent);
     outline-offset: -1px;
+  }
+  .count > div {
+    display: grid;
+    grid-template-columns: 44px 1fr 44px;
+    align-items: center;
+    border: 1px solid var(--ph-line);
+    border-radius: 12px;
+  }
+  .count output {
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
   }
   .with-unit {
     position: relative;

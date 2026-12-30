@@ -38,6 +38,8 @@ export interface Pattern {
 export interface Finish {
   /** The same for finishes that look the same. */
   readonly key: string;
+  /** The same for finishes that only differ in how far they are turned. */
+  readonly picture: string;
   readonly base: string;
   readonly line: string;
   readonly alt: string;
@@ -440,11 +442,31 @@ const WALLS: Readonly<Record<WallMaterial, Design>> = {
 const lineOf = (base: string): string =>
   darken(base, luminance(parseHex(base)) > 0.35 ? 0.13 : 0.28);
 
-function finish(kind: string, name: string, design: Design, color: string | null): Finish {
+/** Boards and tiles have a direction. Grass has none, and panels stand on the floor. */
+const hasDirection = ({ pattern: p }: Design): boolean =>
+  p !== null && p.cells.length > 0 && p.h < HIGH;
+
+export const canTurn = (
+  ...[kind, material]: ["floor", FloorMaterial] | ["wall", WallMaterial]
+): boolean => hasDirection(kind === "floor" ? FLOORS[material] : WALLS[material]);
+
+/** `turn` is clockwise for who looks at it, in degrees. */
+function finish(
+  kind: "floor" | "wall",
+  name: string,
+  design: Design,
+  color: string | null,
+  turn: number,
+): Finish {
   const base = color ?? design.base;
   const own = color !== null && color !== design.base;
+  const picture = `${kind}-${name}-${base.slice(1)}`;
+  const { pattern: usual } = design;
+  // On a floor, `y` goes down, and on a wall it goes up.
+  const by = kind === "floor" ? turn : -turn;
   return {
-    key: `${kind}-${name}-${base.slice(1)}`,
+    key: turn ? `${picture}-${String(turn).replace(".", "_")}` : picture,
+    picture,
     base,
     // What has a colour of its own, such as mortar, keeps it.
     line:
@@ -454,7 +476,7 @@ function finish(kind: string, name: string, design: Design, color: string | null
           ? design.line
           : lineOf(base),
     alt: !design.alt ? base : own && !design.line ? lighten(base, 0.45) : design.alt,
-    pattern: design.pattern,
+    pattern: usual && turn ? { ...usual, turn: usual.turn + by } : usual,
   };
 }
 
@@ -470,17 +492,27 @@ function remember(key: string, make: () => Finish): Finish {
   return found;
 }
 
-export const floorFinish = (material: FloorMaterial, color: string | null): Finish =>
-  remember(`f${material}${color}`, () => finish("floor", material, FLOORS[material], color));
+const turnOf = (design: Design, turn: number): number =>
+  hasDirection(design) ? ((turn % 360) + 360) % 360 : 0;
 
-export const wallFinish = (material: WallMaterial, color: string | null): Finish =>
-  remember(`w${material}${color}`, () => finish("wall", material, WALLS[material], color));
+export function floorFinish(material: FloorMaterial, color: string | null, turn = 0): Finish {
+  const design = FLOORS[material];
+  const by = turnOf(design, turn);
+  return remember(`f${material}${color}/${by}`, () => finish("floor", material, design, color, by));
+}
+
+export function wallFinish(material: WallMaterial, color: string | null, turn = 0): Finish {
+  const design = WALLS[material];
+  const by = turnOf(design, turn);
+  return remember(`w${material}${color}/${by}`, () => finish("wall", material, design, color, by));
+}
 
 /** The same pieces in other colours, for themes. */
 export const recolor = (f: Finish, base: string, line: string, alt = base): Finish =>
   remember(`r${f.key}${base}${line}${alt}`, () => ({
     ...f,
     key: `${f.key}-${base.slice(1)}${line.slice(1)}${alt.slice(1)}`,
+    picture: `${f.picture}-${base.slice(1)}${line.slice(1)}${alt.slice(1)}`,
     base,
     line,
     alt,

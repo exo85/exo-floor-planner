@@ -127,8 +127,10 @@ export const newRoom = (id: string, points: readonly Point[], name = ""): Room =
   points,
   floor_material: "wood",
   floor_color: null,
+  floor_turn: 0,
   wall_material: "paint",
   wall_color: null,
+  wall_turn: 0,
   sensors: {},
 });
 

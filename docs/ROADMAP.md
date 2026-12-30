@@ -7,7 +7,6 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- Walking through the house at eye level
 - Planning the security: what cameras and motion sensors see, and what they do not
 - Saved looks for day, night, away and holidays
 - Alerts for smoke, gas and water, with a jump to that room. Low batteries and devices that are offline
@@ -17,6 +16,7 @@ One at a time, each in its own release:
 - Import from Sweet Home 3D (`.sh3d`)
 - Import with the help of a chatbot: copy a prompt, paste the answer, check it, use it
 - German
+- Walking through the house at eye level
 
 ## Later
 

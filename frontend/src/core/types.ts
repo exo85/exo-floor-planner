@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 export type Point = readonly [x: number, y: number];
 
@@ -128,8 +128,11 @@ export interface Room {
   readonly floor_material: FloorMaterial;
   /** `null`: the usual colour of the material. */
   readonly floor_color: string | null;
+  /** How far the texture is turned, in degrees, clockwise. */
+  readonly floor_turn: number;
   readonly wall_material: WallMaterial;
   readonly wall_color: string | null;
+  readonly wall_turn: number;
   /** The sensors of this room. What is missing is found by itself, an empty list means none. */
   readonly sensors: Readonly<Partial<Record<RoomSensor, readonly string[]>>>;
 }
@@ -146,6 +149,7 @@ export interface Ground {
   readonly points: readonly Point[];
   readonly material: FloorMaterial;
   readonly color: string | null;
+  readonly turn: number;
   readonly height: number;
 }
 
@@ -154,7 +158,8 @@ export type Place = Pick<Room, "id" | "name" | "name_at" | "area_id" | "points">
 
 /**
  * `height: null` means: as high as the floor. `color` and `material` are for both sides of
- * this wall. `null` means: as in its rooms, and outside as the outside of the floor.
+ * this wall. `null` means: as in its rooms, and outside as the outside of the floor. `turn` is
+ * for its own material.
  */
 export interface Wall {
   readonly id: string;
@@ -164,6 +169,7 @@ export interface Wall {
   readonly height: number | null;
   readonly color: string | null;
   readonly material: WallMaterial | null;
+  readonly turn: number;
 }
 
 /**
@@ -186,6 +192,18 @@ export interface Opening {
   readonly lock_entity: string | null;
 }
 
+/** Parts of furniture that can have a colour of their own. */
+export const PART_ROLES = ["top", "body", "front", "handle", "legs", "cushion"] as const;
+export type PartRole = (typeof PART_ROLES)[number];
+export type OwnPartColors = Readonly<Partial<Record<PartRole, string>>>;
+
+/** Doors, or drawers, of one piece. */
+export const MOST_DOORS = 12;
+
+/** Where drawers are when a piece has doors too. */
+export const DRAWER_PLACES = ["above", "below", "left", "right"] as const;
+export type DrawerPlace = (typeof DRAWER_PLACES)[number];
+
 /**
  * `x`/`y` is the middle, `w` the width, `d` the depth, `h` the height of the piece itself, and
  * `z` how high above the floor its lower edge is.
@@ -203,10 +221,25 @@ export interface Furniture {
   readonly color: string | null;
   /** For what is made of wood, such as the top of a table. */
   readonly wood_color: string | null;
+  /** Instead of these two, for single parts. */
+  readonly part_colors: OwnPartColors;
+  /** How many it has. `null`: as many as fit. Only for pieces like cabinets. */
+  readonly doors: number | null;
+  readonly drawers: number | null;
+  /** `null`: where they usually are. */
+  readonly drawers_at: DrawerPlace | null;
   /** Sensors of its doors, drawers and lids: from the top down, and from left to right. */
   readonly door_entities: readonly (string | null)[];
   readonly entity: string | null;
 }
+
+/** A piece where nobody has chosen anything about its parts. */
+export const USUAL_LOOK = {
+  part_colors: {},
+  doors: null,
+  drawers: null,
+  drawers_at: null,
+} as const satisfies Partial<Furniture>;
 
 /** From this value on, a sensor has this colour. */
 export interface Threshold {
@@ -305,6 +338,7 @@ export interface Floor {
   /** Outer walls, seen from outside. */
   readonly outside_color: string | null;
   readonly outside_material: WallMaterial;
+  readonly outside_turn: number;
   readonly rooms: readonly Room[];
   readonly walls: readonly Wall[];
   readonly openings: readonly Opening[];

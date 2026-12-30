@@ -240,6 +240,21 @@ Not tested, because there was no way to: a real old wall tablet, the app of Home
 - **Not tested with real Bermuda or ESPresense devices**, only with sensors that look like theirs.
 - Every icon is an own module (`singleIcons` in `vite.config.ts`), or the card would load the icons of all windows.
 
+## How cabinets get other doors and other colours
+
+- `core/furniture/fronts.ts` puts the chosen number of doors and drawers into the front that a piece has. Its size,
+  its tones and its kind of door stay. `FRONTS` lists the pieces where this makes sense.
+- `core/furniture/roles.ts` finds out what is the top, the body or a leg, from where a part is. A piece can also say it
+  itself with `as("top", …)`, for example when it has several tops.
+- `core/piece-doors.ts` keeps the sensors at their doors when the number changes.
+- Both views and the lists take the colour of a part from `pieceColor` in `core/themes.ts`.
+
+## How textures turn
+
+A finish has two keys: `key` with the angle, for the patterns in 2D, and `picture` without it, so 3D draws every texture
+only once. In 3D, floors turn in their UVs and walls in the shader (`WallPicture.turn`). On a wall, `y` goes up, so the
+angle is the other way round there.
+
 ## How media players work
 
 - `core/media.ts` decides what a player plays, and which buttons it understands (`supported_features`). Titles that are

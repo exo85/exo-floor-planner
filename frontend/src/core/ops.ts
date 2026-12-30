@@ -3,6 +3,7 @@
  * leaves the old one alone, so undo only has to remember the old plan.
  */
 import {
+  USUAL_LOOK,
   EMPTY_BACKGROUND,
   SCHEMA_VERSION,
   type Device,
@@ -89,6 +90,7 @@ export function emptyFloor(id: string, name: string): Floor {
     background: EMPTY_BACKGROUND,
     outside_color: null,
     outside_material: "paint",
+    outside_turn: 0,
     rooms: [],
     walls: [],
     openings: [],
@@ -155,6 +157,7 @@ export function addFloor(
         background: EMPTY_BACKGROUND,
         outside_color: null,
         outside_material: "paint",
+        outside_turn: 0,
         // The shape is the same, but the things in it are not the same things.
         rooms: source.rooms.map((r) => ({ ...r, area_id: null, sensors: {} })),
         openings: source.openings.map((o) => ({
@@ -219,8 +222,10 @@ export function addRoom(
     points: outline,
     floor_material: "wood",
     floor_color: null,
+    floor_turn: 0,
     wall_material: "paint",
     wall_color: null,
+    wall_turn: 0,
     sensors: {},
   };
   const walls = [...edges(outline)].map(([a, b]): Wall => ({
@@ -231,6 +236,7 @@ export function addRoom(
     height: null,
     color: null,
     material: null,
+    turn: 0,
   }));
   // Existing walls come first, so they win where a new wall lies on top of them.
   return {
@@ -252,6 +258,7 @@ export function addWall(floor: Floor, a: Point, b: Point, thickness?: number): F
     height: null,
     color: null,
     material: null,
+    turn: 0,
   };
   return normalizeFloor({ ...floor, walls: [...floor.walls, wall] });
 }
@@ -425,6 +432,7 @@ export function addGround(
     area_id: null,
     material: "grass",
     color: null,
+    turn: 0,
     height: 0,
     ...options,
     id,
@@ -530,6 +538,7 @@ export function addFurniture(
     rotation,
     color: null,
     wood_color: null,
+    ...USUAL_LOOK,
     entity: null,
     door_entities: [],
   };
@@ -549,7 +558,13 @@ export function swapPiece(floor: Floor, id: string, type: string): Floor {
     return updateItem(floor, { kind: "furniture", id }, { type, d: next.d, h: next.h, z: next.z });
   }
   const { w, d } = fits(piece.w, next.w) && fits(piece.d, next.d) ? piece : next;
-  return updateItem(floor, { kind: "furniture", id }, { type, w, d, h: next.h, z: next.z });
+  // It has its own number of doors.
+  const front = { doors: null, drawers: null, drawers_at: null };
+  return updateItem(
+    floor,
+    { kind: "furniture", id },
+    { type, w, d, h: next.h, z: next.z, ...front },
+  );
 }
 
 /** Height above the floor where a device usually hangs or stands. */

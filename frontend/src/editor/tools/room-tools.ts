@@ -7,7 +7,10 @@ import { outline } from "./draw.ts";
 import type { Drawing, Pointer, Screen, Tool, ToolHost } from "./tool.ts";
 
 /** What rooms can have in common. */
-export type Look = Pick<Room, "floor_material" | "floor_color" | "wall_material" | "wall_color">;
+export type Look = Pick<
+  Room,
+  "floor_material" | "floor_color" | "floor_turn" | "wall_material" | "wall_color" | "wall_turn"
+>;
 
 /** Tapping on rooms, whatever stands in them. */
 abstract class RoomPicker implements Tool {
@@ -70,8 +73,8 @@ export class LookTool extends RoomPicker {
 
   constructor(host: ToolHost, room: Room) {
     super(host);
-    const { floor_material, floor_color, wall_material, wall_color } = room;
-    this.look = { floor_material, floor_color, wall_material, wall_color };
+    const { floor_material, floor_color, floor_turn, wall_material, wall_color, wall_turn } = room;
+    this.look = { floor_material, floor_color, floor_turn, wall_material, wall_color, wall_turn };
     this.name = room.name || t("look.this_room");
   }
 
@@ -80,10 +83,11 @@ export class LookTool extends RoomPicker {
   }
 
   private get patch(): Partial<Look> {
-    const { floor_material, floor_color, wall_material, wall_color } = this.look;
+    const { floor_material, floor_color, floor_turn, wall_material, wall_color, wall_turn } =
+      this.look;
     return {
-      ...(this.floor ? { floor_material, floor_color } : {}),
-      ...(this.walls ? { wall_material, wall_color } : {}),
+      ...(this.floor ? { floor_material, floor_color, floor_turn } : {}),
+      ...(this.walls ? { wall_material, wall_color, wall_turn } : {}),
     };
   }
 

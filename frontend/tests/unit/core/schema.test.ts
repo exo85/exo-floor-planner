@@ -12,8 +12,25 @@ const files = (kind: string): [string, unknown][] =>
     JSON.parse(readFileSync(`${dir}${kind}/${name}`, "utf8")),
   ]);
 
+/** Before version 12, textures were not turned, and all cabinets had their usual fronts. */
+const unturned = (old: Plan): Plan["floors"] =>
+  old.floors.map((f) => ({
+    ...f,
+    outside_turn: 0,
+    rooms: f.rooms.map((r) => ({ ...r, floor_turn: 0, wall_turn: 0 })),
+    walls: f.walls.map((w) => ({ ...w, turn: 0 })),
+    grounds: f.grounds.map((g) => ({ ...g, turn: 0 })),
+    furniture: f.furniture.map((piece) => ({
+      ...piece,
+      part_colors: {},
+      doors: null,
+      drawers: null,
+      drawers_at: null,
+    })),
+  }));
+
 /** Before version 11, nobody could draw the electrical installation. */
-const unwired = (old: Plan): Plan["floors"] => old.floors.map((f) => ({ ...f, wiring: [] }));
+const unwired = (old: Plan): Plan["floors"] => unturned(old).map((f) => ({ ...f, wiring: [] }));
 
 /** Before version 9, nobody could choose the sensors of a room. */
 const floorsOfVersion8 = (old: Plan): Plan["floors"] =>
@@ -186,6 +203,14 @@ describe("parsePlan", () => {
     expect(parsePlan(old)).toEqual({
       ok: true,
       plan: { ...old, schema: SCHEMA_VERSION, circuits: [], floors: unwired(old) },
+    });
+  });
+
+  test("a plan of version 11 stays as it is: no texture is turned", () => {
+    const old = files("valid").find(([name]) => name === "version-11.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, floors: unturned(old) },
     });
   });
 

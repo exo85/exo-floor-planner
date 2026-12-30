@@ -13,7 +13,7 @@ import {
   sub,
 } from "../../geometry/vec.ts";
 import { findFaces, newRoom } from "../../rooms.ts";
-import type { Floor, Furniture, Point } from "../../types.ts";
+import { USUAL_LOOK, type Floor, type Furniture, type Point } from "../../types.ts";
 import type { PlacedText } from "../names.ts";
 import { roomUse, type RoomUse } from "./names.ts";
 import { findBodies, inBox, type Body, type Box, type Part } from "./shapes.ts";
@@ -177,6 +177,7 @@ export class Finder {
       rotation: normalizeDegrees(Math.round(rotation)),
       color: null,
       wood_color: null,
+      ...USUAL_LOOK,
       entity: null,
       door_entities: [],
     });

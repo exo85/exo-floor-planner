@@ -34,6 +34,9 @@ import type {
 
 const OUTER = 0.3;
 
+/** Green fronts, light sides and a dark top. */
+const KITCHEN = { top: "#4a4f55", body: "#e8e6df", front: "#7f9a8b", handle: "#c9a227" } as const;
+
 class FloorBuilder {
   floor: Floor;
 
@@ -194,12 +197,18 @@ function groundFloor(empty: Floor): Floor {
       .put("plant", [5.5, 0.55])
       .put("plant", [0.55, 4.7], { w: 0.4, d: 0.4, h: 0.9 })
       .put("dishwasher", [6.45, 0.5], { entity: "sensor.dishwasher_power" })
-      .put("kitchen_counter", [7.45, 0.5], { w: 1.3 })
-      .put("wall_cabinet", [6.7, 0.3], { w: 1 })
+      .put("kitchen_counter", [7.45, 0.5], {
+        w: 1.3,
+        doors: 1,
+        drawers: 3,
+        drawers_at: "left",
+        part_colors: KITCHEN,
+      })
+      .put("wall_cabinet", [6.7, 0.3], { w: 1, part_colors: KITCHEN })
       .put("hood", [9.4, 0.4], { w: 0.7 })
-      .put("kitchen_sink", [8.6, 0.5])
+      .put("kitchen_sink", [8.6, 0.5], { part_colors: KITCHEN })
       .put("stove", [9.4, 0.5])
-      .put("kitchen_counter", [9.95, 0.5], { w: 0.5 })
+      .put("kitchen_counter", [9.95, 0.5], { w: 0.5, doors: 0, drawers: 4, part_colors: KITCHEN })
       .put("fridge", [10.5, 0.5], {
         door_entities: ["binary_sensor.fridge_door"],
         entity: "sensor.fridge_power",
@@ -414,7 +423,7 @@ function firstFloor(empty: Floor): Floor {
       wall_material: "stripes",
       wall_color: "#dfe8f2",
     })
-    .look("Green room", { floor_material: "wide_planks", wall_color: "#d3e3cf" })
+    .look("Green room", { floor_material: "wide_planks", floor_turn: 90, wall_color: "#d3e3cf" })
     .put("rug", [1.9, 2.2], { w: 2.6, d: 2.6, color: "#b9a58c" })
     .put("double_bed", [1.2, 2.2], { color: "#6f87a0" })
     .put("nightstand", [0.4, 1])
@@ -436,7 +445,12 @@ function firstFloor(empty: Floor): Floor {
     .put("single_bed", [10.3, 7.2], { color: "#6fae7c" })
     .put("desk", [9.6, 4.8])
     .put("office_chair", [9.6, 5.4], { rotation: 180, color: "#6fae7c" })
-    .put("wardrobe", [8.4, 7.5], { w: 1.4, color: "#dfe5ea" })
+    .put("wardrobe", [8.4, 7.5], {
+      w: 1.4,
+      drawers: 2,
+      color: "#dfe5ea",
+      part_colors: { front: "#8fb39a" },
+    })
     .put("double_bed", [1.4, 5.5], { color: "#c08a7a" })
     .put("sideboard", [1.8, 8.05])
     .put("stairs", [4.95, 7.7], { rotation: 90, d: 2.4 })

@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                           | If missing   |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `schema`       | Version of this format. Now `11`.                                                                                                 | **required** |
+| `schema`       | Version of this format. Now `12`.                                                                                                 | **required** |
 | `name`         | Name of the home                                                                                                                  | `"Home"`     |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                            | `0`          |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                          | **required** |
@@ -45,16 +45,16 @@ being in it. A `device_tracker` is only shown when it is in the list.
 
 ## Floor
 
-| Field                                                                              | Meaning                                                                                     | If missing        |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------- |
-| `id`                                                                               | Short id: letters, digits, `_`, `-`. Unique in its list. The same for all other `id` fields | **required**      |
-| `name`                                                                             | Shown in the floor switcher                                                                 | `""`              |
-| `ha_floor_id`                                                                      | Floor in Home Assistant                                                                     | `null`            |
-| `elevation`                                                                        | Height of this floor above the ground                                                       | `0`               |
-| `height`                                                                           | Height of the rooms                                                                         | `2.5`             |
-| `background`                                                                       | Picture to trace, see below                                                                 | none              |
-| `outside_color`, `outside_material`                                                | Finish of the walls outside, see "Finishes"                                                 | `null`, `"paint"` |
-| `rooms`, `walls`, `openings`, `grounds`, `holes`, `furniture`, `devices`, `wiring` | Lists, see below                                                                            | `[]`              |
+| Field                                                                              | Meaning                                                                                     | If missing             |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------- |
+| `id`                                                                               | Short id: letters, digits, `_`, `-`. Unique in its list. The same for all other `id` fields | **required**           |
+| `name`                                                                             | Shown in the floor switcher                                                                 | `""`                   |
+| `ha_floor_id`                                                                      | Floor in Home Assistant                                                                     | `null`                 |
+| `elevation`                                                                        | Height of this floor above the ground                                                       | `0`                    |
+| `height`                                                                           | Height of the rooms                                                                         | `2.5`                  |
+| `background`                                                                       | Picture to trace, see below                                                                 | none                   |
+| `outside_color`, `outside_material`, `outside_turn`                                | Finish of the walls outside, see "Finishes"                                                 | `null`, `"paint"`, `0` |
+| `rooms`, `walls`, `openings`, `grounds`, `holes`, `furniture`, `devices`, `wiring` | Lists, see below                                                                            | `[]`                   |
 
 `background`: `image_id`, `scale` (metres per picture pixel), `x` and `y` (top left corner of the
 picture), `rotation` (around that corner) and `opacity` (0 to 1).
@@ -64,29 +64,29 @@ picture), `rotation` (around that corner) and `opacity` (0 to 1).
 A room is a list of corners. The corners lie on the **centre lines of the walls**. Do not repeat the
 first corner at the end.
 
-| Room                            | Meaning                                                 | If missing        |
-| ------------------------------- | ------------------------------------------------------- | ----------------- |
-| `id`                            |                                                         | **required**      |
-| `name`                          |                                                         | `""`              |
-| `name_at`                       | Middle of the name `[x, y]`. `null`: where it fits best | `null`            |
-| `area_id`                       | Area in Home Assistant                                  | `null`            |
-| `points`                        | Corners `[x, y]`, at least 3                            | **required**      |
-| `floor_material`, `floor_color` | Finish of the floor                                     | `"wood"`, `null`  |
-| `wall_material`, `wall_color`   | Finish of its walls                                     | `"paint"`, `null` |
-| `sensors`                       | What measures this room, see below                      | `{}`              |
+| Room                                          | Meaning                                                 | If missing             |
+| --------------------------------------------- | ------------------------------------------------------- | ---------------------- |
+| `id`                                          |                                                         | **required**           |
+| `name`                                        |                                                         | `""`                   |
+| `name_at`                                     | Middle of the name `[x, y]`. `null`: where it fits best | `null`                 |
+| `area_id`                                     | Area in Home Assistant                                  | `null`                 |
+| `points`                                      | Corners `[x, y]`, at least 3                            | **required**           |
+| `floor_material`, `floor_color`, `floor_turn` | Finish of the floor                                     | `"wood"`, `null`, `0`  |
+| `wall_material`, `wall_color`, `wall_turn`    | Finish of its walls                                     | `"paint"`, `null`, `0` |
+| `sensors`                                     | What measures this room, see below                      | `{}`                   |
 
 `sensors`: which sensors measure the room. A list of entities for each of `temperature`, `humidity`, `co2`, `air`
 (particles, gases or an air quality index), `power`, `energy` and
 `presence` (binary sensors that notice people). What is missing is found by itself. An empty list
 means: nothing measures this here.
 
-| Wall                | Meaning                                            | If missing   |
-| ------------------- | -------------------------------------------------- | ------------ |
-| `id`                |                                                    | **required** |
-| `a`, `b`            | Both ends `[x, y]`                                 | **required** |
-| `thickness`         |                                                    | `0.12`       |
-| `height`            | `null` means as high as the floor                  | `null`       |
-| `material`, `color` | Its own finish on both sides. `null`: as its rooms | `null`       |
+| Wall                        | Meaning                                            | If missing          |
+| --------------------------- | -------------------------------------------------- | ------------------- |
+| `id`                        |                                                    | **required**        |
+| `a`, `b`                    | Both ends `[x, y]`                                 | **required**        |
+| `thickness`                 |                                                    | `0.12`              |
+| `height`                    | `null` means as high as the floor                  | `null`              |
+| `material`, `color`, `turn` | Its own finish on both sides. `null`: as its rooms | `null`, `null`, `0` |
 
 **Rooms that touch share their corners and walls.** If two rooms meet at `[5, 0]`, both have exactly this
 corner, and one wall runs between two shared corners. Where a wall touches another one in the middle, the
@@ -102,17 +102,20 @@ Walls: `paint`, `plaster`, `stripes`, `dots`, `panels`, `wainscot`, `wood`, `til
 
 A colour like `#a1b2c3` changes the main colour of a finish. `null` is its usual colour.
 
+`floor_turn`, `wall_turn`, `outside_turn` and `turn` turn the texture, in degrees and clockwise. For walls: as one sees it
+when one stands in front of the wall. Finishes without a direction, and panels that go from the floor up, do not turn.
+
 ## Grounds: areas outside
 
 Lawn, terrace, paths and so on. They have no walls and can lie under the house. Small ones are on top of large ones.
 
-| Field                        | Meaning                                                | If missing           |
-| ---------------------------- | ------------------------------------------------------ | -------------------- |
-| `id`                         | Also different from the ids of the rooms on this floor | **required**         |
-| `name`, `name_at`, `area_id` | As for rooms                                           | `""`, `null`, `null` |
-| `points`                     | Corners `[x, y]`, at least 3                           | **required**         |
-| `material`, `color`          | Finish, the same as for floors                         | `"grass"`, `null`    |
-| `height`                     | Height above the ground                                | `0`                  |
+| Field                        | Meaning                                                | If missing             |
+| ---------------------------- | ------------------------------------------------------ | ---------------------- |
+| `id`                         | Also different from the ids of the rooms on this floor | **required**           |
+| `name`, `name_at`, `area_id` | As for rooms                                           | `""`, `null`, `null`   |
+| `points`                     | Corners `[x, y]`, at least 3                           | **required**           |
+| `material`, `color`, `turn`  | Finish, the same as for floors                         | `"grass"`, `null`, `0` |
+| `height`                     | Height above the ground                                | `0`                    |
 
 ## Holes in the floor
 
@@ -140,6 +143,13 @@ A hole has an `id` and `points`, like a room without walls. It is needed above s
 `rotation` is clockwise. With `rotation: 0` the back of a sofa is at the top of the plan and its front looks
 down. `color` changes the main colour, and `wood_color` the parts of wood. `entity` links the piece to a device,
 for example a TV.
+
+`part_colors` gives single parts their own colour: `{"top": "#4a4f55", "front": "#7f9a8b"}`. The parts are `top`,
+`body`, `front` (doors and drawers), `handle`, `legs` and `cushion`. What is missing has the colours above.
+
+`doors` and `drawers` are how many a cabinet has, 0 to 12. `null` is the usual number. `drawers_at` is where the drawers
+are when there are doors too: `above`, `below`, `left` or `right`, and `null` is where they fit best. Pieces without a front
+ignore these.
 
 `door_entities` is a list with the sensors of its doors, drawers and lids, from the top down and from left to right:
 `["binary_sensor.left_door", null]`. `null` is a door without a sensor. Covers work too.
@@ -227,6 +237,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `9`     | `sensors` for rooms, and `heat`                                                                                                                                                      |
 | `10`    | `people`, and `presence` in the `sensors` of rooms                                                                                                                                   |
 | `11`    | `circuits`, and `wiring` for floors                                                                                                                                                  |
+| `12`    | `part_colors`, `doors`, `drawers` and `drawers_at` for furniture; `floor_turn`, `wall_turn`, `outside_turn` and `turn`                                                               |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

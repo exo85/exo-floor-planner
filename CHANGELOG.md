@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.13.0
+
+**Cabinets the way you have them.** Select a piece of furniture in the editor:
+
+- **Doors and drawers**: choose how many of each, from 0 to 12. When a piece has both, you also choose whether the drawers
+  are above, below, left or right of the doors. Works for kitchen counters, islands and complete kitchens, wardrobes,
+  chests of drawers, sideboards, TV furniture, bathroom cabinets and more. Sensors stay at the doors that are still there.
+- **Colours of single parts**: the top, the sides, the doors and drawers, the handles, the legs and the cushions can each
+  have their own colour. A piece only offers the parts that it has.
+
+**Textures can be turned.** Run the floorboards the other way, or lay tiles diagonally: type the angle, or press **Turn by
+45°**. This works for the floors and walls of one or of several rooms, for single walls, the outside walls, and for areas
+outside like a terrace. Copying floor and walls to other rooms takes the angle along.
+
+Your plans are updated by themselves. An older version of the integration cannot open them any more, so make a backup
+first if you may want to go back.
+
 ## 0.12.0
 
 **Media players on the plan.** Televisions, speakers and other players now show what they play, in 2D and in 3D:

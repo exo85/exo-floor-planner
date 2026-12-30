@@ -1,6 +1,7 @@
 /** Whole kitchens, islands, and more to choose from for each thing in a kitchen. */
 import { hob, sink } from "./home.ts";
 import {
+  as,
   ball,
   box,
   cabinet,
@@ -126,7 +127,7 @@ const corner = (w: number, d: number, h: number, both: boolean): Part[] => {
   const sides = both ? [-1, 1] : [1];
   return [
     box(0, -d / 2 + depth / 2 - 0.01, 0, w, depth - 0.04, top, "main", 0),
-    box(0, -d / 2 + depth / 2, top, w, depth, 0.04, "wood", 0.01),
+    ...as("top", [box(0, -d / 2 + depth / 2, top, w, depth, 0.04, "wood", 0.01)]),
     ...row(Math.max(2, Math.round((w - depth * 2) / 0.6)), w - depth * 2, (x, each, i) =>
       opens(i % 2 ? "right" : "left", [
         box(x, -d / 2 + depth - 0.025, 0.1, each - 0.02, 0.02, h - 0.2, "soft", 0),
@@ -134,11 +135,13 @@ const corner = (w: number, d: number, h: number, both: boolean): Part[] => {
     ),
     ...sides.flatMap((i) => [
       box(i * (w / 2 - depth / 2 + 0.01), depth / 2, 0, depth - 0.04, side, top, "main", 0),
-      box(i * (w / 2 - depth / 2), depth / 2, top, depth, side, 0.04, "wood", 0.01),
+      ...as("top", [box(i * (w / 2 - depth / 2), depth / 2, top, depth, side, 0.04, "wood", 0.01)]),
       ...times(Math.max(1, Math.round(side / 0.6)), (k) => {
         const each = side / Math.max(1, Math.round(side / 0.6));
         const y = -d / 2 + depth + each * (k + 0.5);
-        return box(i * (w / 2 - depth + 0.02), y, 0.1, 0.02, each - 0.02, h - 0.2, "soft", 0);
+        return as("front", [
+          box(i * (w / 2 - depth + 0.02), y, 0.1, 0.02, each - 0.02, h - 0.2, "soft", 0),
+        ]);
       }),
     ]),
   ];
@@ -315,7 +318,7 @@ export const WHOLE_KITCHEN: readonly FurnitureType[] = [
     const top = 0.75;
     return [
       ...place(cabinet(long - 0.06, 0.9, h - 0.05, 0.6), -w / 2 + long / 2, 0),
-      box(-w / 2 + long / 2, 0, h - 0.05, long, 0.96, 0.05, "white", 0.02),
+      ...as("top", [box(-w / 2 + long / 2, 0, h - 0.05, long, 0.96, 0.05, "white", 0.02)]),
       ...hob(-w / 2 + long / 2, 0, h, 0.6, 0.52),
       box(w / 2 - (w - long) / 2, 0, top - 0.05, w - long, 0.92, 0.05, "wood", 0.02),
       box(w / 2 - 0.1, 0, 0, 0.08, 0.8, top - 0.05, "wood", 0),
@@ -331,10 +334,10 @@ export const WHOLE_KITCHEN: readonly FurnitureType[] = [
     return [
       ...[-1, 1].flatMap((i) => [
         round((i * side) / 2, 0, 0, d * 0.86, d * 0.86, h - 0.05, "main"),
-        round((i * side) / 2, 0, h - 0.05, d, d, 0.05, "white"),
+        ...as("top", [round((i * side) / 2, 0, h - 0.05, d, d, 0.05, "white")]),
       ]),
       box(0, 0, 0, side, d * 0.86, h - 0.05, "main", 0),
-      box(0, 0, h - 0.05, side, d, 0.05, "white", 0),
+      ...as("top", [box(0, 0, h - 0.05, side, d, 0.05, "white", 0)]),
       ...times(9, (k) =>
         box(((k - 4) * side) / 9, d * 0.43, 0.04, 0.02, 0.02, h - 0.12, "soft", 0),
       ),
@@ -374,7 +377,7 @@ export const WHOLE_KITCHEN: readonly FurnitureType[] = [
         box(x, d / 2 - 0.04, 0.08, each - 0.015, 0.025, h * 0.6, "soft", 0),
       ]),
     ),
-    box(0, -d * 0.06, h * 0.72, w, d * 0.88, h * 0.25, "wood", 0),
+    ...as("top", [box(0, -d * 0.06, h * 0.72, w, d * 0.88, h * 0.25, "wood", 0)]),
     box(0, d * 0.05, h * 0.7, w * 0.86, d * 0.9, h * 0.3, "white", 0.03),
     box(0, d * 0.05, h, w * 0.76, d * 0.76, 0.004, "water", 0.03),
     rod(0, -d * 0.42, h * 0.97, 0.28, 0.035),
@@ -393,8 +396,10 @@ export const WHOLE_KITCHEN: readonly FurnitureType[] = [
     mirror([
       box(0, -d * 0.19, 0, w, d * 0.58, h - 0.04, "main", 0),
       box(w * 0.19, 0, 0, w * 0.58, d, h - 0.04, "main", 0),
-      box(0, -d * 0.19, h - 0.04, w, d * 0.62, 0.04, "wood", 0),
-      box(w * 0.19, 0, h - 0.04, w * 0.62, d, 0.04, "wood", 0),
+      ...as("top", [
+        box(0, -d * 0.19, h - 0.04, w, d * 0.62, 0.04, "wood", 0),
+        box(w * 0.19, 0, h - 0.04, w * 0.62, d, 0.04, "wood", 0),
+      ]),
       ...place(sink(0, 0, h, 0.5, 0.36), w * 0.16, -d * 0.16, 45),
     ]),
   ),

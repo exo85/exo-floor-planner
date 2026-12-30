@@ -59,6 +59,10 @@ const piece = (id: string, type: string, x: number, y: number): Furniture => ({
   h: 0.7,
   color: null,
   wood_color: null,
+  part_colors: {},
+  doors: null,
+  drawers: null,
+  drawers_at: null,
   entity: null,
   door_entities: [],
 });

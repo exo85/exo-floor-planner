@@ -18,7 +18,8 @@ import {
 import { t } from "../i18n/editor.ts";
 import { planColors } from "../ui/theme.ts";
 import { renderPattern } from "../view2d/layers.ts";
-import { fieldStyles } from "./fields.ts";
+import { normalizeDegrees } from "../core/geometry/vec.ts";
+import { button, fieldStyles, numberField } from "./fields.ts";
 
 const PALETTE = [
   "#ffffff",
@@ -350,7 +351,9 @@ export function usedColors(plan: Plan): string[] {
     for (const r of floor.rooms) [r.floor_color, r.wall_color].forEach(add);
     for (const w of floor.walls) add(w.color);
     for (const g of floor.grounds) add(g.color);
-    for (const f of floor.furniture) [f.color, f.wood_color].forEach(add);
+    for (const f of floor.furniture) {
+      [f.color, f.wood_color, ...Object.values(f.part_colors)].forEach(add);
+    }
     for (const d of floor.devices) [d.color_on, d.color_off].forEach(add);
   }
   return [...found];
@@ -452,6 +455,25 @@ export const floorField = (
     change,
   });
 
+/** Which way the boards or tiles go. */
+export const turnField = (
+  label: string,
+  value: number,
+  change: (turn: number) => void,
+): TemplateResult =>
+  html`<div class="turn-texture">
+    ${numberField({
+      label,
+      value,
+      unit: "°",
+      digits: 1,
+      min: -360,
+      max: 360,
+      change: (turn) => change(normalizeDegrees(turn)),
+    })}
+    ${button(t("texture.turn_45"), () => change(normalizeDegrees(value + 45)), { icon: "turn" })}
+  </div>`;
+
 /** What to draw around the house. */
 export const groundKinds = (
   value: GroundKind | null,
@@ -552,6 +574,42 @@ export const themeField = (value: ThemeId, change: (theme: ThemeId) => void): Te
   </div>`;
 
 export const finishStyles = css`
+  .turn-texture {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px;
+  }
+  .turn-texture .button {
+    margin-bottom: 12px;
+    white-space: nowrap;
+  }
+  .part-colors {
+    margin: 12px 0;
+  }
+  .part-colors summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .part-colors summary::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    margin: 0 12px 0 4px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+  }
+  .part-colors[open] summary::before {
+    transform: rotate(45deg);
+  }
+  .part-colors summary:focus-visible {
+    outline: 2px solid var(--ph-accent);
+    outline-offset: 2px;
+  }
   .materials {
     margin: 12px 0;
   }

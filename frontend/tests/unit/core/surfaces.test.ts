@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { fromHsl, luminance, parseHex, toHsl } from "../../../src/core/colors.ts";
 import { pointInPolygon } from "../../../src/core/geometry/polygon.ts";
 import {
+  canTurn,
   cellColor,
   floorFinish,
   randomNumbers,
@@ -38,6 +39,33 @@ describe("surfaces", () => {
     const cell = blue.pattern!.cells[0]!;
     expect(cellColor(blue, cell)).not.toBe(cellColor(usual, cell));
     expect(wallFinish("brick", "#3355aa")).toBe(blue);
+  });
+
+  test("a texture can be turned", () => {
+    const [usual, turned] = [floorFinish("wood", null), floorFinish("wood", null, 90)];
+    expect(usual.pattern!.turn).toBe(0);
+    expect(turned.pattern!.turn).toBe(90);
+    expect(turned.key).not.toBe(usual.key);
+    // One picture is enough for both.
+    expect(turned.picture).toBe(usual.picture);
+    expect(floorFinish("herringbone", null, 30).pattern!.turn).toBe(75);
+    // On a wall, up is the other way round.
+    expect(wallFinish("brick", null, 90).pattern!.turn).toBe(-90);
+    expect(floorFinish("wood", null, 360)).toBe(usual);
+  });
+
+  test("what looks the same from everywhere is not turned", () => {
+    expect(floorFinish("carpet", null, 90)).toBe(floorFinish("carpet", null));
+    expect(wallFinish("paint", null, 90)).toBe(wallFinish("paint", null));
+    expect(wallFinish("wainscot", null, 90)).toBe(wallFinish("wainscot", null));
+    expect([canTurn("floor", "wood"), canTurn("floor", "grass")]).toEqual([true, false]);
+    expect([canTurn("wall", "stripes"), canTurn("wall", "panels")]).toEqual([true, false]);
+  });
+
+  test("themes that draw their own floors turn them too", () => {
+    const paint = paintOf("neon", null, false);
+    expect(paint.floor("wood", null, 0, 90).pattern!.turn).toBe(90);
+    expect(paint.floor("wood", null, 0, 90).key).not.toBe(paint.floor("wood", null, 0).key);
   });
 
   test("every surface has a name", () => {

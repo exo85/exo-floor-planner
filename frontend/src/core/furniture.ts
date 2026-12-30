@@ -23,8 +23,11 @@ import { PLANTS } from "./furniture/plants.ts";
 import { ROOFS } from "./furniture/roofs.ts";
 import { DINING, KIDS, LIVING, SLEEPING, WORK } from "./furniture/rooms.ts";
 import { WATER } from "./furniture/water.ts";
-import type { Furniture } from "./types.ts";
+import { withFront } from "./furniture/fronts.ts";
+import { withRoles } from "./furniture/roles.ts";
+import { PART_ROLES, type Furniture, type PartRole } from "./types.ts";
 
+export { PART_ROLES } from "./types.ts";
 export { FURNITURE_GROUPS, TONES } from "./furniture/parts.ts";
 export type { FurnitureGroup, FurnitureType, Part, Tone } from "./furniture/parts.ts";
 
@@ -68,7 +71,28 @@ const byType = new Map(FURNITURE.map((f) => [f.type, f]));
 export const furnitureType = (type: string): FurnitureType | undefined => byType.get(type);
 
 /** The parts of a piece. An unknown type from a newer version becomes a plain box. */
-export function furnitureParts(f: Pick<Furniture, "type" | "w" | "d" | "h">): Part[] {
-  const known = byType.get(f.type);
-  return known ? known.parts(f.w, f.d, f.h) : [box(0, 0, 0, f.w, f.d, f.h, "main", 0.02)];
+export function furnitureParts({
+  type,
+  w,
+  d,
+  h,
+  doors = null,
+  drawers = null,
+  drawers_at = null,
+}: Pick<Furniture, "type" | "w" | "d" | "h"> &
+  Partial<Pick<Furniture, "doors" | "drawers" | "drawers_at">>): Part[] {
+  const known = byType.get(type);
+  if (!known) return [box(0, 0, 0, w, d, h, "main", 0.02)];
+  const usual = known.parts(w, d, h);
+  const parts =
+    doors === null && drawers === null
+      ? usual
+      : withFront(type, usual, { doors, drawers, drawers_at });
+  return withRoles(known, parts, [w, d, h]);
+}
+
+/** What can have a colour of its own, always in the same order. */
+export function rolesOf(parts: readonly Part[]): PartRole[] {
+  const found = new Set(parts.map((p) => p.role));
+  return PART_ROLES.filter((role) => found.has(role));
 }

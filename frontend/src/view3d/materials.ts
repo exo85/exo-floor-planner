@@ -16,6 +16,7 @@ import {
   NearestFilter,
   NormalBlending,
   RGFormat,
+  Vector2,
   Vector3,
   Vector4,
   type IUniform,
@@ -73,7 +74,9 @@ varying float vShine;
 varying float vRise;
 varying float vClear;
 #ifdef IS_WALL
-  uniform float uTile;
+  // Width and height of the picture in metres, and how far it is turned.
+  uniform vec2 uTile;
+  uniform vec2 uTurn;
 #endif
 #ifdef IS_CUT
   // Number of the wall, bottom of the shape, how much lamps shine on it, and how much it
@@ -112,7 +115,8 @@ vClear = 0.0;
 #endif
 #ifdef IS_WALL
   // After the cut, so that bricks do not get smaller when a wall goes down.
-  vMapUv.y = transformed.y * uTile;
+  vec2 onWall = vec2(vMapUv.x * uTile.x, transformed.y);
+  vMapUv = vec2(dot(onWall, uTurn), dot(onWall, vec2(-uTurn.y, uTurn.x))) / uTile;
 #endif
 vPlace = transformed;
 vFacing = normal;
@@ -180,13 +184,15 @@ function patch<T extends Material>(
   uniforms: FloorUniforms,
   { shade }: Look,
   defines: readonly Define[],
-  tile = 1,
+  picture: WallPicture | null = null,
 ): T {
   const all = shade ? [...defines, "IS_DRAWN"] : defines;
   material.defines = {
     ...material.defines,
     ...Object.fromEntries(all.map((name) => [name, ""])),
   };
+  const { w = 1, h = 1, turn = 0 } = picture ?? {};
+  const angle = (turn * Math.PI) / 180;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uCuts: uniforms.cuts,
@@ -196,7 +202,8 @@ function patch<T extends Material>(
       uLampMix: uniforms.lampMix,
       uShade: uniforms.shade,
       uDusk: uniforms.dusk,
-      uTile: { value: tile },
+      uTile: { value: new Vector2(w, h) },
+      uTurn: { value: new Vector2(Math.cos(angle), Math.sin(angle)) },
     });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", VERTEX_HEAD)
@@ -251,10 +258,13 @@ export const glassMaterial = (
     ["IS_CUT"],
   );
 
-/** A picture with bricks, tiles or stripes. `height` is how many metres it covers. */
+/** A picture with bricks, tiles or stripes. `w` and `h` are how many metres it covers. */
 export interface WallPicture {
   readonly map: Texture;
-  readonly height: number;
+  readonly w: number;
+  readonly h: number;
+  /** In degrees, to the left. */
+  readonly turn: number;
 }
 
 /** The same walls twice: solid, and as glass. Every wall is only drawn by one of them. */
@@ -265,21 +275,20 @@ export function wallMaterials(
 ): { solid: MeshLambertMaterial; clear: MeshLambertMaterial } {
   const own = picture ? { map: picture.map } : { vertexColors: true };
   const defines: readonly Define[] = picture ? ["IS_CUT", "IS_WALL"] : ["IS_CUT"];
-  const tile = picture ? 1 / picture.height : 1;
   return {
     solid: patch(
       new MeshLambertMaterial({ ...own, shadowSide: DoubleSide, ...behindLines(look) }),
       uniforms,
       look,
       [...defines, "IS_SOLID_WALL"],
-      tile,
+      picture,
     ),
     clear: patch(
       new MeshLambertMaterial({ ...own, transparent: true, depthWrite: false }),
       uniforms,
       look,
       [...defines, "IS_CLEAR_WALL"],
-      tile,
+      picture,
     ),
   };
 }

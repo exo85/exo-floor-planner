@@ -58,6 +58,7 @@ const only3d = (page, config = {}) =>
         show_room_names: false,
         show_devices: false,
         show_alarm: false,
+        show_wiring: false,
         ...more,
       }),
     config,
@@ -105,6 +106,16 @@ const PICTURES = {
     await closer(view, 0.68);
     await page.waitForTimeout(800);
     await save(page, "garden");
+  },
+  async kitchen() {
+    const page = await open("", [1100, 560]);
+    await only3d(page, { camera: { azimuth: 14, polar: 62 } });
+    const view = await best3d(page);
+    await view.evaluate((v) =>
+      v.setCamera({ ...v.camera, target: [8.5, 1.1, 0.8], distance: 5.4 }),
+    );
+    await page.waitForTimeout(800);
+    await save(page, "kitchen");
   },
   async themes() {
     const pictures = [];

@@ -1,0 +1,48 @@
+{
+  "problems": [
+    "floors[0].outside_turn",
+    "floors[0].furniture[0].part_colors.top",
+    "floors[0].furniture[0].doors",
+    "floors[0].furniture[1].drawers",
+    "floors[0].furniture[1].drawers_at"
+  ],
+  "plan": {
+    "schema": 12,
+    "name": "Home",
+    "north": 0,
+    "floors": [
+      {
+        "id": "ground",
+        "name": "Ground floor",
+        "furniture": [
+          {
+            "id": "f1",
+            "type": "wardrobe",
+            "x": 1,
+            "y": 1,
+            "w": 1,
+            "d": 0.6,
+            "h": 2,
+            "part_colors": {
+              "top": "red",
+              "lid": "#ffffff"
+            },
+            "doors": 2.5
+          },
+          {
+            "id": "f2",
+            "type": "wardrobe",
+            "x": 1,
+            "y": 1,
+            "w": 1,
+            "d": 0.6,
+            "h": 2,
+            "drawers": 13,
+            "drawers_at": "behind"
+          }
+        ],
+        "outside_turn": "up"
+      }
+    ]
+  }
+}

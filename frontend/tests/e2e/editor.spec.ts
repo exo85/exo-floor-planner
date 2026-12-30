@@ -622,6 +622,97 @@ test("furniture is found by other words, and gets two colours", async ({ page })
   expect(errors).toEqual([]);
 });
 
+test("a counter gets drawers, and other colours for its top and its fronts", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("plan=none");
+  await editor.tool("Room");
+  await editor.drag(0, 0, 5, 4);
+  await editor.tool("Furniture");
+  await page.getByPlaceholder("Search furniture").fill("counter");
+  await editor.button("Counter").click();
+  await editor.tap(2.5, 0.3);
+
+  const doors = page.getByRole("group", { name: "Doors", exact: true });
+  const drawers = page.getByRole("group", { name: "Drawers", exact: true });
+  const place = page.getByLabel("Place of the drawers");
+  await expect(doors.locator("output")).toHaveText("3");
+  await expect(drawers.locator("output")).toHaveText("0");
+  await expect(drawers.getByRole("button", { name: "Drawers: One less" })).toBeDisabled();
+  await expect(place).toHaveCount(0);
+  await doors.getByRole("button", { name: "Doors: One less" }).click();
+  for (const count of ["1", "2", "3", "4"]) {
+    await drawers.getByRole("button", { name: "Drawers: One more" }).click();
+    await expect(drawers.locator("output")).toHaveText(count);
+  }
+  await place.selectOption({ label: "Left of the doors" });
+
+  const colors = page.getByText("Colours of single parts");
+  await colors.click();
+  for (const name of ["Top", "Doors and drawers"]) {
+    const field = page.getByRole("group", { name, exact: true });
+    await field.getByRole("button", { name: "As the piece" }).click();
+    await field.getByRole("button", { name: "#35677a" }).click();
+  }
+  const top = page.getByRole("group", { name: "Top", exact: true });
+  let [counter] = (await editor.save()).floors[0]!.furniture;
+  expect(counter).toMatchObject({
+    type: "kitchen_counter",
+    color: null,
+    doors: 2,
+    drawers: 4,
+    drawers_at: "left",
+    part_colors: { top: "#35677a", front: "#35677a" },
+  });
+
+  await top.getByRole("button", { name: "Reset" }).click();
+  await editor.button("Usual number again").click();
+  await expect(doors.locator("output")).toHaveText("3");
+  await expect(editor.button("Usual number again")).toHaveCount(0);
+  [counter] = (await editor.save()).floors[0]!.furniture;
+  expect(counter).toMatchObject({
+    doors: null,
+    drawers: null,
+    drawers_at: null,
+    part_colors: { front: "#35677a" },
+  });
+  expect(errors).toEqual([]);
+});
+
+test("the boards of a floor are turned, and the walls too, and other rooms can follow", async ({
+  page,
+}) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("plan=none");
+  await editor.tool("Room");
+  await editor.drag(0, 0, 4, 4);
+  await editor.tool("Room");
+  await editor.drag(4, 0, 8, 4);
+  await editor.tool("Select");
+  await editor.tap(2, 2);
+  const floor = page.getByLabel("Floor texture turned by");
+  const wall = page.getByLabel("Wall texture turned by");
+  await expect(floor).toHaveValue("0");
+  // Paint has no direction.
+  await expect(wall).toHaveCount(0);
+  const turn = editor.button("Turn by 45°");
+  await turn.click();
+  await expect(floor).toHaveValue("45");
+  await turn.click();
+  await expect(floor).toHaveValue("90");
+  await editor.button("This floor in all rooms").click();
+
+  await page.locator("summary", { hasText: "Walls" }).click();
+  await page.getByRole("radio", { name: "Brick" }).click();
+  await wall.fill("30");
+  await wall.press("Enter");
+  const { rooms } = (await editor.save()).floors[0]!;
+  expect(rooms.map((r) => [r.floor_turn, r.wall_turn])).toEqual([
+    [90, 30],
+    [90, 0],
+  ]);
+  expect(errors).toEqual([]);
+});
+
 test("a cabinet hangs as high as one wants, and other furniture too", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start("plan=none");

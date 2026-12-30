@@ -112,6 +112,7 @@ describe("sizes", () => {
           height: null,
           color: null,
           material: null,
+          turn: 0,
         },
       ],
     });
