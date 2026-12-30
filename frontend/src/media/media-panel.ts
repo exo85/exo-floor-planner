@@ -2,11 +2,9 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
+  mdiCardTextOutline,
   mdiDotsHorizontal,
   mdiMusicNote,
-  mdiPause,
-  mdiPlay,
-  mdiPlayPause,
   mdiPower,
   mdiRepeat,
   mdiRepeatOff,
@@ -15,7 +13,6 @@ import {
   mdiShuffleDisabled,
   mdiSkipNext,
   mdiSkipPrevious,
-  mdiStop,
   mdiTelevision,
   mdiVolumeHigh,
   mdiVolumeMinus,
@@ -40,6 +37,8 @@ import { icon, iconPath } from "../ui/icons.ts";
 import { sliders } from "../ui/sliders.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import { ownPicture } from "../view/camera-picture.ts";
+import { mainControl } from "./controls.ts";
+import { isSmall, setSmall } from "./small.ts";
 
 const REPEAT = ["off", "all", "one"] as const;
 type Repeat = (typeof REPEAT)[number];
@@ -61,6 +60,8 @@ export class ExoMediaPanel extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
   @property({ attribute: false }) entityId = "";
   @property({ type: Boolean, reflect: true }) dark = false;
+  /** The plan shows a card for this player, if one wants it. */
+  @property({ type: Boolean }) canHaveCard = false;
   /** A slider that is being moved. The player only hears about the end. */
   @state() private sliding: { what: "position" | "volume"; value: number } | null = null;
   /** A cover that could not be loaded. */
@@ -111,6 +112,23 @@ export class ExoMediaPanel extends LitElement {
     return html`<section aria-label=${name}>
       <header>
         <h2>${name}</h2>
+        ${
+          this.canHaveCard
+            ? html`<button
+                type="button"
+                class="icon-button"
+                title=${t("on_plan")}
+                aria-label=${t("on_plan")}
+                aria-pressed=${!isSmall(entityId)}
+                @click=${() => {
+                  setSmall(entityId, !isSmall(entityId));
+                  this.requestUpdate();
+                }}
+              >
+                ${iconPath(mdiCardTextOutline)}
+              </button>`
+            : nothing
+        }
         <button
           type="button"
           class="icon-button"
@@ -211,23 +229,10 @@ export class ExoMediaPanel extends LitElement {
         }
       </div>`;
     }
-    const plays = entity.state === "playing" || entity.state === "buffering";
-    const [canPlay, canPause] = [canDo(entity, "play"), canDo(entity, "pause")];
-    // Some televisions are only "on". Nobody knows whether they play.
-    const isUnclear = entity.state === "on" && canPlay && canPause;
-    const main = isUnclear
-      ? this.button(mdiPlayPause, t("play_pause"), () => this.call("media_play_pause"), {
-          big: true,
-        })
-      : plays
-        ? canPause
-          ? this.button(mdiPause, t("pause"), () => this.call("media_pause"), { big: true })
-          : canDo(entity, "stop")
-            ? this.button(mdiStop, t("stop"), () => this.call("media_stop"), { big: true })
-            : nothing
-        : canPlay
-          ? this.button(mdiPlay, t("play"), () => this.call("media_play"), { big: true })
-          : nothing;
+    const control = mainControl(entity);
+    const main = control
+      ? this.button(control.icon, control.label, () => this.call(control.service), { big: true })
+      : nothing;
     const isShuffled = attributes["shuffle"] === true;
     const repeat = REPEAT.find((r) => r === attributes["repeat"]) ?? "off";
     return html`<div class="buttons">

@@ -75,6 +75,8 @@ export interface ShownPlan {
   readonly showWiring: boolean;
   /** The button for cameras, doors, the alarm and smoke. */
   readonly showSecurity: boolean;
+  /** What plays has a card on the plan, with its buttons. */
+  readonly showPlayerCards: boolean;
 }
 
 /** What happens to the card or page around the plan. */
@@ -391,6 +393,10 @@ export class ViewSwitch implements ReactiveController {
     const isHeat = heat.isActive;
     const overlay = layerView?.overlay ?? (isHeat ? null : energy.overlay) ?? people.overlay;
     const roomNotes = isHeat ? heat.roomNotes : isLayer ? null : energy.roomNotes;
+    // While somebody looks at something else, the titles next to the buttons are enough.
+    const hasCards =
+      shown.showPlayerCards && showDevices && !energy.isOpen && !isHeat && !media.isOpen;
+    const players = hasCards ? media.cards(hass, floor, isDark) : null;
     const alsoShow = isHeat || isLayer ? null : energy.alsoShow;
     const showNames = shown.showNames || isHeat;
     const select = (event: CustomEvent<{ roomId: string | null }>): void => {
@@ -460,6 +466,7 @@ export class ViewSwitch implements ReactiveController {
                 .wholeGarden=${shown.wholeGarden}
                 .pins=${pins}
                 .overlay=${overlay}
+                .players=${players}
                 .roomNotes=${roomNotes}
                 .tints=${heat.tints}
                 .alsoShow=${alsoShow}
@@ -483,6 +490,7 @@ export class ViewSwitch implements ReactiveController {
                 .wholeGarden=${shown.wholeGarden}
                 .pins=${pins}
                 .overlay=${overlay}
+                .players=${players}
                 .roomNotes=${roomNotes}
                 .tints=${heat.tints}
                 .alsoShow=${alsoShow}
@@ -498,7 +506,8 @@ export class ViewSwitch implements ReactiveController {
       </div>
       ${hass ? alarm.renderPanel(plan, floor.id, hass, isDark, colors, around) : nothing}
       ${energy.renderPanel()} ${heat.renderPanel()} ${people.renderPanel()}
-      ${layerView?.renderPanel() ?? nothing} ${media.renderPanel(isDark, colors)}
+      ${layerView?.renderPanel() ?? nothing}
+      ${media.renderPanel(isDark, colors, shown.showPlayerCards && shown.showDevices ? floor : null)}
       ${
         shown.roomPanel &&
         !alarm.isOpen &&

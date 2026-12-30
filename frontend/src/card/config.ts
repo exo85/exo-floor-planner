@@ -49,6 +49,8 @@ export interface ExoCardConfig {
   readonly show_wiring?: boolean;
   /** The button for cameras, doors and windows, the alarm and smoke. On by default. */
   readonly show_security?: boolean;
+  /** Cards on the plan with what plays, and its buttons. Without them, only the title. */
+  readonly show_player_cards?: boolean;
   /**
    * Where one looks from in 3D, in degrees. `azimuth` 0 is the bottom of the plan and 90 its
    * right side. `polar` 0 is straight from above.
@@ -64,6 +66,7 @@ export const SWITCHES = [
   "show_devices",
   "show_wiring",
   "show_security",
+  "show_player_cards",
   "show_room_panel",
   "show_alarm",
   "kiosk",

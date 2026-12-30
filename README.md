@@ -19,7 +19,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **Energy**: see the electricity run through your home, along the walls like real cables. Every dot has the colour of its source: sun, battery or grid. With what each device and room uses, now and in the last days.
 - **Heat maps**: every room in one colour for its temperature, humidity, CO₂, air quality or power. Also find the rooms that use too much energy for their size.
 - **People in rooms**: who is in which room, which rooms are in use, when somebody was there last, and the last 24 hours.
-- **Media players**: the cover and title of what plays, on the television or speaker on your plan. Tap it for play, volume, source and more.
+- **Media players**: what plays, with cover, pause, next and volume, next to the television or speaker on your plan. Tap it for source, position and more.
 - **Electrical installation**: which breaker feeds which sockets, lamps and devices, which switch turns on which lamp, and where the network sockets are.
 - **Security**: what your cameras and motion sensors see, what two of them see, and the blind spots. Which doors and windows are open, what sets off the alarm in each mode, and which rooms have no smoke detector. Try out a camera on the plan before you buy it.
 - **Warnings**: smoke, gas and water at once, and open windows when nobody is at home, when the alarm is on, or when it rains.
@@ -32,7 +32,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 
 ![People in their rooms, with their letters on the plan, and next to it the last 24 hours of every room](docs/images/people.webp)
 
-![A television and a speaker that show what they play, and next to the plan the window of the television](docs/images/media.webp)
+![A television and a speaker in 3D, each with a card that shows what it plays, with buttons and volume](docs/images/media.webp)
 
 ![The electrical installation of the ground floor: cables in the colours of their breakers, and next to it the list of all breakers](docs/images/wiring.webp)
 
@@ -128,6 +128,7 @@ heatmap: button # heat maps behind a button (standard), hidden, or the one to st
 people: button # people in the rooms behind a button (standard), on the plan always, or hidden
 show_wiring: true # the button of the electrical installation, if your plan has one
 show_security: true # the button for cameras, doors and windows, the alarm and smoke
+show_player_cards: true # what plays, with its buttons, on the plan. Without: only the title
 kiosk: false # only the plan, without buttons
 ```
 
@@ -185,7 +186,7 @@ For a wall tablet that always shows everybody, set **People in the rooms** in th
 
 ## Televisions and speakers
 
-A media player shows its cover and what it plays, right on the plan, also when the plan is small. Tap it to open its window: play and pause, next, position, volume, source, shuffle and repeat, as far as your player can do that. **More in Home Assistant** opens the usual dialog, for example to browse your music.
+While a media player plays, a small card on the plan shows the cover, the title and the most important buttons. When there is no space for it, you see the title next to the button. Tap it to open its window: play and pause, next, position, volume, source, shuffle and repeat, as far as your player can do that. **More in Home Assistant** opens the usual dialog, for example to browse your music.
 
 There are two ways to put a player on the plan, and one is enough: place it from the list of **Devices**, or tap a television or speaker in the editor and choose the player as its **Linked device**.
 

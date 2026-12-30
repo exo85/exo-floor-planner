@@ -30,6 +30,13 @@ export const setState = (
 ): Promise<void> =>
   page.evaluate(([i, s, a]) => window.demo.home.set(i, s, a), [id, state, attributes] as const);
 
+/** Without the cards of the players, which lie on top of the plan. */
+export async function silence(page: Page): Promise<void> {
+  await setState(page, "media_player.living_room", "off");
+  await setState(page, "media_player.study_speaker", "off");
+  await expect(page.locator("exo-floor-planner-players section")).toHaveCount(0);
+}
+
 export const device = (page: Page, name: string | RegExp): Locator =>
   page.locator("[data-device]").and(page.getByRole("button", { name }));
 

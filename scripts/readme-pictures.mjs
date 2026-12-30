@@ -60,6 +60,7 @@ const only3d = (page, config = {}) =>
         show_alarm: false,
         show_wiring: false,
         show_security: false,
+        show_player_cards: false,
         ...more,
       }),
     config,
@@ -243,8 +244,8 @@ const PICTURES = {
   },
   async media() {
     const page = await open("", [1180, 720]);
-    await page.getByRole("button", { name: /^Living room TV, / }).click();
-    await page.locator("exo-floor-planner-media .cover img").waitFor();
+    await show3d(page);
+    await page.locator("exo-floor-planner-players img").nth(1).waitFor();
     await page.mouse.click(5, 5);
     await page.waitForTimeout(700);
     await save(page, "media");

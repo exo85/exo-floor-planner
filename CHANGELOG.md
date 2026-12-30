@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.15.1
+
+**A player on the plan, with its buttons.** While music or television plays, a small card next to the player shows what it
+is, in 2D and in 3D, with a line to the television or speaker:
+
+- **Cover, title and artist**, the name of the player and whether it plays.
+- **Previous, pause and next**, and the **volume** with its value in percent. Only what your player understands.
+- Tap the cover or the title for the large window with everything else.
+- After a pause, the card stays for 15 minutes, so that you can go on.
+- **Too large?** The small button in its corner leaves only the title. In the window of the player, you get it back. Your
+  phone and your tablet each remember their own choice.
+- It moves out of the way of other devices. On a small plan there are fewer cards, and the other players show their title.
+
+Do you not want it? Choose **Only the title** or **Icon** under **Show as** for a player in the editor, or switch it off
+for a whole card with `show_player_cards: false`.
+
 ## 0.15.0
 
 **Plan your security.** A new button with a shield and a magnifying glass opens four parts, in 2D and in 3D:

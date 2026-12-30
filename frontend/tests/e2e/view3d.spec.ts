@@ -1,7 +1,7 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 import type { Camera } from "../../src/core/camera.ts";
 import type { ExoView3d } from "../../src/view3d/exo-floor-planner-view-3d.ts";
-import { Editor, calls, device, middleOf, open, setState } from "./helpers.ts";
+import { Editor, calls, device, middleOf, open, setState, silence } from "./helpers.ts";
 
 const view = (page: Page) => page.locator("exo-floor-planner-view-3d");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -451,6 +451,7 @@ test.describe("on a phone", () => {
 
   test("up and down scrolls the page, from side to side turns the plan", async ({ page }) => {
     await show3d(page);
+    await silence(page);
     await page.addStyleTag({
       content: "body { display: block; height: 3000px; } #stage { height: 600px; }",
     });

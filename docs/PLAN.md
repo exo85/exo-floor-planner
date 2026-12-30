@@ -275,6 +275,9 @@ angle is the other way round there.
   The editor shows both as well, and planned devices. A tap on a linked one selects its furniture.
 - What plays is shown at every size, at least 28 pixels high (`.playing`). `besides()` in `core/labels.ts` moves it to the
   side or by one row when it would hide other devices. In the editor it stays at its place and gets small from far away.
+- `media/player-cards.ts` are the cards on the plan. They lie next to the stage and not in it, because the stage takes
+  every touch to move the plan. `core/player-cards.ts` decides who gets one and where, on every frame. The view tells the
+  layer where the devices are (`choose`, then `place`). It follows new states itself, without drawing the plan again.
 - `media/media-panel.ts` counts the seconds itself. Home Assistant only tells the position when something changes.
 - **Tested with invented players**, not with real televisions or speakers.
 

@@ -1,5 +1,5 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
-import { calls, onPlan, open, setState } from "./helpers.ts";
+import { calls, onPlan, open, setState, silence } from "./helpers.ts";
 
 const panel = (page: Page): Locator => page.locator("exo-floor-planner-room-panel");
 const row = (page: Page, id: string): Locator => panel(page).locator(`[data-entity="${id}"]`);
@@ -51,6 +51,7 @@ test("one tap opens a room, a second one closes it, and two quick ones show ever
   page,
 }) => {
   await open(page);
+  await silence(page);
   const view = page.locator("exo-floor-planner-view-2d");
   const zoom = (): Promise<number> =>
     view.evaluate((element) => (element as unknown as { view: { zoom: number } }).view.zoom);

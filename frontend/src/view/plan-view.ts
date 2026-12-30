@@ -103,6 +103,21 @@ export interface PlanOverlay extends HTMLElement {
   onLayout: () => void;
 }
 
+/** Cards with what plays. They lie above the plan, and their buttons do not move it. */
+export interface PlayerCards extends HTMLElement {
+  /** Decides which players have a card. The others show their title next to their button. */
+  choose(
+    players: readonly { readonly device: Device; readonly at: Point | null }[],
+    size: Size,
+  ): ReadonlySet<string>;
+  /** Called for every move, after `choose`. */
+  place(devices: readonly Box[]): void;
+  /** Where the cards are on the screen. */
+  readonly boxes: readonly Box[];
+  /** The view puts a function here that is called when other players should have a card. */
+  onLayout: () => void;
+}
+
 /**
  * What the 2D and the 3D view have in common: the buttons of devices, doors and rooms on
  * top of the picture, and what happens when they are tapped. The views only say where a
@@ -128,6 +143,7 @@ export abstract class ExoPlanView extends LitElement {
   /** On all floors. Pins with numbers are connected in their order. */
   @property({ attribute: false }) pins: readonly Pin[] = [];
   @property({ attribute: false }) overlay: PlanOverlay | null = null;
+  @property({ attribute: false }) players: PlayerCards | null = null;
   /** A small second line below the name of a room. */
   @property({ attribute: false }) roomNotes: ReadonlyMap<string, string> | null = null;
   /** A heat map: every room has one colour instead of its floor. */
@@ -138,6 +154,8 @@ export abstract class ExoPlanView extends LitElement {
   @property({ type: Boolean }) wholeGarden = false;
 
   private spots: ReadonlyMap<string, Point | null> = new Map();
+  /** Devices with a card. */
+  private carded: ReadonlySet<string> = new Set();
   /** Where something that plays went, away from other devices. */
   private readonly places = new Map<string, number>();
   private readonly widths = new Map<string, Point>();
@@ -258,6 +276,7 @@ export abstract class ExoPlanView extends LitElement {
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (this.floor) this.geometry = floorGeometry(this.floor);
     if (this.hass) this.counted.follow(this.hass, this.showDevices ? this.shownDevices : []);
+    if (this.players) this.players.onLayout = () => this.placeMarkers();
     if (changed.has("overlay") && this.overlay) {
       this.overlay.onLayout = () => {
         this.labels = null;
@@ -290,6 +309,7 @@ export abstract class ExoPlanView extends LitElement {
     for (const element of root.querySelectorAll<HTMLElement>("[data-device]")) {
       const id = element.dataset["device"]!;
       if (this.spots.has(id)) put(element, this.spots.get(id)!);
+      element.classList.toggle("carded", this.carded.has(id));
     }
     for (const element of root.querySelectorAll<HTMLElement>("[data-opening]")) {
       const g = geometry.openings.find((o) => o.opening.id === element.dataset["opening"]);
@@ -315,6 +335,8 @@ export abstract class ExoPlanView extends LitElement {
       this.pixelsPerMetre,
       () => this.deviceBoxes(),
     );
+    // Also people and what else is on the plan should not be below a card.
+    this.players?.place([...this.deviceBoxes(), ...(this.overlay?.boxes() ?? [])]);
     this.placeNames(geometry);
   }
 
@@ -384,10 +406,15 @@ export abstract class ExoPlanView extends LitElement {
     const spots = new Map<string, Point | null>();
     const { editing } = this;
     const players: Device[] = [];
+    const all: { device: Device; at: Point | null }[] = [];
     for (const device of this.shownDevices) {
-      spots.set(device.id, this.screenOf([device.x, device.y], device.z));
-      if (!editing && this.plays(device)) players.push(device);
+      const at = this.screenOf([device.x, device.y], device.z);
+      spots.set(device.id, at);
+      if (editing || domainOf(device.entity_id) !== "media_player") continue;
+      all.push({ device, at });
+      if (this.plays(device)) players.push(device);
     }
+    this.carded = this.players?.choose(all, this.size) ?? new Set();
     if (players.length === 0) return spots;
     const boxes = new Map<string, Box>();
     for (const device of this.shownDevices) {
@@ -396,7 +423,7 @@ export abstract class ExoPlanView extends LitElement {
     }
     for (const player of players) {
       const [at, box] = [spots.get(player.id), boxes.get(player.id)];
-      if (!at || !box) continue;
+      if (!at || !box || this.carded.has(player.id)) continue;
       boxes.delete(player.id);
       const found = besides(box, [...boxes.values()], this.size.width, this.places.get(player.id));
       this.places.set(player.id, found.place);
@@ -428,6 +455,11 @@ export abstract class ExoPlanView extends LitElement {
     const look = `${this.markerSize} ${this.hasNotes}`;
     if (look !== this.widthsFor) this.widths.clear();
     this.widthsFor = look;
+    // Its card says everything. What is left is a round button.
+    if (this.carded.has(device.id)) {
+      const r = this.playerSize / 2 + 2;
+      return { x: x - r, y: y - r, w: 2 * r, h: 2 * r };
+    }
     let size = this.widths.get(device.id);
     if (!size) this.widths.set(device.id, (size = this.sizeOf(device)));
     const [w, h] = size;
@@ -460,7 +492,11 @@ export abstract class ExoPlanView extends LitElement {
 
   /** Returns plan points. */
   private findNamePlaces(geometry: FloorGeometry): Map<string, Point | null> {
-    const devices = [...this.deviceBoxes(), ...(this.overlay?.boxes() ?? [])];
+    const devices = [
+      ...this.deviceBoxes(),
+      ...(this.overlay?.boxes() ?? []),
+      ...(this.players?.boxes ?? []),
+    ];
     const spaces = [
       ...geometry.rooms.map(({ room, inner, label }) => ({ room, inner, label })),
       ...geometry.grounds.map(({ ground, label }) => ({
@@ -744,6 +780,14 @@ export abstract class ExoPlanView extends LitElement {
           )
         : nothing
     }`;
+  }
+
+  /** They are not in the stage, because it takes every touch to move the plan. */
+  protected renderPlayers(): TemplateResult | typeof nothing {
+    if (!this.players || !this.showDevices) return nothing;
+    return html`<div class="players" style=${styleMap(stageVars(this.paint))}>
+      ${this.players}
+    </div>`;
   }
 
   private renderPins(): TemplateResult {

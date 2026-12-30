@@ -162,6 +162,11 @@ test("the card is live: a lamp changes in both directions", async ({ page }) => 
     .locator("exo-floor-planner-card [data-device]")
     .and(page.getByRole("button", { name: /^Kitchen ceiling/ }));
   await expect(marker).toBeVisible();
+  // On a small dashboard, the card of a player can lie on another device.
+  const small = page.getByRole("button", { name: "Only show the title" });
+  await expect(small).toHaveCount(1);
+  await small.click();
+  await expect(small).toHaveCount(0);
   await expect(marker).not.toHaveClass(/\bon\b/);
   await expect(page.getByText("Custom element doesn't exist")).toHaveCount(0);
 

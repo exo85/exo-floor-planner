@@ -1720,7 +1720,14 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
           (v === "hidden"
             ? domainOf(d.entity_id) === "light"
             : v !== "picture" || domainOf(d.entity_id) === "camera"),
-      ).map((value) => ({ value, label: t(`display.${value}`) })),
+      ).map((value) => ({
+        value,
+        label: t(
+          domainOf(d.entity_id) === "media_player" && (value === "auto" || value === "label")
+            ? `display.player_${value}`
+            : `display.${value}`,
+        ),
+      })),
       change: (display) => change({ display }),
     })}
     ${numberField({

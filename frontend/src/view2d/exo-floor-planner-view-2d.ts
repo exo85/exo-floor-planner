@@ -270,47 +270,48 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
     const { geometry, hass, paint, floor, planStates, below } = this;
     if (!geometry || !hass || !floor) return nothing;
     return html`<div
-      class=${this.stageClass}
-      style=${this.stageStyle}
-      tabindex="0"
-      role="group"
-      aria-label=${t("view.plan", { floor: floor.name })}
-      @click=${this.onClick}
-      @keydown=${this.onKeyDown}
-      @focusin=${this.onFocusIn}
-    >
-      <svg class="plan" aria-hidden="true">
-        <defs>
-          ${guard([geometry, paint, below], () => renderPatterns(geometry, paint, below))}
-          ${guard([paint, this.tints === null], () => (this.tints ? renderHatch(paint) : nothing))}
-        </defs>
-        <g id="world">
-          ${this.renderBelow()}
-          ${guard([geometry, paint, this.selectedRoom], () =>
-            renderGrounds(geometry, paint, this.selectedRoom),
-          )}
-          ${guard([geometry, paint, this.selectedRoom], () =>
-            renderRooms(geometry, paint, this.selectedRoom),
-          )}
-          ${guard([geometry, this.tints, this.selectedRoom], () =>
-            this.tints ? renderTints(geometry, this.tints, this.selectedRoom) : nothing,
-          )}
-          ${guard([geometry, paint, below], () => renderHoles(geometry, below, paint))}
-          ${guard([geometry, paint], () => renderFurniture(geometry, paint))}
-          ${renderPieceDoors(geometry, planStates, paint)}
-          ${planStates && !this.tints ? renderGlows(lampsOf(geometry, planStates), paint) : nothing}
-          ${this.showDevices ? renderSights(sightsOf(geometry, planStates, this.editing)) : nothing}
-          ${guard([geometry, paint], () => renderWalls(geometry, paint))}
-          ${renderOpenings(geometry, planStates, this.view.rotation)}
-        </g>
-      </svg>
-      ${
-        !this.editing && isEmpty(floor)
-          ? html`<p class="empty">${t("view.empty_floor")}</p>`
-          : nothing
-      }
-      ${this.renderMarkers()} ${this.renderAbove()}
-    </div>`;
+        class=${this.stageClass}
+        style=${this.stageStyle}
+        tabindex="0"
+        role="group"
+        aria-label=${t("view.plan", { floor: floor.name })}
+        @click=${this.onClick}
+        @keydown=${this.onKeyDown}
+        @focusin=${this.onFocusIn}
+      >
+        <svg class="plan" aria-hidden="true">
+          <defs>
+            ${guard([geometry, paint, below], () => renderPatterns(geometry, paint, below))}
+            ${guard([paint, this.tints === null], () => (this.tints ? renderHatch(paint) : nothing))}
+          </defs>
+          <g id="world">
+            ${this.renderBelow()}
+            ${guard([geometry, paint, this.selectedRoom], () =>
+              renderGrounds(geometry, paint, this.selectedRoom),
+            )}
+            ${guard([geometry, paint, this.selectedRoom], () =>
+              renderRooms(geometry, paint, this.selectedRoom),
+            )}
+            ${guard([geometry, this.tints, this.selectedRoom], () =>
+              this.tints ? renderTints(geometry, this.tints, this.selectedRoom) : nothing,
+            )}
+            ${guard([geometry, paint, below], () => renderHoles(geometry, below, paint))}
+            ${guard([geometry, paint], () => renderFurniture(geometry, paint))}
+            ${renderPieceDoors(geometry, planStates, paint)}
+            ${planStates && !this.tints ? renderGlows(lampsOf(geometry, planStates), paint) : nothing}
+            ${this.showDevices ? renderSights(sightsOf(geometry, planStates, this.editing)) : nothing}
+            ${guard([geometry, paint], () => renderWalls(geometry, paint))}
+            ${renderOpenings(geometry, planStates, this.view.rotation)}
+          </g>
+        </svg>
+        ${
+          !this.editing && isEmpty(floor)
+            ? html`<p class="empty">${t("view.empty_floor")}</p>`
+            : nothing
+        }
+        ${this.renderMarkers()} ${this.renderAbove()}
+      </div>
+      ${this.renderPlayers()}`;
   }
 
   static override styles: CSSResultGroup = [planColors, stageStyles, planStyles, markerStyles];

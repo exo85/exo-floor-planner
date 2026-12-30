@@ -8,6 +8,20 @@ const speaker = (page: Page): Locator => device(page, /^Study speaker, /);
 const panel = (page: Page): Locator => page.locator("exo-floor-planner-media");
 const button = (page: Page, name: string): Locator =>
   panel(page).getByRole("button", { name, exact: true });
+const card = (page: Page, name: string): Locator =>
+  page.locator("exo-floor-planner-players").getByRole("region", { name });
+/** Only the titles next to the buttons. */
+const withoutCards = (page: Page): Promise<void> =>
+  page.locator("exo-floor-planner-card").evaluate((element) => {
+    (element as unknown as { setConfig(config: object): void }).setConfig({
+      type: "custom:exo-floor-planner-card",
+      show_player_cards: false,
+    });
+  });
+const overlap = (a: Box, b: Box): number =>
+  Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
+  Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+type Box = { x: number; y: number; width: number; height: number };
 const lastCall = async (page: Page): Promise<unknown> => (await calls(page)).pop();
 
 test("the plan shows what plays, and a tap opens the player", async ({ page }) => {
@@ -169,6 +183,7 @@ test.describe("on a phone", () => {
   for (const view of ["2D", "3D"]) {
     test(`what plays can be read on the whole plan in ${view}`, async ({ page }) => {
       await open(page);
+      await withoutCards(page);
       if (view === "3D") {
         await page.getByRole("button", { name: "Show in 3D" }).click();
         await expect(page.locator("exo-floor-planner-view-3d")).toBeVisible({ timeout: 30_000 });
@@ -192,6 +207,7 @@ test.describe("on a phone", () => {
 
   test("the players do not cover each other, and a tap opens the right one", async ({ page }) => {
     await open(page);
+    await withoutCards(page);
     const [a, b] = [(await tv(page).boundingBox())!, (await speaker(page).boundingBox())!];
     const wide = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
     const high = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
@@ -207,5 +223,139 @@ test.describe("on a phone", () => {
     await open(page);
     await tv(page).tap();
     await expect(button(page, "Pause")).toBeInViewport({ ratio: 1 });
+  });
+});
+
+test.describe("a card on the plan", () => {
+  for (const view of ["2D", "3D"]) {
+    test(`says what plays and has the buttons, in ${view}`, async ({ page }) => {
+      const errors = await open(page);
+      if (view === "3D") {
+        await page.getByRole("button", { name: "Show in 3D" }).click();
+        await expect(page.locator("exo-floor-planner-view-3d")).toBeVisible({ timeout: 30_000 });
+      }
+      const music = card(page, "Study speaker");
+      await expect(music).toBeInViewport({ ratio: 0.99 });
+      await expect(music).toContainText("Playing");
+      await expect(music).toContainText("Paper boats");
+      await expect(music).toContainText("The Lanterns");
+      await expect(music).toContainText("45 %");
+      await expect(music.locator("img")).toBeVisible();
+
+      await music.getByRole("button", { name: "Next" }).click();
+      expect(await lastCall(page)).toMatchObject({
+        service: "media_next_track",
+        entity_id: ["media_player.study_speaker"],
+      });
+      await music.getByLabel("Volume").fill("70");
+      expect(await lastCall(page)).toMatchObject({
+        service: "volume_set",
+        data: { volume_level: 0.7 },
+      });
+      await expect(music).toContainText("70 %");
+      // After a pause, one can go on.
+      await music.getByRole("button", { name: "Pause" }).click();
+      await expect(music).toContainText("Paused");
+      await music.getByRole("button", { name: "Play" }).click();
+      await expect(music).toContainText("Playing");
+      await expect(panel(page)).toHaveCount(0);
+
+      const film = card(page, "Living room TV");
+      expect(overlap((await film.boundingBox())!, (await music.boundingBox())!)).toBe(0);
+      await film.getByTitle("Open the player").click();
+      await expect(panel(page)).toContainText("The last lighthouse");
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("goes away when the player is off, and comes back", async ({ page }) => {
+    await open(page);
+    await expect(card(page, "Living room TV")).toBeVisible();
+    await setState(page, TV, "off");
+    await expect(card(page, "Living room TV")).toHaveCount(0);
+    await setState(page, TV, "on", {
+      media_title: undefined,
+      app_name: undefined,
+      source: undefined,
+    });
+    await expect(card(page, "Living room TV").locator("b")).toHaveText("On");
+  });
+
+  test("moving the volume does not move the plan, and the card follows the plan", async ({
+    page,
+  }) => {
+    await open(page);
+    const music = card(page, "Study speaker");
+    await expect(music).toBeVisible();
+    const before = (await speaker(page).boundingBox())!;
+    const slider = (await music.getByLabel("Volume").boundingBox())!;
+    await page.mouse.move(slider.x + slider.width / 2, slider.y + slider.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(slider.x + slider.width - 4, slider.y + 40, { steps: 4 });
+    await page.mouse.up();
+    expect(await lastCall(page)).toMatchObject({ service: "volume_set" });
+    expect((await speaker(page).boundingBox())!.x).toBeCloseTo(before.x, 0);
+
+    const first = (await music.boundingBox())!;
+    await page.mouse.move(700, 700);
+    await page.mouse.down();
+    await page.mouse.move(740, 690, { steps: 4 });
+    await page.mouse.up();
+    expect((await music.boundingBox())!.x).toBeGreaterThan(first.x + 20);
+  });
+
+  test("can be switched off", async ({ page }) => {
+    await open(page);
+    await expect(card(page, "Study speaker")).toBeVisible();
+    await withoutCards(page);
+    await expect(card(page, "Study speaker")).toHaveCount(0);
+    await expect(speaker(page).getByText("Paper boats")).toBeVisible();
+  });
+
+  test("gets small with its button, also after a new start, and comes back", async ({ page }) => {
+    await open(page);
+    await card(page, "Study speaker").getByRole("button", { name: "Only show the title" }).click();
+    await expect(card(page, "Study speaker")).toHaveCount(0);
+    await expect(speaker(page).getByText("Paper boats")).toBeVisible();
+    await expect(card(page, "Living room TV")).toBeVisible();
+
+    await page.reload();
+    await expect(card(page, "Living room TV")).toBeVisible();
+    await expect(card(page, "Study speaker")).toHaveCount(0);
+    await speaker(page).click();
+    const toggle = panel(page).getByRole("button", { name: "Show the player on the plan" });
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await button(page, "Close").click();
+    await expect(card(page, "Study speaker")).toBeVisible();
+  });
+
+  test("makes room for the energy", async ({ page }) => {
+    await open(page);
+    await expect(card(page, "Study speaker")).toBeVisible();
+    await page.locator("exo-floor-planner-energy-chip button").click();
+    await expect(card(page, "Study speaker")).toHaveCount(0);
+  });
+});
+
+test.describe("cards on a phone", () => {
+  const { viewport, isMobile, hasTouch, userAgent } = devices["Pixel 7"];
+  test.use({ viewport, isMobile, hasTouch, userAgent });
+
+  test("are completely on the screen, and not below the buttons", async ({ page }) => {
+    await open(page);
+    const all = page.locator("exo-floor-planner-players section");
+    await expect(all).toHaveCount(2);
+    const chips = page.locator(".chips > button, .chips > exo-floor-planner-energy-chip");
+    for (const one of await all.all()) {
+      await expect(one).toBeInViewport({ ratio: 0.99 });
+      const box = (await one.boundingBox())!;
+      for (const chip of await chips.all()) {
+        expect(overlap(box, (await chip.boundingBox())!)).toBe(0);
+      }
+    }
+    await all.first().getByRole("button", { name: "Pause" }).tap();
+    expect(await lastCall(page)).toMatchObject({ service: "media_pause" });
   });
 });

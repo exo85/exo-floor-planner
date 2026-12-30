@@ -209,6 +209,7 @@ export class ExoCard extends LitElement {
       people: config?.people ?? "button",
       showWiring: config?.show_wiring ?? true,
       showSecurity: config?.show_security ?? true,
+      showPlayerCards: config?.show_player_cards ?? true,
     };
     const manyFloors = plan.floors.length > 1 && !(kiosk && config?.floor);
     return html`

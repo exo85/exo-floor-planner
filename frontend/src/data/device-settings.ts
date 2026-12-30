@@ -15,6 +15,8 @@ export interface DeviceSettings {
   readonly floors?: "one" | "stacked" | "apart";
   /** The heat map that somebody looked at last. */
   readonly heat?: HeatKind;
+  /** Players that only show their title on the plan, and not their card. */
+  readonly smallPlayers?: readonly string[];
 }
 
 export function readSettings(): DeviceSettings {

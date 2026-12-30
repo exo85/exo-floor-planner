@@ -453,18 +453,19 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     const { floor, hass } = this;
     if (!floor || !hass) return nothing;
     return html`<div
-      class=${`${this.stageClass}${this.scrollPage ? " scrolls" : ""}`}
-      style=${this.stageStyle}
-      tabindex="0"
-      role="group"
-      aria-label=${t("view.plan", { floor: floor.name })}
-      @click=${this.onClick}
-      @keydown=${this.onKeyDown}
-      @focusin=${this.onFocusIn}
-    >
-      ${isEmpty(floor) ? html`<p class="empty">${t("view.empty_floor")}</p>` : nothing}
-      ${this.renderMarkers()} ${this.withOptions ? this.renderControls() : nothing}
-    </div>`;
+        class=${`${this.stageClass}${this.scrollPage ? " scrolls" : ""}`}
+        style=${this.stageStyle}
+        tabindex="0"
+        role="group"
+        aria-label=${t("view.plan", { floor: floor.name })}
+        @click=${this.onClick}
+        @keydown=${this.onKeyDown}
+        @focusin=${this.onFocusIn}
+      >
+        ${isEmpty(floor) ? html`<p class="empty">${t("view.empty_floor")}</p>` : nothing}
+        ${this.renderMarkers()} ${this.withOptions ? this.renderControls() : nothing}
+      </div>
+      ${this.renderPlayers()}`;
   }
 
   private renderControls(): TemplateResult {

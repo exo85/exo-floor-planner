@@ -33,6 +33,12 @@ export const stageStyles = css`
     height: 100%;
     pointer-events: none;
   }
+  .players {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
   .empty {
     position: absolute;
     inset: 0;
@@ -260,6 +266,13 @@ export const markerStyles = css`
   .stage:not(.edits) .device.playing {
     --marker: var(--player);
     z-index: 1;
+  }
+  .stage .device.media.carded {
+    width: var(--marker);
+    padding: 0 2px;
+  }
+  .stage .device.media.carded span {
+    display: none;
   }
   .no-notes.edits .device.playing {
     width: var(--marker);

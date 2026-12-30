@@ -1,5 +1,8 @@
 {
   "close": "Close",
+  "open": "Open the player",
+  "small": "Only show the title",
+  "on_plan": "Show the player on the plan",
   "nothing": "Nothing is playing.",
   "position": "Position",
   "volume": "Volume",

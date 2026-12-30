@@ -24,6 +24,7 @@ import { showMoreInfo } from "../data/actions.ts";
 import { loadSetup } from "../data/energy.ts";
 import type { HassConnection, HomeAssistant } from "../data/hass.ts";
 import type { EnergyDesk } from "../energy/index.ts";
+import { chipBoxes } from "./chip-boxes.ts";
 import type { ExoEnergyChip } from "./energy-chip.ts";
 import type { ExoPlanView, PlanOverlay } from "./plan-view.ts";
 
@@ -161,15 +162,7 @@ export class EnergyView implements ReactiveController {
         "energy-show",
         (event) => void this.showDevice((event as CustomEvent<string>).detail),
       );
-      desk.layer.covered = () => {
-        // Each on its own: beside a second row, there is a lot of space.
-        const chips = this.host.renderRoot.querySelectorAll(".chips > :not(.warnings), .warning");
-        const box = desk.layer.getBoundingClientRect();
-        return [...chips].map((chip) => {
-          const { left, top, width, height } = chip.getBoundingClientRect();
-          return { x: left - box.left, y: top - box.top, w: width, h: height };
-        });
-      };
+      desk.layer.covered = () => chipBoxes(this.host, desk.layer);
       desk.start(this.hass, this.setup);
       this.desk = desk;
       this.tell();
