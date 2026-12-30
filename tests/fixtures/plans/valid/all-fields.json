@@ -52,6 +52,16 @@
           "lock_entity": "lock.door"
         }
       ],
+      "holes": [
+        {
+          "id": "h1",
+          "points": [
+            [1, 1],
+            [2, 1],
+            [2, 2.5]
+          ]
+        }
+      ],
       "furniture": [
         {
           "id": "f1",

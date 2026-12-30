@@ -1,6 +1,6 @@
 /** Parts of a plan: the devices of a room, and a floor with only some of its rooms. */
 import type { Floor, Place, Room } from "./types.ts";
-import { edges, pointInPolygon } from "./geometry/polygon.ts";
+import { edges, labelPoint, pointInPolygon } from "./geometry/polygon.ts";
 import { sensorDoors } from "./piece-doors.ts";
 import { edgeKey } from "./topology.ts";
 
@@ -67,6 +67,10 @@ export function onlyRooms(floor: Floor, ids: readonly string[]): Floor {
       walls,
       openings: floor.openings.filter((o) => wallIds.has(o.wall_id)),
       grounds: [],
+      holes: floor.holes.filter(({ points }) => {
+        const [x, y] = labelPoint(points);
+        return inside({ x, y });
+      }),
       furniture: floor.furniture.filter(inside),
       devices: floor.devices.filter(inside),
     };

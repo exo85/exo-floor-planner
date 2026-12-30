@@ -78,8 +78,9 @@ def test_migrate() -> None:
 
 
 def _drop_version_7(plan: dict[str, Any]) -> None:
-    """Before version 7, devices that are on and off had the usual colours."""
+    """Before version 7, floors had no holes, and devices no colours for on and off."""
     for floor in plan["floors"]:
+        assert floor.pop("holes") == []
         for device in floor["devices"]:
             assert device.pop("color_on") is None
             assert device.pop("color_off") is None

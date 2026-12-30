@@ -10,6 +10,8 @@ import {
 } from "../core/device-state.ts";
 import { doorLeafEnd, type FloorGeometry, type OpeningGeometry } from "../core/floor-geometry.ts";
 import { furnitureParts, type Part } from "../core/furniture.ts";
+import { sharedArea } from "../core/geometry/cut.ts";
+import { rectangle } from "../core/geometry/polygon.ts";
 import { add, along, cross, distance, scale, sub, unit } from "../core/geometry/vec.ts";
 import type { Lamp } from "../core/lamps.ts";
 import { doorOutline, sensorDoors } from "../core/piece-doors.ts";
@@ -73,8 +75,17 @@ export function renderPattern(finish: Finish, paint: Paint): SVGTemplateResult {
   </pattern>`;
 }
 
-export function renderPatterns(geometry: FloorGeometry, paint: Paint): SVGTemplateResult {
-  const all = [...groundFinishes(geometry, paint), ...finishOf(geometry, paint)];
+/** @param below what one sees through holes */
+export function renderPatterns(
+  geometry: FloorGeometry,
+  paint: Paint,
+  below: FloorGeometry | null = null,
+): SVGTemplateResult {
+  const all = [
+    ...groundFinishes(geometry, paint),
+    ...finishOf(geometry, paint),
+    ...(below ? finishOf(below, paint) : []),
+  ];
   const finishes = new Map(all.map((f) => [f.key, f]));
   return svg`${[...finishes.values()].map((f) => (f.pattern ? renderPattern(f, paint) : nothing))}`;
 }
@@ -140,6 +151,43 @@ export function renderRooms(
     ${geometry.rooms.map(({ room, inner }) =>
       room.id === selected ? svg`<path class="selected-room" d=${pathOf(inner)} />` : nothing,
     )}
+  </g>`;
+}
+
+/** One looks through a hole to the floor below, which is a little darker. */
+export function renderHoles(
+  { floor }: FloorGeometry,
+  below: FloorGeometry | null,
+  paint: Paint,
+): SVGTemplateResult | typeof nothing {
+  const { holes } = floor;
+  if (holes.length === 0) return nothing;
+  const isBelow = (outline: readonly Point[]): boolean =>
+    holes.some((h) => sharedArea(outline, h.points) > 0.001);
+  const d = holes.map((h) => pathOf(h.points)).join("");
+  const finishes = below ? finishOf(below, paint) : [];
+  const seen = below && {
+    ...below,
+    floor: {
+      ...below.floor,
+      furniture: below.floor.furniture.filter((f) =>
+        isBelow(rectangle([f.x, f.y], f.w, f.d, f.rotation)),
+      ),
+    },
+  };
+  return svg`<g class="holes">
+    <clipPath id="holes"><path d=${d} /></clipPath>
+    <g clip-path="url(#holes)">
+      <path class="void" d=${d} />
+      ${seen?.rooms.map(({ room }, i) =>
+        isBelow(room.points)
+          ? svg`<path d=${pathOf(room.points)} fill=${fillOf(finishes[i]!, paint)} />`
+          : nothing,
+      )}
+      ${seen ? svg`${renderFurniture(seen, paint)}${renderWalls(seen, paint)}` : nothing}
+      <path class="deep" d=${d} />
+    </g>
+    <path class="hole-edge" d=${d} />
   </g>`;
 }
 

@@ -12,10 +12,11 @@ const files = (kind: string): [string, unknown][] =>
     JSON.parse(readFileSync(`${dir}${kind}/${name}`, "utf8")),
   ]);
 
-/** Before version 7, devices that are on and off had the usual colours. */
+/** Before version 7, floors had no holes, and devices that are on and off no colours. */
 const floorsOfVersion6 = (old: Plan): Plan["floors"] =>
   old.floors.map((f) => ({
     ...f,
+    holes: [],
     devices: f.devices.map((d) => ({ ...d, color_on: null, color_off: null })),
   }));
 

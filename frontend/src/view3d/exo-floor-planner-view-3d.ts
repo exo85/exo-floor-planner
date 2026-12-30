@@ -25,7 +25,7 @@ import { WALL_MODES, type WallMode } from "../core/cutaway.ts";
 import { findPlace, floorGeometry } from "../core/floor-geometry.ts";
 import { boundsOf, type Bounds } from "../core/geometry/polygon.ts";
 import { daylight, fixedLight } from "../core/sun.ts";
-import type { Plan, Point } from "../core/types.ts";
+import type { Point } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
 import { fireEvent } from "../data/actions.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
@@ -59,8 +59,6 @@ const APART = 4;
  * @fires view-failed when there is no WebGL, or when it stopped working
  */
 export class ExoView3d extends ExoPlanView implements OrbitHost {
-  /** All floors, for showing several at once. */
-  @property({ attribute: false }) plan?: Plan;
   /** Quarter turns of the 2D plan. In 3D, one starts from the same side. */
   @property({ attribute: false }) rotation: QuarterTurn = 0;
   /** Look at the plan from above first, then fly to the side. Shows that it is the same. */
@@ -225,12 +223,15 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
 
   /** From the bottom to the top. */
   private shownFloors(): ShownFloor[] {
-    const { geometry, plan, floorMode, walls } = this;
+    const { geometry, plan, floorMode, walls, below } = this;
     if (!geometry) return [];
     const floors = plan?.floors ?? [];
     const active = floors.findIndex((f) => f.id === geometry.floor.id);
     if (floorMode === "one" || floors.length < 2 || active < 0) {
-      return [{ geometry, z: 0, walls }];
+      const shown = { geometry, z: 0, walls };
+      if (!below) return [shown];
+      const z = below.floor.elevation - geometry.floor.elevation;
+      return [{ geometry: below, z, walls: "full", through: geometry.floor.holes }, shown];
     }
     const base = floors[0]!.elevation;
     const geometryOf = (i: number) => (i === active ? geometry : floorGeometry(floors[i]!));

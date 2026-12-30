@@ -223,6 +223,12 @@ export interface Device {
   readonly camera: DeviceCamera | null;
 }
 
+/** An opening in the floor, for example above the stairs. One sees the floor below. */
+export interface Hole {
+  readonly id: string;
+  readonly points: readonly Point[];
+}
+
 export interface Floor {
   readonly id: string;
   readonly name: string;
@@ -237,6 +243,7 @@ export interface Floor {
   readonly walls: readonly Wall[];
   readonly openings: readonly Opening[];
   readonly grounds: readonly Ground[];
+  readonly holes: readonly Hole[];
   readonly furniture: readonly Furniture[];
   readonly devices: readonly Device[];
 }

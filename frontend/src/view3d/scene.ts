@@ -3,13 +3,18 @@
  * an animation that is still running. When nothing happens, nothing is calculated.
  */
 import {
+  BufferGeometry,
   Color,
   DirectionalLight,
+  DoubleSide,
   Group,
   HemisphereLight,
   Matrix4,
+  Mesh,
+  MeshBasicMaterial,
   PCFShadowMap,
   PerspectiveCamera,
+  ReplaceStencilOp,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -20,12 +25,14 @@ import { toHex } from "../core/colors.ts";
 import { wallHeights, type WallMode } from "../core/cutaway.ts";
 import type { States } from "../core/device-state.ts";
 import type { FloorGeometry } from "../core/floor-geometry.ts";
+import { commonParts } from "../core/geometry/cut.ts";
 import { boundsOf, type Bounds } from "../core/geometry/polygon.ts";
 import type { Daylight } from "../core/sun.ts";
 import type { Finish } from "../core/surfaces.ts";
 import { paintOf, type Paint } from "../core/themes.ts";
+import type { Hole } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
-import { FloorModel } from "./floor-model.ts";
+import { FloorModel, HOLE, MASK_ORDER, flat } from "./floor-model.ts";
 import { finishTexture } from "./ground.ts";
 
 export interface ShownFloor {
@@ -33,6 +40,8 @@ export interface ShownFloor {
   /** Height above zero in the picture. */
   readonly z: number;
   readonly walls: WallMode;
+  /** One only sees this floor through these holes in the next one. */
+  readonly through?: readonly Hole[];
 }
 
 /** How much the graphics chip has to do. Goes up by itself when it is too slow. */
@@ -54,6 +63,10 @@ const NIGHT_SKY = new Color("#7d92c4");
 const DAY_SKY = new Color("#ffffff");
 const NIGHT_GROUND = new Color("#3b4258");
 const DAY_GROUND = new Color("#d9cfc2");
+
+const outerBounds = ({ walls, grounds, bounds }: FloorGeometry): Bounds | null =>
+  boundsOf([...walls.flatMap((w) => w.outline), ...grounds.flatMap((g) => g.ground.points)]) ??
+  bounds;
 
 /** Plan coordinates to those of three.js. */
 const vector = ([x, y, z]: Point3): Vector3 => new Vector3(x, z, y);
@@ -78,6 +91,17 @@ export class PlanScene {
   private readonly lens = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.5, 200);
   private readonly sky = new HemisphereLight(DAY_SKY, DAY_GROUND, 2);
   private readonly sun = new DirectionalLight("#ffffff", 2);
+  private readonly mask = new Mesh(
+    new BufferGeometry(),
+    new MeshBasicMaterial({
+      colorWrite: false,
+      depthWrite: false,
+      side: DoubleSide,
+      stencilWrite: true,
+      stencilRef: HOLE,
+      stencilZPass: ReplaceStencilOp,
+    }),
+  );
   /** Floors and walls with the same finish share their picture. */
   private readonly textures = new Map<string, Texture>();
   private paint = paintOf("home", null, false);
@@ -101,6 +125,7 @@ export class PlanScene {
       canvas,
       alpha: true,
       antialias: quality < 2,
+      stencil: true,
       powerPreference: "low-power",
     });
     this.renderer.setClearColor(0x000000, 0);
@@ -112,7 +137,10 @@ export class PlanScene {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
     this.sun.shadow.radius = 2.5;
-    this.scene.add(this.floors, this.sky, this.sun, this.sun.target);
+    this.mask.renderOrder = MASK_ORDER;
+    this.mask.frustumCulled = false;
+    this.mask.visible = false;
+    this.scene.add(this.floors, this.mask, this.sky, this.sun, this.sun.target);
     this.applyQuality();
     canvas.addEventListener("webglcontextlost", this.onContextLost);
     canvas.addEventListener("webglcontextrestored", this.onContextRestored);
@@ -129,9 +157,11 @@ export class PlanScene {
     );
     const outdated = before.filter((m) => m.model.paint !== paint);
     this.models = shown.map((floor) => {
-      const known = reusable.get(floor.geometry);
-      reusable.delete(floor.geometry);
-      const model = known ?? new FloorModel(floor.geometry, paint, this.textureOf);
+      const isBehind = floor.through !== undefined;
+      const found = reusable.get(floor.geometry);
+      const known = found?.isBehind === isBehind ? found : undefined;
+      if (known) reusable.delete(floor.geometry);
+      const model = known ?? new FloorModel(floor.geometry, paint, this.textureOf, isBehind);
       model.group.position.set(0, floor.z, 0);
       if (!known) {
         model.setLampPower(this.lampPower * paint.lamps);
@@ -142,10 +172,24 @@ export class PlanScene {
       return { floor, model };
     });
     for (const model of [...reusable.values(), ...outdated.map((m) => m.model)]) model.dispose();
+    this.setMask(shown);
     this.dropTextures();
     this.updateWalls(before.length === 0);
     this.fitSun();
     this.redrawShadows();
+  }
+
+  /** Marks the pixels where one looks through a hole. The floor below is only drawn there. */
+  private setMask(shown: readonly ShownFloor[]): void {
+    const i = shown.findIndex((f) => f.through);
+    const [below, above] = [shown[i], shown[i + 1]];
+    this.mask.visible = below !== undefined && above !== undefined;
+    this.mask.geometry.dispose();
+    if (!below || !above) return;
+    const parts = above.geometry.rooms.flatMap(({ room }) =>
+      below.through!.flatMap((h) => commonParts(room.points, h.points)),
+    );
+    this.mask.geometry = flat(parts, above.z, () => [0, 0]);
   }
 
   private readonly textureOf = (finish: Finish): Texture => {
@@ -211,7 +255,8 @@ export class PlanScene {
 
   /** The sun has to see everything, but nothing more: its picture has few pixels. */
   private fitSun(): void {
-    const box = this.box;
+    // What one sees through a hole needs its light too.
+    const box = this.boxOf(outerBounds, true);
     if (!box) return;
     const center: Point3 = [
       (box.minX + box.maxX) / 2,
@@ -237,10 +282,7 @@ export class PlanScene {
 
   /** Everything that is shown, or null when there is nothing. */
   get box(): Box3 | null {
-    return this.boxOf(({ walls, grounds, bounds }) => {
-      const outside = grounds.flatMap((g) => g.ground.points);
-      return boundsOf([...walls.flatMap((w) => w.outline), ...outside]) ?? bounds;
-    });
+    return this.boxOf(outerBounds);
   }
 
   /** Without the garden. */
@@ -250,8 +292,12 @@ export class PlanScene {
     );
   }
 
-  private boxOf(boundsOfFloor: (geometry: FloorGeometry) => Bounds | null): Box3 | null {
+  private boxOf(
+    boundsOfFloor: (geometry: FloorGeometry) => Bounds | null,
+    withBehind = false,
+  ): Box3 | null {
     const boxes = this.models.flatMap(({ floor }): Box3[] => {
+      if (floor.through && !withBehind) return [];
       const b = boundsOfFloor(floor.geometry);
       return b ? [{ ...b, minZ: floor.z, maxZ: floor.z + floor.geometry.floor.height }] : [];
     });
@@ -420,6 +466,8 @@ export class PlanScene {
     this.canvas.removeEventListener("webglcontextrestored", this.onContextRestored);
     for (const { model } of this.models) model.dispose();
     this.models = [];
+    this.mask.geometry.dispose();
+    this.mask.material.dispose();
     for (const texture of this.textures.values()) texture.dispose();
     this.sun.shadow.map?.dispose();
     this.sun.dispose();

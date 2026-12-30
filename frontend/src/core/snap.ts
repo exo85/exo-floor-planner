@@ -47,7 +47,7 @@ export function snapPoint(floor: Floor, raw: Point, options: SnapOptions): SnapR
   const corners: Point[] = [...extra];
   for (const wall of floor.walls) corners.push(wall.a, wall.b);
   for (const room of floor.rooms) corners.push(...room.points);
-  for (const ground of floor.grounds) corners.push(...ground.points);
+  for (const { points } of [...floor.grounds, ...floor.holes]) corners.push(...points);
   let corner: Point | null = null;
   let best = Infinity;
   const look = (p: Point, limit: number): void => {

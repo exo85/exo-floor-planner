@@ -23,6 +23,7 @@ import {
   renderFurniture,
   renderGlows,
   renderGrounds,
+  renderHoles,
   renderOpenings,
   renderPatterns,
   renderPieceDoors,
@@ -251,7 +252,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
   }
 
   override render(): TemplateResult | typeof nothing {
-    const { geometry, hass, paint, floor, planStates } = this;
+    const { geometry, hass, paint, floor, planStates, below } = this;
     if (!geometry || !hass || !floor) return nothing;
     return html`<div
       class="stage"
@@ -264,7 +265,9 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
       @focusin=${this.onFocusIn}
     >
       <svg class="plan" aria-hidden="true">
-        <defs>${guard([geometry, paint], () => renderPatterns(geometry, paint))}</defs>
+        <defs>
+          ${guard([geometry, paint, below], () => renderPatterns(geometry, paint, below))}
+        </defs>
         <g id="world">
           ${this.renderBelow()}
           ${guard([geometry, paint, this.selectedRoom], () =>
@@ -273,6 +276,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
           ${guard([geometry, paint, this.selectedRoom], () =>
             renderRooms(geometry, paint, this.selectedRoom),
           )}
+          ${guard([geometry, paint, below], () => renderHoles(geometry, below, paint))}
           ${guard([geometry, paint], () => renderFurniture(geometry, paint))}
           ${renderPieceDoors(geometry, planStates)}
           ${planStates ? renderGlows(lampsOf(geometry, planStates), paint) : nothing}

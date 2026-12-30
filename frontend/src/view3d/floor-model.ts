@@ -4,6 +4,7 @@ import {
   BufferGeometry,
   Color,
   DoubleSide,
+  EqualStencilFunc,
   Group,
   LineSegments,
   Mesh,
@@ -28,7 +29,8 @@ import {
 import { ball, box } from "../core/furniture/parts.ts";
 import { furnitureParts, type Part, type Tone } from "../core/furniture.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
-import { area, boundsOf, pointInPolygon } from "../core/geometry/polygon.ts";
+import { cutOut, edgeInside } from "../core/geometry/cut.ts";
+import { area, boundsOf, edges, pointInPolygon, signedArea } from "../core/geometry/polygon.ts";
 import {
   add,
   along,
@@ -38,6 +40,7 @@ import {
   rotate,
   scale,
   sub,
+  unit,
 } from "../core/geometry/vec.ts";
 import type { WallGeometry } from "../core/geometry/walls.ts";
 import { lampsOf } from "../core/lamps.ts";
@@ -87,6 +90,11 @@ interface Corner {
   readonly walls: number[];
   readonly shapes: (readonly Point[])[];
 }
+
+/** The number of a pixel where one looks through a hole. */
+export const HOLE = 1;
+/** First everything else, then the holes, and then what is behind them. */
+export const MASK_ORDER = 5;
 
 /** A door of a wardrobe, a fridge and so on that has a sensor. */
 interface MovingPiece {
@@ -153,6 +161,8 @@ export class FloorModel {
     geometry: FloorGeometry,
     readonly paint: Paint,
     textureOf: (finish: Finish) => Texture,
+    /** One only sees it through the holes of the floor above. */
+    readonly isBehind = false,
   ) {
     this.textureOf = (finish) => {
       this.finishes.add(finish.key);
@@ -227,6 +237,19 @@ export class FloorModel {
     this.selected = this.add(new BufferGeometry(), this.selection);
     this.selected.visible = false;
     this.selected.renderOrder = 1;
+    if (isBehind) this.hideBehindHoles();
+  }
+
+  /** Draws it after the floor above, and only where that one has a hole. */
+  private hideBehindHoles(): void {
+    this.group.traverse((child) => {
+      if (!(child instanceof Mesh || child instanceof LineSegments)) return;
+      child.renderOrder += MASK_ORDER + 1;
+      const material = child.material as Material;
+      material.stencilWrite = true;
+      material.stencilRef = HOLE;
+      material.stencilFunc = EqualStencilFunc;
+    });
   }
 
   private add(geometry: BufferGeometry, material: Material, shadows = false): Mesh {
@@ -336,11 +359,37 @@ export class FloorModel {
     const { rooms, walls, openings } = this.geometry;
     const { slab, threshold } = this.paint.parts;
     const colors = { top: slab, side: () => slab };
-    for (const { room } of rooms) solids.prism(room.points, -SLAB, -0.012, colors, { lit: 0 });
+    const { holes } = this;
+    for (const { room } of rooms) {
+      solids.prism(room.points, -SLAB, -0.012, { ...colors, top: null }, { lit: 0 });
+      for (const part of cutOut(room.points, holes)) solids.area(part, -0.012, slab, { lit: 0 });
+    }
+    const inside = rooms.map((r) => r.room.points);
+    for (const hole of holes) {
+      const inwards = signedArea(hole) >= 0 ? -1 : 1;
+      for (const [p, q] of edges(hole)) {
+        const [x, y] = unit(sub(q, p));
+        for (const [a, b] of edgeInside(p, q, inside)) {
+          solids.quad(
+            [...a, -SLAB],
+            [...b, -SLAB],
+            [...b, 0],
+            [...a, 0],
+            [y * inwards, -x * inwards, 0],
+            slab,
+            { lit: 0.3 },
+          );
+        }
+      }
+    }
     for (const w of walls) solids.prism(w.outline, -SLAB, 0, colors, { lit: 0 });
     for (const g of openings) {
       if (g.opening.sill < 0.02) solids.area(g.outline, 0.004, threshold, { lit: 0.8 });
     }
+  }
+
+  private get holes(): (readonly Point[])[] {
+    return this.geometry.floor.holes.map((h) => h.points);
   }
 
   private addFurniture(solids: MeshBuilder, glass: MeshBuilder): void {
@@ -385,13 +434,13 @@ export class FloorModel {
         this.paint.lines !== null,
       );
       this.others.push(material);
-      const outlines = rooms.map((r) => r.inner);
+      const outlines = rooms.flatMap((r) => cutOut(r.inner, this.holes));
       const mesh = this.add(flat(outlines, 0, tiled(finish)), material, true);
       mesh.castShadow = false;
     }
 
     this.addShade(
-      this.geometry.rooms.map((r) => r.inner),
+      this.geometry.rooms.flatMap((r) => cutOut(r.inner, this.holes)),
       0.006,
     );
   }
@@ -563,7 +612,8 @@ export class FloorModel {
     if (!outline) return;
     const z = ground && !room ? groundHeight(ground, index) : 0;
     this.selected.geometry.dispose();
-    this.selected.geometry = flat([outline], z + 0.012, () => [0, 0]);
+    const parts = room ? cutOut(outline, this.holes) : [outline];
+    this.selected.geometry = flat(parts, z + 0.012, () => [0, 0]);
     this.selection.color = new Color(color);
   }
 
@@ -747,7 +797,7 @@ const tiled = ({ pattern }: Finish): ((p: Point) => Point) => {
 };
 
 /** Floors as one mesh that looks up. */
-function flat(
+export function flat(
   outlines: readonly (readonly Point[])[],
   z: number,
   uv: (p: Point) => Point,

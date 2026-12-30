@@ -36,7 +36,7 @@ The smallest plan is:
 | `height`                                                        | Height of the rooms                                                                         | `2.5`             |
 | `background`                                                    | Picture to trace, see below                                                                 | none              |
 | `outside_color`, `outside_material`                             | Finish of the walls outside, see "Finishes"                                                 | `null`, `"paint"` |
-| `rooms`, `walls`, `openings`, `grounds`, `furniture`, `devices` | Lists, see below                                                                            | `[]`              |
+| `rooms`, `walls`, `openings`, `grounds`, `holes`, `furniture`, `devices` | Lists, see below                                                                            | `[]`              |
 
 `background`: `image_id`, `scale` (metres per picture pixel), `x` and `y` (top left corner of the
 picture), `rotation` (around that corner) and `opacity` (0 to 1).
@@ -90,7 +90,11 @@ Lawn, terrace, paths and so on. They have no walls and can lie under the house. 
 | `material`, `color`          | Finish, the same as for floors                         | `"grass"`, `null`    |
 | `height`                     | Height above the ground                                | `0`                  |
 
-## Openings: doors, windows and holes
+## Holes in the floor
+
+A hole has an `id` and `points`, like a room without walls. It is needed above stairs: one sees the floor below.
+
+## Openings: doors, windows and passages
 
 | Field             | Meaning                                                                 | If missing    |
 | ----------------- | ----------------------------------------------------------------------- | ------------- |
@@ -162,7 +166,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `4`     | `camera` for devices, and `picture` for `display`                                                                                                                                    |
 | `5`     | `alarm_entity`                                                                                                                                                                       |
 | `6`     | `name_at` for rooms and grounds, `z` for furniture                                                                                                                                   |
-| `7`     | `color_on` and `color_off` for devices                                                                                                                                               |
+| `7`     | `color_on` and `color_off` for devices, `holes` for floors                                                                                                                                               |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

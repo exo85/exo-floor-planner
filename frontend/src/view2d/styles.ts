@@ -25,6 +25,20 @@ export const planStyles = css`
     stroke-width: 1;
     stroke-linejoin: round;
   }
+  .void {
+    fill: var(--ph-wall);
+  }
+  .deep {
+    fill: #000;
+    fill-opacity: 0.3;
+  }
+  /* The edge of the floor. */
+  .hole-edge {
+    fill: none;
+    stroke: var(--ph-wall);
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
   .wall-glow {
     fill: none;
     stroke-linejoin: round;

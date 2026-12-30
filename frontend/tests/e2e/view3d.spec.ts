@@ -480,3 +480,28 @@ test("every theme works in 3D, and gives back what the one before used", async (
   expect(end.geometries).toBeLessThanOrEqual(start.geometries + 1);
   expect(errors).toEqual([]);
 });
+
+test("one looks through a hole to the floor below, and only there", async ({ page }) => {
+  const errors = await open(page, "page=panel");
+  await page.getByRole("tab", { name: "Attic" }).click();
+  await button(page, "Show in 3D").click();
+  await expect(view(page).locator("canvas")).toBeVisible();
+  const models = (): Promise<(number | null)[]> =>
+    view(page).evaluate((v) => {
+      const { scene } = v as unknown as {
+        scene: { models: { floor: { z: number; through?: unknown[] } }[] };
+      };
+      return scene.models.map(({ floor }) => (floor.through ? floor.z : null));
+    });
+  // The first floor is drawn too, one storey lower.
+  await expect.poll(models).toEqual([-2.8, null]);
+  // It does not count for the size of the picture.
+  const height = await view(page).evaluate((v) => {
+    const { scene } = v as unknown as { scene: { box: { minZ: number } } };
+    return scene.box.minZ;
+  });
+  expect(height).toBe(0);
+  await page.getByRole("tab", { name: "Ground floor" }).click();
+  await expect.poll(models).toEqual([null]);
+  expect(errors).toEqual([]);
+});

@@ -233,6 +233,14 @@ wall, door and window with that flat: 1 cm for DXF, 2 cm for PDF.
   plants and cars are taken over.
 - Every shape is used once, so the order in `furniture/index.ts` matters: first what is certain, at last the guesses.
 
+## Holes in floors
+
+`holes` of a floor are outlines without walls. `core/stairwell.ts` knows which shape stairs need, and an import uses it
+for stairs that a drawing repeats on the next floor. `core/geometry/cut.ts` cuts the holes out of the rooms.
+
+In 2D, the floor below is drawn into the hole. In 3D it is a real hole. When only one floor is shown, the one below is
+drawn as well, but only on the pixels of the hole: `PlanScene` marks them in the stencil buffer first.
+
 ## How to publish a version
 
 1. Put the same new version into `manifest.json`, `package.json` and `package-lock.json`, and write what is new

@@ -325,6 +325,7 @@ export class ViewSwitch implements ReactiveController {
           : html`<exo-floor-planner-view-2d
               .scrollPage=${scrollPage}
               .hass=${hass}
+              .plan=${plan}
               .floor=${floor}
               .dark=${isDark}
               .theme=${theme}

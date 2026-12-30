@@ -4,6 +4,7 @@ import { distance, dot, sub } from "../../core/geometry/vec.ts";
 import {
   GROUND_KINDS,
   addGround,
+  addHole,
   addOpening,
   addRoom,
   addWall,
@@ -220,6 +221,25 @@ export class GroundTool extends RoomTool {
     });
     this.points = [];
     state.commitFloor(floor, { select: [{ kind: "ground", id }] });
+  }
+}
+
+/** A hole in the floor. Like a room without walls. */
+export class HoleTool extends RoomTool {
+  protected override readonly joinsWalls = false;
+
+  override get hint(): string {
+    if (this.points.length > 0) {
+      return t(touchOnly() ? "hint.room_points_touch" : "hint.room_points");
+    }
+    return t("hint.hole");
+  }
+
+  protected override add(points: readonly Point[]): void {
+    const { state } = this.host;
+    const { floor, id } = addHole(state.committedFloor, points);
+    this.points = [];
+    state.commitFloor(floor, { select: [{ kind: "hole", id }] });
   }
 }
 

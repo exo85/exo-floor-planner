@@ -12,6 +12,7 @@ import {
   copyItems,
   moveItems,
   pasteItems,
+  sendToFloor,
   swapPiece,
   type GroundKind,
   type ItemRef,
@@ -22,6 +23,7 @@ import { normalizeFloor } from "../core/topology.ts";
 import {
   OPENING_TYPES,
   type Background,
+  type Furniture,
   type OpeningType,
   type Plan,
   type Point,
@@ -39,6 +41,7 @@ import {
 } from "../data/plan-client.ts";
 import { t, type EditorTextKey } from "../i18n/editor.ts";
 import type { Check } from "../core/import/review.ts";
+import { isOpen, isStairs, openAbove, stairwell } from "../core/stairwell.ts";
 import { ImportError, MAX_FILE_MB, fileKind, type FileKind } from "../import/files.ts";
 import type { PdfFile } from "../import/pdf.ts";
 import { canvasToPicture, preparePicture, type PreparedPicture } from "../import/picture.ts";
@@ -49,7 +52,7 @@ import { readHardware } from "../view/hardware.ts";
 import type { ExoEditorCanvas } from "./canvas.ts";
 import { readDraft, removeDraft, writeDraft } from "./drafts.ts";
 import { EditorState } from "./editor-state.ts";
-import { button, checkField, numberField, parseNumber } from "./fields.ts";
+import { button, checkField, numberField, parseNumber, selectField } from "./fields.ts";
 import { groundKinds } from "./finish-fields.ts";
 import { distanceForm } from "./forms.ts";
 import { icon } from "./icons.ts";
@@ -68,7 +71,7 @@ import {
 import { loadPicture, uploadPicture, type LoadedPicture } from "./pictures.ts";
 import { Review, type ReviewHost } from "./review.ts";
 import { editorStyles } from "./styles.ts";
-import { GroundTool, OpeningTool, RoomTool, WallTool } from "./tools/draw-tools.ts";
+import { GroundTool, HoleTool, OpeningTool, RoomTool, WallTool } from "./tools/draw-tools.ts";
 import { DivideTool, MoveFloorTool } from "./tools/import-tools.ts";
 import { DeviceTool, FurnitureTool, PictureTool, ScaleTool } from "./tools/place-tools.ts";
 import { LookTool, SelectRoomsTool } from "./tools/room-tools.ts";
@@ -85,6 +88,7 @@ type Dialog =
       readonly done: (entity: string | null) => void;
     }
   | { readonly kind: "swap"; readonly id: string }
+  | { readonly kind: "send"; readonly to: string }
   | { readonly kind: "scale"; readonly a: Point; readonly b: Point }
   | {
       readonly kind: "pages";
@@ -130,7 +134,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   @property({ type: Boolean, reflect: true }) compact = false;
 
   @state() private toolId: ToolId = "select";
-  @state() private openingType: OpeningType = "door";
+  @state() private openingType: OpeningType | "hole" = "door";
   @state() private groundKind: GroundKind = "lawn";
   @state() private picture: LoadedPicture | null = null;
   @state() private pictureFailed = false;
@@ -374,7 +378,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
         this.useTool(new WallTool(this), id);
         break;
       case "opening":
-        this.useTool(new OpeningTool(this, this.openingType), id);
+        this.useTool(this.openingTool, id);
         break;
       case "ground":
         this.useTool(new GroundTool(this, this.groundKind), id);
@@ -385,11 +389,54 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     if (id !== "select") this.state.select([]);
   }
 
-  private chooseOpening(type: OpeningType): void {
+  private get openingTool(): Tool {
+    const { openingType: type } = this;
+    return type === "hole" ? new HoleTool(this) : new OpeningTool(this, type);
+  }
+
+  private chooseOpening(type: OpeningType | "hole"): void {
     this.openingType = type;
     this.state.select([]);
-    this.useTool(new OpeningTool(this, type), "opening");
+    this.useTool(this.openingTool, "opening");
   }
+
+  openAbove(piece: Furniture): void {
+    const { state } = this;
+    const opened = openAbove(state.plan, state.floorId, piece);
+    if (!opened) return;
+    state.commit(opened.plan);
+    this.say(t("hole.done", { floor: opened.floor.name }), false, state.plan);
+  }
+
+  sendToFloor(): void {
+    const { floors } = this.state.plan;
+    const i = floors.findIndex((f) => f.id === this.state.floorId);
+    const to = floors[i + 1] ?? floors[i - 1];
+    if (to) this.dialog = { kind: "send", to: to.id };
+  }
+
+  /** Goes along to the other floor, so that one sees where the things are now. */
+  private send(to: string, keep: boolean): void {
+    const { state } = this;
+    const sent = sendToFloor(state.plan, state.floorId, state.selection, to, keep);
+    this.dialog = null;
+    if (!sent) return;
+    state.commit(sent.plan, { floorId: to, select: sent.refs });
+    const { name } = state.committedFloor;
+    this.say(t(keep ? "send.copied" : "send.moved", { floor: name }), false, state.plan);
+  }
+
+  /** Above all stairs that come up from the floor below. */
+  private readonly openStairwells = (): void => {
+    const { state } = this;
+    const { floorBelow } = state;
+    if (!floorBelow) return;
+    let plan = state.plan;
+    for (const piece of floorBelow.furniture) {
+      plan = openAbove(plan, floorBelow.id, piece)?.plan ?? plan;
+    }
+    state.commit(plan);
+  };
 
   private chooseGround(kind: GroundKind): void {
     this.groundKind = kind;
@@ -1260,6 +1307,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
           <exo-floor-planner-editor-canvas
             .hass=${this.hass}
             .editor=${state}
+            .plan=${state.plan}
             .floor=${state.floor}
             .tool=${this.tool}
             .picture=${this.picture}
@@ -1624,18 +1672,36 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
 
   private renderOpeningTypes(): TemplateResult {
     return html`<div class="types" role="radiogroup" aria-label=${t("door.type")}>
-      ${OPENING_TYPES.map(
-        (type) =>
-          html`<button
-            type="button"
-            role="radio"
-            aria-checked=${type === this.openingType}
-            @click=${() => this.chooseOpening(type)}
-          >
-            ${t(`type.${type}`)}
-          </button>`,
-      )}
-    </div>`;
+        ${[...OPENING_TYPES, "hole" as const].map(
+          (type) =>
+            html`<button
+              type="button"
+              role="radio"
+              aria-checked=${type === this.openingType}
+              @click=${() => this.chooseOpening(type)}
+            >
+              ${t(type === "hole" ? "hole.title" : `type.${type}`)}
+            </button>`,
+        )}
+      </div>
+      ${this.openingType === "hole" && this.state.selection.length === 0 ? this.renderHoleHelp() : nothing}`;
+  }
+
+  private renderHoleHelp(): TemplateResult {
+    const { floorBelow, floor } = this.state;
+    const closed =
+      floorBelow?.furniture.filter((f) => isStairs(f) && !isOpen(floor, stairwell(f))) ?? [];
+    return html`<p class="help">${t("hole.help")}</p>
+      ${
+        closed.length > 0
+          ? html`<div class="buttons">
+              ${button(t("hole.above_stairs", { floor: floorBelow!.name }), this.openStairwells, {
+                icon: "stairs",
+                look: "main",
+              })}
+            </div>`
+          : nothing
+      }`;
   }
 
   private renderGroundKinds(): TemplateResult {
@@ -1746,6 +1812,25 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
               this.answer(dialog.done, event.detail.entityId)}
           ></exo-floor-planner-entity-list>`,
         );
+      case "send": {
+        const others = this.state.plan.floors.filter((f) => f.id !== this.state.floorId);
+        return frame(
+          t("item.to_floor"),
+          html`<p class="help">${t("send.help", { name: selectionName(this) })}</p>
+            ${selectField({
+              label: t("send.floor"),
+              value: dialog.to,
+              options: others.map((f) => ({ value: f.id, label: f.name })),
+              change: (to) => {
+                this.dialog = { kind: "send", to };
+              },
+            })}
+            <div class="buttons">
+              ${button(t("send.move"), () => this.send(dialog.to, false), { look: "main" })}
+              ${button(t("send.copy"), () => this.send(dialog.to, true), { icon: "copy" })}
+            </div>`,
+        );
+      }
       case "swap": {
         const { id } = dialog;
         return frame(

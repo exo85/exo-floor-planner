@@ -17,6 +17,7 @@ import {
   updateItem,
 } from "../../frontend/src/core/ops.ts";
 import { labelPoint } from "../../frontend/src/core/geometry/polygon.ts";
+import { stairsFromBelow } from "../../frontend/src/core/stairwell.ts";
 import type {
   Device,
   Floor,
@@ -508,5 +509,10 @@ export function buildDemoPlan(): Plan {
   plan.floors.forEach(({ id }, i) => {
     plan = updateFloor(plan, id, builders[i]!);
   });
+  // The stairs of the ground floor come up through the first floor, and so on.
+  plan = stairsFromBelow(
+    plan,
+    plan.floors.map((f) => f.id),
+  );
   return { ...plan, north: 20, alarm_entity: "alarm_control_panel.alarmo" };
 }

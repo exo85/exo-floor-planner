@@ -38,6 +38,7 @@ import {
   type ItemTypes,
 } from "../core/ops.ts";
 import { deviceKind, type DeviceKind } from "../core/device-kinds.ts";
+import { floorAbove, isOpen, isStairs, stairwell } from "../core/stairwell.ts";
 import { floorFinish, wallFinish } from "../core/surfaces.ts";
 import { paintOf } from "../core/themes.ts";
 import { THRESHOLD_COLORS, sortThresholds, usualThresholds } from "../core/thresholds.ts";
@@ -53,6 +54,7 @@ import {
   type DeviceAction,
   type Furniture,
   type Ground,
+  type Hole,
   type Opening,
   type Room,
   type Threshold,
@@ -95,6 +97,10 @@ export interface InspectorHost {
   copyLook(room: Room): void;
   /** Opens the catalogue to choose another piece for this place. */
   swapPiece(id: string): void;
+  /** Asks for the floor where the selected things should go. */
+  sendToFloor(): void;
+  /** Cuts a hole for these stairs into the floor above. */
+  openAbove(piece: Furniture): void;
   /** The next taps add rooms to the selection. */
   selectRooms(): void;
   readonly choosesRooms: boolean;
@@ -141,6 +147,8 @@ export function selectionName({ state, hass }: InspectorHost): string {
     }
     case "ground":
       return findItem(floor, { kind: "ground", id: ref.id })?.name || t("ground.title");
+    case "hole":
+      return t("hole.title");
     case "furniture": {
       const piece = findItem(floor, { kind: "furniture", id: ref.id });
       return piece ? pieceName(piece.type) : "";
@@ -189,6 +197,10 @@ export function renderInspector(host: InspectorHost): TemplateResult {
       const ground = findItem(floor, { kind: "ground", id: single.id });
       return ground ? renderGround(host, ground) : html``;
     }
+    case "hole": {
+      const hole = findItem(floor, { kind: "hole", id: single.id });
+      return hole ? renderHole(host, hole) : html``;
+    }
     case "furniture": {
       const piece = findItem(floor, { kind: "furniture", id: single.id });
       return piece ? renderFurniture(host, piece) : html``;
@@ -200,15 +212,20 @@ export function renderInspector(host: InspectorHost): TemplateResult {
   }
 }
 
-const renderItemButtons = ({ state }: InspectorHost, canCopy: boolean): TemplateResult =>
-  html`<div class="buttons">
+const renderItemButtons = (host: InspectorHost, canCopy: boolean): TemplateResult => {
+  const { state } = host;
+  // A door can not go anywhere without its wall.
+  const canGo = state.plan.floors.length > 1 && state.selection.some((r) => r.kind !== "opening");
+  return html`<div class="buttons">
     ${
       canCopy
         ? button(t("item.duplicate"), () => duplicateSelection(state), { icon: "copy" })
         : nothing
     }
+    ${canGo ? button(t("item.to_floor"), () => host.sendToFloor(), { icon: "floors" }) : nothing}
     ${button(t("item.delete"), () => deleteSelection(state), { icon: "delete", look: "danger" })}
   </div>`;
+};
 
 // ---------------------------------------------------------------------------------------
 // Floor and plan
@@ -707,6 +724,31 @@ function renderGround(host: InspectorHost, ground: Ground): TemplateResult {
   `;
 }
 
+function renderHole(host: InspectorHost, { points }: Hole): TemplateResult {
+  const { floorBelow } = host.state;
+  return html`<h2>${t("hole.title")}</h2>
+    <p class="help">${t("room.surface")}: ${area(points).toFixed(1)} m²</p>
+    <p class="help">
+      ${floorBelow ? t("hole.shows", { floor: floorBelow.name }) : t("hole.nothing_below")}
+      ${t("ground.corners_help")}
+    </p>
+    ${renderItemButtons(host, true)}`;
+}
+
+/** Stairs go up to the next floor, and need a hole there. */
+function renderStairwell(host: InspectorHost, piece: Furniture): TemplateResult | typeof nothing {
+  const { plan, floorId } = host.state;
+  const above = isStairs(piece) ? floorAbove(plan, floorId) : null;
+  if (!above) return nothing;
+  return isOpen(above, stairwell(piece))
+    ? html`<p class="help">${t("hole.is_open", { floor: above.name })}</p>`
+    : html`<div class="buttons">
+        ${button(t("hole.open_above", { floor: above.name }), () => host.openAbove(piece), {
+          icon: "stairs",
+        })}
+      </div>`;
+}
+
 // ---------------------------------------------------------------------------------------
 // Walls and openings
 
@@ -1046,6 +1088,7 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
       ${button(t("furniture.turn"), () => turnSelection(state, 90), { icon: "turn" })}
       ${button(t("furniture.swap"), () => host.swapPiece(f.id), { icon: "furniture" })}
     </div>
+    ${renderStairwell(host, f)}
     ${
       tones.has("main") || tones.has("soft")
         ? colorField({

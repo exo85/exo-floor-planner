@@ -12,6 +12,7 @@ import {
   pointInPolygon,
   type Bounds,
 } from "./geometry/polygon.ts";
+import { sharedArea } from "./geometry/cut.ts";
 import type { Segment } from "./geometry/light.ts";
 import {
   openingSpan,
@@ -110,7 +111,7 @@ function calculate(floor: Floor): FloorGeometry {
     return {
       room,
       inner,
-      area: area(inner),
+      area: area(inner) - floor.holes.reduce((sum, h) => sum + sharedArea(inner, h.points), 0),
       label: labelPoint(inner),
       bounds: boundsOf(room.points)!,
     };

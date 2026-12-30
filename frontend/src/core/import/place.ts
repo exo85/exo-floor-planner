@@ -3,6 +3,7 @@ import type { Floor, Plan, Point, Wall } from "../types.ts";
 import { boundsOf, type Bounds } from "../geometry/polygon.ts";
 import { add, dot, mapPoint, roundPoint, sub, unit } from "../geometry/vec.ts";
 import { addFloor, updateFloor } from "../ops.ts";
+import { stairsFromBelow } from "../stairwell.ts";
 
 export const isEmptyFloor = (f: Floor): boolean =>
   f.rooms.length + f.walls.length + f.furniture.length + f.devices.length === 0;
@@ -135,11 +136,12 @@ export function placeFloors(
       walls: placed.walls,
       openings: placed.openings,
       furniture: placed.furniture,
+      holes: placed.holes,
       background: placed.background,
     }));
     ids.push(id);
   }
-  return { plan: next, ids };
+  return { plan: stairsFromBelow(next, ids), ids };
 }
 
 /** The corner of the first floor is a good zero. */

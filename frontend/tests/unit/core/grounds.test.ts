@@ -11,11 +11,11 @@ import {
   copyItems,
   deleteItems,
   emptyPlan,
-  moveGroundCorner,
+  moveAreaCorner,
   moveItems,
   pasteItems,
   stripAlong,
-  tidyGrounds,
+  tidyAreas,
   updateItem,
 } from "../../../src/core/ops.ts";
 import { entitiesInRoom, onlyRooms, withoutSurroundings } from "../../../src/core/part.ts";
@@ -134,13 +134,13 @@ describe("changing areas", () => {
 
   test("corners are moved, added in the middle of a side, and removed again", () => {
     const f = garden();
-    const added = moveGroundCorner(f, "g1", 1, [6, 5.5], true);
+    const added = moveAreaCorner(f, { kind: "ground", id: "g1" }, 1, [6, 5.5], true);
     expect(added.grounds[0]!.points).toHaveLength(5);
     expect(added.grounds[0]!.points[2]).toEqual([6, 5.5]);
     // Dragged back into the line between its neighbours.
-    const back = tidyGrounds(moveGroundCorner(added, "g1", 2, [5, 5.5]));
+    const back = tidyAreas(moveAreaCorner(added, { kind: "ground", id: "g1" }, 2, [5, 5.5]));
     expect(back.grounds[0]!.points).toEqual(TERRACE);
-    expect(tidyGrounds(f)).toBe(f);
+    expect(tidyAreas(f)).toBe(f);
   });
 
   test("they are copied, pasted and deleted like everything else", () => {

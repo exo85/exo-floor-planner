@@ -20,12 +20,13 @@ import { directionTo, lookingTo } from "../../core/sights.ts";
 import {
   cornersOf,
   findItem,
+  isArea,
   moveCorners,
-  moveGroundCorner,
+  moveAreaCorner,
   moveItems,
   sameRef,
   splitWall,
-  tidyGrounds,
+  tidyAreas,
   updateItem,
   type ItemRef,
 } from "../../core/ops.ts";
@@ -49,7 +50,7 @@ type Grip =
   | { readonly kind: "side"; readonly at: Point; readonly wallId: string }
   | {
       /** A corner of an area outside, or the middle of a side, where a new one appears. */
-      readonly kind: "ground-corner" | "ground-side";
+      readonly kind: "area-corner" | "area-side";
       readonly at: Point;
       readonly index: number;
     }
@@ -141,15 +142,14 @@ export class SelectTool implements Tool {
         const wall = findItem(floor, { kind: "wall", id: single.id });
         return wall ? [wall.a, wall.b].map((at) => ({ kind: "corner", at })) : [];
       }
+      case "hole":
       case "ground": {
-        const ground = findItem(floor, { kind: "ground", id: single.id });
-        if (!ground) return [];
+        const area = findItem(floor, { kind: single.kind, id: single.id });
+        if (!area) return [];
         return [
-          ...ground.points.map((at, index): Grip => ({ kind: "ground-corner", at, index })),
-          ...[...edges(ground.points)].flatMap(([a, b], index): Grip[] =>
-            distance(a, b) * this.zoom > 60
-              ? [{ kind: "ground-side", at: middle(a, b), index }]
-              : [],
+          ...area.points.map((at, index): Grip => ({ kind: "area-corner", at, index })),
+          ...[...edges(area.points)].flatMap(([a, b], index): Grip[] =>
+            distance(a, b) * this.zoom > 60 ? [{ kind: "area-side", at: middle(a, b), index }] : [],
           ),
         ];
       }
@@ -195,7 +195,7 @@ export class SelectTool implements Tool {
     let reach = p.tolerance * (p.touch ? 1.2 : 1);
     for (const grip of this.grips(this.host.state.floor)) {
       // Corners win from sides when both are close.
-      const isCorner = grip.kind === "corner" || grip.kind === "ground-corner";
+      const isCorner = grip.kind === "corner" || grip.kind === "area-corner";
       const gap = distance(grip.at, p.at) - (isCorner ? p.tolerance * 0.2 : 0);
       if (gap <= reach) {
         reach = gap;
@@ -245,7 +245,7 @@ export class SelectTool implements Tool {
     }
     const ref = this.hit(p);
     if (p.name && ref === p.name.ref && !p.more && this.takeName(ref, p.name.at, p)) return true;
-    if (p.more && (!ref || ref.kind === "room" || ref.kind === "ground")) {
+    if (p.more && (!ref || ref.kind === "room" || isArea(ref))) {
       this.active = { kind: "box", start: p.at, end: p.at };
       return true;
     }
@@ -253,7 +253,7 @@ export class SelectTool implements Tool {
     const selected = state.selection.some((r) => sameRef(r, ref));
     // Large things have to be selected first, so that moving the plan does not move a room.
     // On a touch screen this goes for everything.
-    const small = !["room", "wall", "ground"].includes(ref.kind);
+    const small = !["room", "wall", "ground", "hole"].includes(ref.kind);
     if (!selected && (p.touch || !small)) return false;
     if (!selected) state.select([ref]);
     this.active = { kind: "items", start: p.at, base };
@@ -306,7 +306,7 @@ export class SelectTool implements Tool {
     if (drag?.kind === "box") {
       state.select([...state.selection, ...itemsInside(state.floor, drag.start, drag.end)]);
     } else if (drag) {
-      state.commitFloor(tidyGrounds(normalizeFloor(state.floor)));
+      state.commitFloor(tidyAreas(normalizeFloor(state.floor)));
     }
   }
 
@@ -366,12 +366,11 @@ export class SelectTool implements Tool {
         }
         case "room":
         case "ground":
+        case "hole":
           break;
       }
     }
-    const areas = base.grounds.filter((g) =>
-      selection.some((r) => r.kind === "ground" && r.id === g.id),
-    );
+    const areas = selection.filter(isArea).flatMap((ref) => findItem(base, ref) ?? []);
     const corners = [...cornersOf(base, selection), ...areas.flatMap((g) => g.points)];
     const move = corners.length
       ? snapMove(base, corners, by, snapOptions(state, p))
@@ -443,28 +442,21 @@ export class SelectTool implements Tool {
               };
         return updateItem(base, { kind: "device", id: d.id }, { camera: { ...camera, ...patch } });
       }
-      case "ground-corner":
-      case "ground-side": {
-        const ground = single && findItem(base, { kind: "ground", id: single.id });
-        if (!ground) return base;
-        const before =
-          ground.points[(grip.index + ground.points.length - 1) % ground.points.length];
+      case "area-corner":
+      case "area-side": {
+        const points = isArea(single) ? findItem(base, single)?.points : undefined;
+        if (!isArea(single) || !points) return base;
+        const before = points[(grip.index + points.length - 1) % points.length];
         const snapped = snapPoint(
           base,
           add(grip.at, by),
           snapOptions(state, p, {
-            anchor: grip.kind === "ground-corner" ? before! : ground.points[grip.index]!,
+            anchor: grip.kind === "area-corner" ? before! : points[grip.index]!,
             ignore: (q) => pointKey(q) === pointKey(grip.at),
           }),
         );
         this.guides = snapped.guides;
-        return moveGroundCorner(
-          base,
-          ground.id,
-          grip.index,
-          snapped.point,
-          grip.kind === "ground-side",
-        );
+        return moveAreaCorner(base, single, grip.index, snapped.point, grip.kind === "area-side");
       }
       case "opening-end": {
         const g = single ? this.openingGeometry(base, single.id) : undefined;
@@ -542,7 +534,7 @@ export class SelectTool implements Tool {
           : handle(
               screen,
               grip.at,
-              grip.kind.replace("ground-", ""),
+              grip.kind.replace("area-", ""),
               grip.kind.endsWith("side") ? 6 : 7,
             ),
       )}`;
@@ -580,11 +572,12 @@ export class SelectTool implements Tool {
       const inward = g.inner.length > 0 && signed(g.inner) > 0 ? 1 : -1;
       return svg`${[...edges(straightCorners(g.inner))].map(([a, b]) => measure(screen, a, b, 14 * inward))}`;
     }
-    if (single?.kind === "ground") {
-      const ground = findItem(floor, { kind: "ground", id: single.id });
-      if (!ground) return nothing;
-      const outward = signed(ground.points) > 0 ? -1 : 1;
-      return svg`${[...edges(ground.points)].map(([a, b]) => measure(screen, a, b, 16 * outward))}`;
+    if (isArea(single)) {
+      const points = findItem(floor, single)?.points ?? [];
+      // The sides of a round hole would only be a cloud of numbers.
+      if (points.length > 12) return nothing;
+      const outward = signed(points) > 0 ? -1 : 1;
+      return svg`${[...edges(points)].map(([a, b]) => measure(screen, a, b, 16 * outward))}`;
     }
     if (single?.kind === "wall") {
       const wall = findItem(floor, { kind: "wall", id: single.id });

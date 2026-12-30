@@ -216,6 +216,11 @@ const ground = object({
   height: optional(number(0, 10), 0),
 });
 
+const hole = object({
+  id: required(id),
+  points: required(list(point, LIMITS.points, 3)),
+});
+
 const furniture = object({
   id: required(id),
   type: required(id),
@@ -270,6 +275,7 @@ const floor = object({
   walls: optional(list(wall, LIMITS.walls), []),
   openings: optional(list(opening, LIMITS.openings), []),
   grounds: optional(list(ground, LIMITS.rooms), []),
+  holes: optional(list(hole, LIMITS.rooms), []),
   furniture: optional(list(furniture, LIMITS.furniture), []),
   devices: optional(list(device, LIMITS.devices), []),
 });
@@ -345,7 +351,7 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   4: (plan) => plan,
   // 6 knows where people have put the names of rooms, and how high furniture hangs.
   5: (plan) => changeFurniture(plan, hang),
-  // 7 has colours for devices that are on and off.
+  // 7 has colours for devices that are on and off, and holes in floors.
   6: (plan) => plan,
 };
 
@@ -411,6 +417,7 @@ function checkReferences(result: Plan, report: Report): void {
     unique(f.rooms, `${at}.rooms`);
     // Rooms and areas outside are looked up together.
     unique(f.grounds, `${at}.grounds`, f.rooms);
+    unique(f.holes, `${at}.holes`);
     unique(f.walls, `${at}.walls`);
     unique(f.openings, `${at}.openings`);
     unique(f.furniture, `${at}.furniture`);

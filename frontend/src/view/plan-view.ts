@@ -22,7 +22,7 @@ import { distance } from "../core/geometry/vec.ts";
 import { placeLabels, type Box, type LabelRequest } from "../core/labels.ts";
 import { sensorDoors, type SensorDoor } from "../core/piece-doors.ts";
 import { paintOf, type Paint } from "../core/themes.ts";
-import type { Device, Floor, Furniture, Point, ThemeId } from "../core/types.ts";
+import type { Device, Floor, Furniture, Point, Plan, ThemeId } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
 import { fireEvent, runDeviceAction, showMoreInfo } from "../data/actions.ts";
 import type { HomeAssistant } from "../data/hass.ts";
@@ -95,6 +95,8 @@ export interface PlanOverlay extends HTMLElement {
 export abstract class ExoPlanView extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
   @property({ attribute: false }) floor?: Floor;
+  /** All floors: one sees the lower ones through holes, and 3D can show several at once. */
+  @property({ attribute: false }) plan?: Plan;
   @property({ attribute: false }) selectedRoom: string | null = null;
   /** Home Assistant is dark. A theme can be dark or light anyway: see `paint`. */
   @property({ type: Boolean, reflect: true }) dark = false;
@@ -209,6 +211,14 @@ export abstract class ExoPlanView extends LitElement {
   protected get stageStyle(): DirectiveResult | typeof nothing {
     const { stage } = this.paint;
     return stage ? styleMap({ background: stage.back, ...stageVars(this.paint) }) : nothing;
+  }
+
+  /** The floor that one sees through the holes of this one. */
+  protected get below(): FloorGeometry | null {
+    const { floor, plan } = this;
+    if (!floor || floor.holes.length === 0) return null;
+    const i = plan?.floors.findIndex((f) => f.id === floor.id) ?? -1;
+    return i > 0 ? floorGeometry(plan!.floors[i - 1]!) : null;
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {

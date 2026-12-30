@@ -330,6 +330,13 @@ _ground = _object(
     }
 )
 
+_hole = _object(
+    {
+        "id": _required(_id),
+        "points": _required(_list(_point, MAX_POINTS, 3)),
+    }
+)
+
 _furniture = _object(
     {
         "id": _required(_id),
@@ -396,6 +403,7 @@ _floor = _object(
         "walls": _optional(_list(_wall, MAX_WALLS), []),
         "openings": _optional(_list(_opening, MAX_ITEMS), []),
         "grounds": _optional(_list(_ground, MAX_ROOMS), []),
+        "holes": _optional(_list(_hole, MAX_ROOMS), []),
         "furniture": _optional(_list(_furniture, MAX_ITEMS), []),
         "devices": _optional(_list(_device, MAX_ITEMS), []),
     }
@@ -479,7 +487,7 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     4: lambda plan: plan,
     # 6 knows where people have put the names of rooms, and how high furniture hangs.
     5: lambda plan: _change_furniture(plan, _hang),
-    # 7 has colours for devices that are on and off.
+    # 7 has colours for devices that are on and off, and holes in floors.
     6: lambda plan: plan,
 }
 
@@ -544,6 +552,7 @@ def _check_references(plan: Json, problems: list[Problem]) -> None:
         unique(floor["rooms"], f"{at}.rooms")
         # Rooms and areas outside are looked up together.
         unique(floor["grounds"], f"{at}.grounds", floor["rooms"])
+        unique(floor["holes"], f"{at}.holes")
         for name in ("walls", "openings", "furniture", "devices"):
             unique(floor[name], f"{at}.{name}")
         lengths = {

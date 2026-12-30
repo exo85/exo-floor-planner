@@ -1,7 +1,7 @@
 /** Finds what is under a finger or the mouse in the editor. */
 import type { Floor, Furniture, Point } from "./types.ts";
 import { floorGeometry, groundAt, roomAt } from "./floor-geometry.ts";
-import { rectangle } from "./geometry/polygon.ts";
+import { pointInPolygon, rectangle } from "./geometry/polygon.ts";
 import { distance, distanceToSegment, rotate, sub } from "./geometry/vec.ts";
 import type { ItemRef } from "./ops.ts";
 
@@ -61,6 +61,8 @@ export function hitTest(
   }
   if (wall) return wall;
 
+  const hole = floor.holes.find((h) => pointInPolygon(at, h.points));
+  if (hole) return { kind: "hole", id: hole.id };
   const room = roomAt(geometry, at);
   if (room) return { kind: "room", id: room.room.id };
   const ground = groundAt(geometry, at);
@@ -79,6 +81,8 @@ export function outlineOf(floor: Floor, { kind, id }: ItemRef): readonly Point[]
       return geometry.openings.find((o) => o.opening.id === id)?.outline ?? [];
     case "ground":
       return floor.grounds.find((g) => g.id === id)?.points ?? [];
+    case "hole":
+      return floor.holes.find((h) => h.id === id)?.points ?? [];
     case "furniture": {
       const f = floor.furniture.find((i) => i.id === id);
       return f ? rectangle([f.x, f.y], f.w, f.d, f.rotation) : [];
@@ -107,6 +111,9 @@ export function itemsInside(floor: Floor, a: Point, b: Point): ItemRef[] {
     ...floor.grounds
       .filter((g) => g.points.every(inside))
       .map((g): ItemRef => ({ kind: "ground", id: g.id })),
+    ...floor.holes
+      .filter((h) => h.points.every(inside))
+      .map((h): ItemRef => ({ kind: "hole", id: h.id })),
     ...floor.furniture
       .filter((f) => inside([f.x, f.y]))
       .map((f): ItemRef => ({ kind: "furniture", id: f.id })),

@@ -866,6 +866,80 @@ test("a chair below the name of a room can still be selected", async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test("stairs get their hole in the floor above, and a hole can also be drawn", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("plan=none");
+  await editor.tool("Room");
+  await editor.drag(0, 0, 7, 6);
+  await editor.tool("Furniture");
+  await page.getByPlaceholder("Search furniture").fill("spiral");
+  await page.getByRole("button", { name: "Spiral stairs" }).click();
+  await editor.tap(3, 3);
+  await editor.button("Hole for the stairs in: First floor").click();
+  await expect(page.getByText("There is a hole for the stairs now in: First floor")).toBeVisible();
+  await expect(page.getByText("There is a hole for these stairs in: First floor")).toBeVisible();
+  // One tap brings the floor back, and the button too.
+  await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
+  await editor.button("Hole for the stairs in: First floor").click();
+
+  await page.locator(".floors .floor", { hasText: "First floor" }).click();
+  await editor.tool("Room");
+  await editor.drag(0, 0, 7, 6);
+  const holes = editor.canvas.locator(".holes");
+  await expect(holes.locator(".hole-edge")).toHaveCount(1);
+  // The stairs of the ground floor are in it.
+  await expect(holes.locator(".furniture > g")).toHaveCount(1);
+  await editor.tool("Select");
+  await editor.tap(3, 3);
+  await expect(page.getByRole("heading", { name: "Hole in the floor" })).toBeVisible();
+  await expect(page.getByText("One sees this floor through it: Ground floor.")).toBeVisible();
+
+  // Drawn by hand, then one corner is pulled further out.
+  await editor.tool("Doors");
+  await page.getByRole("radio", { name: "Hole in the floor" }).click();
+  await editor.drag(5, 1, 6, 2);
+  await editor.drag(6, 2, 6.5, 2.5);
+  const plan = await editor.save();
+  expect(plan.floors[0]!.holes).toEqual([]);
+  const [round, drawn] = plan.floors[1]!.holes;
+  expect(round!.points).toHaveLength(24);
+  expect(drawn!.points.length).toBeGreaterThanOrEqual(4);
+  expect(errors).toEqual([]);
+});
+
+test("a piece goes to another floor and back, or stays as a copy", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("");
+  const before = await savedPlan(page);
+  const piece = before.floors[0]!.furniture.find((f) => f.type === "trampoline")!;
+  const count = (plan: Plan): number[] =>
+    plan.floors.map((f) => f.furniture.filter((i) => i.type === piece.type).length);
+  await editor.tap(piece.x, piece.y);
+  await editor.button("To another floor").click();
+  const dialog = page.locator("exo-floor-planner-dialog");
+  await dialog.getByRole("combobox").selectOption("Attic");
+  await dialog.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(page.getByText("Moved to: Attic")).toBeVisible();
+  // The editor goes along, and the piece is selected there.
+  await expect(page.locator(".floors [aria-current], .floors [aria-pressed='true']")).toHaveText(
+    /Attic/,
+  );
+  let plan = await editor.save();
+  const [ground, , attic] = count(before) as [number, number, number];
+  expect(count(plan)).toEqual([ground - 1, count(before)[1], attic + 1]);
+  const there = plan.floors[2]!.furniture.find((f) => f.x === piece.x && f.y === piece.y)!;
+  expect(there).toEqual({ ...piece, id: there.id });
+
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await editor.tap(piece.x, piece.y);
+  await editor.button("To another floor").click();
+  await dialog.getByRole("button", { name: "Copy", exact: true }).click();
+  await expect(page.getByText("Copied to: First floor")).toBeVisible();
+  plan = await editor.save();
+  expect(count(plan)).toEqual([ground, count(before)[1]! + 1, attic]);
+  expect(errors).toEqual([]);
+});
+
 test("floors can be copied, renamed and deleted", async ({ page }) => {
   const editor = new Editor(page);
   await editor.start("plan=none");
