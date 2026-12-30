@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.8.0
+
+**Before you update:** make a backup in the editor (menu with the three dots, **Backup of all plans**). Your plans are
+changed to a new format, and older versions can not open them any more.
+
+**You need Home Assistant 2026.12 or newer.** With an older one, stay on 0.7.0 until you have updated Home Assistant.
+
+- **Exo Floor Planner is public**, so you can install it with the button in the README, and new versions appear under
+  **Settings > Updates**. If you installed it by hand, press the button once. Your plans stay.
+- **New themes**: 14 looks, from neon and synthwave to blueprint, evening, winter and paper. Walls in front turn into
+  glass, so you see into the rooms. Most colours come from [NeonPlan 3D](https://github.com/Mastershort/neonplan3d), with
+  thanks.
+- **Devices outside the house**: put lamps, sensors and cameras in the garden, on the terrace or anywhere else, and drag
+  them where you want them. In 3D, what stands free gets a post.
+- **The Options button** replaces the three dots at the top of the editor, and every entry has an icon.
+- **About**, in the same menu: the installed version, the version of Home Assistant, and links to help and news.
+- Fixed: a window next to a door could cover the sign of its lock. Locks are now on top of everything on the wall, move next
+  to the handle when a window is in their place, and open when you tap them.
+
 ## 0.7.0
 
 **Before you update:** make a backup in the editor (menu with the three dots, **Backup of all plans**). Your plans are
