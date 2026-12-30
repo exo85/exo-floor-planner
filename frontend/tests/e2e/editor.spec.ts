@@ -1238,7 +1238,7 @@ test.describe("nothing gets lost", () => {
     expect((await savedPlan(page)).name).toBe("Mine");
 
     // Their version can still be opened.
-    await editor.button("More").click();
+    await editor.button("Options").click();
     await page.getByRole("menuitem", { name: "Earlier versions" }).click();
     await page.getByRole("button", { name: /^#3/ }).click();
     await expect(name).toHaveValue("Theirs 2");
@@ -1269,7 +1269,7 @@ test.describe("nothing gets lost", () => {
   test("a plan goes out as a file and comes back as a new plan", async ({ page }) => {
     const editor = new Editor(page);
     await editor.start();
-    await editor.button("More").click();
+    await editor.button("Options").click();
     const download = page.waitForEvent("download");
     await page.getByRole("menuitem", { name: "Export as a file" }).click();
     const file = await download;
