@@ -37,7 +37,7 @@ const building = group("building");
 // ---------------------------------------------------------------------------------------
 // Kitchen
 
-const hob = (x: number, y: number, z: number, w: number, d: number): Part[] => [
+export const hob = (x: number, y: number, z: number, w: number, d: number): Part[] => [
   box(x, y, z, w, d, 0.012, "dark", 0.02),
   ...four((i, j) => {
     const s = i * j > 0 ? 0.17 : 0.21;
@@ -45,7 +45,7 @@ const hob = (x: number, y: number, z: number, w: number, d: number): Part[] => [
   }),
 ];
 
-const sink = (x: number, y: number, z: number, w: number, d: number): Part[] => [
+export const sink = (x: number, y: number, z: number, w: number, d: number): Part[] => [
   box(x, y, z, w, d, 0.005, "metal", 0.05),
   box(x, y, z + 0.001, w * 0.84, d * 0.78, 0.005, "water", 0.05),
   round(x, y - d * 0.62, z, 0.035, 0.035, 0.24, "metal"),
@@ -53,7 +53,7 @@ const sink = (x: number, y: number, z: number, w: number, d: number): Part[] => 
 ];
 
 /** The light goes on when one opens it. */
-const fridge = (w: number, d: number, h: number): Part[] => [
+export const fridge = (w: number, d: number, h: number): Part[] => [
   box(0, -0.02, 0, w, d - 0.04, h, "white", 0.02),
   ...opens(
     "right",

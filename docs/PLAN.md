@@ -255,6 +255,10 @@ Each type is a function that gives parts (boxes, round shapes, balls) for a size
 them from above, the 3D view builds them, and the list draws its small pictures from them. A new type needs a name and
 search words in `editor.en.json` and an entry in `PLAN_FORMAT.md`. A test checks that it stays within its size.
 
+Roofs outside (`furniture/roofs.ts`) must not hide what stands below them, so their parts are `clear`: half see-through in
+both views. The cloth of an awning is a door of the kind `roll`: its motor (`cover`) tells how far it is out, and without
+a motor it stays out.
+
 ## How to publish a version
 
 **A new version number on `main` is a release.** Nobody has to press a button any more, so everything has to be tested

@@ -233,12 +233,16 @@ export const solidMaterial = (uniforms: FloorUniforms, look: Look): MeshLambertM
     ["IS_CUT"],
   );
 
-export const glassMaterial = (uniforms: FloorUniforms, look: Look): MeshLambertMaterial =>
+export const glassMaterial = (
+  uniforms: FloorUniforms,
+  look: Look,
+  opacity = 0.32,
+): MeshLambertMaterial =>
   patch(
     new MeshLambertMaterial({
       vertexColors: true,
       transparent: true,
-      opacity: 0.32,
+      opacity,
       depthWrite: false,
       side: DoubleSide,
     }),

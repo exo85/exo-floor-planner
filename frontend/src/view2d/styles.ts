@@ -169,6 +169,10 @@ export const planStyles = css`
     stroke-width: 2;
     stroke-linejoin: round;
   }
+  .piece-doors .cloth {
+    fill-opacity: 0.5;
+    stroke-width: 1;
+  }
   .piece-doors .problem {
     fill: var(--ph-error);
     stroke: var(--ph-error);

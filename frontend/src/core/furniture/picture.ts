@@ -9,6 +9,8 @@ export interface Face {
   readonly points: readonly Point[];
   readonly tone: Tone;
   readonly light: number;
+  /** 1, or less when one looks through it. */
+  readonly opacity: number;
 }
 export interface Picture {
   readonly faces: readonly Face[];
@@ -38,7 +40,7 @@ function solidOf(part: Part): Solid {
   return {
     part,
     min: [part.x - w / 2, part.y - d / 2, part.z],
-    max: [part.x + w / 2, part.y + d / 2, part.z + part.h],
+    max: [part.x + w / 2, part.y + d / 2, part.z + part.h + part.rise],
   };
 }
 
@@ -62,14 +64,21 @@ function sort(solids: readonly Solid[]): Solid[] {
   return done;
 }
 
+/** Which way round the corners go on the screen. */
+const windingOf = (points: readonly Point[]): number =>
+  points.reduce((sum, a, i) => {
+    const b = points[(i + 1) % points.length]!;
+    return sum + a[0] * b[1] - b[0] * a[1];
+  }, 0);
+
 const circle = (count: number): number[] =>
   Array.from({ length: count }, (_, i) => (i / count) * Math.PI * 2);
 
-function facesOf(part: Part): Face[] {
-  const { x, y, z, w, d, h, tone, turn } = part;
+function facesOf(part: Part): Omit<Face, "opacity">[] {
+  const { x, y, z, w, d, h, tone, turn, rise, taper } = part;
   const at = (px: number, py: number, pz: number): Point => {
     const [dx, dy] = rotate([px, py], turn);
-    return project(x + dx, y + dy, pz);
+    return project(x + dx, y + dy, pz + (0.5 - py / d) * rise);
   };
   if (part.shape === "ball") {
     // Its outline is an ellipse. A second, smaller one is where the light falls.
@@ -89,7 +98,7 @@ function facesOf(part: Part): Face[] {
     const ring = (size: number, height: number): Point[] =>
       circle(24).map((a) => at((Math.cos(a) * w * size) / 2, (Math.sin(a) * d * size) / 2, height));
     const [low, high] = [ring(1, z), ring(Math.max(0.01, part.taper), z + h)];
-    const top: Face = { points: high, tone, light: 1 };
+    const top = { points: high, tone, light: 1 };
     return h < 0.03 ? [top] : [{ points: hull([...low, ...high]), tone, light: 0.84 }, top];
   }
   const corners = (
@@ -100,7 +109,18 @@ function facesOf(part: Part): Face[] {
       [-w / 2, d / 2],
     ] as const
   ).map(([px, py]): Point => [px, py]);
-  const faces: Face[] = [];
+  const upper = corners.map(([px, py]) => at(px * taper, py * taper, z + h));
+  if (taper !== 1) {
+    // Flat roofs show all four sides, steep ones only two.
+    const sides = corners.map((a, i) => {
+      const j = (i + 1) % 4;
+      const points = [at(...a, z), at(...corners[j]!, z), upper[j]!, upper[i]!];
+      return { points, tone, light: [0.98, 0.84, 0.92, 1][i]! };
+    });
+    const seen = sides.filter(({ points }) => windingOf(points) > 0);
+    return taper > 0.02 ? [...seen, { points: upper, tone, light: 1 }] : seen;
+  }
+  const faces: Omit<Face, "opacity">[] = [];
   if (h >= 0.012) {
     corners.forEach((a, i) => {
       const b = corners[(i + 1) % 4]!;
@@ -114,12 +134,15 @@ function facesOf(part: Part): Face[] {
       });
     });
   }
-  faces.push({ points: corners.map((p) => at(...p, z + h)), tone, light: 1 });
+  faces.push({ points: upper, tone, light: 1 });
   return faces;
 }
 
 export function pictureOf(parts: readonly Part[]): Picture {
-  const faces = sort(parts.map(solidOf)).flatMap(({ part }) => facesOf(part));
+  const faces = sort(parts.map(solidOf)).flatMap(({ part }) => {
+    const opacity = part.tone === "glass" ? 0.45 : part.clear ? 0.72 : 1;
+    return facesOf(part).map((face): Face => ({ ...face, opacity }));
+  });
   const xs = faces.flatMap((f) => f.points.map((p) => p[0]));
   const ys = faces.flatMap((f) => f.points.map((p) => p[1]));
   const [left, top] = [Math.min(...xs), Math.min(...ys)];

@@ -1,6 +1,6 @@
 import type { BufferGeometry } from "three";
 import { describe, expect, test } from "vitest";
-import { ball, box, round } from "../../../src/core/furniture/parts.ts";
+import { ball, box, peak, round, slope } from "../../../src/core/furniture/parts.ts";
 import { MeshBuilder } from "../../../src/view3d/mesh-builder.ts";
 import type { Point } from "../../../src/core/types.ts";
 
@@ -96,6 +96,38 @@ describe("mesh builder", () => {
     // The normals are those of a smooth surface, so they are only about the same.
     for (const t of triangles(mesh.build())) {
       expect(front(t).reduce((sum, v, i) => sum + v * t.normal[i]!, 0)).toBeGreaterThan(0.75);
+    }
+  });
+
+  test("a sloped roof is higher at its back, and looks up and to the front", () => {
+    const mesh = new MeshBuilder();
+    mesh.part([0, 0], 0, slope(0, 0, 2, 3, 2, 0.095, 1), "#ffffff");
+    const all = triangles(mesh.build());
+    const points = all.flatMap((t) => t.points);
+    const heights = (y: number): number[] =>
+      [
+        ...new Set(points.filter((p) => Math.abs(p[2]! - y) < 1e-6).map((p) => +p[1]!.toFixed(3))),
+      ].sort();
+    expect(heights(1)).toEqual([2, 2.1]);
+    expect(heights(-1)).toEqual([3, 3.1]);
+    for (const t of all) expect(sameDirection(front(t), t.normal)).toBe(true);
+    const top = all.filter((t) => t.normal[1]! > 0.1);
+    expect(top).toHaveLength(2);
+    expect(top[0]!.normal[2]).toBeCloseTo(1 / Math.hypot(1, 2), 5);
+  });
+
+  test("the roof of a tent ends in one point", () => {
+    const mesh = new MeshBuilder();
+    mesh.part([5, 5], 20, peak(0, 0, 2, 4, 2, 0.995), "#ffffff");
+    const all = triangles(mesh.build()).filter((t) => front(t).every(Number.isFinite));
+    const high = all.flatMap((t) => t.points).filter((p) => p[1]! > 2.5);
+    expect(high.length).toBeGreaterThan(0);
+    for (const p of high) {
+      expect(p.map((v) => +v.toFixed(3))).toEqual([5, 3, 5]);
+    }
+    for (const t of all) {
+      expect(sameDirection(front(t), t.normal)).toBe(true);
+      expect(t.normal[1]).toBeGreaterThan(0.1);
     }
   });
 });

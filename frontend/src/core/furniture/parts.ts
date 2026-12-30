@@ -39,9 +39,10 @@ export type Tone = (typeof TONES)[number];
 
 /**
  * How a door opens: around its left or right side, down like the one of an oven, up like a
- * lid, out like a drawer, or to the side.
+ * lid, out like a drawer, or to the side. The cloth of an awning rolls out.
  */
-export type DoorKind = "left" | "right" | "flap" | "lid" | "drawer" | "slide_left" | "slide_right";
+export type DoorKind =
+  "left" | "right" | "flap" | "lid" | "drawer" | "slide_left" | "slide_right" | "roll";
 
 /** Parts with the same door open together. */
 export interface Door {
@@ -63,8 +64,12 @@ export interface Part {
   readonly tone: Tone;
   /** Turned around its own middle, in degrees. */
   readonly turn: number;
-  /** Size of the top compared with the bottom. For cones. */
+  /** Size of the top compared with the bottom. For cones and the roofs of tents. */
   readonly taper: number;
+  /** How much higher a box is at its back than at its front, in metres. */
+  readonly rise: number;
+  /** A roof that one looks through, because more important things are below it. */
+  readonly clear: boolean;
   readonly door: Door | null;
 }
 
@@ -79,6 +84,7 @@ export const FURNITURE_GROUPS = [
   "utility",
   "hobby",
   "outdoor",
+  "roofs",
   "plants",
   "water",
   "fences",
@@ -139,6 +145,8 @@ export const group = (
 // ---------------------------------------------------------------------------------------
 // Shapes
 
+const PLAIN = { turn: 0, taper: 1, rise: 0, clear: false, door: null } as const;
+
 export const box = (
   x: number,
   y: number,
@@ -148,7 +156,7 @@ export const box = (
   h: number,
   tone: Tone = "main",
   r = 0.02,
-): Part => ({ shape: "box", x, y, z, w, d, h, r, tone, turn: 0, taper: 1, door: null });
+): Part => ({ ...PLAIN, shape: "box", x, y, z, w, d, h, r, tone });
 
 export const round = (
   x: number,
@@ -159,7 +167,7 @@ export const round = (
   h: number,
   tone: Tone = "main",
   taper = 1,
-): Part => ({ shape: "cylinder", x, y, z, w, d, h, r: 0, tone, turn: 0, taper, door: null });
+): Part => ({ ...PLAIN, shape: "cylinder", x, y, z, w, d, h, r: 0, tone, taper });
 
 export const ball = (
   x: number,
@@ -169,7 +177,51 @@ export const ball = (
   d: number,
   h: number,
   tone: Tone = "main",
-): Part => ({ shape: "ball", x, y, z, w, d, h, r: 0, tone, turn: 0, taper: 1, door: null });
+): Part => ({ ...PLAIN, shape: "ball", x, y, z, w, d, h, r: 0, tone });
+
+/** A board that is `rise` higher at its back (`-y`) than at its front. */
+export const slope = (
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  d: number,
+  h: number,
+  rise: number,
+  tone: Tone = "main",
+  r = 0,
+): Part => ({ ...box(x, y, z, w, d, h, tone, r), rise });
+
+/** A roof with four sides that lean towards the middle. With `taper` 0, it ends in a point. */
+export const peak = (
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  d: number,
+  h: number,
+  tone: Tone = "main",
+  taper = 0,
+): Part => ({ ...box(x, y, z, w, d, h, tone, 0), taper });
+
+/** One looks through these. */
+export const clear = (parts: readonly Part[]): Part[] => parts.map((p) => ({ ...p, clear: true }));
+
+/** A slide that goes down towards the front, from `z` to the ground, with sides that hold one in. */
+export const slide = (w: number, y: number, long: number, z: number, side: number): Part[] => {
+  const count = 7;
+  const each = long / count;
+  const heightAt = (t: number): number => 0.06 + (z - 0.06) * (1 - t) ** 1.35;
+  return times(count, (i) => {
+    const low = heightAt((i + 1) / count);
+    const rise = heightAt(i / count) - low;
+    const at = y + (i + 0.5) * each;
+    return [
+      slope(0, at, low, w, each, 0.04, rise, "main"),
+      ...[-1, 1].map((j) => slope((j * w) / 2, at, low, 0.05, each, side, rise, "main")),
+    ];
+  });
+};
 
 // ---------------------------------------------------------------------------------------
 // Groups of shapes

@@ -161,13 +161,57 @@ export class MeshBuilder {
       return [at[0] + px, at[1] + py];
     };
     const turn = (p: Point): Point => rotate(p, part.turn + rotation);
-    if (part.shape === "box") {
+    if (part.shape === "box" && (part.rise > 0 || part.taper !== 1)) {
+      this.roof(part, move, turn, z0, z1, color, surface);
+    } else if (part.shape === "box") {
       const outline = roundedBox(part.w, part.d, part.r).map(move);
       this.prism(outline, z0, z1, { top: color, side: () => color }, surface);
     } else if (part.shape === "cylinder") {
       this.cylinder(part, move, turn, z0, z1, color, surface);
     } else {
       this.ball(part, move, turn, z0, z1, color, surface);
+    }
+  }
+
+  /** A box that is higher at its back, or that gets smaller towards its top. */
+  private roof(
+    { w, d, r, rise, taper }: Part,
+    move: (p: Point) => Point,
+    turn: (p: Point) => Point,
+    z0: number,
+    z1: number,
+    color: string,
+    surface: Surface,
+  ): void {
+    const outline = roundedBox(w, d, r);
+    const at = ([x, y]: Point, size: number, z: number): Vertex => [
+      ...move([x * size, y * size]),
+      z + (0.5 - (y * size) / d) * rise,
+    ];
+    outline.forEach((a, i) => {
+      const b = outline[(i + 1) % outline.length]!;
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (length < 1e-5) return;
+      const [x, y] = [(b[1] - a[1]) / length, (a[0] - b[0]) / length];
+      const out = a[0] * x + a[1] * y;
+      const side = Math.sign(out);
+      // Sides that lean towards the middle also look up.
+      const up = ((1 - taper) * Math.abs(out)) / (z1 - z0);
+      const long = Math.hypot(1, up) * side;
+      const [nx, ny] = turn([x / long, y / long]);
+      const normal: Vertex = [nx, ny, up / Math.hypot(1, up)];
+      const [low, next] = [at(a, 1, z0), at(b, 1, z0)];
+      this.triangle(low, next, at(b, taper, z1), normal, color, z0, surface);
+      if (taper > 0.02) {
+        this.triangle(low, at(b, taper, z1), at(a, taper, z1), normal, color, z0, surface);
+      }
+    });
+    if (taper <= 0.02) return;
+    const long = Math.hypot(rise / d, 1);
+    const normal: Vertex = [...turn([0, rise / d / long]), 1 / long];
+    for (const [a, b, c] of triangulate(outline)) {
+      const [p, q, s] = [a, b, c].map((corner) => at(corner, taper, z1));
+      this.triangle(p!, q!, s!, normal, color, z0, surface);
     }
   }
 
@@ -349,8 +393,22 @@ export class LineBuilder {
       const [px, py] = rotate([x + part.x, y + part.y], rotation);
       return [at[0] + px, at[1] + py];
     };
-    const { w, d, z, h, taper, shape } = part;
+    const { w, d, z, h, taper, shape, rise } = part;
     const top = z + Math.max(h, 0.004) + 0.008;
+    if (shape === "box" && (rise > 0 || taper !== 1)) {
+      const corners = roundedBox(w, d, 0);
+      const at = ([x, y]: Point, size: number, height: number): Vertex => [
+        ...move([x * size, y * size]),
+        height + (0.5 - (y * size) / d) * rise,
+      ];
+      corners.forEach((a, i) => {
+        const b = corners[(i + 1) % 4]!;
+        if (taper !== 1) this.line(at(a, 1, z), at(b, 1, z), color);
+        if (taper !== 1) this.line(at(a, 1, z), at(a, taper, top), color);
+        if (taper > 0.02) this.line(at(a, taper, top), at(b, taper, top), color);
+      });
+      return;
+    }
     if (shape === "box") {
       const outline = roundedBox(w, d, part.r).map(move);
       this.loop(outline, top, color);

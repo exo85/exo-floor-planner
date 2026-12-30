@@ -4,9 +4,11 @@
  * in the list.
  */
 import { BATH, BUILDING, HOBBY, KITCHEN, OUTDOOR, UTILITY, VEHICLES } from "./furniture/home.ts";
+import { DECOR } from "./furniture/decor.ts";
 import { FENCES, GATES } from "./furniture/fences.ts";
 import { GARDEN } from "./furniture/garden.ts";
 import { MORE_DINING, MORE_KIDS, MORE_LIVING, MORE_SLEEPING } from "./furniture/more-living.ts";
+import { KITCHEN_THINGS, WHOLE_KITCHEN } from "./furniture/kitchen.ts";
 import {
   MORE_BATH,
   MORE_BUILDING,
@@ -17,7 +19,10 @@ import {
   MORE_WORK,
 } from "./furniture/more-rooms.ts";
 import { box, type FurnitureType, type Part } from "./furniture/parts.ts";
+import { PLANTS } from "./furniture/plants.ts";
+import { ROOFS } from "./furniture/roofs.ts";
 import { DINING, KIDS, LIVING, SLEEPING, WORK } from "./furniture/rooms.ts";
+import { WATER } from "./furniture/water.ts";
 import type { Furniture } from "./types.ts";
 
 export { FURNITURE_GROUPS, TONES } from "./furniture/parts.ts";
@@ -35,7 +40,9 @@ export const FURNITURE: readonly FurnitureType[] = [
   ...KIDS,
   ...MORE_KIDS,
   ...KITCHEN,
+  ...WHOLE_KITCHEN,
   ...MORE_KITCHEN,
+  ...KITCHEN_THINGS,
   ...BATH,
   ...MORE_BATH,
   ...UTILITY,
@@ -44,6 +51,10 @@ export const FURNITURE: readonly FurnitureType[] = [
   ...MORE_HOBBY,
   ...OUTDOOR,
   ...GARDEN,
+  ...DECOR,
+  ...ROOFS,
+  ...PLANTS,
+  ...WATER,
   ...FENCES,
   ...GATES,
   ...VEHICLES,

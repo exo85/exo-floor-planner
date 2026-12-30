@@ -488,6 +488,39 @@ test("a camera is turned with its handles, and gets a motion sensor", async ({ p
   expect(errors).toEqual([]);
 });
 
+test("an awning is on the plan as far out as its motor says", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("plan=none");
+  await editor.tool("Furniture");
+  await page.getByPlaceholder("Search furniture").fill("marquise terrace");
+  await editor.button("Awning").click();
+  await editor.tap(3, 2);
+  await expect(page.getByRole("heading", { name: "Awning", exact: true }).first()).toBeVisible();
+  const motor = page.locator(".field", { hasText: "Motor" }).getByRole("button").first();
+  await motor.click();
+  await page.getByPlaceholder("Search devices").fill("living room");
+  // Only what can move it, no sensors.
+  await expect(page.getByRole("button", { name: /^Living room temperature/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Living room blind left/ }).click();
+  await expect(motor).toHaveText("Living room blind left");
+
+  const [awning] = (await editor.save()).floors[0]!.furniture;
+  expect(awning!.door_entities).toEqual(["cover.living_room_blind_left"]);
+
+  await editor.button("Close the editor").click();
+  const cloth = page.locator(".piece-doors .cloth");
+  const depth = async (): Promise<number> => (await cloth.boundingBox())!.height;
+  await setState(page, "cover.living_room_blind_left", "open", { current_position: 100 });
+  await expect(cloth).toHaveCount(1);
+  const whole = await depth();
+  await setState(page, "cover.living_room_blind_left", "open", { current_position: 50 });
+  await expect.poll(async () => (await depth()) / whole).toBeLessThan(0.6);
+  expect((await depth()) / whole).toBeGreaterThan(0.4);
+  await setState(page, "cover.living_room_blind_left", "closed", { current_position: 0 });
+  await expect(cloth).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("each door of a piece gets its own sensor", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start();

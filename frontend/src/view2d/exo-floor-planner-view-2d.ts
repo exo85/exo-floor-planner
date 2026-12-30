@@ -291,7 +291,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
           )}
           ${guard([geometry, paint, below], () => renderHoles(geometry, below, paint))}
           ${guard([geometry, paint], () => renderFurniture(geometry, paint))}
-          ${renderPieceDoors(geometry, planStates)}
+          ${renderPieceDoors(geometry, planStates, paint)}
           ${planStates ? renderGlows(lampsOf(geometry, planStates), paint) : nothing}
           ${this.showDevices ? renderSights(sightsOf(geometry, planStates)) : nothing}
           ${guard([geometry, paint], () => renderWalls(geometry, paint))}

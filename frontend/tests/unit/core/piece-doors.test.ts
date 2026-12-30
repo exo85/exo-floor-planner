@@ -1,10 +1,17 @@
 import { describe, expect, test } from "vitest";
-import { entitiesOf } from "../../../src/core/device-state.ts";
+import { entitiesOf, pieceDoorState } from "../../../src/core/device-state.ts";
 import { FURNITURE, furnitureParts } from "../../../src/core/furniture.ts";
 import { boundsOf } from "../../../src/core/geometry/polygon.ts";
 import { addFurniture, addRoom } from "../../../src/core/ops.ts";
 import { entitiesInRoom } from "../../../src/core/part.ts";
-import { doorMotion, doorOutline, doorsOf, sensorDoors } from "../../../src/core/piece-doors.ts";
+import {
+  doorMotion,
+  doorOutline,
+  doorsOf,
+  sensorDoors,
+  stillParts,
+} from "../../../src/core/piece-doors.ts";
+import type { EntityState } from "../../../src/core/entity-state.ts";
 import type { Floor, Furniture } from "../../../src/core/types.ts";
 import { floor } from "./helpers.ts";
 
@@ -61,6 +68,7 @@ describe("doors of furniture", () => {
 
   test.each(FURNITURE.map((f) => [f.type, f] as const))("%s opens to the front", (_name, f) => {
     for (const door of doorsOf(furnitureParts(f))) {
+      if (door.kind === "roll") continue;
       const closed = doorMotion(door, f.d, 0);
       expect(closed([0.2, 0.3, 0.4])).toEqual([0.2, 0.3, 0.4].map((v) => expect.closeTo(v, 9)));
       const outline = boundsOf(doorOutline(door, f.d, 1))!;
@@ -112,5 +120,65 @@ describe("doors with sensors", () => {
     const f = kitchen("binary_sensor.left");
     expect(entitiesOf(f).has("binary_sensor.left")).toBe(true);
     expect(entitiesInRoom(f, f.rooms[0]!)).toEqual(["binary_sensor.left"]);
+  });
+});
+
+describe("an awning", () => {
+  const size = FURNITURE.find((f) => f.type === "awning")!;
+  const [cloth] = doors("awning");
+  const wall = -size.d / 2;
+  const withDrive = (entity: string | null): Floor => {
+    const { floor: f } = addFurniture(floor(), "awning", [3, 2]);
+    return { ...f, furniture: f.furniture.map((p) => ({ ...p, door_entities: [entity] })) };
+  };
+  const cover = (state: string, current_position?: number): Record<string, EntityState> => ({
+    "cover.terrace": {
+      entity_id: "cover.terrace",
+      state,
+      attributes: { current_position },
+    } as unknown as EntityState,
+  });
+
+  test("rolls out from the wall, and comes down on the way", () => {
+    expect(cloth!.kind).toBe("roll");
+    const out = boundsOf(doorOutline(cloth!, size.d, 1))!;
+    const half = boundsOf(doorOutline(cloth!, size.d, 0.5))!;
+    const back = boundsOf(doorOutline(cloth!, size.d, 0))!;
+    expect(out.maxY).toBeCloseTo(size.d / 2, 1);
+    expect(half.maxY).toBeCloseTo(0, 0);
+    expect(back.maxY).toBeLessThan(wall + 0.35);
+    // It is as wide as before, and its front edge is higher when it is nearly closed.
+    expect(half.maxX).toBeCloseTo(out.maxX, 6);
+    const edge = [0, size.d / 2, 0] as const;
+    const heights = [1, 0.5, 0.1].map((open) => doorMotion(cloth!, size.d, open)(edge)[2]);
+    expect(heights).toEqual([...heights].sort((a, b) => a - b));
+    expect(heights[2]! - heights[0]!).toBeGreaterThan(0.1);
+  });
+
+  test("follows its drive, and is out as long as nothing is known", () => {
+    const [door] = sensorDoors(withDrive("cover.terrace"));
+    expect(pieceDoorState(door!, null)).toEqual({ open: 1, problem: null });
+    expect(pieceDoorState(door!, cover("open", 40)).open).toBeCloseTo(0.4);
+    expect(pieceDoorState(door!, cover("closed")).open).toBe(0);
+    // One should see where it is when it does not answer.
+    const lost = pieceDoorState(door!, cover("unavailable"));
+    expect(lost.open).toBe(1);
+    expect(lost.problem).not.toBeNull();
+    // Doors are closed as long as nothing is known.
+    const [left] = sensorDoors(kitchen("binary_sensor.left"));
+    expect(pieceDoorState(left!, null).open).toBe(0);
+  });
+
+  test("its cloth is only drawn by itself when it has a drive", () => {
+    const all = furnitureParts(size);
+    const [still] = withDrive("cover.terrace").furniture;
+    const [plain] = withDrive(null).furniture;
+    expect(stillParts(plain!)).toHaveLength(all.length);
+    expect(stillParts(still!)).toHaveLength(all.length - cloth!.parts.length);
+    // The flat plan draws doors closed and marks open ones. Only cloth is left out there.
+    const wardrobe = kitchen("binary_sensor.left").furniture[0]!;
+    expect(stillParts(wardrobe).length).toBeLessThan(furnitureParts(wardrobe).length);
+    expect(stillParts(wardrobe, ["roll"])).toHaveLength(furnitureParts(wardrobe).length);
+    expect(stillParts(still!, ["roll"])).toHaveLength(all.length - cloth!.parts.length);
   });
 });

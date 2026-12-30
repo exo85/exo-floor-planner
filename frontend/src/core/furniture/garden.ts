@@ -287,53 +287,6 @@ export const GARDEN: readonly FurnitureType[] = [
       ),
     ),
   ]),
-  outdoor.free("pergola", [3.6, 3, 2.4], (w, d, h) => [
-    ...postsAt(w, d, h - 0.3, 0.14),
-    ...[-1, 1].map((j) => box(0, j * (d / 2 - 0.07), h - 0.3, w, 0.1, 0.16, "wood", 0)),
-    ...row(Math.max(5, Math.round(w / 0.45)), w, (x) =>
-      box(x, 0, h - 0.14, 0.06, d, 0.14, "wood", 0),
-    ),
-  ]),
-  outdoor.free("gazebo", [3, 3, 2.8], (w, d, h) => [
-    ...postsAt(w * 0.94, d * 0.94, h * 0.76, 0.08, "metal"),
-    ...times(7, (i) =>
-      box(
-        0,
-        0,
-        h * (0.74 + i * 0.036),
-        w * (1 - i * 0.14),
-        d * (1 - i * 0.14),
-        h * 0.04,
-        "main",
-        0.02,
-      ),
-    ),
-    ...four((i, j) =>
-      box(i * w * 0.42, j * d * 0.42, h * 0.08, 0.16, 0.16, h * 0.64, "soft", 0.05),
-    ),
-  ]),
-  outdoor.wall(
-    "awning",
-    [3.2, 1.8, 0.45],
-    (w, d, h) => [
-      box(0, -d / 2 + 0.08, h - 0.16, w, 0.16, 0.16, "white", 0.03),
-      ...times(8, (i) => {
-        const each = (d - 0.1) / 8;
-        return box(
-          0,
-          -d / 2 + 0.1 + (i + 0.5) * each,
-          h * (0.72 - i * 0.088),
-          w - 0.06,
-          each + 0.01,
-          0.02,
-          i % 2 ? "soft" : "main",
-          0,
-        );
-      }),
-      box(0, d / 2 - 0.02, 0, w, 0.04, 0.12, "main", 0),
-    ],
-    2.15,
-  ),
   outdoor.free("patio_heater", [0.8, 0.8, 2.2], (w, d, h) => [
     round(0, 0, 0, w * 0.6, d * 0.6, h * 0.3, "metal"),
     round(0, 0, h * 0.3, 0.07, 0.07, h * 0.5, "metal"),
@@ -969,12 +922,6 @@ export const GARDEN: readonly FurnitureType[] = [
       box(0, d / 2, h * 0.08, w * 0.88, 0.02, h * 0.62, "soft", 0),
       box(w * 0.34, d / 2 + 0.015, h * 0.4, 0.03, 0.02, 0.1, "metal", 0),
     ]),
-  ]),
-  outdoor.free("carport", [3.2, 5.4, 2.4], (w, d, h) => [
-    ...four((i, j) => box(i * (w / 2 - 0.08), j * d * 0.38, 0, 0.14, 0.14, h - 0.18, "wood", 0)),
-    ...[-1, 1].map((i) => box(i * (w / 2 - 0.08), 0, h - 0.24, 0.12, d, 0.12, "wood", 0)),
-    ...times(6, (i) => box(0, -d / 2 + ((i + 0.5) * d) / 6, h - 0.12, w, 0.08, 0.06, "wood", 0)),
-    box(0, 0, h - 0.05, w, d, 0.05, "glass", 0),
   ]),
   outdoor.free("garden_sauna", [2.2, 2.4, 2.2], (w, d, h) => [
     ...[-1, 1].map((j) => box(0, j * d * 0.34, 0, w * 0.7, 0.16, h * 0.16, "wood", 0)),

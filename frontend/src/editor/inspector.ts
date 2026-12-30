@@ -989,6 +989,7 @@ export const pieceWords = (type: string): string => {
 /** "Left door", "Upper drawer", or with a number when there are more. */
 function doorName(doors: readonly PieceDoor[], index: number): string {
   const { kind, parts } = doors[index]!;
+  if (kind === "roll") return t("furniture.roll");
   const what = kind === "drawer" ? "drawer" : kind === "lid" ? "lid" : "door";
   if (doors.length === 1) return t(`furniture.${what}`);
   if (doors.length > 2) return t(`furniture.${what}_number`, { number: index + 1 });
@@ -1014,8 +1015,11 @@ function renderPieceDoors(
     while (all.length > 0 && all[all.length - 1] === null) all.pop();
     change({ door_entities: all });
   };
-  return html`<h3>${t("furniture.doors")}</h3>
-    <p class="help">${t("furniture.doors_help")}</p>
+  // The cloth of an awning. Its motor also tells how far it is out.
+  const rolls = doors[0]!.kind === "roll";
+  const domains = rolls ? ["cover"] : ["binary_sensor", "cover"];
+  return html`<h3>${rolls ? pieceName(f.type) : t("furniture.doors")}</h3>
+    <p class="help">${t(rolls ? "furniture.roll_help" : "furniture.doors_help")}</p>
     ${doors.map((_, i) => {
       const sensor = f.door_entities[i] ?? null;
       const label = doorName(doors, i);
@@ -1030,7 +1034,7 @@ function renderPieceDoors(
             .pickEntity({
               title: label,
               area: at?.area_id ?? null,
-              filter: (id) => ["binary_sensor", "cover"].includes(domainOf(id)),
+              filter: (id) => domains.includes(domainOf(id)),
             })
             .then((entity) => {
               if (entity) set(i, entity);

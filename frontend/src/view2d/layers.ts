@@ -3,8 +3,8 @@ import { nothing, svg, type SVGTemplateResult, type TemplateResult } from "lit";
 import { mdiLock, mdiLockOpenVariant } from "@mdi/js";
 import { darken, lighten, luminance, parseHex, toHex } from "../core/colors.ts";
 import {
-  contactState,
   openingState,
+  pieceDoorState,
   type OpeningState,
   type States,
 } from "../core/device-state.ts";
@@ -15,12 +15,12 @@ import {
   type OpeningGeometry,
 } from "../core/floor-geometry.ts";
 import { isGate, isRun } from "../core/fences.ts";
-import { furnitureParts, type Part, type Tone } from "../core/furniture.ts";
+import { type Part, type Tone } from "../core/furniture.ts";
 import { sharedArea } from "../core/geometry/cut.ts";
 import { rectangle } from "../core/geometry/polygon.ts";
 import { add, along, cross, distance, scale, sub } from "../core/geometry/vec.ts";
 import type { Lamp } from "../core/lamps.ts";
-import { doorOutline, doorsOf, sensorDoors } from "../core/piece-doors.ts";
+import { doorOutline, doorsOf, sensorDoors, stillParts } from "../core/piece-doors.ts";
 import type { Sight } from "../core/sights.ts";
 import { cellColor, wrapped, type Finish } from "../core/surfaces.ts";
 import type { Paint } from "../core/themes.ts";
@@ -226,13 +226,31 @@ export function renderWalls(geometry: FloorGeometry, paint: Paint): SVGTemplateR
 // ---------------------------------------------------------------------------------------
 // Furniture
 
-function renderPart(part: Part, f: Furniture, paint: Paint): SVGTemplateResult {
+/** How well one sees the pieces that hang above others. */
+const HANGING = 0.4;
+
+function renderPart(part: Part, f: Furniture, paint: Paint, hangs: boolean): SVGTemplateResult {
   const fill = paint.paperPiece(paint.piece(part.tone, f.color, f.wood_color));
-  const opacity = part.tone === "glass" ? 0.45 : 1;
+  const opacity = part.tone === "glass" ? 0.45 : part.clear && !hangs ? 0.5 : 1;
   const edge = paint.ink?.pieces ?? darken(fill, paint.dark ? 0.35 : 0.22);
   const turn = part.turn ? `rotate(${n(part.turn)} ${n(part.x)} ${n(part.y)})` : nothing;
   // Bowls are wider at the top, and cones at the bottom. From above one sees the wider end.
   const size = part.shape === "cylinder" ? Math.max(1, part.taper) : 1;
+  if (part.shape === "box" && part.taper !== 1) {
+    // The edges of the roof of a tent.
+    const [x, y] = [part.w / 2, part.d / 2];
+    const [u, v] = [x * part.taper, y * part.taper];
+    const ridges = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([i, j]) => `M${n(i! * x)} ${n(j! * y)}L${n(i! * u)} ${n(j! * v)}`);
+    const top = part.taper > 0.02 ? `M${n(-u)} ${n(-v)}H${n(u)}V${n(v)}H${n(-u)}Z` : "";
+    return svg`<path transform="translate(${n(part.x)} ${n(part.y)}) rotate(${n(part.turn)})"
+      d="M${n(-x)} ${n(-y)}H${n(x)}V${n(y)}H${n(-x)}Z${ridges.join("")}${top}"
+      fill=${fill} fill-opacity=${opacity} stroke=${edge} />`;
+  }
   return part.shape === "box"
     ? svg`<rect x=${n(part.x - part.w / 2)} y=${n(part.y - part.d / 2)}
         width=${n(part.w)} height=${n(part.d)} rx=${n(part.r)} transform=${turn}
@@ -242,14 +260,17 @@ function renderPart(part: Part, f: Furniture, paint: Paint): SVGTemplateResult {
         fill=${fill} fill-opacity=${opacity} stroke=${edge} />`;
 }
 
+const topOf = (p: Part): number => p.z + p.h + p.rise;
+
 export function renderPiece(f: Furniture, paint: Paint): SVGTemplateResult {
-  const parts = furnitureParts(f).sort((a, b) => a.z + a.h - (b.z + b.h));
+  // The cloth of an awning with a drive is drawn as far out as it is.
+  const parts = stillParts(f, ["roll"]).sort((a, b) => topOf(a) - topOf(b));
   // One looks through what hangs on the wall, to see the counter below it.
   const hangs = parts.every((p) => f.z + p.z > 1);
-  return svg`<g opacity=${hangs ? 0.4 : nothing}
+  return svg`<g opacity=${hangs ? HANGING : nothing}
     transform="translate(${n(f.x)} ${n(f.y)}) rotate(${n(f.rotation)})">
     ${isRun(f) && !paint.dark ? renderRunLine(f, parts, paint) : nothing}
-    ${parts.map((p) => renderPart(p, f, paint))}
+    ${parts.map((p) => renderPart(p, f, paint, hangs))}
     ${isRun(f) && paint.dark && f.d < 0.25 ? renderRunLine(f, parts, paint) : nothing}
     ${f.type === "stairs" ? renderStairArrow(f) : nothing}
     ${isGate(f) ? renderGateSwing(parts) : nothing}
@@ -306,14 +327,24 @@ export function renderFurniture(
 export function renderPieceDoors(
   geometry: FloorGeometry,
   states: States | null,
+  paint: Paint,
 ): SVGTemplateResult {
   return svg`<g class="piece-doors">
-    ${sensorDoors(geometry.floor).map(({ piece, door, sensor }) => {
-      const { open, problem } = contactState(sensor, states);
+    ${sensorDoors(geometry.floor).map((at) => {
+      const { piece, door } = at;
+      const { open, problem } = pieceDoorState(at, states);
       if (open < 0.02 && !problem) return nothing;
-      return svg`<path class=${problem ? "problem" : "open"}
-        transform="translate(${n(piece.x)} ${n(piece.y)}) rotate(${n(piece.rotation)})"
-        d=${pathOf(doorOutline(door, piece.d, open))} />`;
+      const [x, y, turn] = [piece.x, piece.y, piece.rotation].map(n);
+      const place = `translate(${x} ${y}) rotate(${turn})`;
+      const d = pathOf(doorOutline(door, piece.d, open));
+      if (door.kind !== "roll" || problem) {
+        return svg`<path class=${problem ? "problem" : "open"} transform=${place} d=${d} />`;
+      }
+      const cloth = paint.paperPiece(
+        paint.piece(door.parts[0]!.tone, piece.color, piece.wood_color),
+      );
+      return svg`<path class="cloth" transform=${place} d=${d}
+        style="fill:${cloth};stroke:${darken(cloth, 0.3)}" />`;
     })}
   </g>`;
 }

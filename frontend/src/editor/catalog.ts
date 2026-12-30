@@ -35,10 +35,10 @@ export function piecePicture(
   const edge = Math.max(width, height) * 0.03;
   const box = [left - edge, top - edge, width + 2 * edge, height + 2 * edge];
   return html`<svg viewBox=${box.join(" ")} aria-hidden="true">
-    ${picture.faces.map(({ points, tone, light }) => {
+    ${picture.faces.map(({ points, tone, light, opacity }) => {
       const color = darken(toneColor(tone, null, null), 1 - light * (dark ? 0.82 : 1));
       return svg`<path fill=${color} stroke=${darken(color, 0.18)}
-        fill-opacity=${tone === "glass" ? 0.45 : 1}
+        fill-opacity=${opacity}
         d=${`M${points.map((p) => `${p[0].toFixed(3)} ${p[1].toFixed(3)}`).join("L")}Z`} />`;
     })}
   </svg>`;

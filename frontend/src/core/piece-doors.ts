@@ -39,7 +39,8 @@ export const drawerWay = (depth: number): number => Math.min(0.45, depth * 0.6);
 
 /**
  * Where the points of a closed door are when it is open this far, 0 to 1. Relative to the
- * middle of the piece, whose front is at `+y`.
+ * middle of the piece, whose front is at `+y`. The cloth of an awning is drawn as it is when it
+ * is out, and rolled up when it is closed.
  */
 export function doorMotion(
   { kind, parts }: PieceDoor,
@@ -87,6 +88,13 @@ export function doorMotion(
       const way = (door.w - 0.06) * open * (kind === "slide_left" ? -1 : 1);
       return ([x, y, z]) => [x + way, y, z];
     }
+    case "roll": {
+      const out = Math.max(0.03, open);
+      return ([x, y, z]) => {
+        const part = (y - back) / door.d;
+        return [x, back + (y - back) * out, z + door.rise * part * (1 - out)];
+      };
+    }
   }
 }
 
@@ -102,6 +110,21 @@ export function doorOutline(door: PieceDoor, depth: number, open: number): Point
   // The other end of a drawer is still in the piece.
   const all = door.kind === "drawer" ? [...moved, ...corners] : moved;
   return hull(all.map(([x, y]): Point => [x, y]));
+}
+
+/**
+ * The parts of a piece without those that a sensor or a drive moves, because they are drawn
+ * where they are at the moment. With `kinds`, only doors of these kinds are left out.
+ */
+export function stillParts(f: Furniture, kinds?: readonly DoorKind[]): Part[] {
+  const parts = furnitureParts(f);
+  if (!f.door_entities.some(Boolean)) return parts;
+  const moving = new Set(
+    doorsOf(parts).flatMap((door, i) =>
+      f.door_entities[i] && (!kinds || kinds.includes(door.kind)) ? door.parts : [],
+    ),
+  );
+  return parts.filter((part) => !moving.has(part));
 }
 
 /** A door of a piece of furniture that has a sensor. */

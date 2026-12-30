@@ -15,9 +15,9 @@ import {
 import { darken, toHex } from "../core/colors.ts";
 import type { WallLook } from "../core/cutaway.ts";
 import {
-  contactState,
   domainOf,
   openingState,
+  pieceDoorState,
   type OpeningState,
   type States,
 } from "../core/device-state.ts";
@@ -29,7 +29,7 @@ import {
   standingOutside,
 } from "../core/floor-geometry.ts";
 import { ball, box, round } from "../core/furniture/parts.ts";
-import { furnitureParts, type Part, type Tone } from "../core/furniture.ts";
+import { type Part, type Tone } from "../core/furniture.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
 import { cutOut, edgeInside } from "../core/geometry/cut.ts";
 import { area, edges, pointInPolygon, signedArea } from "../core/geometry/polygon.ts";
@@ -49,9 +49,9 @@ import { lampsOf } from "../core/lamps.ts";
 import { SLAB } from "../core/ops.ts";
 import {
   doorMotion,
-  doorsOf,
   drawerWay,
   sensorDoors,
+  stillParts,
   type PieceDoor,
   type SensorDoor,
   type Vertex,
@@ -127,6 +127,8 @@ export class FloorModel {
   private readonly uniforms: FloorUniforms;
   private readonly solid: Material;
   private readonly glass: Material;
+  /** Roofs that one looks through. */
+  private readonly sheer: Material;
   /** The walls once more, for those that one looks through. */
   private readonly clearWalls: Mesh[] = [];
   private readonly bright = new MeshBasicMaterial({ vertexColors: true });
@@ -148,6 +150,8 @@ export class FloorModel {
   private readonly lampMap: LampMap;
   private readonly doors: Mesh;
   private readonly panes: Mesh;
+  /** Cloths of awnings that move. */
+  private readonly cloths: Mesh;
   private readonly bulbs: Mesh;
   private readonly sights: Mesh;
   /** What the cameras see, as it was drawn. */
@@ -177,6 +181,7 @@ export class FloorModel {
     this.uniforms = floorUniforms(paint.shade);
     this.solid = solidMaterial(this.uniforms, paint);
     this.glass = glassMaterial(this.uniforms, paint);
+    this.sheer = glassMaterial(this.uniforms, paint, 0.55);
     // Also with what stands outside, so that the light of lamps there has a place.
     const box = geometry.bounds ?? { minX: 0, minY: 0, maxX: 10, maxY: 8 };
     this.bounds = {
@@ -222,7 +227,8 @@ export class FloorModel {
       true,
     );
     this.addSlab(solids);
-    this.addFurniture(solids, glass);
+    const sheer = new MeshBuilder();
+    this.addFurniture(solids, glass, sheer);
     this.addCameras(solids);
     this.addPosts(solids);
     for (const { g, wall } of this.moving) addFrame(solids, g, wall, paint.parts);
@@ -231,10 +237,13 @@ export class FloorModel {
     this.addSurroundings();
     if (paint.lines) this.addLines(paint.lines);
     if (!glass.isEmpty) this.add(glass.build(), this.glass);
+    if (!sheer.isEmpty) this.add(sheer.build(), this.sheer).renderOrder = 3;
 
     this.doors = this.add(new BufferGeometry(), this.solid, true);
     this.panes = this.add(new BufferGeometry(), this.glass);
     this.panes.renderOrder = 2;
+    this.cloths = this.add(new BufferGeometry(), this.sheer);
+    this.cloths.renderOrder = 3;
     this.bulbs = this.add(new BufferGeometry(), this.bright);
     this.sights = this.add(new BufferGeometry(), this.sightMaterial);
     this.sights.renderOrder = 1;
@@ -420,10 +429,10 @@ export class FloorModel {
     return this.geometry.floor.holes.map((h) => h.points);
   }
 
-  private addFurniture(solids: MeshBuilder, glass: MeshBuilder): void {
+  private addFurniture(solids: MeshBuilder, glass: MeshBuilder, sheer: MeshBuilder): void {
     for (const f of this.geometry.floor.furniture) {
       for (const part of stillParts(f)) {
-        const target = part.tone === "glass" ? glass : solids;
+        const target = part.tone === "glass" ? glass : part.clear ? sheer : solids;
         target.part([f.x, f.y], f.rotation, raised(part, f.z), this.colorOf(part.tone, f));
       }
     }
@@ -569,7 +578,7 @@ export class FloorModel {
       doors = true;
     }
     for (const p of this.pieces) {
-      const { open, problem } = contactState(p.at.sensor, states);
+      const { open, problem } = pieceDoorState(p.at, states);
       if (this.statesKnown && open === p.openTo && (problem !== null) === p.problem) continue;
       p.openTo = open;
       p.problem = problem !== null;
@@ -610,12 +619,19 @@ export class FloorModel {
     const solid = new MeshBuilder();
     const glass = new MeshBuilder();
     for (const m of this.moving) addMoving(solid, glass, m, this.paint.parts);
-    for (const p of this.pieces) this.addPieceDoor(solid, glass, p);
+    const cloths = new MeshBuilder();
+    for (const p of this.pieces) this.addPieceDoor(solid, glass, cloths, p);
     replace(this.doors, solid);
     replace(this.panes, glass);
+    replace(this.cloths, cloths);
   }
 
-  private addPieceDoor(solid: MeshBuilder, glass: MeshBuilder, moving: MovingPiece): void {
+  private addPieceDoor(
+    solid: MeshBuilder,
+    glass: MeshBuilder,
+    cloths: MeshBuilder,
+    moving: MovingPiece,
+  ): void {
     const { at, open, openTo, problem } = moving;
     const { piece, door } = at;
     const { parts } = this.paint;
@@ -634,10 +650,12 @@ export class FloorModel {
       const [qx, qy] = rotate([mx, my], piece.rotation);
       return [piece.x + qx, piece.y + qy, mz + piece.z];
     };
-    const signal = problem ? parts.problem : openTo > 0.02 ? parts.open : null;
+    // That an awning is out is nothing special.
+    const isOpen = openTo > 0.02 && door.kind !== "roll";
+    const signal = problem ? parts.problem : isOpen ? parts.open : null;
     for (const part of door.parts) {
       const marked = signal !== null && part.tone === own.tone;
-      const target = part.tone === "glass" && !marked ? glass : solid;
+      const target = part.clear ? cloths : part.tone === "glass" && !marked ? glass : solid;
       const color = marked ? signal : this.colorOf(part.tone, piece);
       const hung = raised(part, piece.z);
       target.moved(move, () => target.part(middle, piece.rotation, hung, color));
@@ -730,7 +748,8 @@ export class FloorModel {
         (child.geometry as BufferGeometry).dispose();
       }
     });
-    const materials = [this.solid, this.glass, this.bright, this.selection, this.sightMaterial];
+    const { solid, glass, sheer, bright, selection, sightMaterial } = this;
+    const materials = [solid, glass, sheer, bright, selection, sightMaterial];
     for (const thing of [...materials, ...this.others]) {
       thing.dispose();
     }
@@ -818,16 +837,6 @@ function sightFans(sights: readonly Sight[]): BufferGeometry {
 
 /** Models start at 0. This is where they hang. */
 const raised = (part: Part, z: number): Part => (z ? { ...part, z: part.z + z } : part);
-
-/** The parts of a piece without the doors that a sensor moves. */
-function stillParts(f: Furniture): Part[] {
-  const parts = furnitureParts(f);
-  if (!f.door_entities.some(Boolean)) return parts;
-  const moving = new Set(
-    doorsOf(parts).flatMap((door, i) => (f.door_entities[i] ? door.parts : [])),
-  );
-  return parts.filter((part) => !moving.has(part));
-}
 
 /** What one sees where the door was: the inside, or the box of a drawer. */
 function behindDoor(door: PieceDoor, depth: number, open: number): Part[] {

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.0
+
+**274 new pieces of furniture**, now 771. All of them are in the list of furniture in the editor, and the search finds
+them.
+
+- **Garden**: 95 plants, from oak, palm and apple tree to roses, tulips, vegetables and pots, and 42 things with water:
+  pools in many shapes, ponds, a stream, a waterfall, fountains, a pool slide and boats. Also 34 pieces for the garden
+  itself, for example lanterns, a garden slide, a nest swing, garden chess and hens.
+- **Awnings and roofs outside**, a new group with 37 pieces: awnings, terrace roofs of glass, wood, tiles, solar panels or
+  slats, pergolas, sun sails, tents, pavilions, door canopies, carports and shelters. You see through them, so what stands
+  below stays visible.
+- **An awning with a motor** is on the plan as far out as it really is, in 2D and 3D. Choose the motor after you select the
+  awning.
+- **Kitchen**: 70 new pieces. Whole kitchens in a row, L-shaped or U-shaped, islands with sink, hob, stools or table, more
+  fridges, cookers, hoods, sinks and cabinets, and small things such as an air fryer, a knife block or spices.
+
 ## 0.8.1
 
 Version 0.8.0 was published without its install file, so nobody could install it. This one brings everything that is new

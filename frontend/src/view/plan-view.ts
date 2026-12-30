@@ -4,7 +4,7 @@ import type { DirectiveResult } from "lit/directive.js";
 import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { contactState, openingState } from "../core/device-state.ts";
+import { openingState, pieceDoorState } from "../core/device-state.ts";
 import {
   floorGeometry,
   placeAt,
@@ -660,8 +660,9 @@ export abstract class ExoPlanView extends LitElement {
     ></button>`;
   }
 
-  private renderPieceDoorButton({ id, sensor }: SensorDoor): TemplateResult {
-    const { open, problem } = contactState(sensor, this.hass!.states);
+  private renderPieceDoorButton(door: SensorDoor): TemplateResult {
+    const { id, sensor } = door;
+    const { open, problem } = pieceDoorState(door, this.hass!.states);
     const state = problem ? problemName(problem) : t(open > 0.02 ? "state.open" : "state.closed");
     return html`<button
       type="button"

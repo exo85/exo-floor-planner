@@ -235,8 +235,20 @@ describe("furniture", () => {
         // Handles and hinges may stand out a little.
         expect(Math.abs(p.x) + (pw * wide) / 2).toBeLessThanOrEqual(w / 2 + 0.06);
         expect(Math.abs(p.y) + (pd * wide) / 2).toBeLessThanOrEqual(d / 2 + 0.06);
-        expect(p.z + p.h).toBeLessThanOrEqual(h + 0.5);
+        expect(p.z + p.h + p.rise).toBeLessThanOrEqual(h + 0.5);
+        expect(p.rise).toBeGreaterThanOrEqual(0);
       }
+    }
+  });
+
+  test("one can look through every roof, to see what stands below it", () => {
+    const roofs = FURNITURE.filter((f) => f.group === "roofs");
+    expect(roofs.length).toBeGreaterThan(20);
+    for (const f of roofs) {
+      const covering = f
+        .parts(f.w, f.d, f.h)
+        .filter((p) => f.z + p.z + p.h > 1.6 && p.w > f.w * 0.3 && p.d > f.d * 0.3);
+      expect(covering.filter((p) => !p.clear && p.tone !== "glass").map(() => f.type)).toEqual([]);
     }
   });
 

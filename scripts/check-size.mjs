@@ -18,14 +18,14 @@ const chunk = (name) => {
 const worker = `assets/${readdirSync(join(root, "assets")).find((f) => f.startsWith("worker-"))}`;
 
 const LIMITS = [
-  { name: "Card with 2D view", file: entries.card, limit: 350 },
-  { name: "Sidebar page", file: entries.panel, limit: 450 },
-  { name: "Editor", file: chunk("editor"), limit: 660, later: true },
+  { name: "Card with 2D view", file: entries.card, limit: 440 },
+  { name: "Sidebar page", file: entries.panel, limit: 540 },
+  { name: "Editor", file: chunk("editor"), limit: 760, later: true },
   { name: "3D view", file: chunk("view3d"), limit: 1100, later: true },
-  { name: "Alarm window", file: chunk("alarm"), limit: 380, later: true },
-  { name: "Energy window", file: chunk("energy"), limit: 390, later: true },
-  { name: "PDF import", file: chunk("pdf"), limit: 1200, later: true },
-  { name: "Import worker", file: worker, limit: 220, later: true },
+  { name: "Alarm window", file: chunk("alarm"), limit: 455, later: true },
+  { name: "Energy window", file: chunk("energy"), limit: 465, later: true },
+  { name: "PDF import", file: chunk("pdf"), limit: 1310, later: true },
+  { name: "Import worker", file: worker, limit: 300, later: true },
 ];
 const later = new Set(LIMITS.filter((l) => l.later).map((l) => l.file));
 

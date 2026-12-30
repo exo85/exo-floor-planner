@@ -3,7 +3,7 @@
  * the same colour in 2D and in 3D.
  */
 import type { EntityState } from "./entity-state.ts";
-import { sensorDoors } from "./piece-doors.ts";
+import { sensorDoors, type SensorDoor } from "./piece-doors.ts";
 import type { ActionType, Device, DeviceAction, Floor, Opening } from "./types.ts";
 
 export type States = Readonly<Record<string, EntityState | undefined>>;
@@ -162,13 +162,17 @@ function contactOpen(state: EntityState | undefined): number | null {
   return null;
 }
 
-/** A door of a piece of furniture. Without states it is closed, as on a paper plan. */
-export function contactState(
-  entityId: string,
+/**
+ * A door of a piece of furniture. When nothing is known, it is closed as on a paper plan, and
+ * an awning is out.
+ */
+export function pieceDoorState(
+  { sensor, door }: Pick<SensorDoor, "sensor" | "door">,
   states: States | null,
 ): { readonly open: number; readonly problem: Problem | null } {
-  const state = states?.[entityId];
-  return { open: contactOpen(state) ?? 0, problem: states ? problemOf(state) : null };
+  const state = states?.[sensor];
+  const unknown = door.kind === "roll" ? 1 : 0;
+  return { open: contactOpen(state) ?? unknown, problem: states ? problemOf(state) : null };
 }
 
 /** In a garage door or sliding door the cover *is* the door. Elsewhere it is a blind. */
