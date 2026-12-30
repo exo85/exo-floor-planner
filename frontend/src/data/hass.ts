@@ -60,7 +60,7 @@ export interface HomeAssistant {
   config?: {
     readonly version?: string;
     readonly time_zone?: string;
-    readonly unit_system?: { readonly temperature?: string };
+    readonly unit_system?: { readonly temperature?: string; readonly length?: string };
   };
   entities?: Record<string, EntityRegistryEntry>;
   devices?: Record<string, DeviceRegistryEntry>;

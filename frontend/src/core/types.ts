@@ -3,8 +3,10 @@
  * Units are metres and degrees. `x` goes right, `y` goes down the plan, `z` is height.
  */
 
+import type { LengthSystem } from "./lengths.ts";
+
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 22;
+export const SCHEMA_VERSION = 23;
 
 export type Point = readonly [x: number, y: number];
 
@@ -261,6 +263,10 @@ export interface Furniture {
   readonly drawers: number | null;
   /** `null`: where they usually are. */
   readonly drawers_at: DrawerPlace | null;
+  /** Only for stairs. `null`: the usual ones. */
+  readonly stairs: StairsBuild | null;
+  /** Only for `own_kitchen`: its units, from left to right as one stands in front of them. */
+  readonly units: readonly KitchenUnit[] | null;
   /** Sensors of its doors, drawers and lids: from the top down, and from left to right. */
   readonly door_entities: readonly (string | null)[];
   readonly entity: string | null;
@@ -279,6 +285,59 @@ export interface Furniture {
   readonly plate_colors: Partial<Record<ButtonColor, string>>;
   readonly seen_by: SeenBy;
 }
+
+/** On which side, as one walks up. */
+export const RAILINGS = ["none", "left", "right", "both"] as const;
+/** Where stairs with a corner go, as one walks up. */
+export const STAIR_TURNS = ["right", "left"] as const;
+
+/** How stairs are built. */
+export interface StairsBuild {
+  /** How many steps. `null`: as many as are easy to walk. */
+  readonly steps: number | null;
+  readonly railing: (typeof RAILINGS)[number];
+  /** Nobody can look or walk under them. */
+  readonly closed: boolean;
+  readonly turn: (typeof STAIR_TURNS)[number];
+}
+export const USUAL_STAIRS: StairsBuild = {
+  steps: null,
+  railing: "none",
+  closed: false,
+  turn: "right",
+};
+export const STEPS_RANGE = [6, 40] as const;
+
+/**
+ * What a kitchen is made of. `space` is only a worktop, for example with a stool below it. After a
+ * `corner`, the kitchen goes on along the next wall. The last three reach up to the top.
+ */
+export const KITCHEN_UNITS = [
+  "doors",
+  "drawers",
+  "open",
+  "sink",
+  "hob",
+  "dishwasher",
+  "washer",
+  "space",
+  "corner",
+  "tall",
+  "tall_oven",
+  "fridge",
+] as const;
+export type KitchenUnitKind = (typeof KITCHEN_UNITS)[number];
+/** What hangs on the wall over a unit. */
+export const KITCHEN_ABOVE = ["none", "cabinet", "shelf", "hood"] as const;
+
+export interface KitchenUnit {
+  readonly kind: KitchenUnitKind;
+  /** In metres. A corner is always as wide as the kitchen is deep. */
+  readonly w: number;
+  readonly above: (typeof KITCHEN_ABOVE)[number];
+}
+export const MOST_UNITS = 24;
+export const UNIT_WIDTH = [0.1, 5] as const;
 
 /** The background of a button and the line around it, each for on and off. */
 export const BUTTON_COLORS = ["color_on", "outline_on", "color_off", "outline_off"] as const;
@@ -356,6 +415,8 @@ export const USUAL_LOOK = {
   doors: null,
   drawers: null,
   drawers_at: null,
+  stairs: null,
+  units: null,
 } as const satisfies Partial<Furniture>;
 
 /** A piece that is not linked to anything. */
@@ -650,6 +711,8 @@ export interface Plan {
   readonly weather: string;
   /** Whether the sun shines through windows in 2D, and the house throws a shadow. */
   readonly sunlight: boolean;
+  /** Metres, or feet and inches. Only for what people read and type. */
+  readonly lengths: LengthSystem;
   /** For themes with glowing lines. `null`: the colour of the theme. */
   readonly accent: string | null;
   /** The alarm of this home. Its shield is on every plan. */

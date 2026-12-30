@@ -7,12 +7,12 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- Stairs and kitchens from parts, an own `.glb` file for a piece of furniture or for the whole house, feet and inches
+- An own `.glb` file for a piece of furniture or for the whole house
 - Pictures on screens, energy that flows through the cables, and the household: bins, post, plants, appliances
 - The robot vacuum and the car on the plan
 - Kiosk mode for wall tablets: full screen, and darker at night
-- Walking through the house at eye level
 - Then version 1.0.0
+- After that: walking through the house at eye level
 
 ## Later
 

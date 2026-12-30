@@ -109,7 +109,7 @@ test("import a DXF as a new floor, keep the drawing, and save", async ({ page })
   await expect(page.getByText("The scale 1:50 is written on the page.")).toBeVisible();
   await page.getByRole("button", { name: "Cancel the import" }).click();
   await page.locator("#picture-file").setInputFiles(sample("flat-blocks.dxf"));
-  await expect(page.getByText("This home is 9.30 × 8.90 m.")).toBeVisible();
+  await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
   await page.getByRole("button", { name: "Yes, it is right" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Keep the drawing as a picture under the plan").check();

@@ -1,3 +1,5 @@
+import { gridSteps, lengthUnit } from "../core/lengths.ts";
+import { readMetres, setLengthUnit } from "./lengths.ts";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { backgroundCenter, freeSpot, rotateBackground, scaleBackground } from "../core/arrange.ts";
@@ -63,7 +65,7 @@ import { Menus, chooseMenus } from "../ui/menus.ts";
 import type { ExoEditorCanvas } from "./canvas.ts";
 import { readDraft, removeDraft, writeDraft } from "./drafts.ts";
 import { EditorState } from "./editor-state.ts";
-import { button, checkField, numberField, parseNumber, selectField } from "./fields.ts";
+import { button, checkField, numberField, selectField } from "./fields.ts";
 import { piecePicture } from "./catalog.ts";
 import { groundKinds } from "./finish-fields.ts";
 import { distanceForm } from "./forms.ts";
@@ -245,12 +247,22 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("loaded")) this.takeLoaded();
+    this.useLengths();
     if (this.state.selection.length > 0) this.roofLooks = 0;
     const { shownList } = this;
     // Last moment to ask: the next content of the panel can be shorter.
     if (shownList && shownList !== this.list) {
       this.listTop[shownList] = this.aside?.scrollTop ?? 0;
     }
+  }
+
+  /** Metres or feet. The grid has steps of the same kind. */
+  private useLengths(): void {
+    const { plan, grid } = this.state;
+    const unit = lengthUnit(plan.lengths, this.hass.config?.unit_system?.length);
+    setLengthUnit(unit);
+    const steps = gridSteps(unit);
+    if (!steps.some((s) => s.value === grid)) this.state.grid = steps[1]!.value;
   }
 
   protected override firstUpdated(): void {
@@ -1282,7 +1294,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
   }
 
   private applyScale(a: Point, b: Point, value: string): void {
-    const distance = parseNumber(value);
+    const distance = readMetres(value);
     if (!distance || distance <= 0) return;
     this.dialog = null;
     this.useTool(new SelectTool(this), "picture");

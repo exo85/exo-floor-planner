@@ -1,0 +1,69 @@
+{
+  "problems": [
+    "lengths",
+    "floors[0].furniture[0].stairs.steps",
+    "floors[0].furniture[0].stairs.railing",
+    "floors[0].furniture[0].stairs.closed",
+    "floors[0].furniture[0].stairs.turn",
+    "floors[0].furniture[1].units[0].kind",
+    "floors[0].furniture[1].units[1].kind",
+    "floors[0].furniture[1].units[1].w",
+    "floors[0].furniture[1].units[1].above",
+    "floors[0].furniture[2].units"
+  ],
+  "plan": {
+    "schema": 23,
+    "lengths": "miles",
+    "floors": [
+      {
+        "id": "ground",
+        "furniture": [
+          {
+            "id": "f1",
+            "type": "stairs",
+            "x": 1,
+            "y": 1,
+            "w": 1,
+            "d": 1,
+            "h": 2,
+            "stairs": {
+              "steps": 200,
+              "railing": "gold",
+              "closed": "yes",
+              "turn": "up"
+            }
+          },
+          {
+            "id": "f2",
+            "type": "own_kitchen",
+            "x": 1,
+            "y": 1,
+            "w": 1,
+            "d": 1,
+            "h": 2,
+            "units": [
+              {
+                "w": 1
+              },
+              {
+                "kind": "jacuzzi",
+                "w": 90,
+                "above": "sky"
+              }
+            ]
+          },
+          {
+            "id": "f3",
+            "type": "own_kitchen",
+            "x": 1,
+            "y": 1,
+            "w": 1,
+            "d": 1,
+            "h": 2,
+            "units": []
+          }
+        ]
+      }
+    ]
+  }
+}

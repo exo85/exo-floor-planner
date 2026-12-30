@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 22
+SCHEMA_VERSION: Final = 23
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -30,6 +30,7 @@ MAX_LINES: Final = 4
 MAX_ROWS: Final = 8
 # Doors, or drawers, of one piece of furniture.
 MAX_FRONT: Final = 12
+MAX_UNITS: Final = 24
 MAX_SENSORS: Final = 50
 MAX_PEOPLE: Final = 50
 MAX_CIRCUITS: Final = 200
@@ -134,6 +135,24 @@ PART_ROLES: Final = ("top", "body", "front", "handle", "legs", "cushion")
 BUTTON_COLORS: Final = ("color_on", "outline_on", "color_off", "outline_off")
 COUNT_PERIODS: Final = ("day", "week", "month", "quarter", "year")
 DRAWER_PLACES: Final = ("above", "below", "left", "right")
+RAILINGS: Final = ("none", "left", "right", "both")
+STAIR_TURNS: Final = ("right", "left")
+KITCHEN_UNITS: Final = (
+    "doors",
+    "drawers",
+    "open",
+    "sink",
+    "hob",
+    "dishwasher",
+    "washer",
+    "space",
+    "corner",
+    "tall",
+    "tall_oven",
+    "fridge",
+)
+KITCHEN_ABOVE: Final = ("none", "cabinet", "shelf", "hood")
+LENGTH_SYSTEMS: Final = ("auto", "metric", "imperial")
 PERSON_ICONS: Final = (
     "person",
     "man",
@@ -550,6 +569,23 @@ _style = _optional(
     None,
 )
 
+_stairs = _object(
+    {
+        "steps": _optional(_or_none(_whole(6, 40)), None),
+        "railing": _optional(_one_of(RAILINGS), "none"),
+        "closed": _optional(_yes_or_no, False),
+        "turn": _optional(_one_of(STAIR_TURNS), "right"),
+    }
+)
+
+_unit = _object(
+    {
+        "kind": _required(_one_of(KITCHEN_UNITS)),
+        "w": _optional(_number(0.1, 5), 0.6),
+        "above": _optional(_one_of(KITCHEN_ABOVE), "none"),
+    }
+)
+
 _furniture = _object(
     {
         "id": _required(_id),
@@ -567,6 +603,8 @@ _furniture = _object(
         "doors": _optional(_or_none(_whole(0, MAX_FRONT)), None),
         "drawers": _optional(_or_none(_whole(0, MAX_FRONT)), None),
         "drawers_at": _optional(_or_none(_one_of(DRAWER_PLACES)), None),
+        "stairs": _optional(_or_none(_stairs), None),
+        "units": _optional(_or_none(_list(_unit, MAX_UNITS, 1)), None),
         "entity": _optional(_or_none(_entity_id), None),
         "door_entities": _optional(_list(_or_none(_entity_id), MAX_DOORS), []),
         "light": _light,
@@ -736,6 +774,7 @@ _plan = _object(
         "daytime": _optional(_one_of(DAYTIMES), "auto"),
         "weather": _optional(_weather, "auto"),
         "sunlight": _optional(_yes_or_no, True),
+        "lengths": _optional(_one_of(LENGTH_SYSTEMS), "auto"),
         "accent": _optional(_or_none(_color), None),
         "alarm_entity": _optional(_or_none(_entity_id), None),
         "main_box": _optional(_or_none(_id), None),
@@ -860,6 +899,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     20: lambda plan: plan,
     # 22 knows roofs, the weather, and sunlight in 2D.
     21: lambda plan: plan,
+    # 23 knows how stairs are built, kitchens from parts, and feet and inches.
+    22: lambda plan: plan,
 }
 
 

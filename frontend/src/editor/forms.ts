@@ -1,4 +1,5 @@
 /** Small forms that are shown in a dialog. */
+import { currentUnit } from "./lengths.ts";
 import { html, type TemplateResult } from "lit";
 import { t } from "../i18n/editor.ts";
 
@@ -17,12 +18,12 @@ export const distanceForm = (apply: (value: string) => void): TemplateResult =>
         <input
           name="distance"
           type="text"
-          inputmode="decimal"
+          inputmode=${currentUnit() === "ft" ? "text" : "decimal"}
           autocomplete="off"
           autofocus
           aria-label=${t("picture.scale_text")}
         />
-        <span class="unit">m</span>
+        <span class="unit">${currentUnit()}</span>
       </span>
     </label>
     <div class="buttons end">

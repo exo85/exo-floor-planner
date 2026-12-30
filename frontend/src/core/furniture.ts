@@ -24,6 +24,8 @@ import { PLANTS } from "./furniture/plants.ts";
 import { ROOFS } from "./furniture/roofs.ts";
 import { DINING, KIDS, LIVING, SLEEPING, WORK } from "./furniture/rooms.ts";
 import { WATER } from "./furniture/water.ts";
+import { OWN_KITCHEN, OWN_KITCHENS, kitchenParts } from "./furniture/own-kitchen.ts";
+import { isStairs, stairParts } from "./furniture/stairs.ts";
 import { withFront } from "./furniture/fronts.ts";
 import { withRoles } from "./furniture/roles.ts";
 import { PART_ROLES, type Furniture, type PartRole } from "./types.ts";
@@ -44,6 +46,7 @@ export const FURNITURE: readonly FurnitureType[] = [
   ...MORE_SLEEPING,
   ...KIDS,
   ...MORE_KIDS,
+  ...OWN_KITCHENS,
   ...KITCHEN,
   ...WHOLE_KITCHEN,
   ...MORE_KITCHEN,
@@ -82,11 +85,18 @@ export function furnitureParts({
   doors = null,
   drawers = null,
   drawers_at = null,
+  stairs = null,
+  units = null,
 }: Pick<Furniture, "type" | "w" | "d" | "h"> &
-  Partial<Pick<Furniture, "doors" | "drawers" | "drawers_at">>): Part[] {
+  Partial<Pick<Furniture, "doors" | "drawers" | "drawers_at" | "stairs" | "units">>): Part[] {
   const known = byType.get(type);
   if (!known) return [box(0, 0, 0, w, d, h, "main", 0.02)];
-  const usual = known.parts(w, d, h);
+  const usual =
+    stairs && isStairs(known)
+      ? stairParts({ type, w, d, h }, stairs)
+      : units && type === OWN_KITCHEN
+        ? kitchenParts(units, w, d, h)
+        : known.parts(w, d, h);
   const parts =
     doors === null && drawers === null
       ? usual

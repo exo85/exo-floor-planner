@@ -30,7 +30,7 @@ test("a DXF with two floors, from the start page to the saved plan", async ({ pa
   await page
     .getByLabel("Import a floor plan (PDF, DXF or picture)")
     .setInputFiles(sample("two-floors.dxf"));
-  await expect(page.getByText("This home is 9.30 × 8.90 m.")).toBeVisible();
+  await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
   expect(await count(page, "Rooms")).toBe("9");
   expect(await count(page, "Windows")).toBe("9");
 
@@ -71,7 +71,7 @@ test("furniture comes along, and a guess can be swapped for the right piece", as
   await page
     .getByLabel("Import a floor plan (PDF, DXF or picture)")
     .setInputFiles(sample("furnished.dxf"));
-  await expect(page.getByText("This home is 9.30 × 8.90 m.")).toBeVisible();
+  await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
   expect(await count(page, "Furniture")).toBe("21");
   const wanted = page.getByLabel("Take over the furniture");
   await wanted.uncheck();
@@ -209,7 +209,7 @@ test("the import as a second plan, and only one part of the sheet", async ({ pag
   await editor.tool("Import");
   await add(page, "two-floors.dxf");
   await page.getByLabel(/Drawing 1/).uncheck();
-  await expect(page.getByText("This home is 9.30 × 5.70 m.")).toBeVisible();
+  await expect(page.getByText("This home is 9.3 × 5.7 m.")).toBeVisible();
   await page.getByRole("combobox", { name: /^Plan/ }).selectOption({ label: "A new plan" });
   await accept(page);
   await page.getByRole("button", { name: "Use this plan" }).click();
@@ -226,7 +226,7 @@ test("a marked area, other layers, and a measured size", async ({ page }) => {
   await editor.tool("Import");
   await add(page, "no-scale.pdf");
   await expect(page.getByText("This is only a guess.")).toBeVisible();
-  await expect(page.getByText("This home is 9.30 × 8.90 m.")).toBeVisible();
+  await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
 
   // Without walls there is nothing to continue with.
   const walls = page.getByLabel("What is Filled, line 1.10 pt?");
@@ -235,7 +235,7 @@ test("a marked area, other layers, and a measured size", async ({ page }) => {
   await expect(page.getByText("No walls were found.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await walls.selectOption("Walls");
-  await expect(page.getByText("This home is 9.30 × 8.90 m.")).toBeVisible();
+  await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
 
   // Measure from one outer wall to the other, and say that it is longer.
   const wizard = page.locator("exo-floor-planner-import");
@@ -317,7 +317,7 @@ test.describe("on a phone", () => {
     const errors = await editor.start("plan=none");
     await editor.tool("Import");
     await add(page, "flat.pdf");
-    await expect(page.getByText("This home is 9.30 × 8.90 m.")).toBeInViewport();
+    await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeInViewport();
     await accept(page);
     await expect(page.getByText("Nothing looks doubtful.")).toBeInViewport();
     await page.getByRole("button", { name: "Use this plan" }).click();

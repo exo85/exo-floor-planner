@@ -1,4 +1,5 @@
 /** The furniture to choose from. The pictures are drawn from the real models. */
+import { currentUnit, sizeText } from "./lengths.ts";
 import { LitElement, css, html, nothing, svg, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { guard } from "lit/directives/guard.js";
@@ -222,7 +223,9 @@ export class ExoCatalog extends LitElement {
       >
         ${guard([type, this.dark], () => piecePicture(piece, this.dark))}
         <span>${name}</span>
-        <small>${Math.round(w * 100)} × ${Math.round(d * 100)} cm</small>
+        <small
+          >${currentUnit() === "ft" ? sizeText(w, d) : `${Math.round(w * 100)} × ${Math.round(d * 100)} cm`}</small
+        >
       </button>
       <button
         type="button"

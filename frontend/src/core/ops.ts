@@ -22,6 +22,8 @@ import {
   type Wall,
   type WiringPoint,
 } from "./types.ts";
+import { startUnits } from "./furniture/own-kitchen.ts";
+import { isStairs } from "./furniture/stairs.ts";
 import { edges, labelPoint, pointInPolygon, withoutRepeats } from "./geometry/polygon.ts";
 import {
   add,
@@ -117,6 +119,7 @@ export const emptyPlan = (name: string, floorName: string): Plan => ({
   daytime: "auto",
   weather: "auto",
   sunlight: true,
+  lengths: "auto",
   accent: null,
   alarm_entity: null,
   heat: {},
@@ -557,6 +560,7 @@ export function addFurniture(
     wood_color: null,
     ...USUAL_LOOK,
     ...NO_LINKS,
+    units: startUnits(type),
   };
   return { id, floor: { ...floor, furniture: [...floor.furniture, piece] } };
 }
@@ -573,14 +577,17 @@ export function swapPiece(floor: Floor, id: string, type: string): Floor {
   if (isRun(piece) && isRun(next)) {
     return updateItem(floor, { kind: "furniture", id }, { type, d: next.d, h: next.h, z: next.z });
   }
-  const { w, d } = fits(piece.w, next.w) && fits(piece.d, next.d) ? piece : next;
+  const { w, d } =
+    !startUnits(type) && fits(piece.w, next.w) && fits(piece.d, next.d) ? piece : next;
   // It has its own number of doors.
-  const front = { doors: null, drawers: null, drawers_at: null };
-  return updateItem(
-    floor,
-    { kind: "furniture", id },
-    { type, w, d, h: next.h, z: next.z, ...front },
-  );
+  const own = {
+    doors: null,
+    drawers: null,
+    drawers_at: null,
+    stairs: isStairs(next) ? piece.stairs : null,
+    units: startUnits(type),
+  };
+  return updateItem(floor, { kind: "furniture", id }, { type, w, d, h: next.h, z: next.z, ...own });
 }
 
 /** Height above the floor where a device usually hangs or stands. */

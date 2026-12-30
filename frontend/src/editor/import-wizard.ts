@@ -26,7 +26,8 @@ import { Menus } from "../ui/menus.ts";
 import type { ExoEditorCanvas } from "./canvas.ts";
 import { renderCounts } from "./counts.ts";
 import { EditorState } from "./editor-state.ts";
-import { button, checkField, parseNumber, selectField } from "./fields.ts";
+import { button, checkField, selectField } from "./fields.ts";
+import { readMetres, sizeText } from "./lengths.ts";
 import { distanceForm } from "./forms.ts";
 import { icon } from "./icons.ts";
 import type { LoadedPicture } from "./pictures.ts";
@@ -245,7 +246,7 @@ export class ExoImport extends LitElement implements ToolHost {
   }
 
   private applyMeasure(value: string): void {
-    const real = parseNumber(value);
+    const real = readMetres(value);
     if (!this.measured || !real || real <= 0) return;
     const { a, b } = this.measured;
     this.measured = null;
@@ -515,12 +516,7 @@ export class ExoImport extends LitElement implements ToolHost {
     };
     return html`<section id="size" class=${this.askForSize ? "asked" : ""}>
       <h2>${t("wizard.size")}</h2>
-      <p class="size">
-        ${t("wizard.size_text_metres", {
-          width: size.width.toFixed(2),
-          depth: size.depth.toFixed(2),
-        })}
-      </p>
+      <p class="size">${t("wizard.size_of_home", { size: sizeText(size.width, size.depth) })}</p>
       ${
         this.sizeIsRight
           ? html`<p class="help ok">${icon("check")} ${t("wizard.size_confirmed")}</p>`
@@ -569,9 +565,7 @@ export class ExoImport extends LitElement implements ToolHost {
                   <span
                     >${title ?? t("wizard.part", { number: i + 1 })}
                     ${
-                      size
-                        ? html`<small>${size.width.toFixed(1)} × ${size.depth.toFixed(1)} m</small>`
-                        : nothing
+                      size ? html`<small>${sizeText(size.width, size.depth)}</small>` : nothing
                     }</span
                   >
                 </label>`;

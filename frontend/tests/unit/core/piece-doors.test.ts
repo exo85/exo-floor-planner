@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { entitiesOf, pieceDoorState } from "../../../src/core/device-state.ts";
 import { FURNITURE, furnitureParts } from "../../../src/core/furniture.ts";
 import { boundsOf } from "../../../src/core/geometry/polygon.ts";
+import { rotate } from "../../../src/core/geometry/vec.ts";
 import { addFurniture, addRoom } from "../../../src/core/ops.ts";
 import { entitiesInRoom } from "../../../src/core/part.ts";
 import {
@@ -71,8 +72,11 @@ describe("doors of furniture", () => {
       if (door.kind === "roll") continue;
       const closed = doorMotion(door, f.d, 0);
       expect(closed([0.2, 0.3, 0.4])).toEqual([0.2, 0.3, 0.4].map((v) => expect.closeTo(v, 9)));
-      const outline = boundsOf(doorOutline(door, f.d, 1))!;
-      const before = boundsOf(doorOutline(door, f.d, 0))!;
+      // The drawers of an island can look the other way.
+      const { turn } = door.parts[0]!;
+      const seen = (open: number) =>
+        boundsOf(doorOutline(door, f.d, open).map((p) => rotate(p, -turn)))!;
+      const [outline, before] = [seen(1), seen(0)];
       if (["left", "right", "flap", "drawer"].includes(door.kind)) {
         expect(outline.maxY).toBeGreaterThan(before.maxY + 0.1);
       }

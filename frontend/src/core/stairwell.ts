@@ -1,15 +1,15 @@
 /** Stairs need a hole in the floor above them. */
+import { isStairs } from "./furniture/stairs.ts";
 import { sharedArea } from "./geometry/cut.ts";
 import { area } from "./geometry/polygon.ts";
 import { rotate, roundPoint } from "./geometry/vec.ts";
 import { addHole, updateFloor } from "./ops.ts";
 import type { Floor, Furniture, Plan, Point } from "./types.ts";
 
-const STAIRS = new Set(["stairs", "stairs_corner", "stairs_u", "spiral_stairs"]);
-export const isStairs = (f: Pick<Furniture, "type">): boolean => STAIRS.has(f.type);
+export { isStairs } from "./furniture/stairs.ts";
 
 /** The shape of the stairs, seen from above. */
-export function stairwell({ type, x, y, w, d, rotation }: Furniture): Point[] {
+export function stairwell({ type, x, y, w, d, rotation, stairs }: Furniture): Point[] {
   const [r, b] = [w / 2, d / 2];
   const wide = Math.min(1, w * 0.45, d * 0.45);
   const shape: Point[] =
@@ -33,8 +33,9 @@ export function stairwell({ type, x, y, w, d, rotation }: Furniture): Point[] {
             [r, b],
             [-r, b],
           ];
-  return shape.map((p): Point => {
-    const [i, j] = rotate(p, rotation);
+  const side = stairs?.turn === "left" ? -1 : 1;
+  return shape.map(([px, py]): Point => {
+    const [i, j] = rotate([px * side, py], rotation);
     return roundPoint([x + i, y + j]);
   });
 }

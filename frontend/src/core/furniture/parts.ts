@@ -52,6 +52,8 @@ export interface Door {
   readonly inside: Tone | null;
   /** Somebody has chosen how many of these there are. */
   readonly chosen?: true;
+  /** In a kitchen from parts, the unit that it belongs to. */
+  readonly unit?: number;
 }
 
 export interface Part {

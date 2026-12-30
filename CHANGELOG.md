@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.28.0
+
+**Stairs as yours are.** Select stairs in the editor and open the box **How the stairs are built**: the number of steps, a
+railing on the left, on the right or on both sides, closed below or open, and stairs with a corner can turn to the left. The
+hole in the floor above turns with them.
+
+**Kitchens from parts.** The new piece **Kitchen from parts** has a box **Units**: cabinets, drawers, sink, hob, dishwasher,
+washing machine, fridge, tall cabinets, open shelves, or only a worktop. Choose the width of each unit and what hangs above
+it, move units, and add a corner to go on along the next wall. Sensors stay at their doors when you change something.
+
+**Feet and inches.** Home Assistant set to miles? Then the editor shows and reads lengths like `5' 3"`. You can also choose
+it yourself: tap an empty place, box **Name, direction and grid**, **Lengths**. In every field you can type another unit, such as `35 cm`.
+
+**Fixed**
+
+- The card and the editor did not load in Safari before 16.4. This was found in the code, not tried on such a device.
+- The drawers of some kitchen islands opened into the island.
+
 ## 0.27.0
 
 **The house from outside.**

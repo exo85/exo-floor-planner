@@ -37,11 +37,15 @@ const forAll = (old: Plan): Plan["floors"] =>
     // The first versions had none.
     ...(f.grounds && { grounds: f.grounds.map((g) => ({ ...g, ...all })) }),
     openings: f.openings.map((o) => ({ ...o, ...all })),
-    furniture: f.furniture.map((piece) => ({ ...piece, ...all })),
+    furniture: f.furniture.map((piece) => ({ ...piece, ...all, ...NO_PARTS })),
     devices: f.devices.map((d) => ({ ...d, ...all })),
   }));
 /** Before version 22, there were no roofs, and nobody chose the weather. */
-const NO_WEATHER = { weather: "auto", sunlight: true };
+const NO_WEATHER = { weather: "auto", sunlight: true, lengths: "auto" };
+/** Before version 23, nobody chose how stairs and kitchens are built. */
+const NO_PARTS = { stairs: null, units: null };
+const noParts = (floors: Plan["floors"]): Plan["floors"] =>
+  floors.map((f) => ({ ...f, furniture: f.furniture.map((p) => ({ ...p, ...NO_PARTS })) }));
 const NO_RIGHTS = { open: null, edit: [], buttons: {} };
 
 /** Before version 18, nobody could choose the text, the icon and the size of a button. */
@@ -478,7 +482,7 @@ describe("parsePlan", () => {
 
   test("a plan of version 19 stays as it is: all buttons keep their text", () => {
     const old = files("valid").find(([name]) => name === "version-19.json")![1] as Plan;
-    const floors = noLines(old.floors);
+    const floors = noParts(noLines(old.floors));
     expect(parsePlan(old)).toEqual({
       ok: true,
       plan: { ...old, schema: SCHEMA_VERSION, ...NO_WEATHER, floors },
@@ -493,8 +497,16 @@ describe("parsePlan", () => {
         ...old,
         schema: SCHEMA_VERSION,
         ...NO_WEATHER,
-        floors: old.floors.map((f) => ({ ...f, roof: null })),
+        floors: noParts(old.floors).map((f) => ({ ...f, roof: null })),
       },
+    });
+  });
+
+  test("a plan of version 22 stays as it is: all stairs look as before", () => {
+    const old = files("valid").find(([name]) => name === "version-22.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, lengths: "auto", floors: noParts(old.floors) },
     });
   });
 

@@ -1,3 +1,5 @@
+import { FOOT } from "../core/lengths.ts";
+import { currentUnit } from "./lengths.ts";
 import { css, html, nothing, svg, type PropertyValues, type TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -220,14 +222,27 @@ export class ExoEditorCanvas extends ExoView2d {
 
   protected override renderBelow(): unknown {
     const { editor, view } = this;
-    const fine = view.zoom > 70 ? 0.1 : view.zoom > 28 ? 0.5 : 0;
+    // A line for each metre, or for each foot.
+    const feet = currentUnit() === "ft";
+    const cell = feet ? FOOT : 1;
+    const fine = feet
+      ? view.zoom > 180
+        ? 1 / 12
+        : view.zoom > 70
+          ? 1 / 2
+          : 0
+      : view.zoom > 70
+        ? 0.1
+        : view.zoom > 28
+          ? 0.5
+          : 0;
     const width = 1 / view.zoom;
     const below = editor.showBelow ? editor.floorBelow : null;
     return svg`
       <defs>
-        <pattern id="grid" patternUnits="userSpaceOnUse" width="1" height="1">
-          ${fine ? svg`<path class="fine" stroke-width=${width} d=${gridLines(fine)} />` : nothing}
-          <path class="coarse" stroke-width=${width} d="M0 0H1M0 0V1" />
+        <pattern id="grid" patternUnits="userSpaceOnUse" width=${cell} height=${cell}>
+          ${fine ? svg`<path class="fine" stroke-width=${width} d=${gridLines(fine * cell, cell)} />` : nothing}
+          <path class="coarse" stroke-width=${width} d="M0 0H${cell}M0 0V${cell}" />
         </pattern>
       </defs>
       <rect class="grid" x="-1000" y="-1000" width="2000" height="2000" fill="url(#grid)" />
@@ -565,11 +580,11 @@ export class ExoEditorCanvas extends ExoView2d {
   ];
 }
 
-function gridLines(step: number): string {
+function gridLines(step: number, cell: number): string {
   let d = "";
-  for (let v = step; v < 0.999; v += step) {
-    const at = v.toFixed(2);
-    d += `M0 ${at}H1M${at} 0V1`;
+  for (let v = step; v < cell * 0.999; v += step) {
+    const at = v.toFixed(4);
+    d += `M0 ${at}H${cell}M${at} 0V${cell}`;
   }
   return d;
 }

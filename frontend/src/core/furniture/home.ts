@@ -24,6 +24,7 @@ import {
   type MakeParts,
   type Part,
 } from "./parts.ts";
+import { stairParts } from "./stairs.ts";
 
 const kitchen = group("kitchen");
 const bath = group("bath");
@@ -1041,92 +1042,15 @@ export const VEHICLES: readonly FurnitureType[] = [
 // ---------------------------------------------------------------------------------------
 // Parts of the building
 
-/** Steps that go up from the front (+y) to the back. */
-const steps = (count: number, w: number, d: number, from: number, rise: number): Part[] =>
-  times(count, (i) =>
-    box(
-      0,
-      d / 2 - (d / count) * (i + 0.5),
-      Math.max(0, from + i * rise - 0.12),
-      w,
-      d / count,
-      Math.min(rise + 0.12, from + (i + 1) * rise),
-      "wood",
-      0,
-    ),
-  );
-
 export const BUILDING: readonly FurnitureType[] = [
-  building.free("stairs", [1, 3, 2.8], (w, d, h) => {
-    const count = Math.max(3, Math.round(h / 0.19));
-    return steps(count, w, d, 0, h / count);
-  }),
-  building.free("stairs_corner", [2.2, 2.4, 2.8], (w, d, h) => {
-    const count = Math.max(6, Math.round(h / 0.19));
-    const wide = Math.min(1, w * 0.45, d * 0.45);
-    const first = Math.round(count * 0.5);
-    const rise = h / count;
-    return [
-      ...place(steps(first, wide, d - wide, 0, rise), -w / 2 + wide / 2, wide / 2),
-      box(
-        -w / 2 + wide / 2,
-        -d / 2 + wide / 2,
-        Math.max(0, first * rise - 0.12),
-        wide,
-        wide,
-        rise + 0.12,
-        "wood",
-        0,
-      ),
-      ...place(
-        steps(count - first - 1, wide, w - wide, (first + 1) * rise, rise),
-        wide / 2,
-        -d / 2 + wide / 2,
-        90,
-      ),
-    ];
-  }),
-  building.free("stairs_u", [2.1, 2.4, 2.8], (w, d, h) => {
-    const count = Math.max(6, Math.round(h / 0.19));
-    const wide = w / 2 - 0.04;
-    const landing = Math.min(wide, d * 0.4);
-    const first = Math.floor((count - 1) / 2);
-    const rise = h / count;
-    return [
-      ...place(steps(first, wide, d - landing, 0, rise), -w / 2 + wide / 2, landing / 2),
-      box(
-        0,
-        -d / 2 + landing / 2,
-        Math.max(0, first * rise - 0.12),
-        w,
-        landing,
-        rise + 0.12,
-        "wood",
-        0,
-      ),
-      ...place(
-        steps(count - first - 1, wide, d - landing, (first + 1) * rise, rise),
-        w / 2 - wide / 2,
-        landing / 2,
-        180,
-      ),
-    ];
-  }),
-  building.free("spiral_stairs", [1.7, 1.7, 2.8], (w, d, h) => {
-    const count = Math.max(8, Math.round(h / 0.2));
-    const r = Math.min(w, d) / 2;
-    return [
-      round(0, 0, 0, 0.14, 0.14, h, "metal"),
-      ...times(count, (i) =>
-        place(
-          [box(0, r * 0.5, ((i + 0.6) * h) / count, r * 0.42, r * 0.86, 0.05, "wood", 0.04)],
-          0,
-          0,
-          (i * 330) / count,
-        ),
-      ),
-    ];
-  }),
+  ...(
+    [
+      ["stairs", [1, 3, 2.8]],
+      ["stairs_corner", [2.2, 2.4, 2.8]],
+      ["stairs_u", [2.1, 2.4, 2.8]],
+      ["spiral_stairs", [1.7, 1.7, 2.8]],
+    ] as const
+  ).map(([type, size]) => building.free(type, size, (w, d, h) => stairParts({ type, w, d, h }))),
   building.free("column", [0.35, 0.35, 2.5], (w, d, h) => [
     box(0, 0, 0, w, d, 0.08, "main", 0),
     round(0, 0, 0.08, w * 0.8, d * 0.8, h - 0.16, "main"),

@@ -3,6 +3,7 @@
  * The server checks every save again with the same rules (custom_components/exo_floor_planner/schema.py).
  * Both are tested with the same files in tests/fixtures/plans.
  */
+import { LENGTH_SYSTEMS } from "./lengths.ts";
 import { roundMm } from "./geometry/vec.ts";
 import {
   COUNT_PERIODS,
@@ -10,6 +11,13 @@ import {
   ACTIONS,
   DEVICE_DISPLAYS,
   DRAWER_PLACES,
+  KITCHEN_ABOVE,
+  KITCHEN_UNITS,
+  MOST_UNITS,
+  RAILINGS,
+  STAIR_TURNS,
+  STEPS_RANGE,
+  UNIT_WIDTH,
   LIGHT_RANGE,
   MOST_VALUES,
   EMPTY_BACKGROUND,
@@ -363,6 +371,19 @@ const style = optional(
   null,
 );
 
+const stairs = object({
+  steps: optional(orNull(whole(STEPS_RANGE[0], STEPS_RANGE[1])), null),
+  railing: optional(oneOf(RAILINGS), "none"),
+  closed: optional(yesOrNo, false),
+  turn: optional(oneOf(STAIR_TURNS), "right"),
+});
+
+const unit = object({
+  kind: required(oneOf(KITCHEN_UNITS)),
+  w: optional(number(UNIT_WIDTH[0], UNIT_WIDTH[1]), 0.6),
+  above: optional(oneOf(KITCHEN_ABOVE), "none"),
+});
+
 const furniture = object({
   id: required(id),
   type: required(id),
@@ -379,6 +400,8 @@ const furniture = object({
   doors: optional(orNull(whole(0, LIMITS.front)), null),
   drawers: optional(orNull(whole(0, LIMITS.front)), null),
   drawers_at: optional(orNull(oneOf(DRAWER_PLACES)), null),
+  stairs: optional(orNull(stairs), null),
+  units: optional(orNull(list(unit, MOST_UNITS, 1)), null),
   entity: optional(orNull(entityId), null),
   door_entities: optional(list(orNull(entityId), LIMITS.doors), []),
   light,
@@ -524,6 +547,7 @@ const plan = object({
   daytime: optional(oneOf(DAYTIMES), "auto"),
   weather: optional(weather, "auto"),
   sunlight: optional(yesOrNo, true),
+  lengths: optional(oneOf(LENGTH_SYSTEMS), "auto"),
   accent: optional(orNull(color), null),
   alarm_entity: optional(orNull(entityId), null),
   main_box: optional(orNull(id), null),
@@ -638,6 +662,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   20: (plan) => plan,
   // 22 knows roofs, the weather, and sunlight in 2D.
   21: (plan) => plan,
+  // 23 knows how stairs are built, kitchens from parts, and feet and inches.
+  22: (plan) => plan,
 };
 
 export function migrate(

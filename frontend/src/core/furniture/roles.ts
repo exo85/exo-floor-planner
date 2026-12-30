@@ -17,7 +17,7 @@ const PAINTED: ReadonlySet<Tone> = new Set(["main", "soft", "wood", "white", "me
 
 /** What one sits or lies on. A set with a table is none of these. */
 const SEAT =
-  /(sofa|chair|armchair_dining|stool|(?<!work)bench|pouf|_bed|lounger|recliner|chesterfield|chaise.*|two_seater|ottoman|hammock|swing_seat|floor_cushion|sun_shell|daybed.*)$/;
+  /(sofa|chair|armchair_dining|stool|(?:^|[^k])bench|pouf|_bed|lounger|recliner|chesterfield|chaise.*|two_seater|ottoman|hammock|swing_seat|floor_cushion|sun_shell|daybed.*)$/;
 
 /** Their boards are not what one would call a top, or their parts belong together. */
 const PLAIN =

@@ -4,7 +4,8 @@ import type { OpeningGeometry } from "../../core/floor-geometry.ts";
 import { along, cross, distance, middle, sub, unit } from "../../core/geometry/vec.ts";
 import type { SnapGuide } from "../../core/snap.ts";
 import type { Point } from "../../core/types.ts";
-import { metres, type Screen } from "./tool.ts";
+import { measure as measured } from "../lengths.ts";
+import { type Screen } from "./tool.ts";
 
 export const line = (screen: Screen, a: Point, b: Point, kind: string): SVGTemplateResult => {
   const [x1, y1] = screen.to(a);
@@ -39,7 +40,7 @@ export function measure(screen: Screen, a: Point, b: Point, side = 16): SVGTempl
   let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
   if (angle > 90 || angle <= -90) angle += 180;
   return svg`<text class="measure" text-anchor="middle" dominant-baseline="central"
-    transform="translate(${x - dy * side} ${y + dx * side}) rotate(${angle})">${metres(length)}</text>`;
+    transform="translate(${x - dy * side} ${y + dx * side}) rotate(${angle})">${measured(length)}</text>`;
 }
 
 /** A wide window has several sashes. One that is 3 metres wide would fill the whole room. */

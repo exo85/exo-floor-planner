@@ -1,4 +1,8 @@
 /** The properties of what is selected, or of the floor when nothing is. */
+import { OWN_KITCHEN, START_KITCHEN } from "../core/furniture/own-kitchen.ts";
+import { LENGTH_SYSTEMS, gridSteps } from "../core/lengths.ts";
+import { kitchenFields, stairFields, stairsHint } from "./build-fields.ts";
+import { currentUnit, metres, sizeText, surface } from "./lengths.ts";
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
   commonThickness,
@@ -287,10 +291,6 @@ export const renderItemButtons = (host: InspectorHost, canCopy: boolean): Templa
     </div>`;
 };
 
-const metres = (value: number): string => `${Number(value.toFixed(2))} m`;
-const sizeText = (...sizes: readonly number[]): string =>
-  `${sizes.map((value) => Number(value.toFixed(2))).join(" × ")} m`;
-
 // ---------------------------------------------------------------------------------------
 // Floor and plan
 
@@ -416,11 +416,17 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
     ${selectField({
       label: t("plan.grid"),
       value: String(state.grid),
-      options: [0.01, 0.05, 0.1, 0.25, 0.5].map((v) => ({
-        value: String(v),
-        label: `${Math.round(v * 100)} cm`,
+      options: gridSteps(currentUnit()).map(({ value, label }) => ({
+        value: String(value),
+        label,
       })),
       change: (grid) => state.set({ grid: Number(grid) }),
+    })}
+    ${selectField({
+      label: t("plan.lengths"),
+      value: plan.lengths,
+      options: LENGTH_SYSTEMS.map((value) => ({ value, label: t(`lengths.${value}`) })),
+      change: (lengths) => state.commit({ ...plan, lengths }),
     })}`;
   const alarm = html`${linkField({
       label: t("plan.alarm"),
@@ -672,7 +678,7 @@ function renderRoom(host: InspectorHost, room: Room): TemplateResult {
           </div>`
         : nothing
     }
-    <p class="help">${t("room.surface")}: ${space.toFixed(1)} m²</p>`;
+    <p class="help">${t("room.surface")}: ${surface(space)}</p>`;
   const copy =
     floor.rooms.length > 1
       ? html`<div class="buttons">
@@ -708,7 +714,7 @@ function renderRoom(host: InspectorHost, room: Room): TemplateResult {
     ${section("room", t("room.basics"), basics, {
       icon: "room",
       open: true,
-      hint: [room.name, `${space.toFixed(1)} m²`].filter(Boolean).join(", "),
+      hint: [room.name, surface(space)].filter(Boolean).join(", "),
     })}
     ${renderLook(host, [room], (patch) => set(host, "room", room.id, patch), copy)}
     ${renderRoomDevices(host, room)}
@@ -917,7 +923,7 @@ function renderGround(host: InspectorHost, ground: Ground): TemplateResult {
           })
         : nothing
     }
-    <p class="help">${t("room.surface")}: ${area(ground.points).toFixed(1)} m²</p>
+    <p class="help">${t("room.surface")}: ${surface(area(ground.points))}</p>
     ${numberField({
       label: t("ground.height"),
       value: ground.height * 100,
@@ -947,7 +953,7 @@ function renderGround(host: InspectorHost, ground: Ground): TemplateResult {
     ${section("room", t("ground.basics"), basics, {
       icon: "ground",
       open: true,
-      hint: [ground.name, `${area(ground.points).toFixed(1)} m²`].filter(Boolean).join(", "),
+      hint: [ground.name, surface(area(ground.points))].filter(Boolean).join(", "),
     })}
     ${section("look", t("ground.look"), look, {
       icon: "texture",
@@ -960,7 +966,7 @@ function renderGround(host: InspectorHost, ground: Ground): TemplateResult {
 function renderHole(host: InspectorHost, { points }: Hole): TemplateResult {
   const { floorBelow } = host.state;
   return html`<h2>${t("hole.title")}</h2>
-    <p class="help">${t("room.surface")}: ${area(points).toFixed(1)} m²</p>
+    <p class="help">${t("room.surface")}: ${surface(area(points))}</p>
     <p class="help">
       ${floorBelow ? t("hole.shows", { floor: floorBelow.name }) : t("hole.nothing_below")}
       ${t("ground.corners_help")}
@@ -1236,6 +1242,15 @@ export const pieceWords = (type: string): string => {
 
 /** "Left door", "Upper drawer", or with a number when there are more. */
 function doorName(doors: readonly PieceDoor[], index: number): string {
+  const { unit } = doors[index]!;
+  if (unit !== undefined) {
+    const own = doors.filter((d) => d.unit === unit);
+    const name = doorName(
+      own.map((d) => ({ ...d, unit: undefined })),
+      own.indexOf(doors[index]!),
+    );
+    return `${t("kitchen.unit", { number: unit + 1 })}: ${name}`;
+  }
   const { kind, parts } = doors[index]!;
   if (kind === "roll") return t("furniture.roll");
   const what = kind === "drawer" ? "drawer" : kind === "lid" ? "lid" : "door";
@@ -1271,6 +1286,25 @@ function renderPartColors(
         },
       });
     })}`;
+}
+
+/** How stairs and kitchens are built. */
+function renderBuild(
+  f: Furniture,
+  change: (patch: Partial<Furniture>) => void,
+): TemplateResult | typeof nothing {
+  if (isStairs(f)) {
+    return section("stairs", t("stairs.title"), stairFields(f, change), {
+      icon: "stairs",
+      hint: stairsHint(f),
+    });
+  }
+  if (f.type !== OWN_KITCHEN) return nothing;
+  return section("kitchen", t("kitchen.title"), kitchenFields(f, change), {
+    icon: "front",
+    open: true,
+    hint: t("kitchen.count", { count: (f.units ?? START_KITCHEN).length }),
+  });
 }
 
 /** How many doors and drawers a cabinet has. */
@@ -1648,7 +1682,7 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
         ? nothing
         : section("colors", t("furniture.colors"), colors, { icon: "palette" })
     }
-    ${renderFront(f, change)} ${renderPieceDoors(host, f, change)}
+    ${renderBuild(f, change)} ${renderFront(f, change)} ${renderPieceDoors(host, f, change)}
     ${isLampPiece(f.type) ? nothing : renderPieceLink(host, f, change)}
     ${renderPlateLook(host, f, change)} ${renderItemButtons(host, true)}
   `;

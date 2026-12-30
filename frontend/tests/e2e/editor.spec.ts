@@ -1445,7 +1445,7 @@ test.describe("pictures", () => {
     await expect(page.getByText("That is not the right password.")).toBeVisible();
     await page.getByLabel("Password", { exact: true }).fill("open sesame");
     await page.keyboard.press("Enter");
-    await expect(page.getByText("This home is 9.30 × 8.90 m.")).toBeVisible();
+    await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
   });
 
   test("files that can not be used get a clear message", async ({ page }) => {
@@ -1471,7 +1471,7 @@ test.describe("pictures", () => {
     await expect(page.getByText("Choose a PDF, DXF, PNG, JPEG or WebP file.")).toBeVisible();
     // Nothing is stuck: a good file still works.
     await add(page, "flat-mm.dxf");
-    await expect(page.getByText("This home is 9.30 × 8.90 m.")).toBeVisible();
+    await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
   });
 });
 

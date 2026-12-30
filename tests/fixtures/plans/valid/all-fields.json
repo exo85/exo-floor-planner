@@ -1,5 +1,5 @@
 {
-  "schema": 22,
+  "schema": 23,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -170,7 +170,83 @@
             "color_on": "#224466",
             "outline_off": "#abcdef"
           },
-          "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"]
+          "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"],
+          "stairs": null,
+          "units": null
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 0,
+          "rotation": 0,
+          "color": null,
+          "entity": null,
+          "light": null,
+          "wood_color": null,
+          "door_entities": [],
+          "part_colors": {},
+          "doors": null,
+          "drawers": null,
+          "drawers_at": null,
+          "tap_action": null,
+          "show_state": false,
+          "show_period": true,
+          "values": [],
+          "style": null,
+          "plate_colors": {},
+          "seen_by": null,
+          "id": "f2",
+          "type": "stairs_corner",
+          "w": 2.2,
+          "d": 2.4,
+          "h": 2.8,
+          "stairs": {
+            "steps": 17,
+            "railing": "both",
+            "closed": true,
+            "turn": "left"
+          },
+          "units": null
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 0,
+          "rotation": 0,
+          "color": null,
+          "entity": null,
+          "light": null,
+          "wood_color": null,
+          "door_entities": [],
+          "part_colors": {},
+          "doors": null,
+          "drawers": null,
+          "drawers_at": null,
+          "tap_action": null,
+          "show_state": false,
+          "show_period": true,
+          "values": [],
+          "style": null,
+          "plate_colors": {},
+          "seen_by": null,
+          "id": "f3",
+          "type": "own_kitchen",
+          "w": 1.8,
+          "d": 0.62,
+          "h": 2.15,
+          "stairs": null,
+          "units": [
+            {
+              "kind": "tall_oven",
+              "w": 0.6,
+              "above": "none"
+            },
+            {
+              "kind": "sink",
+              "w": 1.2,
+              "above": "shelf"
+            }
+          ]
         }
       ],
       "devices": [
@@ -459,5 +535,6 @@
     }
   },
   "weather": "weather.home",
-  "sunlight": false
+  "sunlight": false,
+  "lengths": "imperial"
 }

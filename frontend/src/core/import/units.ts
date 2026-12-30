@@ -23,7 +23,7 @@ export const METRES_PER_POINT = 0.0254 / 72;
 export function findScale(texts: Iterable<string>): { text: string; scale: number } | null {
   let found: { text: string; scale: number; score: number } | null = null;
   for (const text of texts) {
-    for (const match of text.matchAll(/(?<![\d.,:])1\s*[:/]\s*(\d{2,4})(?![\d.,:])/g)) {
+    for (const match of text.matchAll(/(?:^|[^\d.,:])1\s*[:/]\s*(\d{2,4})(?![\d.,:])/g)) {
       const scale = Number(match[1]);
       if (scale < 10 || scale > 1000) continue;
       const usual = [20, 25, 50, 75, 100, 125, 150, 200, 250, 500].includes(scale) ? 1 : 0;

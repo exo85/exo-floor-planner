@@ -17,6 +17,8 @@ export interface PieceDoor {
   readonly inside: Tone | null;
   /** The door itself first, then what is on it. */
   readonly parts: readonly Part[];
+  /** In a kitchen from parts, the unit that it belongs to. */
+  readonly unit?: number | undefined;
 }
 
 /** All doors of a piece, as one reads: from the top down, and from left to right. */
@@ -31,7 +33,9 @@ export function doorsOf(all: readonly Part[]): PieceDoor[] {
   // Doors next to each other end at nearly the same height.
   const top = ({ parts: [door] }: PieceDoor): number => Math.round((door!.z + door!.h) / 0.05);
   return [...found]
-    .map(([{ kind, inside }, parts]): PieceDoor => ({ kind, inside, parts }))
+    .map(([{ kind, inside, unit }, parts]): PieceDoor =>
+      unit === undefined ? { kind, inside, parts } : { kind, inside, parts, unit },
+    )
     .sort((a, b) => top(b) - top(a) || a.parts[0]!.x - b.parts[0]!.x);
 }
 
@@ -99,11 +103,22 @@ export const drawerWay = (depth: number): number => Math.min(0.45, depth * 0.6);
  * middle of the piece, whose front is at `+y`. The cloth of an awning is drawn as it is when it
  * is out, and rolled up when it is closed.
  */
-export function doorMotion(
-  { kind, parts }: PieceDoor,
-  depth: number,
-  open: number,
-): (p: Vertex) => Vertex {
+export function doorMotion(door: PieceDoor, depth: number, open: number): (p: Vertex) => Vertex {
+  const { x: cx, y: cy, turn } = door.parts[0]!;
+  const straight = motionOf(door, depth, open);
+  if (turn === 0) return straight;
+  // Around the corner of a kitchen, a door looks to the side. It moves as if it did not, and is
+  // turned after that.
+  return ([x, y, z]) => {
+    const [px, py] = rotate([x - cx, y - cy], -turn);
+    const [mx, my, mz] = straight([cx + px, cy + py, z]);
+    const [qx, qy] = rotate([mx - cx, my - cy], turn);
+    return [cx + qx, cy + qy, mz];
+  };
+}
+
+/** The same for a door that looks to the front. */
+function motionOf({ kind, parts }: PieceDoor, depth: number, open: number): (p: Vertex) => Vertex {
   const door = parts[0]!;
   const [back, front] = [door.y - door.d / 2, door.y + door.d / 2];
   const turn = (degrees: number): readonly [number, number] => {
@@ -155,9 +170,12 @@ export function doorMotion(
   }
 }
 
-const cornersOf = ({ x, y, z, w, d, h }: Part): Vertex[] =>
+const cornersOf = ({ x, y, z, w, d, h, turn }: Part): Vertex[] =>
   [-1, 1].flatMap((i) =>
-    [-1, 1].flatMap((j) => [z, z + h].map((at): Vertex => [x + (i * w) / 2, y + (j * d) / 2, at])),
+    [-1, 1].flatMap((j) => {
+      const [dx, dy] = rotate([(i * w) / 2, (j * d) / 2], turn);
+      return [z, z + h].map((at): Vertex => [x + dx, y + dy, at]);
+    }),
   );
 
 /** What a door covers from above when it is open this far. Relative to the piece. */

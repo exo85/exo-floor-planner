@@ -225,7 +225,11 @@ function groundFloor(empty: Floor): Floor {
       .put("chair", [9.1, 1.85])
       .put("chair", [8.1, 3.15], { rotation: 180 })
       .put("chair", [9.1, 3.15], { rotation: 180 })
-      .put("stairs", [4.95, 7.7], { rotation: 90, d: 2.4 })
+      .put("stairs", [4.95, 7.7], {
+        rotation: 90,
+        d: 2.4,
+        stairs: { steps: null, railing: "left", closed: false, turn: "right" },
+      })
       .put("desk", [0.5, 6.8])
       // Only linked to the furniture: the plan shows what it plays.
       .put("smart_speaker", [0.45, 6.1], { z: 0.74, entity: "media_player.study_speaker" })

@@ -2,7 +2,9 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { t } from "../i18n/editor.ts";
+import { lengthText, parseLength } from "../core/lengths.ts";
 import { icon } from "./icons.ts";
+import { currentUnit } from "./lengths.ts";
 
 /** Reads "3,5" and "3.5". People type what their keyboard has. */
 export function parseNumber(text: string): number | null {
@@ -27,26 +29,38 @@ export function numberField(options: {
   change: (value: number) => void;
 }): TemplateResult {
   const { label, value, unit = "m", min = -Infinity, max = Infinity, digits = 2, change } = options;
-  const shown = show(value, digits);
+  // Lengths are in metres or centimetres, and one reads and types them in feet and inches.
+  const metre = unit === "m" ? 1 : unit === "cm" ? 0.01 : null;
+  const feet = metre !== null && currentUnit() === "ft";
+  const shown = feet ? lengthText(value * metre, "ft") : show(value, digits);
+  const read = (text: string): number | null => {
+    if (metre === null) return parseNumber(text);
+    // Without a unit, a thin thing is so many inches, and a long one so many feet.
+    const typed = parseLength(
+      text,
+      feet ? (unit === "cm" ? "in" : "ft") : unit === "cm" ? "cm" : "m",
+    );
+    return typed === null ? null : typed / metre;
+  };
   const apply = (event: Event): void => {
     const input = event.target as HTMLInputElement;
-    const typed = parseNumber(input.value);
+    const typed = read(input.value);
     // What can not be read goes back to the old value.
     if (typed === null) input.value = shown;
     else if (input.value !== shown) change(Math.min(max, Math.max(min, typed)));
   };
   return html`<label class="field number">
     <span>${label}</span>
-    <span class="with-unit">
+    <span class=${feet ? "with-unit feet" : "with-unit"}>
       <input
         type="text"
-        inputmode="decimal"
+        inputmode=${feet ? "text" : "decimal"}
         autocomplete="off"
         .value=${live(shown)}
         @change=${apply}
         @focus=${(event: Event) => (event.target as HTMLInputElement).select()}
       />
-      <span class="unit">${unit}</span>
+      ${feet ? nothing : html`<span class="unit">${unit}</span>`}
     </span>
   </label>`;
 }
@@ -55,10 +69,11 @@ export function numberField(options: {
 export const countField = (options: {
   label: string;
   value: number;
+  min?: number;
   max: number;
   change: (value: number) => void;
 }): TemplateResult => {
-  const { label, value, max, change } = options;
+  const { label, value, min = 0, max, change } = options;
   const step = (by: number, text: string, disabled: boolean): TemplateResult =>
     html`<button
       type="button"
@@ -73,7 +88,7 @@ export const countField = (options: {
   return html`<div class="field count" role="group" aria-label=${label}>
     <span>${label}</span>
     <div>
-      ${step(-1, t("field.less"), value <= 0)}
+      ${step(-1, t("field.less"), value <= min)}
       <output>${value}</output>
       ${step(1, t("field.more"), value >= max)}
     </div>
@@ -107,13 +122,13 @@ export const selectField = <T extends string>(options: {
   html`<label class="field">
     <span>${options.label}</span>
     <select
-      .value=${live(options.value)}
       @change=${(event: Event) => options.change((event.target as HTMLSelectElement).value as T)}
     >
-      ${options.options.map(
-        (o) =>
-          html`<option value=${o.value} ?selected=${o.value === options.value}>${o.label}</option>`,
-      )}
+      ${options.options.map(({ value, label }) => {
+        // Not the value of the list: other options may come only after it.
+        const chosen = live(value === options.value);
+        return html`<option value=${value} .selected=${chosen}>${label}</option>`;
+      })}
     </select>
   </label>`;
 
@@ -288,6 +303,9 @@ export const fieldStyles = css`
   }
   .row.three .with-unit input {
     padding-inline: 8px 24px;
+  }
+  .row.three .with-unit.feet input {
+    padding-inline: 8px;
   }
   .row.three .unit {
     inset-inline-end: 8px;
