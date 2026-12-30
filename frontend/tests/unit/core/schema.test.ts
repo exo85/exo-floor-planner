@@ -81,6 +81,7 @@ describe("parsePlan", () => {
       floors,
       alarm_entity: null,
       heat: {},
+      people: [],
     });
   });
 
@@ -94,6 +95,7 @@ describe("parsePlan", () => {
         floors: floorsOfVersion5(old),
         alarm_entity: null,
         heat: {},
+        people: [],
       },
     });
   });
@@ -115,6 +117,7 @@ describe("parsePlan", () => {
         schema: SCHEMA_VERSION,
         floors: [{ ...floor!, furniture }, ...others],
         heat: {},
+        people: [],
       },
     });
   });
@@ -123,7 +126,7 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-6.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, floors: floorsOfVersion6(old), heat: {} },
+      plan: { ...old, schema: SCHEMA_VERSION, floors: floorsOfVersion6(old), heat: {}, people: [] },
     });
   });
 
@@ -131,7 +134,7 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-7.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, floors: floorsOfVersion8(old), heat: {} },
+      plan: { ...old, schema: SCHEMA_VERSION, floors: floorsOfVersion8(old), heat: {}, people: [] },
     });
   });
 
@@ -139,7 +142,15 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-8.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, floors: floorsOfVersion8(old), heat: {} },
+      plan: { ...old, schema: SCHEMA_VERSION, floors: floorsOfVersion8(old), heat: {}, people: [] },
+    });
+  });
+
+  test("a plan of version 9 stays as it is: people are found by themselves", () => {
+    const old = files("valid").find(([name]) => name === "version-9.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, people: [] },
     });
   });
 

@@ -2,6 +2,7 @@
 import { MAX_POLAR, type CameraAngles } from "../core/camera.ts";
 import { ENERGY_OPTIONS, type EnergyOption } from "../core/energy.ts";
 import { HEAT_OPTIONS, type HeatOption } from "../core/heat.ts";
+import { PEOPLE_OPTIONS, type PeopleOption } from "../core/people-option.ts";
 import { THEMES, type ThemeId } from "../core/types.ts";
 import { VIEW_OPTIONS, type ViewOption } from "../core/view-choice.ts";
 
@@ -42,6 +43,8 @@ export interface ExoCardConfig {
    * starts with, for example `co2`.
    */
   readonly heatmap?: HeatOption;
+  /** Who is in which room: behind a `button` (standard), on the plan `always`, or `hidden`. */
+  readonly people?: PeopleOption;
   /**
    * Where one looks from in 3D, in degrees. `azimuth` 0 is the bottom of the plan and 90 its
    * right side. `polar` 0 is straight from above.
@@ -71,7 +74,7 @@ export function checkConfig(config: ExoCardConfig): void {
       throw new Error(`"${key}" must be text`);
     }
   }
-  const { rooms, view, camera, surroundings, energy, heatmap } = config;
+  const { rooms, view, camera, surroundings, energy, heatmap, people } = config;
   if (rooms !== undefined && !(Array.isArray(rooms) && rooms.every((r) => typeof r === "string"))) {
     throw new Error('"rooms" must be a list of room ids');
   }
@@ -86,6 +89,9 @@ export function checkConfig(config: ExoCardConfig): void {
   }
   if (heatmap !== undefined && !HEAT_OPTIONS.includes(heatmap)) {
     throw new Error(`"heatmap" must be one of: ${HEAT_OPTIONS.join(", ")}`);
+  }
+  if (people !== undefined && !PEOPLE_OPTIONS.includes(people)) {
+    throw new Error(`"people" must be one of: ${PEOPLE_OPTIONS.join(", ")}`);
   }
   for (const key of ["theme", "theme_night"] as const) {
     const theme = config[key];

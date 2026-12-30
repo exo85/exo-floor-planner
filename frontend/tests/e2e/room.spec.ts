@@ -169,7 +169,8 @@ test("a person is shown with the picture from Home Assistant, but never from els
   const show = (picture: string): Promise<void> =>
     page.evaluate((p) => {
       const { home } = window.demo;
-      home.set("person.demo", "home", { friendly_name: "Demo person", entity_picture: p });
+      // Somebody who is not at home changes no number on a button, so the card does not draw again.
+      home.set("person.demo", "not_home", { friendly_name: "Demo person", entity_picture: p });
       const view = document
         .querySelector("exo-floor-planner-card")!
         .shadowRoot!.querySelector("exo-floor-planner-view-2d")! as unknown as {

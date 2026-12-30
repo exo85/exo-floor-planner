@@ -221,6 +221,14 @@ const PICTURES = {
     await page.waitForTimeout(700);
     await save(page, "heat");
   },
+  async people() {
+    const page = await open("", [1180, 720]);
+    await page.getByRole("button", { name: /^People and rooms/ }).click();
+    await page.locator("exo-floor-planner-people .bar").first().waitFor();
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(700);
+    await save(page, "people");
+  },
   async "alarm-history"() {
     const page = await open("", [900, 620]);
     // In the demo, its name also tells the code.

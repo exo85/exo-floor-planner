@@ -1,5 +1,5 @@
 {
-  "schema": 9,
+  "schema": 10,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -19,7 +19,8 @@
             "co2": ["sensor.living_room_co2"],
             "air": ["sensor.living_room_dust"],
             "power": ["sensor.tv_power"],
-            "energy": ["sensor.tv_energy"]
+            "energy": ["sensor.tv_energy"],
+            "presence": ["binary_sensor.living_room_presence"]
           },
           "points": [
             [0, 0],
@@ -215,5 +216,15 @@
     "humidity": { "from": 35, "to": 65 },
     "co2": { "from": 500, "to": 1800 },
     "power": { "from": 0, "to": 1500 }
-  }
+  },
+  "people": [
+    {
+      "entity": "person.robin",
+      "room_entity": "sensor.robin_room",
+      "color": "#2a78d6",
+      "icon": "woman",
+      "hidden": false
+    },
+    { "entity": "person.guest", "room_entity": null, "color": null, "icon": null, "hidden": true }
+  ]
 }

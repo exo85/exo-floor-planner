@@ -1,0 +1,21 @@
+{
+  "problems": ["people[1].entity"],
+  "plan": {
+    "schema": 10,
+    "name": "Home",
+    "people": [
+      {
+        "entity": "person.kim"
+      },
+      {
+        "entity": "person.kim",
+        "hidden": true
+      }
+    ],
+    "floors": [
+      {
+        "id": "ground"
+      }
+    ]
+  }
+}

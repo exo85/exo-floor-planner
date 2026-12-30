@@ -90,8 +90,45 @@ function licences(): Plugin {
       this.emitFile({
         type: "asset",
         fileName: "LICENSES.txt",
-        source: `${[`Exo Floor Planner ${version} (MIT)\n\n${own}`, ...parts].join(`\n\n${"-".repeat(80)}\n\n`)}\n`,
+        source: `${[`Exo Floor Planner ${version} (PolyForm Noncommercial 1.0.0)\n\n${own}`, ...parts].join(`\n\n${"-".repeat(80)}\n\n`)}\n`,
       });
+    },
+  };
+}
+
+/**
+ * One small module for each icon. Together they are one module, and the card would load the
+ * icons of the editor and of all windows as well.
+ */
+function singleIcons(): Plugin {
+  const folder = resolve(root, "node_modules/@mdi/js");
+  const icons = new Map(
+    [
+      ...readFileSync(resolve(folder, "mdi.js"), "utf8").matchAll(/export var (\w+) = ("[^"]*");/g),
+    ].map(([, name, path]) => [resolve(folder, "icons", `${name!}.js`), path!]),
+  );
+  return {
+    name: "exo-floor-planner-icons",
+    enforce: "pre",
+    resolveId: (id) => (icons.has(id) ? id : null),
+    load: (id) => (icons.has(id) ? `export default ${icons.get(id)!};` : null),
+    transform(code, id) {
+      if (!id.includes("/frontend/src/") || !code.includes('"@mdi/js"')) return null;
+      const replaced = code.replace(
+        /import \{([^}]*)\} from "@mdi\/js";/g,
+        // In the same number of lines.
+        (all, names: string) =>
+          names
+            .split(",")
+            .map((name) => name.trim())
+            .filter(Boolean)
+            .map(
+              (name) =>
+                `import ${name} from ${JSON.stringify(resolve(folder, "icons", `${name}.js`))};`,
+            )
+            .join(" ") + "\n".repeat(all.split("\n").length - 1),
+      );
+      return { code: replaced, map: null };
     },
   };
 }
@@ -142,7 +179,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
     base: "./",
     define,
     publicDir: false,
-    plugins: [entrypoints(), pdfjsAssets(), licences()],
+    plugins: [singleIcons(), entrypoints(), pdfjsAssets(), licences()],
     build: {
       target,
       outDir: resolve(root, "custom_components/exo_floor_planner/frontend"),

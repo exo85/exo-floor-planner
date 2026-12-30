@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 9
+SCHEMA_VERSION: Final = 10
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -23,6 +23,7 @@ MAX_TEXT: Final = 200
 MAX_THRESHOLDS: Final = 10
 MAX_DOORS: Final = 24
 MAX_SENSORS: Final = 50
+MAX_PEOPLE: Final = 50
 
 FLOOR_MATERIALS: Final = (
     "wood",
@@ -84,6 +85,20 @@ THEMES: Final = (
 OPENING_TYPES: Final = ("door", "window", "sliding_door", "garage_door", "opening")
 DEVICE_DISPLAYS: Final = ("auto", "icon", "label", "picture", "hidden")
 MEASURES: Final = ("temperature", "humidity", "co2", "air", "power", "energy")
+ROOM_SENSORS: Final = (*MEASURES, "presence")
+PERSON_ICONS: Final = (
+    "person",
+    "man",
+    "woman",
+    "child",
+    "baby",
+    "elder",
+    "guest",
+    "cat",
+    "dog",
+    "star",
+    "heart",
+)
 HEAT_SCALES: Final = ("temperature", "difference", "humidity", "co2", "power")
 ACTIONS: Final = ("toggle", "more-info", "none", "navigate", "perform-action")
 
@@ -281,6 +296,12 @@ _background = _object(
 )
 
 
+def _yes_or_no(value: Any, path: str, problems: list[Problem]) -> Any:
+    if not isinstance(value, bool):
+        problems.append(Problem(path, "must be true or false"))
+    return value
+
+
 def _some(names: tuple[str, ...], check: Check) -> Check:
     """Check each name in the same way. What is missing stays missing."""
     return _object({name: Field(check) for name in names})
@@ -301,7 +322,7 @@ _room = _object(
         "floor_color": _optional(_or_none(_color), None),
         "wall_material": _optional(_one_of(WALL_MATERIALS), "paint"),
         "wall_color": _optional(_or_none(_color), None),
-        "sensors": _optional(_some(MEASURES, _list(_entity_id, MAX_SENSORS)), {}),
+        "sensors": _optional(_some(ROOM_SENSORS, _list(_entity_id, MAX_SENSORS)), {}),
     }
 )
 
@@ -426,6 +447,16 @@ _floor = _object(
     }
 )
 
+_person = _object(
+    {
+        "entity": _required(_entity_id),
+        "room_entity": _optional(_or_none(_entity_id), None),
+        "color": _optional(_or_none(_color), None),
+        "icon": _optional(_or_none(_one_of(PERSON_ICONS)), None),
+        "hidden": _optional(_yes_or_no, False),
+    }
+)
+
 _plan = _object(
     {
         "schema": _required(_number(1, SCHEMA_VERSION)),
@@ -436,6 +467,7 @@ _plan = _object(
         "accent": _optional(_or_none(_color), None),
         "alarm_entity": _optional(_or_none(_entity_id), None),
         "heat": _optional(_some(HEAT_SCALES, _heat_range), {}),
+        "people": _optional(_list(_person, MAX_PEOPLE), []),
         "floors": _required(_list(_floor, MAX_FLOORS, 1)),
     }
 )
@@ -511,6 +543,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     7: lambda plan: plan,
     # 9 knows which sensors belong to a room, and the scales of heat maps.
     8: lambda plan: plan,
+    # 10 knows how people are shown, and which sensors notice them.
+    9: lambda plan: plan,
 }
 
 
@@ -572,6 +606,11 @@ def _check_references(plan: Json, problems: list[Problem]) -> None:
     for kind, scale in plan["heat"].items():
         if scale["to"] <= scale["from"]:
             problems.append(Problem(f"heat.{kind}.to", 'must be more than "from"'))
+    shown: set[str] = set()
+    for i, person in enumerate(plan["people"]):
+        if person["entity"] in shown:
+            problems.append(Problem(f"people[{i}].entity", "is there twice"))
+        shown.add(person["entity"])
     for i, floor in enumerate(plan["floors"]):
         at = f"floors[{i}]"
         unique(floor["rooms"], f"{at}.rooms")

@@ -18,12 +18,15 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **Alarm system**: arm and disarm on the plan, and see what is open. When it goes off, you see where. With [Alarmo](https://github.com/nielsfaber/alarmo) or any other alarm of Home Assistant.
 - **Energy**: see the electricity run through your home, along the walls like real cables. Every dot has the colour of its source: sun, battery or grid. With what each device and room uses, now and in the last days.
 - **Heat maps**: every room in one colour for its temperature, humidity, CO₂, air quality or power. Also find the rooms that use too much energy for their size.
+- **People in rooms**: who is in which room, which rooms are in use, when somebody was there last, and the last 24 hours.
 - **Tap to control**: tap a lamp to switch it, or a room to see all of its devices. Locks, gates, garage doors and the alarm always ask first.
 - **For phones, wall tablets and computers**, light and dark.
 
 ![The energy of the house in 3D: the sun feeds the dishwasher and the heat pump, fills the battery, and the rest goes back to the grid](docs/images/energy.webp)
 
 ![A heat map of the ground floor: the kitchen is warm, the garage is cold, and next to it is the list of all rooms](docs/images/heat.webp)
+
+![People in their rooms, with their letters on the plan, and next to it the last 24 hours of every room](docs/images/people.webp)
 
 ![The house with its garden, terrace, pool and driveway in 3D](docs/images/garden.webp)
 
@@ -110,6 +113,7 @@ show_room_panel: true # tapping a room opens its devices
 show_alarm: true # the shield of the alarm, if your plan has one
 energy: button # the energy behind a button (standard), on the plan always, or hidden
 heatmap: button # heat maps behind a button (standard), hidden, or the one to start with: temperature, difference, humidity, co2, air, power or efficiency
+people: button # people in the rooms behind a button (standard), on the plan always, or hidden
 kiosk: false # only the plan, without buttons
 ```
 
@@ -143,12 +147,24 @@ The button with three waves gives every room one colour, in 2D and in 3D. Below 
 
 **Energy for the size** finds the rooms that use too much. The button with the list shows all rooms of all floors, sorted. Tap a room there to go to it, and to see the sensors that its value comes from.
 
-- **Sensors are found by themselves**: first the ones you placed in a room, then the ones of its area in Home Assistant. For power and energy, also the devices from your energy settings. If one is missing or wrong, tap the room in the editor and open **Sensors for the heat maps**.
+- **Sensors are found by themselves**: first the ones you placed in a room, then the ones of its area in Home Assistant. For power and energy, also the devices from your energy settings. If one is missing or wrong, tap the room in the editor and open **Sensors of this room**.
 - **Hatched rooms** have no sensor, or it does not answer.
 - **Only measured devices count.** A room without a single power sensor is hatched, even if it has lamps that are on.
 - **Other colours**: without a selected room, open **Colours of the heat maps** in the editor to choose where the colours begin and end.
 
 For a wall tablet that always shows one of them, choose it in the form of the card under **Heat map of the rooms**. Your devices then stay visible.
+
+## People in your rooms
+
+The button with a group of people shows who is where, in 2D and in 3D. The number tells how many are at home. Next to the plan, you see everybody, and all rooms with a sensor: when somebody was noticed last, and a bar for the last 24 hours.
+
+- **Rooms in use** need a sensor for motion, occupancy or presence. It is found by itself: on the plan, or in the area of the room. If it is the wrong one, tap the room in the editor and open **Sensors of this room**.
+- **Who is in which room** needs a sensor whose state is the name of a room or an area, such as `Kitchen`. [Bermuda](https://github.com/agittins/bermuda) and [ESPresense](https://espresense.com) make such sensors from the Bluetooth of phones and watches. It is found by itself when it belongs to the same device as the tracker of the person. If not, choose it in the editor: without a selected room, open **People**.
+- **Without such a sensor**, a person is "At home, room not known". The plan never guesses.
+- **Your own pictures**: also under **People**, choose an icon and a colour, hide somebody, or add a pet with a tracker.
+- **The last 24 hours** come from the history of Home Assistant. If you turned it off for a sensor, its room has no bar.
+
+For a wall tablet that always shows everybody, set **People in the rooms** in the form of the card to **Always on the plan**.
 
 ## Your alarm on the plan
 
@@ -228,6 +244,10 @@ It was built with AI help: Claude Code wrote the code, and a person decided what
 
 ## Licence
 
-[MIT](LICENSE). Software of others in the built files is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+**Free for noncommercial use**, with the [PolyForm Noncommercial License 1.0.0](LICENSE). You can use it in your own home, change it and share it. Charities, schools and public institutions can use it too.
+
+**Commercial use needs my approval first.** For example: selling it, or using it in a paid product or service, or in a business. To ask, [open an issue](https://github.com/exo85/exo-floor-planner/issues).
+
+Versions up to 0.10.1 were published with the MIT licence, and stay under it. Software of others in the built files is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Exo Floor Planner is not part of Home Assistant and not made by its developers.

@@ -12,6 +12,7 @@ import { cameraPicture } from "./camera-pictures.ts";
 import { AREAS, FLOORS } from "./entities.ts";
 import { FakeAlarm, alarmEntities } from "./fake-alarm.ts";
 import { FakeBackend } from "./fake-backend.ts";
+import { installPeople } from "./fake-people.ts";
 import { FakeEnergy } from "./fake-energy.ts";
 
 export interface ServiceCall {
@@ -60,6 +61,7 @@ export class FakeHome {
       entities[alarm.entity_id] = { entity_id: alarm.entity_id, platform: "alarmo" };
     }
     FakeEnergy.install(states, entities, devices);
+    installPeople(states, entities, devices);
     this.backend.isAdmin = options.admin;
     const { backend } = this;
     const ws = async <T>(message: { type: string }): Promise<T> => {

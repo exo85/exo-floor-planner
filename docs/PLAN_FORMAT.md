@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                           | If missing   |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `schema`       | Version of this format. Now `9`.                                                                                                  | **required** |
+| `schema`       | Version of this format. Now `10`.                                                                                                 | **required** |
 | `name`         | Name of the home                                                                                                                  | `"Home"`     |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                            | `0`          |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                          | **required** |
@@ -25,10 +25,22 @@ The smallest plan is:
 | `accent`       | Colour of the lines of some themes                                                                                                | `null`       |
 | `alarm_entity` | The alarm whose shield is on the plan: an `alarm_control_panel`                                                                   | `null`       |
 | `heat`         | Colours of the heat maps, see below                                                                                               | `{}`         |
+| `people`       | How people are shown, see below                                                                                                   | `[]`         |
 
 `heat`: where the colours of the heat maps begin and end, for `temperature` (°C), `difference` (K), `humidity` (%), `co2`
 (ppm) and `power` (W), each with `from` and `to`. What is missing has the usual colours. The units are always these, also
 when Home Assistant shows °F.
+
+`people`: a list with the settings of single people. Everybody that Home Assistant knows as a `person` is shown without
+being in it. A `device_tracker` is only shown when it is in the list.
+
+| Field         | Meaning                                                                                                                                                   | If missing   |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `entity`      | A `person` or a `device_tracker`, each only once                                                                                                          | **required** |
+| `room_entity` | Its state is the name of the room or area where this person is. `null`: found by itself                                                                   | `null`       |
+| `color`       | `null`: everybody has another one                                                                                                                         | `null`       |
+| `icon`        | `person`, `man`, `woman`, `child`, `baby`, `elder`, `guest`, `cat`, `dog`, `star` or `heart`. `null`: the photo from Home Assistant, or the first letters | `null`       |
+| `hidden`      | Not shown at all                                                                                                                                          | `false`      |
 
 ## Floor
 
@@ -63,7 +75,8 @@ first corner at the end.
 | `sensors`                       | What measures this room, see below                      | `{}`              |
 
 `sensors`: which sensors measure the room. A list of entities for each of `temperature`, `humidity`, `co2`, `air`
-(particles, gases or an air quality index), `power` and `energy`. What is missing is found by itself. An empty list
+(particles, gases or an air quality index), `power`, `energy` and
+`presence` (binary sensors that notice people). What is missing is found by itself. An empty list
 means: nothing measures this here.
 
 | Wall                | Meaning                                            | If missing   |
@@ -183,6 +196,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `7`     | `color_on` and `color_off` for devices, `holes` for floors                                                                                                                           |
 | `8`     | Three more themes: `day`, `focus` and `evening`                                                                                                                                      |
 | `9`     | `sensors` for rooms, and `heat`                                                                                                                                                      |
+| `10`    | `people`, and `presence` in the `sensors` of rooms                                                                                                                                   |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

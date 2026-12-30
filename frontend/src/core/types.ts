@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 export type Point = readonly [x: number, y: number];
 
@@ -105,6 +105,10 @@ export interface Background {
 export const MEASURES = ["temperature", "humidity", "co2", "air", "power", "energy"] as const;
 export type Measure = (typeof MEASURES)[number];
 
+/** What a room can have sensors for: a heat map, or whether somebody is there. */
+export const ROOM_SENSORS = [...MEASURES, "presence"] as const;
+export type RoomSensor = (typeof ROOM_SENSORS)[number];
+
 /** The heat maps whose colours have an own beginning and end. */
 export const HEAT_SCALES = ["temperature", "difference", "humidity", "co2", "power"] as const;
 export type HeatScaleKind = (typeof HEAT_SCALES)[number];
@@ -127,7 +131,7 @@ export interface Room {
   readonly wall_material: WallMaterial;
   readonly wall_color: string | null;
   /** The sensors of this room. What is missing is found by itself, an empty list means none. */
-  readonly sensors: Readonly<Partial<Record<Measure, readonly string[]>>>;
+  readonly sensors: Readonly<Partial<Record<RoomSensor, readonly string[]>>>;
 }
 
 /**
@@ -267,6 +271,35 @@ export interface Floor {
 }
 
 /** `north` is the direction of north in degrees, clockwise from the top of the plan. */
+/** Pictures for people, and for animals with a tracker. */
+export const PERSON_ICONS = [
+  "person",
+  "man",
+  "woman",
+  "child",
+  "baby",
+  "elder",
+  "guest",
+  "cat",
+  "dog",
+  "star",
+  "heart",
+] as const;
+export type PersonIcon = (typeof PERSON_ICONS)[number];
+
+/** How somebody is shown. Without an entry, a person is shown in the usual way. */
+export interface Person {
+  /** A `person`, or a `device_tracker`. */
+  readonly entity: string;
+  /** Its state is the name of the room where this person is. `null`: found by itself. */
+  readonly room_entity: string | null;
+  /** `null`: every person has another one. */
+  readonly color: string | null;
+  /** `null`: the picture from Home Assistant, or the first letters of the name. */
+  readonly icon: PersonIcon | null;
+  readonly hidden: boolean;
+}
+
 export interface Plan {
   readonly schema: number;
   readonly name: string;
@@ -280,6 +313,7 @@ export interface Plan {
   readonly alarm_entity: string | null;
   /** Where the colours of heat maps begin and end. What is missing has the usual ones. */
   readonly heat: Readonly<Partial<Record<HeatScaleKind, HeatRange>>>;
+  readonly people: readonly Person[];
   readonly floors: readonly Floor[];
 }
 

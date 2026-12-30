@@ -84,5 +84,7 @@
   "alarm.custom": "Custom",
   "alarm.show": "Show",
   "energy.open": "Energy",
-  "heat.open": "Heat map of the rooms"
+  "heat.open": "Heat map of the rooms",
+  "people.open": "People and rooms",
+  "people.home": "{count} at home"
 }

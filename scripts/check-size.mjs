@@ -24,6 +24,7 @@ const LIMITS = [
   { name: "3D view", file: chunk("view3d"), limit: 1100, later: true },
   { name: "Alarm window", file: chunk("alarm"), limit: 455, later: true },
   { name: "Heat maps", file: chunk("heat"), limit: 465, later: true },
+  { name: "People in rooms", file: chunk("people"), limit: 475, later: true },
   { name: "Energy window", file: chunk("energy"), limit: 465, later: true },
   { name: "PDF import", file: chunk("pdf"), limit: 1340, later: true },
   { name: "Import worker", file: worker, limit: 300, later: true },

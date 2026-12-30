@@ -40,7 +40,6 @@ import {
 } from "../core/ops.ts";
 import { deviceKind, type DeviceKind } from "../core/device-kinds.ts";
 import { roomKey, type EnergySetup } from "../core/energy.ts";
-import { measureOf } from "../core/heat.ts";
 import { isFence, isGate, isRun, sameLook, wholeFence } from "../core/fences.ts";
 import { floorAbove, isOpen, isStairs, stairwell } from "../core/stairwell.ts";
 import { floorFinish, wallFinish } from "../core/surfaces.ts";
@@ -81,9 +80,10 @@ import {
   usedColors,
   wallField,
 } from "./finish-fields.ts";
-import { heatScaleFields, roomSensorFields, sensorsOf } from "./heat-fields.ts";
+import { heatScaleFields, kindOf, roomSensorFields, sensorsOf } from "./heat-fields.ts";
 import { button, checkField, linkField, numberField, selectField, textField } from "./fields.ts";
 import { icon } from "./icons.ts";
+import { peopleFields } from "./people-fields.ts";
 import type { Look } from "./tools/room-tools.ts";
 
 export interface InspectorHost {
@@ -95,6 +95,8 @@ export interface InspectorHost {
     title: string;
     area: string | null;
     filter: (entityId: string) => boolean;
+    /** Also entities that nobody can put on the plan. */
+    everything?: boolean;
   }): Promise<string | null>;
   /** The next two taps divide the room. */
   divideRoom(roomId: string): void;
@@ -433,6 +435,14 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
         state.commit({ ...plan, north: normalizeDegrees(north) }, { merge: "plan.north" }),
     })}
     <p class="help">${t("plan.north_help")}</p>
+    ${peopleFields({
+      hass,
+      plan,
+      used: usedColors(plan),
+      pick: (title, filter) => host.pickEntity({ title, area: null, filter, everything: true }),
+      change: (people, merge) =>
+        state.commit({ ...state.plan, people }, merge ? { merge: `people.${merge}` } : {}),
+    })}
     ${heatScaleFields({
       hass,
       heat: plan.heat,
@@ -546,12 +556,12 @@ function renderRoom(host: InspectorHost, room: Room): TemplateResult {
     ${roomSensorFields({
       hass,
       room,
-      found: sensorsOf(hass, state.plan, host.energySetup).rooms.get(roomKey(floor.id, room.id)),
+      found: sensorsOf(hass, state.plan, host.energySetup).get(roomKey(floor.id, room.id)),
       pick: (measure, title) =>
         host.pickEntity({
           title,
           area: room.area_id,
-          filter: (id) => measureOf(hass.states[id]) === measure,
+          filter: (id) => kindOf(hass.states[id]) === measure,
         }),
       change: (sensors) => set(host, "room", room.id, { sensors }),
     })}

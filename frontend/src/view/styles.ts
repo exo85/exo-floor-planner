@@ -501,6 +501,15 @@ export const switchStyles = css`
     outline: 2px solid currentColor;
     outline-offset: -4px;
   }
+  .people-chip {
+    gap: 6px;
+    width: auto;
+    min-width: 44px;
+    padding: 0 11px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+  }
   .heat-chip svg {
     width: 22px;
     height: 22px;

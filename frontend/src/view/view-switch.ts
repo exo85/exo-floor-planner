@@ -13,6 +13,7 @@ import type { CameraAngles } from "../core/camera.ts";
 import { alarmOf } from "../core/alarm.ts";
 import type { EnergyOption } from "../core/energy.ts";
 import type { HeatOption } from "../core/heat.ts";
+import type { PeopleOption } from "../core/people-option.ts";
 import { findPlace } from "../core/floor-geometry.ts";
 import { watchedEntities } from "../core/device-state.ts";
 import { chooseView, type ViewKind, type ViewOption } from "../core/view-choice.ts";
@@ -28,6 +29,7 @@ import { t } from "../i18n/index.ts";
 import { AlarmView } from "./alarm-view.ts";
 import { EnergyView } from "./energy-view.ts";
 import { HeatView } from "./heat-view.ts";
+import { PeopleView } from "./people-view.ts";
 import { readHardware } from "./hardware.ts";
 import { stageVars, type ExoPlanView } from "./plan-view.ts";
 
@@ -63,6 +65,7 @@ export interface ShownPlan {
   readonly alarm: string | null;
   readonly energy: EnergyOption;
   readonly heatmap: HeatOption;
+  readonly people: PeopleOption;
 }
 
 /** What happens to the card or page around the plan. */
@@ -87,6 +90,7 @@ export class ViewSwitch implements ReactiveController {
   private readonly alarm: AlarmView;
   private readonly energy: EnergyView;
   private readonly heat: HeatView;
+  private readonly people: PeopleView;
   private events: PlanEvents | null = null;
   private floorId = "";
 
@@ -109,6 +113,7 @@ export class ViewSwitch implements ReactiveController {
       onOpen: () => {
         this.alarm.close();
         this.heat.close();
+        this.people.close();
         this.events?.onRoom(null);
       },
       onProblem,
@@ -118,6 +123,17 @@ export class ViewSwitch implements ReactiveController {
       onOpen: () => {
         this.alarm.close();
         this.energy.close();
+        this.people.close();
+        this.events?.onRoom(null);
+      },
+      onProblem,
+    });
+    this.people = new PeopleView(host, {
+      onRoom: (room) => void this.showRoom(room),
+      onOpen: () => {
+        this.alarm.close();
+        this.energy.close();
+        this.heat.close();
         this.events?.onRoom(null);
       },
       onProblem,
@@ -130,7 +146,11 @@ export class ViewSwitch implements ReactiveController {
     const mark = this.alarm.marks(shown.plan, shown.hass, shown.alarm).get(floorId);
     if (mark) return html`<i class="floor-mark">${mark}</i>`;
     const watts = this.heat.isActive ? null : this.energy.mark(floorId);
-    return watts ? html`<i class="floor-mark quiet">${watts}</i>` : nothing;
+    if (watts) return html`<i class="floor-mark quiet">${watts}</i>`;
+    const names = this.energy.isOpen ? [] : this.people.names(floorId);
+    return names.length > 0
+      ? html`<i class="floor-mark quiet" title=${names.join(", ")}>${names.length}</i>`
+      : nothing;
   }
 
   /** Back to the start, for a tablet that nobody uses. */
@@ -138,6 +158,7 @@ export class ViewSwitch implements ReactiveController {
     this.alarm.close();
     this.energy.close();
     this.heat.close();
+    this.people.close();
   }
 
   private async showRoom({ floorId, roomId }: PlanRoom): Promise<void> {
@@ -156,6 +177,7 @@ export class ViewSwitch implements ReactiveController {
   follow(hass: HomeAssistant | undefined): void {
     this.energy.follow(hass);
     this.heat.follow(hass);
+    this.people.follow(hass);
   }
 
   hostUpdated(): void {
@@ -287,7 +309,7 @@ export class ViewSwitch implements ReactiveController {
   render(shown: ShownPlan, { onRoom, onFloor }: PlanEvents): TemplateResult {
     const { plan, floor, hass, roomId, rotation, scrollPage } = shown;
     const { theme, dark: isDark } = this.paint(shown);
-    const { alarm, energy, heat } = this;
+    const { alarm, energy, heat, people } = this;
     this.floorId = floor.id;
     this.events = { onRoom, onFloor };
     const vars = stageVars(this.paint(shown));
@@ -300,10 +322,11 @@ export class ViewSwitch implements ReactiveController {
       vars,
     });
     heat.prepare(hass, { plan, floor, dark: isDark, option: shown.heatmap, vars });
+    people.prepare(hass, { plan, floor, dark: isDark, option: shown.people, vars });
     const showDevices = shown.showDevices && !energy.hidesDevices && !heat.hidesDevices;
     // The rooms have one colour and one value: the energy waits until the heat map is closed.
     const isHeat = heat.isActive;
-    const overlay = isHeat ? null : energy.overlay;
+    const overlay = (isHeat ? null : energy.overlay) ?? people.overlay;
     const roomNotes = isHeat ? heat.roomNotes : energy.roomNotes;
     const alsoShow = isHeat ? null : energy.alsoShow;
     const showNames = shown.showNames || isHeat;
@@ -313,6 +336,7 @@ export class ViewSwitch implements ReactiveController {
         alarm.close();
         energy.close();
         heat.closeList();
+        people.closeWindow();
       }
       onRoom(event.detail.roomId);
     };
@@ -321,6 +345,7 @@ export class ViewSwitch implements ReactiveController {
       closeOthers: (): void => {
         energy.close();
         heat.close();
+        people.close();
         onRoom(null);
       },
     };
@@ -392,15 +417,16 @@ export class ViewSwitch implements ReactiveController {
       </div>
       <div class="chips" style=${colors}>
         ${hass && shown.alarm ? alarm.renderChip(plan, floor.id, hass, shown.alarm, around) : nothing}
-        ${energy.renderChip()} ${heat.renderChip()}
+        ${energy.renderChip()} ${heat.renderChip()} ${people.renderChip()}
       </div>
       ${hass ? alarm.renderPanel(plan, floor.id, hass, isDark, colors, around) : nothing}
-      ${energy.renderPanel()} ${heat.renderPanel()}
+      ${energy.renderPanel()} ${heat.renderPanel()} ${people.renderPanel()}
       ${
         shown.roomPanel &&
         !alarm.isOpen &&
         !energy.isOpen &&
         !heat.isListOpen &&
+        !people.isWindowOpen &&
         findPlace(floor, roomId)
           ? html`<exo-floor-planner-room-panel
               .hass=${hass}

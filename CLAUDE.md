@@ -12,8 +12,9 @@ Read `docs/PLAN.md` for milestones and decisions, `docs/PLAN_FORMAT.md` for the 
 - `core/` is pure TypeScript: no DOM, no Lit, no three.js. `tsconfig.core.json` checks this.
 - **Privacy:** never commit a real floor plan, address, IP, token, entity name or screenshot of
   a real home. Real files go in `local/` (ignored). Demo data is invented.
-- **Licences:** do not copy code, icons, models, pictures or text from GPL/AGPL projects or
-  repos without a licence. Reused MIT/ISC/Apache code is listed in `THIRD_PARTY_NOTICES.md`.
+- **Licences:** this project is PolyForm Noncommercial 1.0.0 since 0.11.0 (MIT before). Do not copy code, icons,
+  models, pictures or text from GPL/AGPL projects or repos without a licence. Reused MIT/ISC/Apache code is listed
+  in `THIRD_PARTY_NOTICES.md`.
 - Only admins can write. Check it on the server, not only in the UI.
 - Validate every save on the server with a message a person understands.
 - Never put names or states into HTML as raw strings (no `unsafeHTML`, no `innerHTML`).
@@ -23,7 +24,7 @@ Read `docs/PLAN.md` for milestones and decisions, `docs/PLAN_FORMAT.md` for the 
 - No CDN, no external fonts, no telemetry.
 - Every schema change needs a migration on both sides (`schema.py`, `core/schema.ts`) and a test.
 - All visible text is in `frontend/src/i18n/en.json` (card and views), `editor.en.json`, `alarm.en.json`,
-  `energy.en.json` and `heat.en.json` (only loaded when needed) or `translations/en.json` (Python).
+  `energy.en.json`, `heat.en.json` and `people.en.json` (only loaded when needed) or `translations/en.json` (Python).
 - **The repo is public.** Everybody can read what is pushed, at once and also when it is deleted later. Look for
   personal data before every push, not after it.
 

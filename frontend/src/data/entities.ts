@@ -61,12 +61,17 @@ export interface EntityOption {
   readonly kind: DeviceKind;
 }
 
-/** All entities that make sense on a plan. Without hidden ones and settings of devices. */
-export function placeableEntities(hass: HomeAssistant): EntityOption[] {
+/**
+ * All entities that make sense on a plan. Without hidden ones and settings of devices.
+ * With `everything`, also those that only tell something, such as trackers of phones.
+ */
+export function placeableEntities(hass: HomeAssistant, everything = false): EntityOption[] {
+  const place = (id: string): number => order.get(domainOf(id)) ?? order.size;
   return Object.keys(hass.states)
     .filter((id) => {
       const entry = hass.entities?.[id];
-      return order.has(domainOf(id)) && !entry?.hidden && !entry?.entity_category;
+      if (entry?.hidden) return false;
+      return everything || (order.has(domainOf(id)) && !entry?.entity_category);
     })
     .map((id) => ({
       id,
@@ -74,10 +79,7 @@ export function placeableEntities(hass: HomeAssistant): EntityOption[] {
       areaId: areaOf(hass, id),
       kind: deviceKind(id, hass.states[id]),
     }))
-    .sort(
-      (a, b) =>
-        order.get(domainOf(a.id))! - order.get(domainOf(b.id))! || a.name.localeCompare(b.name),
-    );
+    .sort((a, b) => place(a.id) - place(b.id) || a.name.localeCompare(b.name));
 }
 
 export const areaName = (hass: HomeAssistant, areaId: string | null): string | null =>

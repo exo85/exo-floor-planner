@@ -105,6 +105,7 @@ type Dialog =
       readonly title: string;
       readonly area: string | null;
       readonly filter: (id: string) => boolean;
+      readonly everything?: boolean;
       readonly done: (entity: string | null) => void;
     }
   | { readonly kind: "swap"; readonly id: string }
@@ -563,6 +564,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     title: string;
     area: string | null;
     filter: (id: string) => boolean;
+    everything?: boolean;
   }): Promise<string | null> {
     return new Promise((resolve) => {
       this.dialog = { kind: "entity", ...options, done: resolve };
@@ -1947,6 +1949,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
             autofocus
             .hass=${this.hass}
             .filter=${dialog.filter}
+            .everything=${dialog.everything ?? false}
             .firstArea=${dialog.area}
             .placed=${this.placedEntities}
             @entity-picked=${(event: CustomEvent<{ entityId: string }>) =>

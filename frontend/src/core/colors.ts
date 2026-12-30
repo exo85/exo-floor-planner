@@ -69,6 +69,17 @@ export function toneColor(tone: Tone, color: string | null, wood: string | null)
   return TONE_COLORS[tone];
 }
 
+/** White or nearly black, whatever one can read better on this colour. */
+export function readableOn(color: string): string {
+  const [r, g, b] = parseHex(color).map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  // Close to where white and black have the same contrast. A little later, because white letters
+  // look better on a strong blue.
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.24 ? "#1a1a1a" : "#ffffff";
+}
+
 /** Hue 0 to 360, saturation and lightness 0 to 100. */
 export interface Hsl {
   readonly h: number;

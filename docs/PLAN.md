@@ -37,6 +37,7 @@ custom_components/exo_floor_planner           frontend/src
                                                 alarm/    alarm window, loaded on demand
                                                 energy/   cables and energy window, loaded on demand
                                                 heat/     heat maps of the rooms, loaded on demand
+                                                people/   people in rooms, loaded on demand
                                                 card/     dashboard card
                                                 panel/    sidebar page
 ```
@@ -223,6 +224,20 @@ Not tested, because there was no way to: a real old wall tablet, the app of Home
   text changes. Power is rounded for that.
 - No value is no colour: hatched in 2D, grey in 3D, and with the reason next to the name.
 
+## How people in rooms work
+
+- `core/people.ts` decides where somebody is, and what the sensors of a room noticed together. A room sensor only counts
+  while the person is at home, or while nobody knows. Two rooms with the same name and no area: nobody is shown there.
+- `data/room-presence.ts` finds the sensors of each room (chosen in `room.sensors.presence`, on the plan, in the area)
+  and everybody with their settings from `plan.people`. A person without settings is not in that list. The room sensor
+  is only found by itself when it is part of the same device as a tracker of this person.
+- `people/people-layer.ts` lies on top of both views, like the energy. It moves with the plan without drawing it again,
+  and looks for space next to the devices.
+- The history is loaded once, and what happens later comes from the live states. A sensor that did not answer is
+  striped, so it does not look like an empty room.
+- **Not tested with real Bermuda or ESPresense devices**, only with sensors that look like theirs.
+- Every icon is an own module (`singleIcons` in `vite.config.ts`), or the card would load the icons of all windows.
+
 ## How the import finds walls
 
 `frontend/src/core/import/`, all without a browser, so tests can run it directly:
@@ -299,6 +314,9 @@ Everybody can install the newest release with "Add from link".
 Being listed in the Marketplace for everyone is a separate step, which only the owner can take: a pull request
 to [hacs/default](https://github.com/hacs/default). The
 [guide](https://contributors.home-assistant.io/marketplace/guides/catalog/) lists what is needed.
+
+**Since 0.11.0 this is not possible:** the catalog only takes licences that the Open Source Initiative approves, and the
+PolyForm Noncommercial License is not one of them. Installing from the link works with any licence.
 
 ## The repository is public
 

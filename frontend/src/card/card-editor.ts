@@ -4,6 +4,7 @@ import { property, state } from "lit/decorators.js";
 import type { CameraAngles } from "../core/camera.ts";
 import { ENERGY_OPTIONS } from "../core/energy.ts";
 import { HEAT_OPTIONS } from "../core/heat.ts";
+import { PEOPLE_OPTIONS } from "../core/people-option.ts";
 import { THEMES, type Plan } from "../core/types.ts";
 import { VIEW_OPTIONS } from "../core/view-choice.ts";
 import { fireEvent } from "../data/actions.ts";
@@ -120,6 +121,16 @@ export class ExoCardEditor extends LitElement {
         change: (value) => this.change({ heatmap: value === "button" ? undefined : value }),
       })}
       <p class="help">${t("card_editor.heatmap_help")}</p>
+      ${selectField({
+        label: t("card_editor.people"),
+        value: config.people ?? "button",
+        options: PEOPLE_OPTIONS.map((value) => ({
+          value,
+          label: t(`card_editor.people_${value}`),
+        })),
+        change: (value) => this.change({ people: value === "button" ? undefined : value }),
+      })}
+      <p class="help">${t("card_editor.people_help")}</p>
       <h3>${t("card_editor.shown")}</h3>
       ${(
         [

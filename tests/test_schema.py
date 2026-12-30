@@ -77,8 +77,14 @@ def test_migrate() -> None:
     }
 
 
+def _drop_version_10(plan: dict[str, Any]) -> None:
+    """Before version 10, there were no people on a plan."""
+    assert plan.pop("people") == []
+
+
 def _drop_version_9(plan: dict[str, Any]) -> None:
     """Before version 9, nobody could choose sensors or colours for heat maps."""
+    _drop_version_10(plan)
     assert plan.pop("heat") == {}
     for floor in plan["floors"]:
         for room in floor["rooms"]:
@@ -109,7 +115,7 @@ def test_old_plan_becomes_the_current_version() -> None:
     """Nothing of an old plan is lost, and what is new looks as before."""
     old = json.loads((PLANS / "valid" / "version-1.json").read_text())
     plan = parse_plan(old)
-    assert plan["schema"] == SCHEMA_VERSION == 9
+    assert plan["schema"] == SCHEMA_VERSION == 10
     assert plan.pop("alarm_entity") is None
     floor = plan["floors"][0]
     assert floor["devices"][0].pop("thresholds") is None
@@ -199,6 +205,14 @@ def test_version_8_stays_as_it_is() -> None:
     old = json.loads((PLANS / "valid" / "version-8.json").read_text())
     plan = parse_plan(old)
     _drop_version_9(plan)
+    assert plan == {**old, "schema": SCHEMA_VERSION}
+
+
+def test_version_9_stays_as_it_is() -> None:
+    """People are found by themselves until somebody changes how they are shown."""
+    old = json.loads((PLANS / "valid" / "version-9.json").read_text())
+    plan = parse_plan(old)
+    _drop_version_10(plan)
     assert plan == {**old, "schema": SCHEMA_VERSION}
 
 

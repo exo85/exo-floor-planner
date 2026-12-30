@@ -146,3 +146,14 @@ describe("the list of devices", () => {
     expect(search({ missing: true, place: "area:living" }, placed).ids).toEqual([]);
   });
 });
+
+test("a tracker is not for the plan, but one can choose it for a person", () => {
+  const hass = home([
+    ["light.sofa", "Sofa lamp", "living"],
+    ["device_tracker.cat", "Cat", null],
+  ]);
+  const ids = (everything: boolean): string[] =>
+    placeableEntities(hass, everything).map((o) => o.id);
+  expect(ids(false)).toEqual(["light.sofa"]);
+  expect(ids(true)).toEqual(["light.sofa", "device_tracker.cat"]);
+});

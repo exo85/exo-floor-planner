@@ -512,3 +512,76 @@ test("heat maps: sensors of the areas, and energy from the statistics", async ({
   await expect(list.locator(".room").first()).toContainText(/kWh\/m²/);
   expect(errors).toEqual([]);
 });
+
+test("people: their room, who is noticed, and the history of Home Assistant", async ({ page }) => {
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  type Saved = { revision: number; plan: Plan };
+  const [{ id }] = (await ha.ws<{ id: string }[]>({ type: "exo_floor_planner/plan/list" })) as [
+    { id: string },
+  ];
+  const load = (): Promise<Saved> => ha.ws({ type: "exo_floor_planner/plan/get", plan_id: id });
+  const save = async (people: Plan["people"]): Promise<void> => {
+    const { plan, revision } = await load();
+    const data = { ...plan, people };
+    await ha.ws({
+      type: "exo_floor_planner/plan/save",
+      plan_id: id,
+      base_revision: revision,
+      plan: data,
+    });
+  };
+  const motion = (state: "on" | "off"): Promise<unknown> =>
+    ha.ws({
+      type: "call_service",
+      domain: "input_boolean",
+      service: `turn_${state}`,
+      service_data: {},
+      target: { entity_id: "input_boolean.demo_hall_motion" },
+    });
+  const { people: before } = (await load()).plan;
+  try {
+    await ha.post("/api/states/person.robin", {
+      state: "home",
+      attributes: { friendly_name: "Robin" },
+    });
+    await ha.post("/api/states/sensor.robin_room", {
+      state: "Kitchen",
+      attributes: { friendly_name: "Robin room" },
+    });
+    await save([
+      {
+        entity: "person.robin",
+        room_entity: "sensor.robin_room",
+        color: null,
+        icon: "dog",
+        hidden: false,
+      },
+    ]);
+    await motion("on");
+    await login(page, "/plan-demo/0");
+    const card = page.locator("exo-floor-planner-card");
+    await card.getByRole("button", { name: /^People and rooms: 1/ }).click();
+    const layer = card.locator("exo-floor-planner-people-layer");
+    await expect(layer.getByRole("img", { name: "Robin: Kitchen" })).toBeVisible();
+    await expect(layer.getByRole("img", { name: "Hall: Somebody is there" })).toBeVisible();
+    const list = card.locator("exo-floor-planner-people");
+    const hall = list.locator(".rooms > li", { hasText: "Hall" });
+    await expect(hall.locator(".bar .on").first()).toBeAttached();
+    // Kim has no tracker, so Home Assistant does not know. That is not the same as away.
+    await expect(list.locator(".people li", { hasText: "Kim" })).toContainText(/unknown/i);
+
+    await motion("off");
+    await expect(hall).toContainText(/now|sec|min/);
+    await expect(layer.getByRole("img", { name: "Hall: Somebody is there" })).toHaveCount(0);
+  } finally {
+    await motion("off");
+    await save(before);
+    await ha.post("/api/states/person.robin", {
+      state: "unknown",
+      attributes: { friendly_name: "Robin" },
+    });
+    ha.close();
+  }
+  expect(errors).toEqual([]);
+});

@@ -2,6 +2,8 @@
 import type { FakeHome } from "./fake-hass.ts";
 
 export const ALARM = "alarm_control_panel.alarmo";
+import { pastPresence } from "./fake-people.ts";
+
 const GARAGE = "alarm_control_panel.garage";
 const CODE = "1234";
 const DAY = 24 * 60 * 60 * 1000;
@@ -98,6 +100,8 @@ const NIGHT: readonly (readonly [string, number])[] = [
 
 const past = (id: string): Row[] => {
   if (id === ALARM) return [...PAST];
+  const presence = pastPresence(id);
+  if (presence) return presence;
   const start = time([2, 2, 41, 0]);
   return [
     { s: "off", a: {}, lu: time([7, 0, 0]) },

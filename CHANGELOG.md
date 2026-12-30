@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.11.0
+
+**People in rooms.** A new button on the plan (a group of people, with how many are at home) shows who is where, in 2D
+and 3D:
+
+- **Everybody has their own picture** in the room where they are: the photo from Home Assistant, one of 11 icons, or the
+  letters of their name, each in their own colour. Pets with a tracker work too.
+- **Rooms in use** have a coloured frame. When a motion or presence sensor notices somebody and nobody knows who it is,
+  the room has a small mark.
+- **A window with all rooms**: the ones in use first, then when somebody was noticed last, and a bar with the last 24
+  hours. Tap a room to go there, and to see its visits and sensors.
+- **Nothing is guessed.** To know the room of a person, Home Assistant needs a sensor with its name, for example from
+  Bermuda or ESPresense. It is found by itself when it belongs to the phone of this person, or you choose it in the
+  editor under **People**. Without one, the person is "At home, room not known".
+- New option `people` for the card: behind a button, always on the plan, or hidden.
+
+**New licence.** From this version on, Exo Floor Planner is free for noncommercial use only (PolyForm Noncommercial
+License 1.0.0). Nothing changes for your own home. Commercial use needs the approval of exo85 first. Versions up to
+0.10.1 stay under the MIT licence.
+
+**The card is a little smaller than before**, because it no longer loads the icons of the editor.
+
+Your plans are updated by themselves. An older version of the integration cannot open them any more, so make a backup
+first if you may want to go back.
+
 ## 0.10.1
 
 **Fences and garden walls no longer block the view in 3D.** Fences, hedges, gates and walls that stand outside now do the

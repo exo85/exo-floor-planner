@@ -10,7 +10,8 @@ import {
   EMPTY_BACKGROUND,
   FLOOR_MATERIALS,
   HEAT_SCALES,
-  MEASURES,
+  PERSON_ICONS,
+  ROOM_SENSORS,
   OPENING_TYPES,
   SCHEMA_VERSION,
   THEMES,
@@ -53,6 +54,7 @@ export const LIMITS = {
   thresholds: 10,
   doors: 24,
   sensors: 50,
+  people: 50,
 } as const;
 
 const isObject = (v: unknown): v is Json =>
@@ -94,6 +96,11 @@ const oneOf =
     }
     return v;
   };
+
+const yesOrNo: Check = (v, path, report) => {
+  if (typeof v !== "boolean") report(path, "must be true or false");
+  return v;
+};
 
 const orNull =
   (check: Check): Check =>
@@ -190,7 +197,7 @@ const room = object({
   floor_color: optional(orNull(color), null),
   wall_material: optional(oneOf(WALL_MATERIALS), "paint"),
   wall_color: optional(orNull(color), null),
-  sensors: optional(some(MEASURES, list(entityId, LIMITS.sensors)), {}),
+  sensors: optional(some(ROOM_SENSORS, list(entityId, LIMITS.sensors)), {}),
 });
 
 const wall = object({
@@ -293,6 +300,14 @@ const floor = object({
   devices: optional(list(device, LIMITS.devices), []),
 });
 
+const person = object({
+  entity: required(entityId),
+  room_entity: optional(orNull(entityId), null),
+  color: optional(orNull(color), null),
+  icon: optional(orNull(oneOf(PERSON_ICONS)), null),
+  hidden: optional(yesOrNo, false),
+});
+
 const plan = object({
   schema: required(number(1, SCHEMA_VERSION)),
   name: optional(text, "Home"),
@@ -302,6 +317,7 @@ const plan = object({
   accent: optional(orNull(color), null),
   alarm_entity: optional(orNull(entityId), null),
   heat: optional(some(HEAT_SCALES, heatRange), {}),
+  people: optional(list(person, LIMITS.people), []),
   floors: required(list(floor, LIMITS.floors, 1)),
 });
 
@@ -371,6 +387,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   7: (plan) => plan,
   // 9 knows which sensors belong to a room, and the scales of heat maps.
   8: (plan) => plan,
+  // 10 knows how people are shown, and which sensors notice them.
+  9: (plan) => plan,
 };
 
 export function migrate(
@@ -433,6 +451,11 @@ function checkReferences(result: Plan, report: Report): void {
   for (const [kind, range] of Object.entries(result.heat)) {
     if (range.to <= range.from) report(`heat.${kind}.to`, 'must be more than "from"');
   }
+  result.people.forEach(({ entity }, i) => {
+    if (result.people.findIndex((p) => p.entity === entity) < i) {
+      report(`people[${i}].entity`, "is there twice");
+    }
+  });
   result.floors.forEach((f, i) => {
     const at = `floors[${i}]`;
     unique(f.rooms, `${at}.rooms`);

@@ -28,6 +28,8 @@ const MAX_SHOWN = 120;
 export class ExoEntityList extends LitElement {
   @property({ attribute: false }) hass!: HomeAssistant;
   /** Only show some of them. */
+  /** Also entities that nobody can put on the plan. */
+  @property({ attribute: false }) everything = false;
   @property({ attribute: false }) filter: ((entityId: string) => boolean) | null = null;
   /** This area comes first. */
   @property({ attribute: false }) firstArea: string | null = null;
@@ -46,7 +48,7 @@ export class ExoEntityList extends LitElement {
     // States change all the time. The list of devices does not.
     const before = changed.get("hass") as HomeAssistant | undefined;
     if (!this.options || (before && before.entities !== this.hass.entities)) {
-      this.options = placeableEntities(this.hass);
+      this.options = placeableEntities(this.hass, this.everything);
     }
   }
 
