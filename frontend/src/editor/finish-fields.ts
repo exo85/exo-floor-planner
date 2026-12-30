@@ -454,7 +454,7 @@ export const floorField = (
 
 /** What to draw around the house. */
 export const groundKinds = (
-  value: GroundKind,
+  value: GroundKind | null,
   change: (kind: GroundKind) => void,
 ): TemplateResult =>
   html`<div class="materials">

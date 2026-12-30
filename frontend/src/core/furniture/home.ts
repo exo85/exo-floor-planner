@@ -702,15 +702,6 @@ const bushParts: MakeParts = (w, d, h) => [
   ball(w * 0.12, d * 0.2, 0, w * 0.52, d * 0.54, h * 0.62, "green"),
 ];
 
-/** A gate of upright bars. The first part is all of it, for the way it moves. */
-const gateParts = (x: number, w: number, d: number, h: number): Part[] => [
-  box(x, 0, 0.06, w, d * 0.5, 0.08, "main", 0),
-  box(x, 0, h - 0.12, w, d * 0.5, 0.08, "main", 0),
-  ...row(Math.max(4, Math.round(w / 0.14)), w, (at, each) =>
-    box(x + at, 0, 0.06, each * 0.5, d * 0.36, h - 0.06, "main", 0),
-  ),
-];
-
 export const OUTDOOR: readonly FurnitureType[] = [
   outdoor.free("garden_set", [1.8, 1.9, 0.85], (w, d, h) => [
     ...table(w * 0.86, d - 0.75, h * 0.88),
@@ -793,12 +784,6 @@ export const OUTDOOR: readonly FurnitureType[] = [
     round(0, 0, h * 0.64, w * 0.48, d * 0.48, h * 0.36, "green", 0.04),
   ]),
   outdoor.free("bush", [1, 0.9, 0.85], bushParts),
-  outdoor.free("hedge", [2, 0.5, 1.4], (w, d, h) => [
-    box(0, 0, 0, w, d, h, "green", 0.1),
-    ...row(Math.max(2, Math.round(w / 0.4)), w, (x, each) =>
-      ball(x, 0, h * 0.86, each * 0.98, d * 0.92, h * 0.14, "green"),
-    ),
-  ]),
   outdoor.free("flower_bed", [1.6, 0.7, 0.45], (w, d, h) => [
     box(0, 0, 0, w, d, h * 0.3, "wood", 0.02),
     box(0, 0, h * 0.3, w - 0.08, d - 0.08, 0.01, "dark", 0),
@@ -812,7 +797,7 @@ export const OUTDOOR: readonly FurnitureType[] = [
         0.17,
         0.17,
         h * (0.4 + (i % 3) * 0.14),
-        i % 3 === 0 ? "main" : i % 3 === 1 ? "green" : "soft",
+        i % 3 === 0 ? "bloom" : i % 3 === 1 ? "green" : "white",
       );
     }),
   ]),
@@ -935,31 +920,6 @@ export const OUTDOOR: readonly FurnitureType[] = [
     box(0, 0, 0.08, w, d, h - 0.08, "white", 0.03),
     ...[-1, 1].map((i) => box(i * w * 0.36, 0, 0, 0.08, d, 0.08, "dark", 0)),
     box(-w * 0.12, d / 2 - 0.005, h * 0.2, w * 0.62, 0.02, h * 0.66, "dark", 0),
-  ]),
-  outdoor.free("fence", [2, 0.08, 1.1], (w, d, h) => [
-    ...[0.24, 0.72].map((z) => box(0, -d * 0.2, h * z, w, d * 0.4, 0.07, "wood", 0)),
-    ...row(Math.max(4, Math.round(w / 0.16)), w, (x, each) =>
-      box(x, d * 0.16, 0.04, each * 0.68, d * 0.4, h - 0.04, "main", 0),
-    ),
-  ]),
-  outdoor.free("garden_gate", [1.1, 0.1, 1.15], (w, d, h) => [
-    ...[-1, 1].map((i) => box(i * (w / 2 - 0.05), 0, 0, 0.1, d, h, "wood", 0)),
-    ...opens("left", gateParts(0, w - 0.22, d, h - 0.05), null),
-  ]),
-  outdoor.free("driveway_gate", [3.6, 0.12, 1.4], (w, d, h) =>
-    [-1, 1].flatMap((i) => [
-      box(i * (w / 2 - 0.09), 0, 0, 0.18, 0.18, h, "brick", 0),
-      ...opens(
-        i < 0 ? "left" : "right",
-        gateParts((i * (w - 0.38)) / 4, (w - 0.4) / 2 - 0.01, d * 0.6, h - 0.1),
-        null,
-      ),
-    ]),
-  ),
-  outdoor.free("sliding_gate", [4, 0.12, 1.4], (w, d, h) => [
-    ...[-1, 1].map((i) => box(i * (w / 2 - 0.09), 0, 0, 0.18, 0.18, h, "brick", 0)),
-    box(0, 0, 0, w - 0.36, d * 0.4, 0.012, "metal", 0),
-    ...opens("slide_left", gateParts(0, w - 0.38, d * 0.5, h - 0.1), null),
   ]),
   outdoor.free("solar_panels", [3.4, 1.8, 0.35], (w, d, h) => [
     ...row(3, w, (x, each) => [
@@ -1161,17 +1121,6 @@ export const BUILDING: readonly FurnitureType[] = [
       ),
     ];
   }),
-  building.free("railing", [2, 0.08, 1], (w, d, h) => [
-    box(0, 0, h - 0.05, w, d, 0.05, "wood", 0),
-    ...row(Math.max(3, Math.round(w / 0.14)), w, (x) =>
-      box(x, 0, 0, 0.025, 0.025, h - 0.05, "metal", 0),
-    ),
-  ]),
-  building.free("glass_railing", [2, 0.06, 1], (w, d, h) => [
-    box(0, 0, h - 0.04, w, d, 0.04, "metal", 0),
-    box(0, 0, 0, w, d, 0.05, "metal", 0),
-    box(0, 0, 0.05, w, 0.02, h - 0.09, "glass", 0),
-  ]),
   building.free("column", [0.35, 0.35, 2.5], (w, d, h) => [
     box(0, 0, 0, w, d, 0.08, "main", 0),
     round(0, 0, 0.08, w * 0.8, d * 0.8, h - 0.16, "main"),

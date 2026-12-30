@@ -241,6 +241,19 @@ for stairs that a drawing repeats on the next floor. `core/geometry/cut.ts` cuts
 In 2D, the floor below is drawn into the hole. In 3D it is a real hole. When only one floor is shown, the one below is
 drawn as well, but only on the pixels of the hole: `PlanScene` marks them in the stencil buffer first.
 
+## Fences and gates
+
+A fence is furniture: one piece from corner to corner, as long as its width. So a plan needs no new kind of thing for it,
+and every fence can be copied, coloured and searched for. `core/fences.ts` knows which pieces belong together, because
+their ends touch: it moves a corner of two pieces at once, sets a gate into a fence and closes the gap when a gate is
+deleted. A gate has doors with sensors, like a wardrobe.
+
+## Furniture
+
+Each type is a function that gives parts (boxes, round shapes, balls) for a size, in `core/furniture/`. The 2D view draws
+them from above, the 3D view builds them, and the list draws its small pictures from them. A new type needs a name and
+search words in `editor.en.json` and an entry in `PLAN_FORMAT.md`. A test checks that it stays within its size.
+
 ## How to publish a version
 
 1. Put the same new version into `manifest.json`, `package.json` and `package-lock.json`, and write what is new

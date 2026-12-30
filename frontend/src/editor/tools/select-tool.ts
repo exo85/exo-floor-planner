@@ -1,5 +1,6 @@
 import { nothing, svg } from "lit";
 import { shiftWall, snapMove, wallNormal, wallRun } from "../../core/arrange.ts";
+import { endsOf, fenceEnds, isRun, moveJoint, moveRun } from "../../core/fences.ts";
 import { floorGeometry, type OpeningGeometry } from "../../core/floor-geometry.ts";
 import { hitTest, itemsInside, outlineOf, toLocal } from "../../core/hit-test.ts";
 import { edges } from "../../core/geometry/polygon.ts";
@@ -58,6 +59,7 @@ type Grip =
   | { readonly kind: "aim" | "aim-side"; readonly at: Point }
   | { readonly kind: "turn"; readonly at: Point }
   | { readonly kind: "size"; readonly at: Point }
+  | { readonly kind: "fence-end"; readonly at: Point; readonly end: number }
   | { readonly kind: "opening-end"; readonly at: Point; readonly end: "from" | "to" };
 
 type Drag =
@@ -166,6 +168,7 @@ export class SelectTool implements Tool {
       case "furniture": {
         const f = findItem(floor, { kind: "furniture", id: single.id });
         if (!f) return [];
+        if (isRun(f)) return endsOf(f).map((at, end): Grip => ({ kind: "fence-end", at, end }));
         const local = (x: number, y: number): Point => add([f.x, f.y], rotate([x, y], f.rotation));
         return [
           { kind: "turn", at: local(0, f.d / 2 + TURN_GAP / this.zoom) },
@@ -341,6 +344,7 @@ export class SelectTool implements Tool {
         case "furniture": {
           const f = findItem(base, { kind: "furniture", id: single.id });
           if (!f) return base;
+          if (isRun(f)) return moveRun(base, f.id, this.onGrid(by, p));
           const at = add([f.x, f.y], by);
           const near =
             p.alt === state.snapping ? null : snapFurnitureToWall(base, at, f, p.tolerance);
@@ -441,6 +445,20 @@ export class SelectTool implements Tool {
                 ),
               };
         return updateItem(base, { kind: "device", id: d.id }, { camera: { ...camera, ...patch } });
+      }
+      case "fence-end": {
+        const f = single && findItem(base, { kind: "furniture", id: single.id });
+        if (!f) return base;
+        const snapped = snapPoint(
+          base,
+          add(grip.at, by),
+          snapOptions(state, p, {
+            anchor: endsOf(f)[1 - grip.end]!,
+            extra: fenceEnds(base).filter((q) => distance(q, grip.at) > 0.05),
+          }),
+        );
+        this.guides = snapped.guides;
+        return moveJoint(base, grip.at, snapped.point);
       }
       case "area-corner":
       case "area-side": {
@@ -578,6 +596,10 @@ export class SelectTool implements Tool {
       if (points.length > 12) return nothing;
       const outward = signed(points) > 0 ? -1 : 1;
       return svg`${[...edges(points)].map(([a, b]) => measure(screen, a, b, 16 * outward))}`;
+    }
+    if (single?.kind === "furniture") {
+      const f = findItem(floor, { kind: "furniture", id: single.id });
+      return f && isRun(f) ? measure(screen, ...endsOf(f), 18) : nothing;
     }
     if (single?.kind === "wall") {
       const wall = findItem(floor, { kind: "wall", id: single.id });

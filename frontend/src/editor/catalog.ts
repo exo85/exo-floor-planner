@@ -1,6 +1,8 @@
 /** The furniture to choose from. The pictures are drawn from the real models. */
-import { LitElement, css, html, nothing, svg, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing, svg, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
+import { guard } from "lit/directives/guard.js";
+import { repeat } from "lit/directives/repeat.js";
 import { darken, toneColor } from "../core/colors.ts";
 import {
   FURNITURE,
@@ -17,8 +19,13 @@ import { searchField, searchStyles } from "./search-field.ts";
 const pictures = new Map<string, Picture>();
 /** The list closes when a piece is placed, and opens again for the next one. */
 let lastGroup: FurnitureGroup = "living";
+/** So many pictures are drawn at once. The others follow, so that typing never has to wait. */
+const AT_ONCE = 30;
 
-function preview({ type, w, d, h, parts }: FurnitureType, dark: boolean): TemplateResult {
+export function piecePicture(
+  { type, w, d, h, parts }: FurnitureType,
+  dark: boolean,
+): TemplateResult {
   let picture = pictures.get(type);
   if (!picture) {
     picture = pictureOf(parts(w, d, h));
@@ -49,6 +56,30 @@ export class ExoCatalog extends LitElement {
   @property({ attribute: false }) query = "";
 
   @state() private group = lastGroup;
+  @state() private shown = AT_ONCE;
+  private next = 0;
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.clearTimeout(this.next);
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.requestUpdate();
+  }
+
+  override willUpdate(changed: PropertyValues): void {
+    if (changed.has("query") || changed.has("group")) this.shown = AT_ONCE;
+  }
+
+  override updated(): void {
+    window.clearTimeout(this.next);
+    if (this.shown >= this.found.length) return;
+    this.next = window.setTimeout(() => {
+      this.shown += AT_ONCE;
+    }, 30);
+  }
 
   /** The cursor goes to the search field, ready for typing. */
   override focus(): void {
@@ -94,7 +125,9 @@ export class ExoCatalog extends LitElement {
             </div>`
       }
       <div class="pieces">
-        ${found.map(
+        ${repeat(
+          found.slice(0, this.shown),
+          (f) => f.type,
           (f) =>
             html`<button
               type="button"
@@ -102,7 +135,7 @@ export class ExoCatalog extends LitElement {
               @click=${() =>
                 this.dispatchEvent(new CustomEvent("piece-picked", { detail: { type: f.type } }))}
             >
-              ${preview(f, this.dark)}
+              ${guard([f.type, this.dark], () => piecePicture(f, this.dark))}
               <span>${pieceName(f.type)}</span>
             </button>`,
         )}

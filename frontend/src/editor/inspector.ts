@@ -35,9 +35,11 @@ import {
   updateFloor,
   updateItem,
   type ItemKind,
+  type ItemRef,
   type ItemTypes,
 } from "../core/ops.ts";
 import { deviceKind, type DeviceKind } from "../core/device-kinds.ts";
+import { isFence, isGate, isRun, sameLook, wholeFence } from "../core/fences.ts";
 import { floorAbove, isOpen, isStairs, stairwell } from "../core/stairwell.ts";
 import { floorFinish, wallFinish } from "../core/surfaces.ts";
 import { paintOf } from "../core/themes.ts";
@@ -97,6 +99,8 @@ export interface InspectorHost {
   copyLook(room: Room): void;
   /** Opens the catalogue to choose another piece for this place. */
   swapPiece(id: string): void;
+  /** Sets a gate into the middle of a fence. */
+  setGate(fence: Furniture): void;
   /** Asks for the floor where the selected things should go. */
   sendToFloor(): void;
   /** Cuts a hole for these stairs into the floor above. */
@@ -1037,6 +1041,30 @@ function renderPieceDoors(
     })}`;
 }
 
+/** For a fence, a hedge or a gate in it. */
+function renderRun(host: InspectorHost, f: Furniture): TemplateResult {
+  const { state } = host;
+  const whole = wholeFence(state.floor, f.id);
+  return html`<p class="help">${t(isGate(f) ? "fence.gate_help" : "fence.help")}</p>
+    <div class="buttons">
+      ${
+        isFence(f)
+          ? button(t("fence.set_gate"), () => host.setGate(f), { icon: "opening", look: "main" })
+          : nothing
+      }
+      ${
+        whole.length > 1
+          ? html`${button(t("fence.same_look"), () =>
+              state.commitFloor(sameLook(state.committedFloor, f.id)),
+            )}
+            ${button(t("fence.select_all", { count: whole.length }), () =>
+              state.select(whole.map(({ id }): ItemRef => ({ kind: "furniture", id }))),
+            )}`
+          : nothing
+      }
+    </div>`;
+}
+
 function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
   const { state, hass } = host;
   const change = (patch: Partial<Furniture>): void => set(host, "furniture", f.id, patch);
@@ -1045,7 +1073,7 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
     <h2>${pieceName(f.type)}</h2>
     <div class="row three">
       ${numberField({
-        label: t("furniture.width"),
+        label: t(isRun(f) ? "fence.length" : "furniture.width"),
         value: f.w,
         min: 0.05,
         max: 50,
@@ -1088,13 +1116,17 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
       ${button(t("furniture.turn"), () => turnSelection(state, 90), { icon: "turn" })}
       ${button(t("furniture.swap"), () => host.swapPiece(f.id), { icon: "furniture" })}
     </div>
-    ${renderStairwell(host, f)}
+    ${renderStairwell(host, f)} ${isRun(f) ? renderRun(host, f) : nothing}
     ${
-      tones.has("main") || tones.has("soft")
+      tones.has("main") || tones.has("soft") || tones.has("bloom")
         ? colorField({
             label: t("furniture.color"),
             value: f.color,
-            standard: toneColor("main", null, null),
+            standard: toneColor(
+              tones.has("main") || !tones.has("bloom") ? "main" : "bloom",
+              null,
+              null,
+            ),
             used: usedColors(state.plan),
             change: (color) => change({ color }),
           })

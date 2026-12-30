@@ -22,8 +22,9 @@ export const TONES = [
   "fire",
   "brick",
   "sand",
+  "bloom",
 ] as const;
-/** `main` can be changed with the colour of the piece, and `wood` with its second colour. */
+/** `main`, `soft` and `bloom` (flowers) can be changed with the colour of the piece, and `wood` with its second colour. */
 export type Tone = (typeof TONES)[number];
 
 /**
@@ -68,6 +69,7 @@ export const FURNITURE_GROUPS = [
   "utility",
   "hobby",
   "outdoor",
+  "fences",
   "vehicles",
   "building",
 ] as const;

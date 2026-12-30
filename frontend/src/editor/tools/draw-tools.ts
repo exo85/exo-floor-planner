@@ -1,5 +1,6 @@
 import { nothing, svg } from "lit";
 import { isSimplePolygon } from "../../core/geometry/polygon.ts";
+import { addFence, fenceEnds } from "../../core/fences.ts";
 import { distance, dot, sub } from "../../core/geometry/vec.ts";
 import {
   GROUND_KINDS,
@@ -246,8 +247,8 @@ export class HoleTool extends RoomTool {
 /** Free-standing walls: drag one, or tap from corner to corner. */
 export class WallTool implements Tool {
   readonly cursor = "crosshair";
-  private readonly host: ToolHost;
-  private from: Point | null = null;
+  protected readonly host: ToolHost;
+  protected from: Point | null = null;
   private dragging = false;
   private next: SnapResult | null = null;
 
@@ -260,9 +261,14 @@ export class WallTool implements Tool {
     return t(touchOnly() ? "hint.wall_next_touch" : "hint.wall_next");
   }
 
+  /** More places where one can start or end. */
+  protected get corners(): readonly Point[] {
+    return [];
+  }
+
   private snap(p: Pointer): SnapResult {
     const { state } = this.host;
-    const options = snapOptions(state, p, { anchor: this.from, thick: true });
+    const options = snapOptions(state, p, { anchor: this.from, thick: true, extra: this.corners });
     return snapPoint(state.committedFloor, p.at, options);
   }
 
@@ -322,7 +328,7 @@ export class WallTool implements Tool {
     return busy;
   }
 
-  private add(to: Point): void {
+  protected add(to: Point): void {
     const { state } = this.host;
     if (this.from && distance(this.from, to) > 0.05) {
       state.commitFloor(addWall(state.committedFloor, this.from, to), { select: [] });
@@ -336,6 +342,32 @@ export class WallTool implements Tool {
       ${guides(screen, next?.guides ?? [])}
       ${from ? handle(screen, from, "corner") : nothing}
       ${next ? handle(screen, next.point, `aim ${next.kind}`, 5) : nothing}`;
+  }
+}
+
+/** A fence is drawn like a wall. Each side of it is a piece of its own. */
+export class FenceTool extends WallTool {
+  readonly type: string;
+
+  constructor(host: ToolHost, type: string) {
+    super(host);
+    this.type = type;
+  }
+
+  override get hint(): string {
+    if (!this.from) return t("hint.fence");
+    return t(touchOnly() ? "hint.wall_next_touch" : "hint.wall_next");
+  }
+
+  protected override get corners(): readonly Point[] {
+    return fenceEnds(this.host.state.committedFloor);
+  }
+
+  protected override add(to: Point): void {
+    const { state } = this.host;
+    if (!this.from) return;
+    const { floor, ids } = addFence(state.committedFloor, this.type, [this.from, to]);
+    if (ids.length > 0) state.commitFloor(floor, { select: [] });
   }
 }
 

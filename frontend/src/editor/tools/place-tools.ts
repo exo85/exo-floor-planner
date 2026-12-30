@@ -1,7 +1,8 @@
 import { nothing, svg } from "lit";
 import { furnitureType } from "../../core/furniture.ts";
 import { rectangle } from "../../core/geometry/polygon.ts";
-import { normalizeDegrees, roundPoint } from "../../core/geometry/vec.ts";
+import { fenceAt, insertGate } from "../../core/fences.ts";
+import { normalizeDegrees, rotate, roundPoint } from "../../core/geometry/vec.ts";
 import { addDevice, addFurniture } from "../../core/ops.ts";
 import { snapFurnitureToWall, snapPoint } from "../../core/snap.ts";
 import type { Furniture, Point } from "../../core/types.ts";
@@ -22,7 +23,7 @@ import {
 export class FurnitureTool implements Tool {
   readonly cursor = "copy";
   readonly type: string;
-  private readonly host: ToolHost;
+  protected readonly host: ToolHost;
   private rotation = 0;
   private ghost: { point: Point; rotation: number } | null = null;
   private last: Pointer | null = null;
@@ -36,7 +37,7 @@ export class FurnitureTool implements Tool {
     return t("hint.furniture");
   }
 
-  private place(p: Pointer): { point: Point; rotation: number } {
+  protected place(p: Pointer): { point: Point; rotation: number } {
     const { state } = this.host;
     const size = furnitureType(this.type)!;
     const options = snapOptions(state, p);
@@ -106,6 +107,40 @@ export class FurnitureTool implements Tool {
     if (!ghost) return nothing;
     const { w, d } = furnitureType(type)!;
     return outline(screen, rectangle(ghost.point, w, d, ghost.rotation), "selected");
+  }
+}
+
+/** Sets a gate into the fence under the pointer. Without a fence there, it stands alone. */
+export class GateTool extends FurnitureTool {
+  override get hint(): string {
+    return t("hint.gate");
+  }
+
+  private at(p: Pointer): ReturnType<typeof fenceAt> {
+    return fenceAt(this.host.state.committedFloor, p.at, Math.max(0.4, p.tolerance * 1.5));
+  }
+
+  protected override place(p: Pointer): { point: Point; rotation: number } {
+    const found = this.at(p);
+    if (!found) return super.place(p);
+    const { fence, offset } = found;
+    const w = Math.min(furnitureType(this.type)!.w, fence.w);
+    const middle = Math.min(fence.w - w / 2, Math.max(w / 2, offset)) - fence.w / 2;
+    const [x, y] = rotate([middle, 0], fence.rotation);
+    return { point: roundPoint([fence.x + x, fence.y + y]), rotation: fence.rotation };
+  }
+
+  override tap(p: Pointer): void {
+    const { state } = this.host;
+    const found = this.at(p);
+    const set = found && insertGate(state.committedFloor, found.fence.id, found.offset, this.type);
+    if (!set) {
+      super.tap(p);
+      return;
+    }
+    this.hover(null);
+    state.commitFloor(set.floor, { select: [{ kind: "furniture", id: set.id }] });
+    if (!p.more) this.host.done();
   }
 }
 

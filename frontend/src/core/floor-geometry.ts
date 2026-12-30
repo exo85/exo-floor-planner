@@ -12,6 +12,7 @@ import {
   pointInPolygon,
   type Bounds,
 } from "./geometry/polygon.ts";
+import { endsOf, isRun } from "./fences.ts";
 import { sharedArea } from "./geometry/cut.ts";
 import type { Segment } from "./geometry/light.ts";
 import {
@@ -25,6 +26,12 @@ import {
 } from "./geometry/walls.ts";
 import { add, scale } from "./geometry/vec.ts";
 import { edgeKey } from "./topology.ts";
+
+/** Whether there is nothing at all to see. */
+export const isEmpty = (floor: Floor): boolean =>
+  [floor.rooms, floor.walls, floor.grounds, floor.furniture, floor.devices].every(
+    (list) => list.length === 0,
+  );
 
 export interface RoomGeometry {
   readonly room: Room;
@@ -133,7 +140,8 @@ function calculate(floor: Floor): FloorGeometry {
 
   const house = [...walls.flatMap((w) => w.outline), ...floor.rooms.flatMap((room) => room.points)];
   const things = [
-    ...[...floor.furniture, ...floor.devices].map((i): Point => [i.x, i.y]),
+    ...floor.furniture.flatMap((f): Point[] => (isRun(f) ? endsOf(f) : [[f.x, f.y]])),
+    ...floor.devices.map((d): Point => [d.x, d.y]),
     // A small room can have its name next to the house.
     ...[...floor.rooms, ...floor.grounds].flatMap((r) => (r.name && r.name_at ? [r.name_at] : [])),
   ];

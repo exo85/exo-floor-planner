@@ -131,6 +131,7 @@ test("doors of furniture follow their sensors too, and a tap shows the sensor", 
   const details = page.locator("dialog.more-info");
   await expect(details.locator("h2")).toHaveText("Fridge door");
   await details.getByRole("button", { name: "Close" }).click();
+  await expect(details).toHaveCount(0);
   await button.first().focus();
   await page.keyboard.press("Enter");
   await expect(details.locator("h2")).toHaveText("Fridge door");

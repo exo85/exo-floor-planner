@@ -368,6 +368,44 @@ const layout = css`
     color: var(--ph-accent);
   }
 
+  .fences {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+  .fences button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-width: 0;
+    padding: 8px 4px;
+    border: 1px solid var(--ph-line);
+    border-radius: 12px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    text-align: center;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .fences button[aria-checked="true"] {
+    border-color: var(--ph-accent);
+    box-shadow: inset 0 0 0 1px var(--ph-accent);
+  }
+  .fences svg {
+    width: 56px;
+    height: 56px;
+    stroke-width: 0.5;
+    stroke-linejoin: round;
+  }
+  .fences path {
+    vector-effect: non-scaling-stroke;
+  }
+
   .dialog {
     padding-top: 8px;
   }

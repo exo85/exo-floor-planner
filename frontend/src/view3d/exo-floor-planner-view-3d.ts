@@ -22,7 +22,7 @@ import {
   type CameraLimits,
 } from "../core/camera.ts";
 import { WALL_MODES, type WallMode } from "../core/cutaway.ts";
-import { findPlace, floorGeometry } from "../core/floor-geometry.ts";
+import { findPlace, floorGeometry, isEmpty } from "../core/floor-geometry.ts";
 import { boundsOf, type Bounds } from "../core/geometry/polygon.ts";
 import { daylight, fixedLight } from "../core/sun.ts";
 import type { Point } from "../core/types.ts";
@@ -455,11 +455,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
       @keydown=${this.onKeyDown}
       @focusin=${this.onFocusIn}
     >
-      ${
-        floor.rooms.length + floor.walls.length + floor.grounds.length === 0
-          ? html`<p class="empty">${t("view.empty_floor")}</p>`
-          : nothing
-      }
+      ${isEmpty(floor) ? html`<p class="empty">${t("view.empty_floor")}</p>` : nothing}
       ${this.renderMarkers()} ${this.withOptions ? this.renderControls() : nothing}
     </div>`;
   }

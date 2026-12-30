@@ -40,6 +40,9 @@ import {
   type PlanVersion,
 } from "../data/plan-client.ts";
 import { t, type EditorTextKey } from "../i18n/editor.ts";
+import { fenceAround, gateFor, insertGate, isGate, isRun } from "../core/fences.ts";
+import type { FurnitureType } from "../core/furniture.ts";
+import { FENCES, GATES } from "../core/furniture/fences.ts";
 import type { Check } from "../core/import/review.ts";
 import { isOpen, isStairs, openAbove, stairwell } from "../core/stairwell.ts";
 import { ImportError, MAX_FILE_MB, fileKind, type FileKind } from "../import/files.ts";
@@ -53,6 +56,7 @@ import type { ExoEditorCanvas } from "./canvas.ts";
 import { readDraft, removeDraft, writeDraft } from "./drafts.ts";
 import { EditorState } from "./editor-state.ts";
 import { button, checkField, numberField, parseNumber, selectField } from "./fields.ts";
+import { piecePicture } from "./catalog.ts";
 import { groundKinds } from "./finish-fields.ts";
 import { distanceForm } from "./forms.ts";
 import { icon } from "./icons.ts";
@@ -63,6 +67,7 @@ import {
   duplicateSelection,
   flipHinge,
   flipSwing,
+  pieceName,
   renderInspector,
   selectionName,
   turnSelection,
@@ -71,9 +76,22 @@ import {
 import { loadPicture, uploadPicture, type LoadedPicture } from "./pictures.ts";
 import { Review, type ReviewHost } from "./review.ts";
 import { editorStyles } from "./styles.ts";
-import { GroundTool, HoleTool, OpeningTool, RoomTool, WallTool } from "./tools/draw-tools.ts";
+import {
+  FenceTool,
+  GroundTool,
+  HoleTool,
+  OpeningTool,
+  RoomTool,
+  WallTool,
+} from "./tools/draw-tools.ts";
 import { DivideTool, MoveFloorTool } from "./tools/import-tools.ts";
-import { DeviceTool, FurnitureTool, PictureTool, ScaleTool } from "./tools/place-tools.ts";
+import {
+  DeviceTool,
+  FurnitureTool,
+  GateTool,
+  PictureTool,
+  ScaleTool,
+} from "./tools/place-tools.ts";
 import { LookTool, SelectRoomsTool } from "./tools/room-tools.ts";
 import { SelectTool } from "./tools/select-tool.ts";
 import { TOOLS, touchOnly, type Tool, type ToolHost, type ToolId } from "./tools/tool.ts";
@@ -135,7 +153,9 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
 
   @state() private toolId: ToolId = "select";
   @state() private openingType: OpeningType | "hole" = "door";
+  /** What the tool for the garden draws. Fences and gates are pieces of the catalogue. */
   @state() private groundKind: GroundKind = "lawn";
+  @state() private fenceType: string | null = null;
   @state() private picture: LoadedPicture | null = null;
   @state() private pictureFailed = false;
   @state() private dialog: Dialog | null = null;
@@ -381,7 +401,7 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
         this.useTool(this.openingTool, id);
         break;
       case "ground":
-        this.useTool(new GroundTool(this, this.groundKind), id);
+        this.useTool(this.gardenTool, id);
         break;
       default:
         this.useTool(new SelectTool(this), id);
@@ -438,11 +458,38 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
     state.commit(plan);
   };
 
+  private get gardenTool(): Tool {
+    const { fenceType: type } = this;
+    if (!type) return new GroundTool(this, this.groundKind);
+    return isGate({ type }) ? new GateTool(this, type) : new FenceTool(this, type);
+  }
+
   private chooseGround(kind: GroundKind): void {
     this.groundKind = kind;
+    this.fenceType = null;
     this.state.select([]);
-    this.useTool(new GroundTool(this, kind), "ground");
+    this.useTool(this.gardenTool, "ground");
   }
+
+  private chooseFence(type: string): void {
+    this.fenceType = type;
+    this.state.select([]);
+    this.useTool(this.gardenTool, "ground");
+  }
+
+  setGate(fence: Furniture): void {
+    const { state } = this;
+    const set = insertGate(state.committedFloor, fence.id, fence.w / 2, gateFor(fence.type));
+    if (set) state.commitFloor(set.floor, { select: [{ kind: "furniture", id: set.id }] });
+  }
+
+  private readonly addFenceAround = (): void => {
+    const { state } = this;
+    const type = this.fenceType;
+    const fence = type && !isGate({ type }) ? type : FENCES[0]!.type;
+    const added = fenceAround(state.committedFloor, fence);
+    if (added) state.commitFloor(added.floor, { select: [] });
+  };
 
   /** One tap for what most people want first: a lawn with some space on all sides. */
   private readonly addLawn = (): void => {
@@ -465,6 +512,10 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
   };
 
   private chooseFurniture(type: string): void {
+    if (isRun({ type })) {
+      this.chooseFence(type);
+      return;
+    }
     this.state.select([]);
     const tool = new FurnitureTool(this, type);
     this.useTool(tool, "furniture");
@@ -1717,7 +1768,39 @@ export class ExoEditor extends LitElement implements ToolHost, InspectorHost, Re
             }`
         : nothing
     }
-    ${groundKinds(this.groundKind, (kind) => this.chooseGround(kind))}`;
+    ${groundKinds(this.fenceType ? null : this.groundKind, (kind) => this.chooseGround(kind))}
+    ${this.renderFences(
+      t("fence.title"),
+      FENCES,
+      this.state.floor.grounds.length > 0
+        ? html`<div class="buttons">
+            ${button(t("fence.around"), this.addFenceAround, { icon: "ground" })}
+          </div>`
+        : nothing,
+    )}
+    ${this.renderFences(t("fence.gates"), GATES)}`;
+  }
+
+  private renderFences(
+    title: string,
+    types: readonly FurnitureType[],
+    more: TemplateResult | typeof nothing = nothing,
+  ): TemplateResult {
+    return html`<h3>${title}</h3>
+      ${more}
+      <div class="fences" role="radiogroup" aria-label=${title}>
+        ${types.map(
+          (f) =>
+            html`<button
+              type="button"
+              role="radio"
+              aria-checked=${f.type === this.fenceType}
+              @click=${() => this.chooseFence(f.type)}
+            >
+              ${piecePicture(f, this.dark)}<span>${pieceName(f.type)}</span>
+            </button>`,
+        )}
+      </div>`;
   }
 
   private renderPicturePanel(): TemplateResult {

@@ -4,6 +4,18 @@
  * in the list.
  */
 import { BATH, BUILDING, HOBBY, KITCHEN, OUTDOOR, UTILITY, VEHICLES } from "./furniture/home.ts";
+import { FENCES, GATES } from "./furniture/fences.ts";
+import { GARDEN } from "./furniture/garden.ts";
+import { MORE_DINING, MORE_KIDS, MORE_LIVING, MORE_SLEEPING } from "./furniture/more-living.ts";
+import {
+  MORE_BATH,
+  MORE_BUILDING,
+  MORE_HOBBY,
+  MORE_KITCHEN,
+  MORE_UTILITY,
+  MORE_VEHICLES,
+  MORE_WORK,
+} from "./furniture/more-rooms.ts";
 import { box, type FurnitureType, type Part } from "./furniture/parts.ts";
 import { DINING, KIDS, LIVING, SLEEPING, WORK } from "./furniture/rooms.ts";
 import type { Furniture } from "./types.ts";
@@ -13,17 +25,31 @@ export type { FurnitureGroup, FurnitureType, Part, Tone } from "./furniture/part
 
 export const FURNITURE: readonly FurnitureType[] = [
   ...LIVING,
+  ...MORE_LIVING,
   ...DINING,
+  ...MORE_DINING,
   ...WORK,
+  ...MORE_WORK,
   ...SLEEPING,
+  ...MORE_SLEEPING,
   ...KIDS,
+  ...MORE_KIDS,
   ...KITCHEN,
+  ...MORE_KITCHEN,
   ...BATH,
+  ...MORE_BATH,
   ...UTILITY,
+  ...MORE_UTILITY,
   ...HOBBY,
+  ...MORE_HOBBY,
   ...OUTDOOR,
+  ...GARDEN,
+  ...FENCES,
+  ...GATES,
   ...VEHICLES,
+  ...MORE_VEHICLES,
   ...BUILDING,
+  ...MORE_BUILDING,
 ];
 
 const byType = new Map(FURNITURE.map((f) => [f.type, f]));

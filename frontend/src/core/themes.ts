@@ -338,7 +338,7 @@ function makePaint(theme: ThemeId, accent: string | null, darkHome: boolean): Pa
     tint ? recolor(f, mix(f.base), mix(f.line), mix(f.alt)) : f;
   const detail = (tone: Tone): string | null => {
     if (!plain) return null;
-    if (tone === "main") return plain.piece;
+    if (tone === "main" || tone === "bloom") return plain.piece;
     if (tone === "fire" || tone === "shade") return null;
     return tone === "soft" || tone === "white" ? plain.soft : plain.detail;
   };

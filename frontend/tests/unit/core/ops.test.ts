@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { furnitureParts, FURNITURE } from "../../../src/core/furniture.ts";
 import { pictureOf } from "../../../src/core/furniture/picture.ts";
 import texts from "../../../src/i18n/editor.en.json" with { type: "json" };
+import { isEmpty } from "../../../src/core/floor-geometry.ts";
 import { area } from "../../../src/core/geometry/polygon.ts";
 import { pointKey } from "../../../src/core/geometry/vec.ts";
 import {
@@ -237,6 +238,12 @@ describe("furniture", () => {
         expect(p.z + p.h).toBeLessThanOrEqual(h + 0.5);
       }
     }
+  });
+
+  test("a floor with only a garden bench is not empty", () => {
+    const nothing = floor({});
+    expect(isEmpty(nothing)).toBe(true);
+    expect(isEmpty(addFurniture(nothing, "garden_bench", [0, 0]).floor)).toBe(false);
   });
 
   test("everything from the first version is still there", () => {

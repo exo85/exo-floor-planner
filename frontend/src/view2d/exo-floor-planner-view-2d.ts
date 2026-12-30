@@ -2,6 +2,7 @@ import { html, nothing, type CSSResultGroup, type PropertyValues, type TemplateR
 import { property } from "lit/decorators.js";
 import { guard } from "lit/directives/guard.js";
 import type { States } from "../core/device-state.ts";
+import { isEmpty } from "../core/floor-geometry.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
 import { lampsOf } from "../core/lamps.ts";
 import { sightsOf } from "../core/sights.ts";
@@ -286,7 +287,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
         </g>
       </svg>
       ${
-        !this.editing && floor.rooms.length + floor.walls.length + floor.grounds.length === 0
+        !this.editing && isEmpty(floor)
           ? html`<p class="empty">${t("view.empty_floor")}</p>`
           : nothing
       }

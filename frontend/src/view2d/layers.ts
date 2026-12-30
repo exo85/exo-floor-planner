@@ -9,12 +9,13 @@ import {
   type States,
 } from "../core/device-state.ts";
 import { doorLeafEnd, type FloorGeometry, type OpeningGeometry } from "../core/floor-geometry.ts";
-import { furnitureParts, type Part } from "../core/furniture.ts";
+import { isGate, isRun } from "../core/fences.ts";
+import { furnitureParts, type Part, type Tone } from "../core/furniture.ts";
 import { sharedArea } from "../core/geometry/cut.ts";
 import { rectangle } from "../core/geometry/polygon.ts";
 import { add, along, cross, distance, scale, sub, unit } from "../core/geometry/vec.ts";
 import type { Lamp } from "../core/lamps.ts";
-import { doorOutline, sensorDoors } from "../core/piece-doors.ts";
+import { doorOutline, doorsOf, sensorDoors } from "../core/piece-doors.ts";
 import type { Sight } from "../core/sights.ts";
 import { cellColor, wrapped, type Finish } from "../core/surfaces.ts";
 import type { Paint } from "../core/themes.ts";
@@ -242,9 +243,32 @@ export function renderPiece(f: Furniture, paint: Paint): SVGTemplateResult {
   const hangs = parts.every((p) => f.z + p.z > 1);
   return svg`<g opacity=${hangs ? 0.4 : nothing}
     transform="translate(${n(f.x)} ${n(f.y)}) rotate(${n(f.rotation)})">
+    ${isRun(f) ? renderRunLine(f, parts, paint) : nothing}
     ${parts.map((p) => renderPart(p, f, paint))}
     ${f.type === "stairs" ? renderStairArrow(f) : nothing}
+    ${isGate(f) ? renderGateSwing(parts) : nothing}
   </g>`;
+}
+
+/** A fence is only some centimetres thin. This line has the same width at every zoom. */
+function renderRunLine(f: Furniture, parts: readonly Part[], paint: Paint): SVGTemplateResult {
+  const tones = new Map<Tone, number>();
+  for (const { tone } of parts) tones.set(tone, (tones.get(tone) ?? 0) + 1);
+  const [tone] = [...tones].reduce((best, next) => (next[1] > best[1] ? next : best));
+  const color = paint.paperPiece(paint.piece(tone, f.color, f.wood_color));
+  return svg`<path class="run" d="M${n(-f.w / 2)} 0H${n(f.w / 2)}"
+    stroke=${paint.lines?.pieces ?? (paint.dark ? lighten(color, 0.3) : darken(color, 0.25))} />`;
+}
+
+/** Where a gate swings, like the doors of the house. */
+function renderGateSwing(parts: readonly Part[]): SVGTemplateResult {
+  const d = doorsOf(parts).flatMap(({ kind, parts: [leaf] }) => {
+    if (!leaf || (kind !== "left" && kind !== "right")) return [];
+    const side = kind === "left" ? -1 : 1;
+    const [hinge, tip] = [leaf.x + (side * leaf.w) / 2, leaf.x - (side * leaf.w) / 2];
+    return `M${n(hinge)} 0V${n(leaf.w)}A${n(leaf.w)} ${n(leaf.w)} 0 0 ${side < 0 ? 0 : 1} ${n(tip)} 0`;
+  });
+  return d.length > 0 ? svg`<path class="gate-swing" d=${d.join("")} />` : svg``;
 }
 
 /** Points up, like on a paper plan. */

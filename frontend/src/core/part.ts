@@ -1,6 +1,7 @@
 /** Parts of a plan: the devices of a room, and a floor with only some of its rooms. */
 import type { Floor, Place, Room } from "./types.ts";
 import { edges, labelPoint, pointInPolygon } from "./geometry/polygon.ts";
+import { isRun } from "./fences.ts";
 import { sensorDoors } from "./piece-doors.ts";
 import { edgeKey } from "./topology.ts";
 
@@ -84,15 +85,17 @@ const inner = new WeakMap<Floor, Floor>();
 /** A floor without the garden and what stands in it. */
 export function withoutSurroundings(floor: Floor): Floor {
   if (floor.grounds.length === 0) return floor;
+  const indoors = ({ x, y }: { readonly x: number; readonly y: number }): boolean =>
+    floor.rooms.some((r) => pointInPolygon([x, y], r.points));
   let house = inner.get(floor);
   if (!house) {
     const outside = ({ x, y }: { readonly x: number; readonly y: number }): boolean =>
-      !floor.rooms.some((r) => pointInPolygon([x, y], r.points)) &&
-      floor.grounds.some((g) => pointInPolygon([x, y], g.points));
+      !indoors({ x, y }) && floor.grounds.some((g) => pointInPolygon([x, y], g.points));
     house = {
       ...floor,
       grounds: [],
-      furniture: floor.furniture.filter((f) => !outside(f)),
+      // A fence stands on the edge of the garden.
+      furniture: floor.furniture.filter((f) => !outside(f) && !(isRun(f) && !indoors(f))),
       devices: floor.devices.filter((d) => !outside(d)),
     };
     inner.set(floor, house);

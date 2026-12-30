@@ -34,6 +34,7 @@ import {
   sub,
   unit,
 } from "./geometry/vec.ts";
+import { closeGaps, isRun } from "./fences.ts";
 import { furnitureType } from "./furniture.ts";
 import { idMaker } from "./ids.ts";
 import { nameAfter } from "./labels.ts";
@@ -533,6 +534,9 @@ export function swapPiece(floor: Floor, id: string, type: string): Floor {
   const piece = floor.furniture.find((f) => f.id === id);
   if (!next || !piece) return floor;
   const fits = (a: number, b: number): boolean => Math.max(a / b, b / a) < 1.6;
+  if (isRun(piece) && isRun(next)) {
+    return updateItem(floor, { kind: "furniture", id }, { type, d: next.d, h: next.h, z: next.z });
+  }
   const { w, d } = fits(piece.w, next.w) && fits(piece.d, next.d) ? piece : next;
   return updateItem(floor, { kind: "furniture", id }, { type, w, d, h: next.h, z: next.z });
 }
@@ -671,7 +675,7 @@ export function deleteItems(floor: Floor, refs: readonly ItemRef[]): Floor {
   };
   const furniture = ids("furniture");
   const devices = ids("device");
-  return mergeStraightWalls(
+  const next = mergeStraightWalls(
     {
       ...floor,
       rooms,
@@ -684,6 +688,7 @@ export function deleteItems(floor: Floor, refs: readonly ItemRef[]): Floor {
     },
     places,
   );
+  return furniture.size > 0 ? closeGaps(floor, next) : next;
 }
 
 export interface Clipboard {

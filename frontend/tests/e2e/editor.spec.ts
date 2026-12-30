@@ -1,4 +1,5 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
+import { FURNITURE } from "../../src/core/furniture.ts";
 import { area } from "../../src/core/geometry/polygon.ts";
 import type { Floor, Plan, Room } from "../../src/core/types.ts";
 import { Editor, device, middleOf, onPlan, open, sample, savedPlan, setState } from "./helpers.ts";
@@ -619,6 +620,24 @@ test("a cabinet hangs as high as one wants, and other furniture too", async ({ p
   expect(errors).toEqual([]);
 });
 
+test("the list of furniture shows all that is found, first a part and then the rest", async ({
+  page,
+}) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  await editor.tool("Furniture");
+  const pieces = page.locator("exo-floor-planner-catalog .pieces button");
+  await page.getByPlaceholder("Search furniture").fill("a");
+  const many = FURNITURE.filter((f) => f.type.includes("a")).length;
+  await expect.poll(() => pieces.count()).toBeGreaterThan(many * 0.9);
+  await page.getByPlaceholder("Search furniture").fill("cherry");
+  await expect(pieces).toHaveCount(1);
+  await editor.button("Cherry tree in bloom").click();
+  await editor.tap(2, 2);
+  await expect(page.getByRole("heading", { name: "Cherry tree in bloom" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("a search word stays in the lists until it is deleted, or the editor is closed", async ({
   page,
 }) => {
@@ -937,6 +956,61 @@ test("a piece goes to another floor and back, or stays as a copy", async ({ page
   await expect(page.getByText("Copied to: First floor")).toBeVisible();
   plan = await editor.save();
   expect(count(plan)).toEqual([ground, count(before)[1]! + 1, attic]);
+  expect(errors).toEqual([]);
+});
+
+test("a fence is drawn, gets a gate with a sensor, and goes around the garden", async ({
+  page,
+}) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("plan=none");
+  await editor.tool("Garden");
+  await page.getByRole("radio", { name: "Metal fence", exact: true }).click();
+  for (const [x, y] of [
+    [0, 0],
+    [6, 0],
+    [6, 4],
+  ] as const)
+    await editor.tap(x, y);
+  await page.keyboard.press("Enter");
+  // A tap on the fence sets the gate.
+  await page.getByRole("radio", { name: "Metal gate", exact: true }).click();
+  await editor.tap(3, 0.1);
+  await expect(page.getByRole("heading", { name: "Metal gate" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Door sensors" })).toBeVisible();
+  const parts = async (): Promise<[string, number][]> =>
+    (await savedPlan(page)).floors[0]!.furniture.map((f) => [f.type, f.w]);
+  await editor.save();
+  expect(await parts()).toEqual([
+    ["metal_fence", 2.45],
+    ["metal_gate", 1.1],
+    ["metal_fence", 2.45],
+    ["metal_fence", 4],
+  ]);
+  // It slides along the fence, and both sides follow.
+  await editor.drag(3, 0, 4, 0.6);
+  await editor.save();
+  expect((await parts()).slice(0, 3).map(([, w]) => w)).toEqual([3.45, 1.1, 1.45]);
+  // The corner takes both sides along.
+  await editor.tap(6, 2);
+  await expect(page.getByRole("heading", { name: "Metal fence" })).toBeVisible();
+  await editor.drag(6, 0, 7, 0);
+  await editor.save();
+  expect((await parts())[2]![1]).toBeCloseTo(2.45, 1);
+  // Without the gate, the fence is whole again.
+  await editor.tap(4, 0);
+  await page.keyboard.press("Delete");
+  await editor.save();
+  expect((await parts()).map(([type]) => type)).toEqual(["metal_fence", "metal_fence"]);
+
+  await editor.button("Undo").click();
+  await editor.tool("Garden");
+  await page.getByRole("radio", { name: "Lawn" }).click();
+  await editor.drag(0.5, 1, 5, 6);
+  await editor.tool("Garden");
+  await editor.button("Fence around the garden").click();
+  await editor.save();
+  expect((await parts()).filter(([type]) => type === "fence")).toHaveLength(4);
   expect(errors).toEqual([]);
 });
 

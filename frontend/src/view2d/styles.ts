@@ -46,6 +46,16 @@ export const planStyles = css`
   .furniture {
     stroke-width: 0.75;
   }
+  .run {
+    fill: none;
+    stroke-width: 2;
+  }
+  .gate-swing {
+    fill: none;
+    stroke: var(--ph-wall);
+    stroke-width: 1;
+    stroke-opacity: 0.55;
+  }
   .stair-arrow {
     fill: none;
     stroke: rgba(0, 0, 0, 0.45);

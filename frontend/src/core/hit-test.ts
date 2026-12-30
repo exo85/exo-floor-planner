@@ -1,5 +1,6 @@
 /** Finds what is under a finger or the mouse in the editor. */
 import type { Floor, Furniture, Point } from "./types.ts";
+import { isRun } from "./fences.ts";
 import { floorGeometry, groundAt, roomAt } from "./floor-geometry.ts";
 import { pointInPolygon, rectangle } from "./geometry/polygon.ts";
 import { distance, distanceToSegment, rotate, sub } from "./geometry/vec.ts";
@@ -49,6 +50,14 @@ export function hitTest(
       return { kind: "furniture", id: f.id };
     }
   }
+
+  // A fence is thin, and as long as a room. It gets as much space as a wall.
+  const run = floor.furniture.find((f) => {
+    if (!isRun(f)) return false;
+    const [x, y] = toLocal(f, at);
+    return Math.abs(x) <= f.w / 2 + tolerance / 2 && Math.abs(y) <= f.d / 2 + tolerance * 0.7;
+  });
+  if (run) return { kind: "furniture", id: run.id };
 
   let wall: ItemRef | null = null;
   best = Infinity;
