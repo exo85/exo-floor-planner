@@ -77,6 +77,19 @@ test("broken entities are marked and never look like off", async ({ page }) => {
   await expect(page.locator(".opening.window.problem")).toHaveCount(1);
 });
 
+test("the sign of a lock is never under a window, and a tap on it opens the lock", async ({
+  page,
+}) => {
+  await open(page);
+  const lock = page.locator(".locks .lock");
+  await expect(lock).toHaveCount(1);
+  // Everything that is drawn after the openings is on top of them.
+  await expect(page.locator("g.openings ~ g.locks")).toHaveCount(1);
+  const { x, y } = await middleOf(lock);
+  await page.mouse.click(x, y);
+  await expect(page.locator("dialog.more-info h2")).toHaveText("Front door lock");
+});
+
 test("a lock opens its dialog, and asks first when a tap is set to toggle", async ({ page }) => {
   await open(page);
   await device(page, "Front door lock, Locked").click();

@@ -1,9 +1,10 @@
 import { html, nothing, type CSSResultGroup, type PropertyValues, type TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
 import { guard } from "lit/directives/guard.js";
-import type { States } from "../core/device-state.ts";
-import { isEmpty } from "../core/floor-geometry.ts";
+import { openingState, type States } from "../core/device-state.ts";
+import { isEmpty, LOCK_SIZE, lockPlace } from "../core/floor-geometry.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
+import { distance } from "../core/geometry/vec.ts";
 import { lampsOf } from "../core/lamps.ts";
 import { sightsOf } from "../core/sights.ts";
 import type { Floor, Point } from "../core/types.ts";
@@ -65,6 +66,17 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
 
   protected override get pixelsPerMetre(): number {
     return this.view.zoom;
+  }
+
+  protected override lockAt(point: Point): string | null {
+    const { openings } = this.geometry!;
+    const reach = LOCK_SIZE * this.view.zoom + 4;
+    const found = openings.find(
+      (g) =>
+        openingState(g.opening, this.planStates).locked !== null &&
+        distance(this.screenOf(lockPlace(g, openings)), point) < reach,
+    );
+    return found?.opening.lock_entity ?? null;
   }
 
   protected override get look(): readonly number[] {

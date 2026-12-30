@@ -445,13 +445,20 @@ export abstract class ExoPlanView extends LitElement {
     return best;
   }
 
+  /** A view that draws signs for locks tells here which one is at a screen point. */
+  protected lockAt(_point: Point): string | null {
+    return null;
+  }
+
   /**
-   * What a tap next to the devices means: the entity of a door or window, or the sensor on
-   * a door of a piece of furniture. The nearest one wins.
+   * What a tap next to the devices means: a lock, the entity of a door or window, or the
+   * sensor on a door of a piece of furniture. The nearest one wins.
    */
   private sensorAt(point: Point): string | null {
     const { geometry, floor } = this;
     if (!geometry || !floor) return null;
+    const lock = this.lockAt(point);
+    if (lock) return lock;
     const near: { entity: string; gap: number }[] = [];
     for (const g of geometry.openings) {
       const entity = mainEntity(g);

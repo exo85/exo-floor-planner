@@ -25,7 +25,7 @@ import {
   type WallGeometry,
   type WallPiece,
 } from "./geometry/walls.ts";
-import { add, distanceToSegment, scale } from "./geometry/vec.ts";
+import { add, along, distanceToSegment, scale, sub, unit } from "./geometry/vec.ts";
 import { edgeKey } from "./topology.ts";
 
 /** Whether there is nothing at all to see. */
@@ -267,6 +267,26 @@ export function doorLeafEnd(g: OpeningGeometry, fraction: number): Point {
     g.hinge,
     add(scale(closed, Math.cos(angle) * width), scale(g.swing, Math.sin(angle) * width)),
   );
+}
+
+/** Radius of the sign for a lock, in metres. */
+export const LOCK_SIZE = 0.17;
+
+/**
+ * Where the sign for the lock of a door is: on the wall next to the handle. When a window or
+ * another door is there, it is beside the wall, on the side to which the door does not open.
+ */
+export function lockPlace(g: OpeningGeometry, all: readonly OpeningGeometry[]): Point {
+  const away = unit(sub(g.latch, g.hinge));
+  const onWall = add(g.latch, scale(away, LOCK_SIZE + 0.05));
+  const ends = ({ wall, from, to }: OpeningGeometry): [Point, Point] => [
+    along(wall.wall.a, wall.direction, from),
+    along(wall.wall.a, wall.direction, to),
+  ];
+  const taken = all.some((o) => o !== g && distanceToSegment(onWall, ...ends(o)) < LOCK_SIZE);
+  if (!taken) return onWall;
+  const beside = g.wall.wall.thickness / 2 + LOCK_SIZE + 0.04;
+  return add(g.latch, add(scale(away, -LOCK_SIZE), scale(g.swing, -beside)));
 }
 
 /** Closer than this, a device outside hangs on the wall. */

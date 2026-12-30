@@ -8,12 +8,17 @@ import {
   type OpeningState,
   type States,
 } from "../core/device-state.ts";
-import { doorLeafEnd, type FloorGeometry, type OpeningGeometry } from "../core/floor-geometry.ts";
+import {
+  doorLeafEnd,
+  lockPlace,
+  type FloorGeometry,
+  type OpeningGeometry,
+} from "../core/floor-geometry.ts";
 import { isGate, isRun } from "../core/fences.ts";
 import { furnitureParts, type Part, type Tone } from "../core/furniture.ts";
 import { sharedArea } from "../core/geometry/cut.ts";
 import { rectangle } from "../core/geometry/polygon.ts";
-import { add, along, cross, distance, scale, sub, unit } from "../core/geometry/vec.ts";
+import { add, along, cross, distance, scale, sub } from "../core/geometry/vec.ts";
 import type { Lamp } from "../core/lamps.ts";
 import { doorOutline, doorsOf, sensorDoors } from "../core/piece-doors.ts";
 import type { Sight } from "../core/sights.ts";
@@ -372,23 +377,26 @@ export function renderOpenings(
   states: States | null,
   rotation: QuarterTurn,
 ): SVGTemplateResult {
+  const { openings } = geometry;
+  const all = openings.map((g) => ({ g, state: openingState(g.opening, states) }));
+  // Locks come last: a window next to the door must not cover them.
   return svg`<g class="openings">
-    ${geometry.openings.map((g) => renderOpening(g, openingState(g.opening, states), rotation))}
+    ${all.map(({ g, state }) => renderOpening(g, state))}
+  </g>
+  <g class="locks">
+    ${all.map(({ g, state: { locked } }) =>
+      locked === null ? nothing : renderLock(lockPlace(g, openings), locked, rotation),
+    )}
   </g>`;
 }
 
-function renderOpening(
-  g: OpeningGeometry,
-  state: OpeningState,
-  rotation: QuarterTurn,
-): SVGTemplateResult {
+function renderOpening(g: OpeningGeometry, state: OpeningState): SVGTemplateResult {
   const open = state.open !== null && state.open > 0.02;
   const classes = ["opening", g.opening.type, open ? "open" : "", state.problem ? "problem" : ""];
   return svg`<g class=${classes.filter(Boolean).join(" ")}>
     ${symbol(g, state)}
     ${state.shade === null ? nothing : renderBlind(g, state.shade)}
     ${state.problem ? svg`<path class="problem-outline" d=${pathOf(g.outline)} />` : nothing}
-    ${state.locked === null ? nothing : renderLock(g, state.locked, rotation)}
   </g>`;
 }
 
@@ -476,9 +484,7 @@ function renderBlind(g: OpeningGeometry, shade: number): SVGTemplateResult {
     ${down > 0.01 ? svg`<path class="blind" d=${strip(g, g.from, g.from + down, 0, thickness * 0.62)} />` : nothing}`;
 }
 
-function renderLock(g: OpeningGeometry, locked: boolean, rotation: QuarterTurn): SVGTemplateResult {
-  // On the wall, next to the side of the door that opens.
-  const [x, y] = add(g.latch, scale(unit(sub(g.latch, g.hinge)), 0.22));
+function renderLock([x, y]: Point, locked: boolean, rotation: QuarterTurn): SVGTemplateResult {
   return svg`<g class=${locked ? "lock" : "lock unlocked"}
     transform="translate(${n(x)} ${n(y)}) rotate(${-rotation}) scale(0.0115)">
     <circle r="15" />
