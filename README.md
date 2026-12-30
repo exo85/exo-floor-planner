@@ -134,6 +134,7 @@ heatmap: button # heat maps behind a button (standard), hidden, or the one to st
 people: button # people in the rooms behind a button (standard), on the plan always, or hidden
 show_wiring: true # the button of the electrical installation, if your plan has one
 show_search: true # the button for "Where is…?"
+show_news: true # the button for "What happened"
 show_security: true # the button for cameras, doors and windows, the alarm and smoke
 preset: button # the presets of your plan behind a button (standard), hidden, or the id of the one to start with
 show_player_cards: true # what plays, with its buttons, on the plan. Without: only the title
@@ -234,6 +235,7 @@ To say exactly what stands where, tap **Decide about every line** in the same bo
 ## Find and switch quickly
 
 - **Where is…?** The button with the magnifier finds devices and rooms on all floors. Tap one, and the plan shows it with a ring around it. With the star, it becomes a favourite: those are there as soon as you open the search. Everybody has their own, and Home Assistant keeps them for all of your devices.
+- **What happened?** The button with the clock lists what doors, locks, the alarm, people and motion sensors did while you were away, or in the last 24 hours or 7 days. Tap a line, and the plan shows the place. Above the list are weak batteries and devices that cannot be reached.
 - **Swipe over a lamp** to make it brighter (to the right) or darker (to the left). This also works on a lamp of your furniture, in 2D and in 3D. It needs a light that can be dimmed.
 - **Two quick taps on a room** turn all of its lights off, or on when none was on. It is the same list of lights that you see when you tap the room once.
 

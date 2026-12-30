@@ -7,7 +7,6 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- A better view for phones, what happened while nobody was at home, low batteries and devices that are offline
 - Weather, sun and shadow, windows that glow at night, and roofs
 - The robot vacuum and the car on the plan
 - Stairs and kitchens from parts, an own `.glb` file for a piece of furniture or for the whole house, feet and inches

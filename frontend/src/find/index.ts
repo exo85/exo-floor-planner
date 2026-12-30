@@ -29,7 +29,7 @@ interface Row extends Findable, PlaceInHome {
 
 /**
  * @fires place-chosen with the `PlaceInHome` that somebody wants to see
- * @fires find-closed
+ * @fires window-closed
  */
 export class ExoFind extends LitElement {
   protected readonly menus = new Menus(this);
@@ -175,7 +175,7 @@ export class ExoFind extends LitElement {
           class="icon-button"
           aria-label=${t("close")}
           title=${t("close")}
-          @click=${() => this.dispatchEvent(new CustomEvent("find-closed"))}
+          @click=${() => this.dispatchEvent(new CustomEvent("window-closed"))}
         >
           ${icon("close")}
         </button>
@@ -220,7 +220,7 @@ export class ExoFind extends LitElement {
       (event.target as HTMLElement).blur();
     } else if (event.key === "Escape") {
       if (this.words) this.words = "";
-      else this.dispatchEvent(new CustomEvent("find-closed"));
+      else this.dispatchEvent(new CustomEvent("window-closed"));
     } else if (event.key.length > 1) return;
     // Home Assistant opens its own search with single letters.
     event.stopPropagation();

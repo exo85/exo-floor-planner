@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                           | If missing            |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `20`.                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `21`.                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                          | **required**          |
@@ -150,11 +150,11 @@ when it is missing: everybody. `[]`: only administrators.
 
 `rights` is for the whole plan:
 
-| Field     | Meaning                                                                                                                                       | If missing |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| `open`    | Who can open the plan. `null`: everybody                                                                                                      | `null`     |
-| `edit`    | Who can change it, next to the administrators                                                                                                 | `[]`       |
-| `buttons` | Who sees `alarm`, `energy`, `heat`, `people`, `wiring`, `security`, `presets` and `search`, a list for each. What is missing is for everybody | `{}`       |
+| Field     | Meaning                                                                                                                                               | If missing |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `open`    | Who can open the plan. `null`: everybody                                                                                                              | `null`     |
+| `edit`    | Who can change it, next to the administrators                                                                                                         | `[]`       |
+| `buttons` | Who sees `alarm`, `energy`, `heat`, `people`, `wiring`, `security`, `presets`, `search` and `news`, a list for each. What is missing is for everybody | `{}`       |
 
 Administrators and those who can edit the plan always see everything. For all others the server takes out what they may not
 see, before the plan leaves it: a hidden room is an empty shape without a name, and its devices are gone, also from every
@@ -332,6 +332,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `18`    | `style` for devices and furniture, and `plate_colors` for furniture                                                                                                                  |
 | `19`    | `rights`, and `seen_by` for floors, rooms, grounds, openings, furniture and devices                                                                                                  |
 | `20`    | `rows` and `show_icon` in the `style` of a button                                                                                                                                    |
+| `21`    | `news` among the buttons that can be for some people only                                                                                                                            |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

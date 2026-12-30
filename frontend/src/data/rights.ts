@@ -71,6 +71,7 @@ export function withRights(shown: ShownPlan, access: Access): ShownPlan {
     ...(hides("wiring") && { showWiring: false }),
     ...(hides("security") && { showSecurity: false }),
     ...(hides("presets") && { preset: "hidden" }),
+    ...(hides("news") && { showNews: false }),
     ...(hides("search") && { showSearch: false }),
     ...(shown.pinned && hides(shown.pinned) && { pinned: null }),
   };

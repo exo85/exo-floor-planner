@@ -289,6 +289,7 @@ export class ExoPanel extends LitElement {
         showWiring: true,
         showSecurity: true,
         showSearch: true,
+        showNews: true,
         showPlayerCards: true,
         preset: "button",
         isKiosk: false,
@@ -516,6 +517,20 @@ export class ExoPanel extends LitElement {
         background: var(--ph-surface);
         color: var(--ph-accent);
         box-shadow: inset 0 0 0 1px var(--ph-line);
+      }
+      /* On a phone, the name of the plan needs the space. */
+      @media (max-width: 480px) {
+        .edit {
+          width: 44px;
+          padding: 0;
+        }
+        .edit span {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
       }
       exo-floor-planner-view-2d {
         flex: 1;

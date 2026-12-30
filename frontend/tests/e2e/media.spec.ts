@@ -349,7 +349,7 @@ test.describe("cards on a phone", () => {
   test("are completely on the screen, and not below the buttons", async ({ page }) => {
     await open(page);
     const all = page.locator("exo-floor-planner-players section");
-    await expect(all).toHaveCount(2);
+    await expect(all).toHaveCount(1);
     const chips = page.locator(".chips > button, .chips > exo-floor-planner-energy-chip");
     for (const one of await all.all()) {
       await expect(one).toBeInViewport({ ratio: 0.99 });

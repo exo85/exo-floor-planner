@@ -14,7 +14,7 @@ import {
 import type { EntityState } from "../core/entity-state.ts";
 import type { Box } from "../core/labels.ts";
 import { canDo, isPlaying, mediaNow, mediaVolume } from "../core/media.ts";
-import { cardCount, placeCard, wantsCard } from "../core/player-cards.ts";
+import { cardCount, isPhone, placeCard, wantsCard } from "../core/player-cards.ts";
 import type { Device, Point } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
 import { callEntity, openEntity } from "../data/actions.ts";
@@ -44,6 +44,9 @@ export class ExoPlayerCards extends LitElement implements PlayerCards {
   /** The view puts in what it does when other players have a card. */
   onLayout: () => void = () => {};
 
+  /** Only the cover, the title and one button. */
+  @property({ type: Boolean, reflect: true }) compact = false;
+
   @state() private players: readonly Device[] = [];
   /** A volume that is being moved. The player only hears about the end. */
   @state() private sliding: { id: string; value: number } | null = null;
@@ -71,6 +74,7 @@ export class ExoPlayerCards extends LitElement implements PlayerCards {
   ): ReadonlySet<string> {
     if (size.width !== this.size.width || size.height !== this.size.height) this.buttons = null;
     this.size = size;
+    this.compact = isPhone(size);
     const now = Date.now();
     const found = all
       .flatMap(({ device, at }) =>
@@ -206,10 +210,16 @@ export class ExoPlayerCards extends LitElement implements PlayerCards {
     </section>`;
   }
 
-  private button(id: string, icon: string, label: string, service: string): TemplateResult {
+  private button(
+    id: string,
+    icon: string,
+    label: string,
+    service: string,
+    look = "",
+  ): TemplateResult {
     return html`<button
       type="button"
-      class="control"
+      class=${`control ${look}`}
       title=${label}
       aria-label=${label}
       @click=${() => this.call(id, service)}
@@ -225,7 +235,7 @@ export class ExoPlayerCards extends LitElement implements PlayerCards {
       canDo(entity, "previous")
         ? this.button(id, mdiSkipPrevious, t("previous"), "media_previous_track")
         : null,
-      main ? this.button(id, main.icon, main.label, main.service) : null,
+      main ? this.button(id, main.icon, main.label, main.service, "main") : null,
       canDo(entity, "next") ? this.button(id, mdiSkipNext, t("next"), "media_next_track") : null,
       canDo(entity, "volumeSet") && level !== null
         ? this.renderVolume(id, level)
@@ -451,6 +461,42 @@ export class ExoPlayerCards extends LitElement implements PlayerCards {
       .control svg {
         width: 22px;
         height: 22px;
+      }
+      /* On a phone, one still has to see the house. */
+      :host([compact]) section {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: 226px;
+        padding: 6px 8px;
+      }
+      :host([compact]) header {
+        order: 3;
+      }
+      :host([compact]) header > :not(.small),
+      :host([compact]) .control:not(.main),
+      :host([compact]) .slider {
+        display: none;
+      }
+      :host([compact]) .small::after {
+        inset: -14px -8px -14px -4px;
+      }
+      :host([compact]) .what {
+        flex: 1;
+        gap: 8px;
+        min-width: 0;
+        margin: 0;
+      }
+      :host([compact]) .cover {
+        width: 40px;
+        height: 40px;
+      }
+      :host([compact]) .words b {
+        font-size: 14px;
+        -webkit-line-clamp: 1;
+      }
+      :host([compact]) .controls {
+        margin: 0;
       }
       @media (hover: hover) {
         .control:hover {

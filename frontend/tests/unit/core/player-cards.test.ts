@@ -45,6 +45,7 @@ describe("which players get a card", () => {
     expect(cardCount({ width: 280, height: 400 })).toBe(0);
     expect(cardCount({ width: 500, height: 200 })).toBe(0);
     expect(cardCount({ width: 390, height: 500 })).toBe(1);
+    expect(cardCount({ width: 390, height: 700 })).toBe(1);
     expect(cardCount({ width: 1300, height: 800 })).toBe(4);
   });
 });

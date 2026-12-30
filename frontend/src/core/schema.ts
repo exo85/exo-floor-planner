@@ -616,6 +616,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   18: (plan) => plan,
   // 20 knows every line of a button.
   19: (plan) => plan,
+  // 21 has one more button that can be for some people only.
+  20: (plan) => plan,
 };
 
 export function migrate(

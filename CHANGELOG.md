@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.26.0
+
+**What happened while you were away.**
+
+- The new button with the clock opens a list: doors and windows, locks, the alarm, people, movement, water and smoke, with
+  the time and how long it lasted. Tap a line, and the plan shows the place.
+- It starts with the time since you left, until you came home. This needs a person with your user in Home Assistant. You can
+  also see the last 24 hours or the last 7 days.
+- **Needs attention** is above it: batteries with 20 % or less, and devices on the plan that cannot be reached.
+- Administrators can show the button to some people only. Cards can go without it (`show_news: false`).
+
+**Better on a phone.**
+
+- The buttons above the plan are one row that you push to the side. Warnings stay below them, always visible.
+- One small card for what is playing, with the cover, the title and one button. A tap on it opens everything else.
+- The Edit button is only a pencil, so that the name of the plan has space.
+
 ## 0.25.0
 
 **Every line of a button is yours.**

@@ -1,5 +1,5 @@
 {
-  "schema": 20,
+  "schema": 21,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -445,7 +445,8 @@
     "edit": ["user-2"],
     "buttons": {
       "alarm": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"],
-      "wiring": []
+      "wiring": [],
+      "news": []
     }
   }
 }

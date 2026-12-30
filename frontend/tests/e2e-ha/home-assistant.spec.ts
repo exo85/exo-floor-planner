@@ -735,6 +735,41 @@ test("the search shows a lamp, and Home Assistant keeps the favourites", async (
   }
 });
 
+test("the history of Home Assistant tells what happened", async ({ page }) => {
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  const lock = "lock.front_door_lock";
+  try {
+    await login(page, "/exo-floor-planner");
+    await ha.ws({
+      type: "call_service",
+      domain: "lock",
+      service: "unlock",
+      target: { entity_id: lock },
+    });
+    await ha.ws({
+      type: "call_service",
+      domain: "lock",
+      service: "lock",
+      target: { entity_id: lock },
+    });
+    const news = page.getByRole("region", { name: "What happened" });
+    const day = news.getByRole("button", { name: "Last 24 hours" });
+    await page.getByRole("button", { name: "What happened", exact: true }).click();
+    // Home Assistant writes its history every few seconds.
+    await expect(async () => {
+      await day.click();
+      await expect(news.getByRole("listitem").filter({ hasText: "Unlocked" }).first()).toBeVisible({
+        timeout: 1000,
+      });
+    }).toPass({ timeout: 30_000 });
+    await expect(news.getByText(/did not tell/)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally {
+    ha.close();
+  }
+});
+
 test("a button gets an icon from the search of Home Assistant", async ({ page }) => {
   const errors = watchErrors(page);
   const ha = await connect(url);

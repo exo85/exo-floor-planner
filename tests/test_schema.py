@@ -220,7 +220,7 @@ def test_old_plan_becomes_the_current_version() -> None:
     """Nothing of an old plan is lost, and what is new looks as before."""
     old = json.loads((PLANS / "valid" / "version-1.json").read_text())
     plan = parse_plan(old)
-    assert plan["schema"] == SCHEMA_VERSION == 20
+    assert plan["schema"] == SCHEMA_VERSION == 21
     assert plan.pop("alarm_entity") is None
     floor = plan["floors"][0]
     assert floor["devices"][0].pop("thresholds") is None
@@ -400,6 +400,15 @@ def test_version_19_stays_as_it_is() -> None:
     plan = parse_plan(old)
     _drop_version_20(plan)
     assert plan == {**old, "schema": SCHEMA_VERSION}
+
+
+def test_version_20_stays_as_it_is() -> None:
+    """Everybody sees the new button until somebody decides otherwise."""
+    old = json.loads((PLANS / "valid" / "version-20.json").read_text())
+    plan = parse_plan(old)
+    assert "news" not in plan["rights"]["buttons"]
+    assert plan["rights"] == old["rights"]
+    assert plan["schema"] == SCHEMA_VERSION
 
 
 def test_wrong_device_in_an_old_plan() -> None:

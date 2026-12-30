@@ -417,6 +417,8 @@ PolyForm Noncommercial License is not one of them. Installing from the link work
 
 - `core/find.ts` lists every room and device with its place. An entity is there once, also when a door and a button have it.
 - `view/find-view.ts` is the button and the ring, `find/` the window, which only loads when somebody opens it.
+- `news/` ("What happened") uses the same button and ring. `core/news.ts` turns the history of Home Assistant into news,
+  `data/news.ts` asks for it. Nothing is stored: every opening asks again.
 - `data/favourites.ts` keeps the stars with `frontend/set_user_data`, so Home Assistant has them for each user. When that
   does not answer, the device remembers them.
 - `Swipe` in `view/taps.ts` gives one finger to the lamp under it, for both views. It only starts on a light that can be

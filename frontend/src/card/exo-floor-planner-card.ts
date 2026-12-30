@@ -236,6 +236,7 @@ export class ExoCard extends LitElement {
         showWiring: config?.show_wiring ?? true,
         showSecurity: config?.show_security ?? true,
         showSearch: config?.show_search ?? true,
+        showNews: config?.show_news ?? true,
         showPlayerCards: config?.show_player_cards ?? true,
         preset: config?.preset ?? "button",
         isKiosk: kiosk,

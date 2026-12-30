@@ -717,17 +717,22 @@ export const switchStyles = css`
     color: var(--ph-text);
     font-weight: 500;
   }
-  .chips {
+  .above {
     position: absolute;
     top: 10px;
     left: 10px;
     z-index: 3;
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
+    flex-direction: column;
     gap: 8px;
     max-width: calc(100% - 20px);
     pointer-events: none;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
   }
   .chips > * {
     pointer-events: auto;
@@ -826,9 +831,8 @@ export const switchStyles = css`
       animation: none;
     }
   }
-  .chips .warnings {
+  .warnings {
     display: flex;
-    flex: 1 0 100%;
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
@@ -925,6 +929,32 @@ export const switchStyles = css`
   @media (max-width: 480px) {
     .chips {
       gap: 4px;
+    }
+    /* One row that one can push to the side, so that it does not cover the plan. */
+    .plan-view:not(.wide) .above {
+      top: 0;
+      right: 0;
+      left: 0;
+      gap: 0;
+      max-width: none;
+    }
+    .plan-view:not(.wide) .warnings {
+      padding: 0 10px;
+    }
+    .plan-view:not(.wide) .chips {
+      flex-wrap: nowrap;
+      gap: 6px;
+      padding: 10px 10px 12px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      pointer-events: auto;
+      scrollbar-width: none;
+    }
+    .plan-view:not(.wide) .chips::-webkit-scrollbar {
+      display: none;
+    }
+    .plan-view:not(.wide) .chips > * {
+      flex: none;
     }
     .people-chip {
       gap: 3px;

@@ -10,7 +10,7 @@ export function chipBoxes(
   layer: HTMLElement,
   more: Iterable<Element> = [],
 ): Box[] {
-  const chips = host.renderRoot.querySelectorAll(".chips > :not(.warnings), .warning");
+  const chips = host.renderRoot.querySelectorAll(".chips > *, .warning");
   const box = layer.getBoundingClientRect();
   return [...chips, ...more].map((chip) => {
     const { left, top, width, height } = chip.getBoundingClientRect();

@@ -18,9 +18,14 @@ export function wantsCard(
   return now - Date.parse(state.last_changed ?? "") < PAUSE_MS;
 }
 
+/** So narrow that cards on the plan have to be small. */
+export const isPhone = ({ width }: Size): boolean => width < 480;
+
 /** One still has to see the plan. The other players show their title next to their button. */
 export function cardCount({ width, height }: Size): number {
   if (width < 300 || height < 260) return 0;
+  // On a phone, one card is enough.
+  if (isPhone({ width, height })) return 1;
   return Math.min(4, Math.max(1, Math.round((width * height) / 150_000)));
 }
 

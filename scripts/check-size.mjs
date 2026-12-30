@@ -28,6 +28,7 @@ const LIMITS = [
   { name: "Electrical installation", file: chunk("wiring"), limit: 580, later: true },
   { name: "Security window", file: chunk("security"), limit: 570, later: true },
   { name: "List of presets", file: chunk("presets"), limit: 555, later: true },
+  { name: "What happened", file: chunk("news"), limit: 565, later: true },
   { name: "Search", file: chunk("find"), limit: 550, later: true },
   { name: "Media player", file: chunk("media"), limit: 560, later: true },
   { name: "Energy window", file: chunk("energy"), limit: 570, later: true },

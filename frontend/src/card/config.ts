@@ -62,6 +62,8 @@ export interface ExoCardConfig {
   readonly show_security?: boolean;
   /** The button for "Where is…?". On by default. */
   readonly show_search?: boolean;
+  /** The button for "What happened". On by default. */
+  readonly show_news?: boolean;
   /** Cards on the plan with what plays, and its buttons. Without them, only the title. */
   readonly show_player_cards?: boolean;
   /**
@@ -80,6 +82,7 @@ export const SWITCHES = [
   "show_wiring",
   "show_security",
   "show_search",
+  "show_news",
   "show_player_cards",
   "show_room_panel",
   "show_alarm",

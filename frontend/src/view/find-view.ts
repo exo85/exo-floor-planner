@@ -1,4 +1,4 @@
-/** The button for "Where is…?", its window, and the ring around what was found. */
+/** A button above the plan whose window is a list of places, and the ring around the chosen one. */
 import {
   html,
   nothing,
@@ -7,11 +7,9 @@ import {
   type ReactiveControllerHost,
   type TemplateResult,
 } from "lit";
-import { mdiMagnify } from "@mdi/js";
 import type { PlaceInHome } from "../core/find.ts";
 import type { Plan } from "../core/types.ts";
 import type { HomeAssistant } from "../data/hass.ts";
-import type { ExoFind } from "../find/index.ts";
 import { t } from "../i18n/index.ts";
 import { iconPath } from "../ui/icons.ts";
 import type { Pin } from "./plan-view.ts";
@@ -25,10 +23,27 @@ export interface FindHost {
   onPlace(place: PlaceInHome): void;
 }
 
+/** "Where is…?" and "What happened" are such windows. */
+export interface PlaceWindow extends HTMLElement {
+  hass: HomeAssistant;
+  plan: Plan;
+  dark: boolean;
+  /** Somebody has opened it. */
+  start(): void;
+}
+
+export interface PlaceList {
+  readonly id: string;
+  readonly icon: string;
+  readonly label: () => string;
+  readonly load: () => Promise<PlaceWindow>;
+}
+
 export class FindView implements ReactiveController {
   private readonly host: ReactiveControllerHost & LitElement;
   private readonly around: FindHost;
-  private window: ExoFind | null = null;
+  private readonly list: PlaceList;
+  private window: PlaceWindow | null = null;
   private opened = false;
   private ring: PlaceInHome | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -36,7 +51,8 @@ export class FindView implements ReactiveController {
   private plan: Plan | null = null;
   private hass?: HomeAssistant;
 
-  constructor(host: ReactiveControllerHost & LitElement, around: FindHost) {
+  constructor(host: ReactiveControllerHost & LitElement, around: FindHost, list: PlaceList) {
+    this.list = list;
     this.host = host;
     this.around = around;
     host.addController(this);
@@ -85,7 +101,7 @@ export class FindView implements ReactiveController {
     // A room is shown as large as possible, and needs no ring.
     if (!ring || ring.kind === "room") return [];
     const { key, floorId, at, z } = ring;
-    return [{ id: `find:${key}`, floorId, at, z, text: "", label: t("find.here") }];
+    return [{ id: `${this.list.id}:${key}`, floorId, at, z, text: "", label: t("find.here") }];
   }
 
   private readonly choose = (event: Event): void => {
@@ -106,11 +122,10 @@ export class FindView implements ReactiveController {
     this.host.requestUpdate();
     try {
       if (!this.window) {
-        const { FIND_WINDOW } = await import("../find/index.ts");
+        const window = await this.list.load();
         if (!this.window) {
-          const window = document.createElement(FIND_WINDOW) as ExoFind;
           window.addEventListener("place-chosen", this.choose);
-          window.addEventListener("find-closed", () => this.close());
+          window.addEventListener("window-closed", () => this.close());
           this.window = window;
           this.fill();
         }
@@ -119,7 +134,7 @@ export class FindView implements ReactiveController {
       await this.host.updateComplete;
       this.window.start();
     } catch (error) {
-      console.warn("Exo Floor Planner: the search could not be loaded.", error);
+      console.warn("Exo Floor Planner: a window could not be loaded.", error);
       this.opened = false;
       this.around.onProblem();
       this.host.requestUpdate();
@@ -128,7 +143,7 @@ export class FindView implements ReactiveController {
 
   renderChip(): TemplateResult | typeof nothing {
     if (!this.isShown || !this.hass) return nothing;
-    const label = t("find.open");
+    const label = this.list.label();
     return html`<button
       type="button"
       class="heat-chip"
@@ -137,7 +152,7 @@ export class FindView implements ReactiveController {
       aria-pressed=${this.opened}
       @click=${() => (this.opened ? this.close() : void this.open())}
     >
-      ${iconPath(mdiMagnify)}
+      ${iconPath(this.list.icon)}
     </button>`;
   }
 

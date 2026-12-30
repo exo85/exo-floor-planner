@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 20
+SCHEMA_VERSION: Final = 21
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -169,6 +169,7 @@ RIGHTS_BUTTONS: Final = (
     "security",
     "presets",
     "search",
+    "news",
 )
 ACTIONS: Final = ("toggle", "more-info", "none", "navigate", "perform-action")
 
@@ -835,6 +836,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     18: lambda plan: plan,
     # 20 knows every line of a button.
     19: lambda plan: plan,
+    # 21 has one more button that can be for some people only.
+    20: lambda plan: plan,
 }
 
 

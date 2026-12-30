@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 20;
+export const SCHEMA_VERSION = 21;
 
 export type Point = readonly [x: number, y: number];
 
@@ -134,6 +134,7 @@ export const RIGHTS_BUTTONS = [
   "security",
   "presets",
   "search",
+  "news",
 ] as const;
 export type RightsButton = (typeof RIGHTS_BUTTONS)[number];
 

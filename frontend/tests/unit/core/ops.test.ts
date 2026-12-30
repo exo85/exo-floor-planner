@@ -275,9 +275,11 @@ describe("furniture", () => {
       expect(texts).toHaveProperty([`piece.${f.type}`]);
       const { faces, box } = pictureOf(f.parts(f.w, f.d, f.h));
       expect(faces.length).toBeGreaterThan(0);
-      for (const v of [...box, ...faces.flatMap((s) => s.points.flat())]) {
-        expect(Number.isFinite(v)).toBe(true);
-      }
+      const numbers = [...box, ...faces.flatMap((s) => s.points.flat())];
+      expect(
+        numbers.filter((v) => !Number.isFinite(v)),
+        f.type,
+      ).toEqual([]);
     }
   });
 
