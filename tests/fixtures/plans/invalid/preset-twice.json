@@ -1,0 +1,19 @@
+{
+  "problems": ["presets[1].id"],
+  "plan": {
+    "schema": 15,
+    "presets": [
+      {
+        "id": "p"
+      },
+      {
+        "id": "p"
+      }
+    ],
+    "floors": [
+      {
+        "id": "a"
+      }
+    ]
+  }
+}

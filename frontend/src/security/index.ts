@@ -27,6 +27,8 @@ define(PANEL, ExoSecurityPanel);
 
 export interface SecurityEvents {
   onClose(): void;
+  /** Somebody tapped something in the layer. */
+  onTapped(): void;
   /** Shows a place, also on another floor. */
   onPlace(floorId: string, at: Point | readonly Point[] | null): void;
   /** What the buttons of the floors say can be different now. */
@@ -78,6 +80,7 @@ export class SecurityDesk {
     layer.addEventListener("security-tap", (event) => {
       this.chosen = (event as CustomEvent<string | null>).detail;
       this.tell();
+      if (this.chosen) events.onTapped();
     });
   }
 
@@ -96,6 +99,11 @@ export class SecurityDesk {
     }
     this.plan = plan;
     this.floor = floor;
+    this.tell();
+  }
+
+  forget(): void {
+    this.chosen = null;
     this.tell();
   }
 

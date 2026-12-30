@@ -134,6 +134,24 @@ export class ExoCardEditor extends LitElement {
         change: (value) => this.change({ people: value === "button" ? undefined : value }),
       })}
       <p class="help">${t("card_editor.people_help")}</p>
+      ${
+        plan.presets.length > 0
+          ? html`${selectField({
+                label: t("card_editor.preset"),
+                value: config.preset ?? "button",
+                options: [
+                  { value: "button", label: t("card_editor.preset_button") },
+                  { value: "hidden", label: t("card_editor.preset_hidden") },
+                  ...plan.presets.map((p) => ({
+                    value: p.id,
+                    label: t("card_editor.preset_first", { name: p.name || t("preset.unnamed") }),
+                  })),
+                ],
+                change: (value) => this.change({ preset: value === "button" ? undefined : value }),
+              })}
+              <p class="help">${t("card_editor.preset_help")}</p>`
+          : nothing
+      }
       <h3>${t("card_editor.shown")}</h3>
       ${(
         [

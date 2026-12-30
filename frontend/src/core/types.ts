@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 export type Point = readonly [x: number, y: number];
 
@@ -395,6 +395,66 @@ export interface Person {
 export const OPEN_WARNINGS = ["useful", "always", "never"] as const;
 export type OpenWarning = (typeof OPEN_WARNINGS)[number];
 
+/** Pictures for presets. */
+export const PRESET_ICONS = [
+  "day",
+  "night",
+  "away",
+  "holiday",
+  "security",
+  "energy",
+  "home",
+  "movie",
+  "party",
+  "work",
+  "star",
+] as const;
+export type PresetIcon = (typeof PRESET_ICONS)[number];
+
+/** What a preset puts on the plan: one of our layers, or a heat map. */
+export const PRESET_LAYERS = [
+  "energy",
+  "people",
+  "security",
+  "wiring",
+  "temperature",
+  "difference",
+  "humidity",
+  "co2",
+  "air",
+  "power",
+  "efficiency",
+] as const;
+export type PresetLayer = (typeof PRESET_LAYERS)[number];
+
+/** When a preset appears by itself. `armed`: the alarm is on. `away`: nobody is at home. */
+export const PRESET_MOMENTS = ["day", "night", "time", "away", "armed", "entity"] as const;
+export type PresetMoment = (typeof PRESET_MOMENTS)[number];
+
+export const PRESET_VIEWS = ["2d", "3d"] as const;
+
+/** A look of the plan with a name. `null` everywhere: as without a preset. */
+export interface Preset {
+  readonly id: string;
+  readonly name: string;
+  readonly icon: PresetIcon;
+  readonly theme: ThemeId | null;
+  readonly view: (typeof PRESET_VIEWS)[number] | null;
+  readonly layer: PresetLayer | null;
+  /** Whether the buttons of devices, and the names of rooms, are on the plan. */
+  readonly devices: boolean;
+  readonly names: boolean;
+  /** A scene or script that starts when somebody chooses this preset, and never by itself. */
+  readonly run: string | null;
+  readonly when: PresetMoment | null;
+  /** For `entity`: it has to have this state. */
+  readonly when_entity: string | null;
+  readonly when_state: string;
+  /** For `time`, like "22:30". It can go over midnight. */
+  readonly from: string;
+  readonly to: string;
+}
+
 export interface Plan {
   readonly schema: number;
   readonly name: string;
@@ -414,6 +474,7 @@ export interface Plan {
   readonly heat: Readonly<Partial<Record<HeatScaleKind, HeatRange>>>;
   readonly people: readonly Person[];
   readonly circuits: readonly Circuit[];
+  readonly presets: readonly Preset[];
   readonly floors: readonly Floor[];
 }
 

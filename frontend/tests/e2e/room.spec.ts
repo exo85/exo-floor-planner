@@ -297,6 +297,7 @@ test("the form of the card writes only what is not standard", async ({ page }) =
   await form.getByRole("slider", { name: /Direction/ }).fill("-90");
   await form.getByLabel("Names of rooms").uncheck();
   await form.getByLabel("Kiosk mode").check();
+  await form.getByRole("combobox", { name: /Presets/ }).selectOption("Hidden");
   expect(await config()).toEqual({
     type: "custom:exo-floor-planner-card",
     floor,
@@ -305,7 +306,11 @@ test("the form of the card writes only what is not standard", async ({ page }) =
     camera: { azimuth: -90, polar: 48 },
     show_room_names: false,
     kiosk: true,
+    preset: "hidden",
   });
+  await form.getByRole("combobox", { name: /Presets/ }).selectOption("Start with: Night");
+  expect(await config()).toMatchObject({ preset: "night" });
+  await form.getByRole("combobox", { name: /Presets/ }).selectOption({ index: 0 });
   await form.getByLabel("Names of rooms").check();
   await form.getByLabel("Kiosk mode").uncheck();
   await form.getByLabel("Choose where to look from in 3D").uncheck();

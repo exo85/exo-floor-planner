@@ -59,6 +59,7 @@ export interface HomeAssistant {
   states: Record<string, EntityState>;
   config?: {
     readonly version?: string;
+    readonly time_zone?: string;
     readonly unit_system?: { readonly temperature?: string };
   };
   entities?: Record<string, EntityRegistryEntry>;

@@ -106,6 +106,9 @@ export class ExoSecurityLayer extends LitElement {
     });
   }
 
+  /** A preset keeps it on the plan. Then only a tap on something in it is for it. */
+  isQuiet = false;
+
   /** As long as this is open, a tap never switches anything. */
   tap(point: Point): boolean {
     let best: string | null = null;
@@ -116,6 +119,7 @@ export class ExoSecurityLayer extends LitElement {
       if (d >= gap) continue;
       [best, gap] = [entry.id, d];
     }
+    if (this.isQuiet && best === null) return false;
     this.dispatchEvent(new CustomEvent<string | null>("security-tap", { detail: best }));
     return true;
   }

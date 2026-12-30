@@ -22,6 +22,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **Media players**: what plays, with cover, pause, next and volume, next to the television or speaker on your plan. Tap it for source, position and more.
 - **Electrical installation**: which breaker feeds which sockets, lamps and devices, which switch turns on which lamp, and where the network sockets are.
 - **Security**: what your cameras and motion sensors see, what two of them see, and the blind spots. Which doors and windows are open, what sets off the alarm in each mode, and which rooms have no smoke detector. Try out a camera on the plan before you buy it.
+- **Presets**: a look with a name, for example Night, Away or Security. It can start a scene, and appear by itself at the right moment.
 - **Warnings**: smoke, gas and water at once, and open windows when nobody is at home, when the alarm is on, or when it rains.
 - **Tap to control**: tap a lamp to switch it, or a room to see all of its devices. Locks, gates, garage doors and the alarm always ask first.
 - **For phones, wall tablets and computers**, light and dark.
@@ -128,11 +129,29 @@ heatmap: button # heat maps behind a button (standard), hidden, or the one to st
 people: button # people in the rooms behind a button (standard), on the plan always, or hidden
 show_wiring: true # the button of the electrical installation, if your plan has one
 show_security: true # the button for cameras, doors and windows, the alarm and smoke
+preset: button # the presets of your plan behind a button (standard), hidden, or the id of the one to start with
 show_player_cards: true # what plays, with its buttons, on the plan. Without: only the title
 kiosk: false # only the plan, without buttons
 ```
 
 <img src="docs/images/room.webp" alt="The devices of a room on a phone" width="300">
+
+## Presets
+
+![The list of presets next to the plan, with the security view chosen](docs/images/presets.webp)
+
+A preset is a look of your plan with a name. In the editor, tap an empty place next to the house, and open the box **Presets** under **Home**. **Add the ready-made ones** gives you Normal day, Night, Away, Holiday, Security and Energy. Change them as you like, or make your own.
+
+| A preset can            | For example                                                                                              |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| Change the look         | Another theme, 2D or 3D, without the buttons of devices or the names of rooms                            |
+| Show one thing more     | A heat map, the energy, people, security, or the electrical installation                                 |
+| Start a scene or script | “Good night” of Home Assistant. Scripts, and scenes with a lock, a gate or an alarm, ask first           |
+| Appear by itself        | By day, at night, at a time, when nobody is at home, when the alarm is on, or when an entity has a state |
+
+**A preset that appears by itself only changes the picture.** It never starts a scene or a script. For that, make an automation in Home Assistant. If you have a helper for the mode of your home, the plan can follow it: choose **When an entity has a state**.
+
+When you choose a preset yourself, this phone or tablet keeps it until you choose **Automatic** or **Usual look**.
 
 ## Your energy on the plan
 

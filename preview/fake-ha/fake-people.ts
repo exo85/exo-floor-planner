@@ -118,6 +118,16 @@ export function installPeople(
     );
     add(`person.${id}`, state, home, { friendly_name: name, device_trackers: [tracker] });
   }
+  // For presets: what somebody starts by hand, and what Home Assistant knows about the day.
+  add("scene.good_night", "unknown", 900, {
+    friendly_name: "Good night",
+    entity_id: ["light.living_room_ceiling", "light.kitchen_ceiling", "lock.front_door_lock"],
+  });
+  add("script.leave_home", "off", 900, { friendly_name: "Leave home" });
+  add("input_select.house_mode", "Normal", 900, {
+    friendly_name: "House mode",
+    options: ["Normal", "Guests", "Holiday"],
+  });
   add("device_tracker.rocky", "home", 900, { friendly_name: "Rocky" });
   for (const [id, { name, area, visits }] of Object.entries(SENSORS)) {
     const [from, to] = visits[visits.length - 1]!;

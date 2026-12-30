@@ -1,0 +1,29 @@
+{
+  "problems": [
+    "presets[0].icon",
+    "presets[0].layer",
+    "presets[0].run",
+    "presets[0].when",
+    "presets[0].from",
+    "presets[0].to"
+  ],
+  "plan": {
+    "schema": 15,
+    "presets": [
+      {
+        "id": "p",
+        "icon": "rocket",
+        "layer": "weather",
+        "run": "lock.front_door",
+        "when": "always",
+        "from": "25:00",
+        "to": "6:00"
+      }
+    ],
+    "floors": [
+      {
+        "id": "a"
+      }
+    ]
+  }
+}

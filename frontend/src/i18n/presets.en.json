@@ -1,0 +1,22 @@
+{
+  "title": "Presets",
+  "close": "Close the presets",
+  "auto": "Automatic",
+  "auto_now": "Now: {name}",
+  "auto_usual": "Now: usual look",
+  "none": "Usual look",
+  "none_text": "As the plan is without a preset",
+  "unnamed": "Preset",
+  "starts": "Starts {name}",
+  "missing": "{name} is missing",
+  "broken": "{name} is not available",
+  "when_day": "By itself by day",
+  "when_night": "By itself at night",
+  "when_time": "By itself from {from} to {to}",
+  "when_away": "By itself when nobody is at home",
+  "when_armed": "By itself when the alarm is on",
+  "when_entity": "By itself with {name}",
+  "ask_title": "Start {name}?",
+  "ask_scene": "This changes: {names}",
+  "ask_script": "A script can change anything at home, also locks and the alarm."
+}

@@ -184,7 +184,7 @@ export class ExoCard extends LitElement {
   private renderPlan(planId: string, plan: Plan, floor: Floor): TemplateResult {
     const { config } = this;
     const kiosk = config?.kiosk ?? false;
-    const shown: ShownPlan = {
+    const shown = this.switch.dress({
       planId,
       plan,
       floor,
@@ -210,7 +210,9 @@ export class ExoCard extends LitElement {
       showWiring: config?.show_wiring ?? true,
       showSecurity: config?.show_security ?? true,
       showPlayerCards: config?.show_player_cards ?? true,
-    };
+      preset: config?.preset ?? "button",
+      isKiosk: kiosk,
+    });
     const manyFloors = plan.floors.length > 1 && !(kiosk && config?.floor);
     return html`
       ${

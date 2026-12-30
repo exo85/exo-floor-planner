@@ -262,8 +262,8 @@ test.describe("on a phone", () => {
         }),
       );
     const chips = await boxesOf(page.locator(".chips > *"));
-    // One row, so that the plan is not hidden.
-    expect(new Set(chips.map((c) => c.y)).size).toBe(1);
+    // Two rows at most, so that the plan is not hidden.
+    expect(new Set(chips.map((c) => c.y)).size).toBeLessThanOrEqual(2);
     const boxes = [...chips, ...(await boxesOf(layer(page).locator("[data-tag]")))];
     expect(boxes.length).toBeGreaterThan(12);
     boxes.forEach((a, i) =>

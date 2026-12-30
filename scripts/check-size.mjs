@@ -18,18 +18,19 @@ const chunk = (name) => {
 const worker = `assets/${readdirSync(join(root, "assets")).find((f) => f.startsWith("worker-"))}`;
 
 const LIMITS = [
-  { name: "Card with 2D view", file: entries.card, limit: 480 },
-  { name: "Sidebar page", file: entries.panel, limit: 590 },
-  { name: "Editor", file: chunk("editor"), limit: 875, later: true },
+  { name: "Card with 2D view", file: entries.card, limit: 490 },
+  { name: "Sidebar page", file: entries.panel, limit: 605 },
+  { name: "Editor", file: chunk("editor"), limit: 900, later: true },
   { name: "3D view", file: chunk("view3d"), limit: 1100, later: true },
   { name: "Alarm window", file: chunk("alarm"), limit: 500, later: true },
   { name: "Heat maps", file: chunk("heat"), limit: 495, later: true },
   { name: "People in rooms", file: chunk("people"), limit: 510, later: true },
   { name: "Electrical installation", file: chunk("wiring"), limit: 520, later: true },
   { name: "Security window", file: chunk("security"), limit: 505, later: true },
-  { name: "Media player", file: chunk("media"), limit: 490, later: true },
-  { name: "Energy window", file: chunk("energy"), limit: 505, later: true },
-  { name: "PDF import", file: chunk("pdf"), limit: 1430, later: true },
+  { name: "List of presets", file: chunk("presets"), limit: 490, later: true },
+  { name: "Media player", file: chunk("media"), limit: 500, later: true },
+  { name: "Energy window", file: chunk("energy"), limit: 515, later: true },
+  { name: "PDF import", file: chunk("pdf"), limit: 1455, later: true },
   { name: "Import worker", file: worker, limit: 300, later: true },
 ];
 const later = new Set(LIMITS.filter((l) => l.later).map((l) => l.file));

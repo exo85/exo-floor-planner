@@ -113,6 +113,7 @@
   "warning.more": "{names} and {count} more",
   "warning.show": "Show",
   "warning.close": "Hide this warning",
+  "presets.open": "Presets",
   "people.open": "People and rooms",
   "people.home": "{count} at home"
 }

@@ -27,6 +27,7 @@ export const SECTIONS = [
   "people",
   "piece_doors",
   "planned",
+  "presets",
   "room",
   "sensors",
   "size",
@@ -48,6 +49,8 @@ export interface DeviceSettings {
   readonly heat?: HeatKind;
   /** Players that only show their title on the plan, and not their card. */
   readonly smallPlayers?: readonly string[];
+  /** What somebody chose, by plan: the id of a preset, `auto` or `none`. */
+  readonly presets?: Readonly<Record<string, string>>;
   /** The boxes in the editor that somebody opened or closed. */
   readonly sections?: Readonly<Partial<Record<SectionId, boolean>>>;
 }

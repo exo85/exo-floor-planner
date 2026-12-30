@@ -266,6 +266,19 @@ const PICTURES = {
     await page.waitForTimeout(700);
     await save(page, "security");
   },
+  async presets() {
+    const page = await open("", [1180, 720]);
+    const presets = page.getByRole("button", { name: /^Presets/ });
+    await presets.click();
+    const list = page.locator("exo-floor-planner-presets");
+    await list.getByRole("button", { name: /^Security/ }).click();
+    await page.locator("exo-floor-planner-security-layer .area").first().waitFor();
+    await presets.click();
+    await list.waitFor();
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(700);
+    await save(page, "presets");
+  },
   async "alarm-history"() {
     const page = await open("", [900, 620]);
     // In the demo, its name also tells the code.

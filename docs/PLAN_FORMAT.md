@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                           | If missing            |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `14`.                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `15`.                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                          | **required**          |
@@ -28,6 +28,7 @@ The smallest plan is:
 | `warn_open`    | When the plan warns about open windows: `useful` (nobody is at home, the alarm is on, or it rains), `always` or `never`           | `"useful"`            |
 | `heat`         | Colours of the heat maps, see below                                                                                               | `{}`                  |
 | `people`       | How people are shown, see below                                                                                                   | `[]`                  |
+| `presets`      | Looks with a name, see below                                                                                                      | `[]`                  |
 | `circuits`     | Circuit breakers of the electrical installation, see "Electrical installation"                                                    | `[]`                  |
 
 `heat`: where the colours of the heat maps begin and end, for `temperature` (°C), `difference` (K), `humidity` (%), `co2`
@@ -44,6 +45,22 @@ being in it. A `device_tracker` is only shown when it is in the list.
 | `color`       | `null`: everybody has another one                                                                                                                         | `null`       |
 | `icon`        | `person`, `man`, `woman`, `child`, `baby`, `elder`, `guest`, `cat`, `dog`, `star` or `heart`. `null`: the photo from Home Assistant, or the first letters | `null`       |
 | `hidden`      | Not shown at all                                                                                                                                          | `false`      |
+
+`presets`: at most 30 looks of the plan. `null` always means: as without a preset.
+
+| Field                       | Meaning                                                                                                                                                          | If missing           |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `id`                        |                                                                                                                                                                  | **required**         |
+| `name`                      |                                                                                                                                                                  | `""`                 |
+| `icon`                      | `day`, `night`, `away`, `holiday`, `security`, `energy`, `home`, `movie`, `party`, `work` or `star`                                                              | `"star"`             |
+| `theme`                     | One of the themes                                                                                                                                                | `null`               |
+| `view`                      | `2d` or `3d`                                                                                                                                                     | `null`               |
+| `layer`                     | What is on the plan: `energy`, `people`, `security`, `wiring`, or a heat map: `temperature`, `difference`, `humidity`, `co2`, `air`, `power`, `efficiency`       | `null`               |
+| `devices`, `names`          | Whether the buttons of devices, and the names of rooms, are shown                                                                                                | `true`               |
+| `run`                       | A `scene` or `script` that starts when somebody chooses the preset. It never starts by itself                                                                    | `null`               |
+| `when`                      | When it appears by itself: `day`, `night`, `time`, `away`, `armed` or `entity`. When several fit, `armed` wins, then `entity`, `away`, `time`, `night` and `day` | `null`               |
+| `when_entity`, `when_state` | For `entity`: it has to have this state                                                                                                                          | `null`, `"on"`       |
+| `from`, `to`                | For `time`, like `"22:30"`, at home. It can go over midnight                                                                                                     | `"22:00"`, `"06:00"` |
 
 ## Floor
 

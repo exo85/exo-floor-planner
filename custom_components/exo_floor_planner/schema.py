@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 14
+SCHEMA_VERSION: Final = 15
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -28,8 +28,38 @@ MAX_FRONT: Final = 12
 MAX_SENSORS: Final = 50
 MAX_PEOPLE: Final = 50
 MAX_CIRCUITS: Final = 200
+MAX_PRESETS: Final = 30
 MAX_MEMBERS: Final = 500
 MAX_POINTS_TOGETHER: Final = 12
+
+PRESET_ICONS: Final = (
+    "day",
+    "night",
+    "away",
+    "holiday",
+    "security",
+    "energy",
+    "home",
+    "movie",
+    "party",
+    "work",
+    "star",
+)
+PRESET_LAYERS: Final = (
+    "energy",
+    "people",
+    "security",
+    "wiring",
+    "temperature",
+    "difference",
+    "humidity",
+    "co2",
+    "air",
+    "power",
+    "efficiency",
+)
+PRESET_MOMENTS: Final = ("day", "night", "time", "away", "armed", "entity")
+PRESET_VIEWS: Final = ("2d", "3d")
 
 FLOOR_MATERIALS: Final = (
     "wood",
@@ -196,6 +226,11 @@ _wiring_ref = _pattern(
     r"[A-Za-z0-9_-]{1,64}|[a-z0-9_]+\.[a-z0-9_]+",
     "must be the id of a point or an entity id",
 )
+_startable = _pattern(
+    r"(scene|script)\.[a-z0-9_]+",
+    "must be a scene or a script like scene.good_night",
+)
+_time = _pattern(r"([01][0-9]|2[0-3]):[0-5][0-9]", "must be a time like 22:30")
 _color = _pattern(r"#[0-9a-fA-F]{6}", "must be a colour like #a1b2c3")
 
 
@@ -537,6 +572,25 @@ _person = _object(
     }
 )
 
+_preset = _object(
+    {
+        "id": _required(_id),
+        "name": _optional(_text, ""),
+        "icon": _optional(_one_of(PRESET_ICONS), "star"),
+        "theme": _optional(_or_none(_one_of(THEMES)), None),
+        "view": _optional(_or_none(_one_of(PRESET_VIEWS)), None),
+        "layer": _optional(_or_none(_one_of(PRESET_LAYERS)), None),
+        "devices": _optional(_yes_or_no, True),
+        "names": _optional(_yes_or_no, True),
+        "run": _optional(_or_none(_startable), None),
+        "when": _optional(_or_none(_one_of(PRESET_MOMENTS)), None),
+        "when_entity": _optional(_or_none(_entity_id), None),
+        "when_state": _optional(_text, "on"),
+        "from": _optional(_time, "22:00"),
+        "to": _optional(_time, "06:00"),
+    }
+)
+
 _plan = _object(
     {
         "schema": _required(_number(1, SCHEMA_VERSION)),
@@ -551,6 +605,7 @@ _plan = _object(
         "heat": _optional(_some(HEAT_SCALES, _heat_range), {}),
         "people": _optional(_list(_person, MAX_PEOPLE), []),
         "circuits": _optional(_list(_circuit, MAX_CIRCUITS), []),
+        "presets": _optional(_list(_preset, MAX_PRESETS), []),
         "floors": _required(_list(_floor, MAX_FLOORS, 1)),
     }
 )
@@ -650,6 +705,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     # 14 knows when to warn about open windows, where motion sensors look, and what is
     # planned.
     13: lambda plan: plan,
+    # 15 has presets.
+    14: lambda plan: plan,
 }
 
 
@@ -716,6 +773,7 @@ def _check_references(plan: Json, problems: list[Problem]) -> None:
         if person["entity"] in shown:
             problems.append(Problem(f"people[{i}].entity", "is there twice"))
         shown.add(person["entity"])
+    unique(plan["presets"], "presets")
     unique(plan["circuits"], "circuits")
     _check_circuits(plan, problems)
     wired: list[Json] = []

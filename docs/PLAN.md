@@ -281,6 +281,19 @@ angle is the other way round there.
 - A tap goes to what is exactly there: first icons, then the outline of a piece on the screen, then what is close
   (`targetAt` in `view/plan-view.ts`). The buttons `[data-piece]` are for the keyboard, screen readers and the mouse.
 
+## How presets work
+
+- `plan.presets` are looks with a name. `core/presets.ts` decides which one counts: the choice of this device, or the first
+  that fits by itself (alarm, entity, nobody at home, time, night, day).
+- `view/preset-view.ts` puts it over the settings of the card or the page (`dress` in `view/view-switch.ts`). Nothing else
+  knows presets. What is not set in a preset stays as it is.
+- A layer of a preset is **pinned** (`view/layer-view.ts`): it is on the plan without its window. Then a tap goes through
+  it to rooms and devices, unless it hits something of the layer, which opens the window.
+- **A preset that appears by itself never starts anything.** Several tablets show the same plan, and each of them would do
+  it. `scene.turn_on` and `script.turn_on` are only called after a tap. Scripts always ask, because nobody can see
+  what is in them. Scenes ask when `isRisky` finds a lock, a gate or an alarm in them.
+- Times count in the time zone of the home, not of the browser (`data/home-time.ts`).
+
 ## How media players work
 
 - `core/media.ts` decides what a player plays, and which buttons it understands (`supported_features`). Titles that are

@@ -45,24 +45,28 @@ export type WhyClose = "armed" | "away" | "rain" | "always";
 
 const WET = new Set(["rainy", "pouring", "lightning-rainy", "snowy-rainy", "hail"]);
 
+/** Not while somebody is at home, or while nobody knows where one of them is. */
+export function everybodyIsAway(states: States): boolean {
+  let hasPeople = false;
+  for (const id in states) {
+    if (!id.startsWith("person.")) continue;
+    const state = states[id];
+    if (problemOf(state) || state!.state === "home") return false;
+    hasPeople = true;
+  }
+  return hasPeople;
+}
+
 export function whyClose(states: States, alarmEntity: string | null): WhyClose | null {
   if (alarmEntity) {
     const { phase, mode } = alarmOf(alarmEntity, states);
     if (phase === "armed" && (mode === "away" || mode === "vacation")) return "armed";
   }
-  let people = 0;
-  let away = 0;
-  let isWet = false;
+  if (everybodyIsAway(states)) return "away";
   for (const id in states) {
-    const domain = domainOf(id);
-    const state = states[id];
-    if (domain === "person") {
-      people++;
-      if (!problemOf(state) && state!.state !== "home") away++;
-    } else if (domain === "weather" && state && WET.has(state.state)) isWet = true;
+    if (domainOf(id) === "weather" && WET.has(states[id]!.state)) return "rain";
   }
-  if (people > 0 && away === people) return "away";
-  return isWet ? "rain" : null;
+  return null;
 }
 
 export interface OpenWay {

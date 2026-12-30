@@ -121,6 +121,7 @@ describe("parsePlan", () => {
       schema: SCHEMA_VERSION,
       main_box: null,
       warn_open: "useful",
+      presets: [],
       floors,
       alarm_entity: null,
       heat: {},
@@ -138,6 +139,7 @@ describe("parsePlan", () => {
         schema: SCHEMA_VERSION,
         main_box: null,
         warn_open: "useful",
+        presets: [],
         floors: floorsOfVersion5(old),
         alarm_entity: null,
         heat: {},
@@ -164,6 +166,7 @@ describe("parsePlan", () => {
         schema: SCHEMA_VERSION,
         main_box: null,
         warn_open: "useful",
+        presets: [],
         floors: [{ ...floor!, furniture }, ...others],
         heat: {},
         people: [],
@@ -181,6 +184,7 @@ describe("parsePlan", () => {
         schema: SCHEMA_VERSION,
         main_box: null,
         warn_open: "useful",
+        presets: [],
         floors: floorsOfVersion6(old),
         heat: {},
         people: [],
@@ -198,6 +202,7 @@ describe("parsePlan", () => {
         schema: SCHEMA_VERSION,
         main_box: null,
         warn_open: "useful",
+        presets: [],
         floors: floorsOfVersion8(old),
         heat: {},
         people: [],
@@ -215,6 +220,7 @@ describe("parsePlan", () => {
         schema: SCHEMA_VERSION,
         main_box: null,
         warn_open: "useful",
+        presets: [],
         floors: floorsOfVersion8(old),
         heat: {},
         people: [],
@@ -232,6 +238,7 @@ describe("parsePlan", () => {
         schema: SCHEMA_VERSION,
         main_box: null,
         warn_open: "useful",
+        presets: [],
         people: [],
         circuits: [],
         floors: unwired(old),
@@ -248,6 +255,7 @@ describe("parsePlan", () => {
         schema: SCHEMA_VERSION,
         main_box: null,
         warn_open: "useful",
+        presets: [],
         circuits: [],
         floors: unwired(old),
       },
@@ -263,6 +271,7 @@ describe("parsePlan", () => {
         schema: SCHEMA_VERSION,
         main_box: null,
         warn_open: "useful",
+        presets: [],
         floors: plain(old),
       },
     });
@@ -277,6 +286,7 @@ describe("parsePlan", () => {
         schema: SCHEMA_VERSION,
         main_box: null,
         warn_open: "useful",
+        presets: [],
         floors: uncounted(old),
       },
     });
@@ -287,6 +297,14 @@ describe("parsePlan", () => {
     const result = parsePlan(old);
     if (!result.ok) throw new Error("should be accepted");
     expect(result.plan).toMatchObject({ ...old, schema: SCHEMA_VERSION, warn_open: "useful" });
+  });
+
+  test("a plan of version 14 stays as it is: it has no presets", () => {
+    const old = files("valid").find(([name]) => name === "version-14.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({
+      ok: true,
+      plan: { ...old, schema: SCHEMA_VERSION, presets: [] },
+    });
   });
 
   test("what is wrong in an old plan is found, and nothing breaks before that", () => {

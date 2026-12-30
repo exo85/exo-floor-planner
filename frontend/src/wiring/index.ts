@@ -22,6 +22,8 @@ define(PANEL, ExoWiringPanel);
 
 export interface WiringEvents {
   onClose(): void;
+  /** Somebody tapped something in the layer. */
+  onTapped(): void;
   /** Shows a place, also on another floor. */
   onPlace(floorId: string, at: Point | null): void;
   /** What the buttons of the floors say can be different now. */
@@ -70,8 +72,13 @@ export class WiringDesk {
     layer.addEventListener("wiring-tap", (event) => {
       const item = (event as CustomEvent<WiringItem | null>).detail;
       this.choose({ circuit: item?.circuitId ?? null, item: item?.id ?? null });
+      if (item) events.onTapped();
       events.onChoice();
     });
+  }
+
+  forget(): void {
+    this.choose({ circuit: null, item: null });
   }
 
   private choose(choice: WiringChoice): void {

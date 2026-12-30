@@ -14,6 +14,7 @@ import { alarmOf } from "../core/alarm.ts";
 import type { EnergyOption } from "../core/energy.ts";
 import type { HeatOption } from "../core/heat.ts";
 import type { PeopleOption } from "../core/people-option.ts";
+import type { PresetOption } from "../core/presets.ts";
 import { findPlace } from "../core/floor-geometry.ts";
 import { watchedEntities } from "../core/device-state.ts";
 import { chooseView, type ViewKind, type ViewOption } from "../core/view-choice.ts";
@@ -32,6 +33,7 @@ import { HeatView } from "./heat-view.ts";
 import type { LayerHost, LayerView } from "./layer-view.ts";
 import { MediaView } from "./media-view.ts";
 import { PeopleView } from "./people-view.ts";
+import { PresetView } from "./preset-view.ts";
 import { SecurityView } from "./security-view.ts";
 import { WarningView } from "./warning-view.ts";
 import { WiringView } from "./wiring-view.ts";
@@ -77,6 +79,14 @@ export interface ShownPlan {
   readonly showSecurity: boolean;
   /** What plays has a card on the plan, with its buttons. */
   readonly showPlayerCards: boolean;
+  /** The button for presets, the one that this card starts with, or none of them. */
+  readonly preset: PresetOption;
+  /** A tablet on the wall. What somebody chooses there is not remembered. */
+  readonly isKiosk: boolean;
+  /** From the preset: instead of the view that somebody at this screen likes. */
+  readonly fixedView?: ViewOption | null;
+  /** From the preset: a layer that stays on the plan without its window. */
+  readonly pinned?: "security" | "wiring" | null;
 }
 
 /** What happens to the card or page around the plan. */
@@ -106,6 +116,7 @@ export class ViewSwitch implements ReactiveController {
   private readonly security: SecurityView;
   private readonly warnings: WarningView;
   private readonly media: MediaView;
+  private readonly presets: PresetView;
   private events: PlanEvents | null = null;
   private floorId = "";
 
@@ -169,7 +180,19 @@ export class ViewSwitch implements ReactiveController {
     );
     this.warnings = new WarningView(host);
     this.media = new MediaView(host);
+    this.presets = new PresetView(host, {
+      onOpen: () => {
+        this.closeAllBut(this.presets);
+        makeSpace();
+      },
+      onProblem,
+    });
     host.addController(this);
+  }
+
+  /** Has to be called first in every rendering: everything else gets what it returns. */
+  dress(shown: ShownPlan): ShownPlan {
+    return this.presets.dress(shown);
   }
 
   /** A small mark for the button of a floor: what the alarm found there, or what it uses. */
@@ -191,18 +214,25 @@ export class ViewSwitch implements ReactiveController {
   /** Back to the start, for a tablet that nobody uses. */
   closeWindows(): void {
     this.closeAllBut();
+    this.presets.reset();
   }
 
   private closeAllBut(...open: readonly { close(): void }[]): void {
-    const { alarm, energy, heat, people, wiring, security, media } = this;
-    for (const window of [alarm, energy, heat, people, wiring, security, media]) {
+    const { alarm, energy, heat, people, wiring, security, media, presets } = this;
+    for (const window of [alarm, energy, heat, people, wiring, security, media, presets]) {
       if (!open.includes(window)) window.close();
     }
   }
 
   /** The installation or the security view: they have the plan for themselves. */
   private get layerView(): LayerView | null {
-    return [this.wiring, this.security].find((v) => v.isOpen) ?? null;
+    const views = [this.wiring, this.security];
+    const open = views.find((v) => v.isWindowOpen);
+    if (open) return open;
+    // What a preset put there waits while somebody looks at something else.
+    const { energy, heat, people } = this;
+    if (energy.isOpen || heat.hidesDevices || people.isWindowOpen) return null;
+    return views.find((v) => v.isOpen) ?? null;
   }
 
   private showRoom({ floorId, roomId }: PlanRoom): Promise<void> {
@@ -238,6 +268,7 @@ export class ViewSwitch implements ReactiveController {
     this.security.follow(hass);
     this.warnings.follow(hass);
     this.media.follow(hass);
+    this.presets.follow(hass);
   }
 
   hostUpdated(): void {
@@ -279,8 +310,9 @@ export class ViewSwitch implements ReactiveController {
     this.failed = false;
   }
 
-  private wanted({ planId, option, canSwitch }: ShownPlan): ViewKind {
+  private wanted({ planId, option, canSwitch, fixedView }: ShownPlan): ViewKind {
     if (this.failed) return "2d";
+    if (fixedView) return chooseView(fixedView, null, readHardware);
     const saved = this.chosen.get(planId) ?? readSettings().view?.[planId];
     return chooseView(
       option,
@@ -336,8 +368,10 @@ export class ViewSwitch implements ReactiveController {
   private choose(shown: ShownPlan, view: ViewKind): void {
     this.failed = false;
     this.pressed = true;
-    this.chosen.set(shown.planId, view);
-    writeSettings({ view: { ...readSettings().view, [shown.planId]: view } });
+    if (!this.presets.turn(view)) {
+      this.chosen.set(shown.planId, view);
+      writeSettings({ view: { ...readSettings().view, [shown.planId]: view } });
+    }
     this.host.requestUpdate();
   }
 
@@ -369,7 +403,7 @@ export class ViewSwitch implements ReactiveController {
   render(shown: ShownPlan, { onRoom, onFloor }: PlanEvents): TemplateResult {
     const { plan, floor, hass, roomId, rotation, scrollPage } = shown;
     const { theme, dark: isDark } = this.paint(shown);
-    const { alarm, energy, heat, people, wiring, security, warnings, media } = this;
+    const { alarm, energy, heat, people, wiring, security, warnings, media, presets } = this;
     this.floorId = floor.id;
     this.events = { onRoom, onFloor };
     const vars = stageVars(this.paint(shown));
@@ -383,8 +417,22 @@ export class ViewSwitch implements ReactiveController {
     });
     heat.prepare(hass, { plan, floor, dark: isDark, option: shown.heatmap, vars });
     people.prepare(hass, { plan, floor, dark: isDark, option: shown.people, vars });
-    wiring.prepare(hass, { plan, floor, dark: isDark, isOn: shown.showWiring, vars });
-    security.prepare(hass, { plan, floor, dark: isDark, isOn: shown.showSecurity, vars });
+    wiring.prepare(hass, {
+      plan,
+      floor,
+      dark: isDark,
+      isOn: shown.showWiring,
+      isPinned: shown.pinned === "wiring",
+      vars,
+    });
+    security.prepare(hass, {
+      plan,
+      floor,
+      dark: isDark,
+      isOn: shown.showSecurity,
+      isPinned: shown.pinned === "security",
+      vars,
+    });
     warnings.prepare(hass, plan, shown.alarm);
     const { layerView } = this;
     const isLayer = layerView !== null;
@@ -408,6 +456,7 @@ export class ViewSwitch implements ReactiveController {
         people.closeWindow();
         layerView?.close();
         media.close();
+        presets.close();
       }
       onRoom(event.detail.roomId);
     };
@@ -431,6 +480,7 @@ export class ViewSwitch implements ReactiveController {
       heat.closeList();
       people.closeWindow();
       layerView?.close();
+      presets.close();
       onRoom(null);
       media.open(event.detail.entityId);
     };
@@ -501,12 +551,12 @@ export class ViewSwitch implements ReactiveController {
       <div class="chips" style=${colors}>
         ${hass && shown.alarm ? alarm.renderChip(plan, floor.id, hass, shown.alarm, around) : nothing}
         ${energy.renderChip()} ${heat.renderChip()} ${people.renderChip()} ${wiring.renderChip()}
-        ${security.renderChip()}
+        ${security.renderChip()} ${presets.renderChip()}
         ${warnings.render(floor.id, (id, places) => void this.showPlaces(id, places))}
       </div>
       ${hass ? alarm.renderPanel(plan, floor.id, hass, isDark, colors, around) : nothing}
       ${energy.renderPanel()} ${heat.renderPanel()} ${people.renderPanel()}
-      ${layerView?.renderPanel() ?? nothing}
+      ${layerView?.renderPanel() ?? nothing} ${presets.renderPanel(colors)}
       ${media.renderPanel(isDark, colors, shown.showPlayerCards && shown.showDevices ? floor : null)}
       ${
         shown.roomPanel &&
@@ -514,8 +564,9 @@ export class ViewSwitch implements ReactiveController {
         !energy.isOpen &&
         !heat.isListOpen &&
         !people.isWindowOpen &&
-        !isLayer &&
+        !layerView?.isWindowOpen &&
         !media.isOpen &&
+        !presets.isOpen &&
         findPlace(floor, roomId)
           ? html`<exo-floor-planner-room-panel
               .hass=${hass}

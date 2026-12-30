@@ -144,6 +144,9 @@ export class ExoWiringLayer extends LitElement {
     });
   }
 
+  /** A preset keeps it on the plan. Then only a tap on something in it is for it. */
+  isQuiet = false;
+
   /** As long as this is open, a tap never switches anything. */
   tap(point: Point): boolean {
     let best: WiringItem | null = null;
@@ -154,6 +157,7 @@ export class ExoWiringLayer extends LitElement {
       if (d >= gap) continue;
       [best, gap] = [item, d];
     }
+    if (this.isQuiet && best === null) return false;
     this.dispatchEvent(new CustomEvent<WiringItem | null>("wiring-tap", { detail: best }));
     return true;
   }

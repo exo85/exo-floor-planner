@@ -115,6 +115,7 @@ export const emptyPlan = (name: string, floorName: string): Plan => ({
   circuits: [],
   main_box: null,
   warn_open: "useful",
+  presets: [],
   floors: [emptyFloor("floor1", floorName)],
 });
 

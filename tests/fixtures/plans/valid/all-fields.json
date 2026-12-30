@@ -1,10 +1,44 @@
 {
-  "schema": 14,
+  "schema": 15,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
   "main_box": "f1",
   "warn_open": "always",
+  "presets": [
+    {
+      "id": "p1",
+      "name": "Night",
+      "icon": "night",
+      "theme": "night",
+      "view": "3d",
+      "layer": "security",
+      "devices": false,
+      "names": false,
+      "run": "scene.good_night",
+      "when": "time",
+      "when_entity": "input_select.house_mode",
+      "when_state": "Night",
+      "from": "22:30",
+      "to": "06:15"
+    },
+    {
+      "id": "p2",
+      "name": "",
+      "icon": "star",
+      "theme": null,
+      "view": null,
+      "layer": null,
+      "devices": true,
+      "names": true,
+      "run": null,
+      "when": null,
+      "when_entity": null,
+      "when_state": "on",
+      "from": "22:00",
+      "to": "06:00"
+    }
+  ],
   "floors": [
     {
       "id": "ground",

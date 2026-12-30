@@ -214,6 +214,19 @@ describe("actions", () => {
     expect(needsConfirmation(device("lock.a"), { action: "more-info" }, s)).toBe(false);
   });
 
+  test("a scene with a lock or a garage door in it asks too", () => {
+    const s = states(
+      state("cover.garage", "closed", { device_class: "garage" }),
+      state("scene.leave", "unknown", { entity_id: ["light.hall", "cover.garage"] }),
+      state("scene.movie", "unknown", { entity_id: ["light.hall"] }),
+      state("scene.itself", "unknown", { entity_id: ["scene.itself"] }),
+    );
+    expect(isRisky("scene.leave", s)).toBe(true);
+    expect(isRisky("scene.movie", s)).toBe(false);
+    expect(isRisky("scene.itself", s)).toBe(false);
+    expect(needsConfirmation(device("scene.leave"), { action: "toggle" }, s)).toBe(true);
+  });
+
   test("a lamp that opens the garage door asks too", () => {
     const s = states(state("cover.garage", "closed", { device_class: "garage" }));
     const action = {

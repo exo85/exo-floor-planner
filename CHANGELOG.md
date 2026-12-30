@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.18.0
+
+**Presets: a look with a name**, for example Night, Away, Holiday, Security or Energy. Everybody finds them behind the new
+button with the colour cards, in 2D and in 3D.
+
+- **Make them in the editor** under **Home**, in the box **Presets**. **Add the ready-made ones** gives you six to start with.
+- **What a preset can change**: the theme, 2D or 3D, one more thing on the plan (a heat map, the energy, people, security or
+  the electrical installation), and whether you see the buttons of devices and the names of rooms.
+- **It can start a scene or a script** of Home Assistant, for example “Good night”. Scripts always ask first, and so do
+  scenes with a lock, a gate or an alarm.
+- **It can appear by itself**: by day, at night, at a time, when nobody is at home, when the alarm is on, or when an entity
+  has a state, for example a helper for the mode of your home. Then it only changes the picture. It never starts anything.
+- Every phone and tablet remembers its own choice. **Usual look** brings the plan back as it was.
+- For one card: start with a preset, or hide the button, in the form of the card or with `preset`.
+
+Fixed: a scene that changes a lock could be started from the list of a room without a question. Now it asks first. And two cards of players no longer
+cover a corner of each other.
+
 ## 0.17.0
 
 **The settings in the editor are easier to read.** The long list on the right is now a few boxes that open and close:

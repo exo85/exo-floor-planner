@@ -15,6 +15,10 @@ import {
   MOST_DOORS,
   PART_ROLES,
   PERSON_ICONS,
+  PRESET_ICONS,
+  PRESET_LAYERS,
+  PRESET_MOMENTS,
+  PRESET_VIEWS,
   ROOM_SENSORS,
   OPENING_TYPES,
   OPEN_WARNINGS,
@@ -65,6 +69,7 @@ export const LIMITS = {
   sensors: 50,
   people: 50,
   circuits: 200,
+  presets: 30,
   members: 500,
   points_together: 12,
 } as const;
@@ -93,6 +98,11 @@ const wiringRef = pattern(
   /^([A-Za-z0-9_-]{1,64}|[a-z0-9_]+\.[a-z0-9_]+)$/,
   "must be the id of a point or an entity id",
 );
+const startable = pattern(
+  /^(scene|script)\.[a-z0-9_]+$/,
+  "must be a scene or a script like scene.good_night",
+);
+const time = pattern(/^([01]\d|2[0-3]):[0-5]\d$/, "must be a time like 22:30");
 const color = pattern(/^#[0-9a-fA-F]{6}$/, "must be a colour like #a1b2c3");
 
 const number =
@@ -374,6 +384,23 @@ const person = object({
   hidden: optional(yesOrNo, false),
 });
 
+const preset = object({
+  id: required(id),
+  name: optional(text, ""),
+  icon: optional(oneOf(PRESET_ICONS), "star"),
+  theme: optional(orNull(oneOf(THEMES)), null),
+  view: optional(orNull(oneOf(PRESET_VIEWS)), null),
+  layer: optional(orNull(oneOf(PRESET_LAYERS)), null),
+  devices: optional(yesOrNo, true),
+  names: optional(yesOrNo, true),
+  run: optional(orNull(startable), null),
+  when: optional(orNull(oneOf(PRESET_MOMENTS)), null),
+  when_entity: optional(orNull(entityId), null),
+  when_state: optional(text, "on"),
+  from: optional(time, "22:00"),
+  to: optional(time, "06:00"),
+});
+
 const plan = object({
   schema: required(number(1, SCHEMA_VERSION)),
   name: optional(text, "Home"),
@@ -387,6 +414,7 @@ const plan = object({
   heat: optional(some(HEAT_SCALES, heatRange), {}),
   people: optional(list(person, LIMITS.people), []),
   circuits: optional(list(circuit, LIMITS.circuits), []),
+  presets: optional(list(preset, LIMITS.presets), []),
   floors: required(list(floor, LIMITS.floors, 1)),
 });
 
@@ -476,6 +504,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   12: (plan) => changeAll(plan, "devices", lineAround),
   // 14 knows when to warn about open windows, where motion sensors look, and what is planned.
   13: (plan) => plan,
+  // 15 has presets.
+  14: (plan) => plan,
 };
 
 export function migrate(
@@ -543,6 +573,7 @@ function checkReferences(result: Plan, report: Report): void {
       report(`people[${i}].entity`, "is there twice");
     }
   });
+  unique(result.presets, "presets");
   unique(result.circuits, "circuits");
   const fed = new Set<string>();
   result.circuits.forEach((c, i) => {

@@ -241,7 +241,7 @@ export class ExoPanel extends LitElement {
     const { status } = this.planner;
     const { floor, plan, shown } = this;
     if (status.kind !== "ready" || !floor || !plan) return null;
-    return {
+    return this.switch.dress({
       planId: status.loaded.id,
       plan,
       floor,
@@ -267,7 +267,9 @@ export class ExoPanel extends LitElement {
       showWiring: true,
       showSecurity: true,
       showPlayerCards: true,
-    };
+      preset: "button",
+      isKiosk: false,
+    });
   }
 
   private renderTitle(plan: Plan | null): TemplateResult {

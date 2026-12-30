@@ -85,7 +85,8 @@ export function placeCard(
   };
   const costOf = (place: number, box: Box): number =>
     near.reduce((sum, d) => sum + hidden(box, d), 0) +
-    taken.reduce((sum, t) => sum + 8 * hidden(box, t), 0) +
+    // Also a corner is too much.
+    taken.reduce((sum, t) => sum + (shared(box, t) > 0 ? 1 + 8 * hidden(box, t) : 0), 0) +
     0.35 * Math.floor(place / DIRECTIONS) +
     (place % DIRECTIONS) * 0.004;
 

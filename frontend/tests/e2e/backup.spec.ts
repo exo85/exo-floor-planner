@@ -29,8 +29,8 @@ async function download(page: Page): Promise<Buffer> {
 
 async function rename(page: Page, name: string): Promise<void> {
   await page.keyboard.press("Escape");
-  // The first one is the name of the floor.
-  await page.getByLabel("Name", { exact: true }).last().fill(name);
+  // The first one is the name of the floor. Presets have names as well.
+  await page.getByLabel("Name", { exact: true }).nth(1).fill(name);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
 }
 

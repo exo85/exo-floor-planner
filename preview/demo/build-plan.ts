@@ -18,6 +18,7 @@ import {
   updateItem,
 } from "../../frontend/src/core/ops.ts";
 import { labelPoint } from "../../frontend/src/core/geometry/polygon.ts";
+import { newPreset } from "../../frontend/src/core/presets.ts";
 import { stairsFromBelow } from "../../frontend/src/core/stairwell.ts";
 import type {
   Device,
@@ -29,6 +30,7 @@ import type {
   OpeningType,
   Plan,
   Point,
+  Preset,
   Room,
 } from "../../frontend/src/core/types.ts";
 
@@ -526,6 +528,16 @@ function attic(empty: Floor): Floor {
     .device("binary_sensor.attic_smoke", [3.2, 5]).floor;
 }
 
+/** Nobody wants the demo house to change by itself, so all of them wait for a tap. */
+const PRESETS: readonly Preset[] = [
+  newPreset("day", "Normal day", "day"),
+  { ...newPreset("night", "Night", "night"), theme: "night", run: "scene.good_night" },
+  { ...newPreset("away", "Away", "away"), theme: "focus" },
+  { ...newPreset("energy", "Energy", "energy"), layer: "energy" },
+  { ...newPreset("security", "Security", "security"), layer: "security" },
+  { ...newPreset("movie", "Movie", "movie"), theme: "evening", run: "scene.movie_night" },
+];
+
 export function buildDemoPlan(): Plan {
   let plan = emptyPlan("Demo house", "Ground floor");
   for (const name of ["First floor", "Attic"]) {
@@ -540,5 +552,10 @@ export function buildDemoPlan(): Plan {
     plan,
     plan.floors.map((f) => f.id),
   );
-  return wireDemo({ ...plan, north: 20, alarm_entity: "alarm_control_panel.alarmo" });
+  return wireDemo({
+    ...plan,
+    north: 20,
+    alarm_entity: "alarm_control_panel.alarmo",
+    presets: PRESETS,
+  });
 }

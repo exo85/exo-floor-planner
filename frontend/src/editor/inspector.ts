@@ -106,6 +106,7 @@ import {
 } from "./fields.ts";
 import { icon } from "./icons.ts";
 import { peopleFields } from "./people-fields.ts";
+import { presetFields } from "./preset-fields.ts";
 import { panelHead, section } from "./section.ts";
 import type { Look } from "./tools/room-tools.ts";
 import { renderMainBox, renderSupply } from "./supply-fields.ts";
@@ -521,6 +522,16 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
     ${section("theme", t("plan.theme"), theme, {
       icon: "theme",
       hint: t(`theme.${plan.theme}`),
+    })}
+    ${presetFields({
+      hass,
+      plan,
+      pick: (title, filter) => host.pickEntity({ title, area: null, filter, everything: true }),
+      change: (change, merge) =>
+        state.commit(
+          { ...state.plan, presets: change(state.plan.presets) },
+          merge ? { merge: `presets.${merge}` } : {},
+        ),
     })}
     ${section("alarm", t("plan.alarm_box"), alarm, {
       icon: "alarm",

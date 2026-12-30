@@ -824,3 +824,47 @@ test("a planned camera is stored and seen, and a window warns while nobody is at
   }
   expect(errors).toEqual([]);
 });
+
+test("a preset starts its scene, and a wrong one is not saved", async ({ page }) => {
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  const [{ id }] = (await ha.ws<{ id: string }[]>({ type: "exo_floor_planner/plan/list" })) as [
+    { id: string },
+  ];
+  type Loaded = { revision: number; plan: Plan };
+  const { plan, revision } = await ha.ws<Loaded>({
+    type: "exo_floor_planner/plan/get",
+    plan_id: id,
+  });
+  try {
+    const night = { ...plan.presets[0]!, run: "light.living_room_ceiling" };
+    await expect(
+      ha.ws({
+        type: "exo_floor_planner/plan/save",
+        plan_id: id,
+        base_revision: revision,
+        plan: { ...plan, presets: [night] },
+      }),
+    ).rejects.toThrow();
+
+    await ha.post("/api/services/light/turn_on", { entity_id: "light.living_room_ceiling" });
+    await login(page, "/plan-demo/0");
+    const card = page.locator("exo-floor-planner-card");
+    const lamp = card.getByRole("button", { name: /Living room ceiling.*On/i }).first();
+    await expect(lamp).toBeVisible();
+    await card.getByRole("button", { name: /^Presets/ }).click();
+    await card
+      .locator("exo-floor-planner-presets")
+      .getByRole("button", { name: /^Movie/ })
+      .click();
+    await expect(card.getByRole("button", { name: "Presets: Movie" })).toBeVisible();
+    // The real Home Assistant did it, and told the plan.
+    await expect(
+      card.getByRole("button", { name: /Living room ceiling.*Off/i }).first(),
+    ).toBeVisible();
+  } finally {
+    await ha.post("/api/services/light/turn_on", { entity_id: "light.living_room_ceiling" });
+    ha.close();
+  }
+  expect(errors).toEqual([]);
+});

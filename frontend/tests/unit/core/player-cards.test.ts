@@ -98,4 +98,13 @@ describe("the place of a card", () => {
     // What was in the way is gone. It would only jump back and forth.
     expect(placeCard([502, 351], CARD, [], [], SIZE, moved.place).place).toBe(moved.place);
   });
+
+  it("does not stay where it covers a corner of another card", () => {
+    const at: Point = [500, 350];
+    const first = placeCard(at, CARD, [], [], SIZE);
+    const { x, y } = first.box;
+    const other = { x: x + CARD.w - 40, y: y - CARD.h + 30, w: CARD.w, h: CARD.h };
+    expect(area(first.box, other)).toBeGreaterThan(0);
+    expect(area(placeCard(at, CARD, [], [other], SIZE, first.place).box, other)).toBe(0);
+  });
 });

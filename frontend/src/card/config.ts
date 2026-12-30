@@ -3,6 +3,7 @@ import { MAX_POLAR, type CameraAngles } from "../core/camera.ts";
 import { ENERGY_OPTIONS, type EnergyOption } from "../core/energy.ts";
 import { HEAT_OPTIONS, type HeatOption } from "../core/heat.ts";
 import { PEOPLE_OPTIONS, type PeopleOption } from "../core/people-option.ts";
+import type { PresetOption } from "../core/presets.ts";
 import { THEMES, type ThemeId } from "../core/types.ts";
 import { VIEW_OPTIONS, type ViewOption } from "../core/view-choice.ts";
 
@@ -43,6 +44,11 @@ export interface ExoCardConfig {
    * starts with, for example `co2`.
    */
   readonly heatmap?: HeatOption;
+  /**
+   * The presets of the plan: behind a `button` (standard), `hidden`, or the id of the one that
+   * this card starts with.
+   */
+  readonly preset?: PresetOption;
   /** Who is in which room: behind a `button` (standard), on the plan `always`, or `hidden`. */
   readonly people?: PeopleOption;
   /** The button for the electrical installation, if the plan has one. On by default. */
@@ -78,7 +84,7 @@ const isAngle = (v: unknown, low: number, high: number): boolean =>
 /** Throws with a message that Home Assistant shows instead of the card. */
 export function checkConfig(config: ExoCardConfig): void {
   if (!config || typeof config !== "object") throw new Error("Invalid configuration");
-  for (const key of ["plan", "floor"] as const) {
+  for (const key of ["plan", "floor", "preset"] as const) {
     if (config[key] !== undefined && typeof config[key] !== "string") {
       throw new Error(`"${key}" must be text`);
     }

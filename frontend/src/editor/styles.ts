@@ -4,6 +4,7 @@ import { fieldStyles } from "./fields.ts";
 import { finishStyles } from "./finish-fields.ts";
 import { heatFieldStyles } from "./heat-fields.ts";
 import { inspectorStyles } from "./inspector.ts";
+import { presetStyles } from "./preset-fields.ts";
 import { sectionStyles } from "./section.ts";
 import { reviewStyles } from "./review.ts";
 
@@ -641,6 +642,7 @@ export const editorStyles: CSSResultGroup = [
   heatFieldStyles,
   inspectorStyles,
   sectionStyles,
+  presetStyles,
   reviewStyles,
   layout,
 ];

@@ -23,17 +23,20 @@ export interface LayerHost {
 
 /** What is loaded: it draws the layer, and fills the window. */
 export interface LayerDesk {
-  readonly layer: PlanOverlay;
+  readonly layer: PlanOverlay & { isQuiet: boolean };
   readonly window: HTMLElement;
   /** Entities that change something in it. */
   readonly watched: readonly string[];
   show(hass: HomeAssistant, plan: Plan, floor: Floor, dark: boolean): void;
+  /** Nothing in it is chosen any more. */
+  forget(): void;
   /** For the button of a floor. */
   count(floorId: string): number;
 }
 
 export interface LayerEvents {
   readonly onClose: () => void;
+  readonly onTapped: () => void;
   readonly onPlace: (floorId: string, at: Point | readonly Point[] | null) => void;
   readonly onChoice: () => void;
 }
@@ -43,6 +46,8 @@ export interface LayerShown {
   readonly floor: Floor;
   readonly dark: boolean;
   readonly isOn: boolean;
+  /** A preset keeps it on the plan, also without its window. */
+  readonly isPinned: boolean;
   readonly vars: Readonly<Record<string, string>>;
 }
 
@@ -72,8 +77,17 @@ export abstract class LayerView implements ReactiveController {
     this.opened = false;
   }
 
+  /** It is on the plan. */
   get isOpen(): boolean {
+    return (this.opened || this.isPinned) && this.desk !== null;
+  }
+
+  get isWindowOpen(): boolean {
     return this.opened && this.desk !== null;
+  }
+
+  private get isPinned(): boolean {
+    return this.shown?.isPinned === true && this.hasSomething;
   }
 
   private open(): void {
@@ -87,6 +101,8 @@ export abstract class LayerView implements ReactiveController {
   close(): void {
     if (!this.opened) return;
     this.opened = false;
+    // Without its window, nobody sees why one thing stands out.
+    if (this.isPinned) this.desk?.forget();
     this.host.requestUpdate();
   }
 
@@ -104,6 +120,9 @@ export abstract class LayerView implements ReactiveController {
     try {
       const desk = await this.loadDesk({
         onClose: () => this.close(),
+        onTapped: () => {
+          if (!this.opened) this.open();
+        },
         onPlace: (floorId, at) => this.around.onPlace(floorId, at),
         onChoice: () => this.host.requestUpdate(),
       });
@@ -123,7 +142,7 @@ export abstract class LayerView implements ReactiveController {
 
   private tell(): void {
     const { hass, desk, shown } = this;
-    if (hass && shown && desk && this.opened) desk.show(hass, shown.plan, shown.floor, shown.dark);
+    if (hass && shown && desk && this.isOpen) desk.show(hass, shown.plan, shown.floor, shown.dark);
   }
 
   /** The colours of the theme. */
@@ -141,9 +160,16 @@ export abstract class LayerView implements ReactiveController {
     this.shown = shown;
     this.hass ??= hass;
     if (!this.hasSomething) this.opened = false;
+    if (this.isPinned && !this.desk) void this.load();
+    if (this.desk) this.desk.layer.isQuiet = !this.opened;
     if (!this.isOpen) return;
     this.dress();
-    if (before?.plan !== shown.plan || before.floor !== shown.floor || before.dark !== shown.dark) {
+    if (
+      before?.plan !== shown.plan ||
+      before.floor !== shown.floor ||
+      before.dark !== shown.dark ||
+      before.isPinned !== shown.isPinned
+    ) {
       this.tell();
     }
   }
@@ -177,6 +203,6 @@ export abstract class LayerView implements ReactiveController {
   }
 
   renderPanel(): TemplateResult | typeof nothing {
-    return this.isOpen ? html`<div class="side">${this.desk!.window}</div>` : nothing;
+    return this.isWindowOpen ? html`<div class="side">${this.desk!.window}</div>` : nothing;
   }
 }

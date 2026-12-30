@@ -281,11 +281,21 @@ export const defaultTap = (entityId: string): ActionType =>
   TOGGLED_BY_TAP.has(domainOf(entityId)) ? "toggle" : "more-info";
 
 /**
- * Locks, garage doors, gates and alarms: they always ask first, and "all off" skips them.
+ * Locks, garage doors, gates, alarms, and scenes with one of them: they always ask first, and
+ * "all off" skips them.
  */
 export function isRisky(entityId: string, states: States): boolean {
   const domain = domainOf(entityId);
   if (domain === "lock" || domain === "alarm_control_panel") return true;
+  if (domain === "scene") {
+    const members = states[entityId]?.attributes["entity_id"];
+    return (
+      Array.isArray(members) &&
+      members.some(
+        (id) => typeof id === "string" && domainOf(id) !== "scene" && isRisky(id, states),
+      )
+    );
+  }
   return (
     domain === "cover" && RISKY_COVERS.has(String(states[entityId]?.attributes["device_class"]))
   );
