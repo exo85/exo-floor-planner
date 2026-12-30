@@ -17,6 +17,7 @@ import {
   PERSON_ICONS,
   ROOM_SENSORS,
   OPENING_TYPES,
+  OPEN_WARNINGS,
   SCHEMA_VERSION,
   THEMES,
   WALL_MATERIALS,
@@ -382,6 +383,7 @@ const plan = object({
   accent: optional(orNull(color), null),
   alarm_entity: optional(orNull(entityId), null),
   main_box: optional(orNull(id), null),
+  warn_open: optional(oneOf(OPEN_WARNINGS), "useful"),
   heat: optional(some(HEAT_SCALES, heatRange), {}),
   people: optional(list(person, LIMITS.people), []),
   circuits: optional(list(circuit, LIMITS.circuits), []),
@@ -472,6 +474,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   11: (plan) => plan,
   // 13 knows outlines of buttons, periods of counters, and the main fuse box.
   12: (plan) => changeAll(plan, "devices", lineAround),
+  // 14 knows when to warn about open windows, where motion sensors look, and what is planned.
+  13: (plan) => plan,
 };
 
 export function migrate(

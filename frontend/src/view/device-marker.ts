@@ -4,8 +4,9 @@ import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { luminance, parseHex, toHex } from "../core/colors.ts";
 import { deviceState, type States } from "../core/device-state.ts";
-import { mediaNow } from "../core/media.ts";
+import { isPlaying, mediaNow } from "../core/media.ts";
 import { valueColor } from "../core/thresholds.ts";
+import { plannedKind } from "../core/planned.ts";
 import type { Device } from "../core/types.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import type { Counted } from "../data/counted-values.ts";
@@ -38,7 +39,10 @@ export function renderDeviceMarker(
   const words = [now, view.motion ? t("state.motion") : null, media.title, media.detail]
     .filter(Boolean)
     .join(", ");
-  const showMedia = media.title !== null && /^(auto|label)$/.test(device.display);
+  const playing = isPlayer && isPlaying(state);
+  // Many players do not tell what they play. Then one sees at least that they are on.
+  const title = media.title ?? (playing ? now : null);
+  const showMedia = title !== null && /^(auto|label)$/.test(device.display);
   const cover = showMedia ? ownPicture(hass, media.picture) : null;
   const showPicture =
     device.display === "picture" &&
@@ -55,12 +59,14 @@ export function renderDeviceMarker(
       value: Boolean(showValue),
       picture: showPicture,
       media: showMedia,
+      playing: showMedia && playing,
       motion: view.motion,
       on: view.active,
       tinted: view.tint !== null,
       outlined: view.outline !== null,
       problem: view.problem !== null,
       missing: view.problem === "missing",
+      planned: plannedKind(device.entity_id) !== null,
       alert: view.alert,
       selected,
     })}
@@ -86,7 +92,7 @@ export function renderDeviceMarker(
             .pixels=${320}
           ></exo-floor-planner-camera>`
         : showMedia
-          ? html`${renderCover(cover, renderIcon(hass, device, states))}<span>${media.title}</span>`
+          ? html`${renderCover(cover, renderIcon(hass, device, states))}<span>${title}</span>`
           : showValue
             ? html`<span>${count?.value ?? valueText(hass, state)}</span>${
                   count?.period ? html`<small>${count.period}</small>` : nothing
@@ -115,6 +121,7 @@ const renderCover = (url: string | null, under: TemplateResult): TemplateResult 
 
 function renderIcon(hass: HomeAssistant, device: Device, states: States): TemplateResult {
   const state = states[device.entity_id];
+  if (plannedKind(device.entity_id)) return iconPath(entityIconPath(device.entity_id));
   if (!state) return html`${iconPath(ICONS.missing)}`;
   if (state.entity_id.startsWith("person.")) {
     const picture = ownPicture(hass, state.attributes["entity_picture"]);

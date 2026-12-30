@@ -2,6 +2,7 @@
  * Everything the renderers need to know about a floor, worked out once per floor version.
  * Plans are never changed in place, so the floor object itself is the cache key.
  */
+import { plannedKind } from "./planned.ts";
 import type { Device, Floor, Ground, Opening, Place, Point, Room } from "./types.ts";
 import {
   area,
@@ -311,8 +312,9 @@ export function devicesOutside(geometry: FloorGeometry): Device[] {
 /** Those of them that need a post: no piece of furniture holds them, and they do not lie. */
 export const standingOutside = (geometry: FloorGeometry): Device[] =>
   devicesOutside(geometry).filter(
-    ({ x, y, z }) =>
+    ({ entity_id: id, x, y, z }) =>
       z > ON_GROUND &&
+      plannedKind(id) === null &&
       !geometry.floor.furniture.some((f) =>
         pointInPolygon([x, y], rectangle([f.x, f.y], f.w, f.d, f.rotation)),
       ),

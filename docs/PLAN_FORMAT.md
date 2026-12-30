@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                           | If missing            |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `13`.                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `14`.                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                          | **required**          |
@@ -25,6 +25,7 @@ The smallest plan is:
 | `accent`       | Colour of the lines of some themes                                                                                                | `null`                |
 | `alarm_entity` | The alarm whose shield is on the plan: an `alarm_control_panel`                                                                   | `null`                |
 | `main_box`     | `id` of the fuse box where all cables start, when there are several                                                               | `null`: the first one |
+| `warn_open`    | When the plan warns about open windows: `useful` (nobody is at home, the alarm is on, or it rains), `always` or `never`           | `"useful"`            |
 | `heat`         | Colours of the heat maps, see below                                                                                               | `{}`                  |
 | `people`       | How people are shown, see below                                                                                                   | `[]`                  |
 | `circuits`     | Circuit breakers of the electrical installation, see "Electrical installation"                                                    | `[]`                  |
@@ -192,7 +193,12 @@ An unknown type is shown as a box.
 
 `camera` is where a camera looks, or `null`: `{ "direction": 45, "angle": 90, "range": 6, "motion_entity": null }`.
 `direction` 0 looks down the plan, clockwise. `angle` is how wide it sees, `range` how many metres the plan shows,
-and `motion_entity` a sensor that knows when something moves.
+and `motion_entity` a sensor that knows when something moves. A motion sensor can have it as well, for what it
+notices. Its `motion_entity` is `null`.
+
+**Planned equipment** is a device with one of these made-up entities: `planned.camera`, `planned.motion`,
+`planned.smoke` or `planned.water`. It is only in the editor and in the security view. When it was bought, it gets its
+real `entity_id` and keeps everything else.
 
 Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and `perform-action` (with
 `perform_action`, `target` and `data`).
@@ -242,6 +248,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `11`    | `circuits`, and `wiring` for floors                                                                                                                                                  |
 | `12`    | `part_colors`, `doors`, `drawers` and `drawers_at` for furniture; `floor_turn`, `wall_turn`, `outside_turn` and `turn`                                                               |
 | `13`    | `main_box`; `outline_on`, `outline_off` and `period` for devices. Before, the colours of a device that is shown as a `label` were its outline; they still are                        |
+| `14`    | `warn_open`; `camera` also for motion sensors; planned equipment                                                                                                                     |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

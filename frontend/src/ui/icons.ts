@@ -55,6 +55,7 @@ import {
 import { svg, type SVGTemplateResult } from "lit";
 import { domainOf, isActive } from "../core/device-state.ts";
 import type { EntityState } from "../core/entity-state.ts";
+import { plannedKind, type PlannedKind } from "../core/planned.ts";
 
 /** For the card and the view. The editor has its own list, so dashboards stay small. */
 export const ICONS = {
@@ -82,6 +83,13 @@ export const iconPath = (path: string): SVGTemplateResult =>
   svg`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d=${path} /></svg>`;
 
 export const icon = (name: IconName): SVGTemplateResult => iconPath(ICONS[name]);
+
+const PLANNED: Readonly<Record<PlannedKind, string>> = {
+  camera: mdiCctv,
+  motion: mdiMotionSensor,
+  smoke: mdiSmokeDetectorVariant,
+  water: mdiWaterAlert,
+};
 
 const BY_CLASS: Readonly<Record<string, string | readonly [off: string, on: string]>> = {
   "sensor.temperature": mdiThermometer,
@@ -121,6 +129,8 @@ const BY_DOMAIN: Readonly<Record<string, string | readonly [off: string, on: str
 
 /** Path of an icon that fits the entity. */
 export function entityIconPath(entityId: string, state?: EntityState): string {
+  const planned = plannedKind(entityId);
+  if (planned) return PLANNED[planned];
   const domain = domainOf(entityId);
   const deviceClass = String(state?.attributes["device_class"] ?? "");
   const found = BY_CLASS[`${domain}.${deviceClass}`] ?? BY_DOMAIN[domain] ?? mdiEye;

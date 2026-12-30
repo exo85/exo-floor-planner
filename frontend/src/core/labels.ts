@@ -32,6 +32,68 @@ const overlap = (a: Box, b: Box): number =>
   Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
   Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
+/** 1 and more when the middle of one of them is hidden, else how much of the smaller one is. */
+function hides(a: Box, b: Box): number {
+  const area = overlap(a, b);
+  if (area === 0) return 0;
+  const over = (c: Box, d: Box): boolean => {
+    const [x, y] = [d.x + d.w / 2, d.y + d.h / 2];
+    return x > c.x && x < c.x + c.w && y > c.y && y < c.y + c.h;
+  };
+  return area / Math.min(a.w * a.h, b.w * b.h) + (over(a, b) || over(b, a) ? 1 : 0);
+}
+
+/**
+ * To the side by half of the text, and up or down by one row, so that the picture stays close to
+ * its place. The last number is what it costs: another row is worse than to cover a small part.
+ */
+const PLACES = [
+  [0, 0, 0],
+  [1, 0, 0.05],
+  [-1, 0, 0.06],
+  [0, -1, 0.35],
+  [0, 1, 0.36],
+  [1, -1, 0.4],
+  [-1, -1, 0.41],
+  [1, 1, 0.42],
+  [-1, 1, 0.43],
+] as const;
+
+/**
+ * Finds a place for a picture with a text, so that it hides no other device. `last` is the place
+ * that it had: it stays there if it can, so that it does not jump while the plan turns.
+ */
+export function besides(
+  box: Box,
+  others: readonly Box[],
+  screen: number,
+  last = 0,
+): { readonly place: number; readonly box: Box } {
+  const middle = box.x + box.w / 2;
+  // At the edge it moves in, but only while its own place can be seen.
+  const inside = middle >= 0 && middle <= screen && box.w + 8 < screen;
+  const at = (place: number): Box => {
+    const [side, row] = PLACES[place]!;
+    const x = box.x + (side * (box.w - box.h)) / 2;
+    return {
+      ...box,
+      x: inside ? Math.min(screen - box.w - 4, Math.max(4, x)) : x,
+      y: box.y + row * (box.h + 4),
+    };
+  };
+  let best = { place: 0, box: at(0) };
+  let least = Infinity;
+  for (const place of PLACES.keys()) {
+    const there = at(place);
+    const cost = others.reduce(
+      (sum, other) => sum + hides(there, other),
+      PLACES[place]![2] - (place === last && place !== 0 ? 0.2 : 0),
+    );
+    if (cost < least) [best, least] = [{ place, box: there }, cost];
+  }
+  return best;
+}
+
 const boxOf = ({ at: [x, y], w, h }: LabelRequest): Box => ({ x: x - w / 2, y: y - h / 2, w, h });
 
 /**

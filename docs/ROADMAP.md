@@ -7,9 +7,8 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- Planning the security: what cameras and motion sensors see, and what they do not
 - Saved looks for day, night, away and holidays
-- Alerts for smoke, gas and water, with a jump to that room. Low batteries and devices that are offline
+- Low batteries and devices that are offline
 - Robot vacuum: dock, state, and where it is right now when the entity tells it
 - Kiosk mode for wall tablets: full screen, and darker at night
 - An own `.glb` file for a piece of furniture, or for the whole house instead of the drawn one

@@ -19,8 +19,8 @@ import {
   type Bounds,
 } from "../core/geometry/polygon.ts";
 import { distance } from "../core/geometry/vec.ts";
-import { placeLabels, type Box, type LabelRequest } from "../core/labels.ts";
-import { mediaNow, shownDevices } from "../core/media.ts";
+import { besides, placeLabels, type Box, type LabelRequest } from "../core/labels.ts";
+import { isPlaying, linkedPlayers, mediaNow, shownDevices } from "../core/media.ts";
 import { sensorDoors, type SensorDoor } from "../core/piece-doors.ts";
 import { sunIsDown } from "../core/sun.ts";
 import { paintOf, type Paint } from "../core/themes.ts";
@@ -29,7 +29,7 @@ import type { Size } from "../core/view.ts";
 import { fireEvent, runDeviceAction, showMoreInfo } from "../data/actions.ts";
 import { CountedValues } from "../data/counted-values.ts";
 import type { HomeAssistant } from "../data/hass.ts";
-import { countedText, entityName, problemName } from "../data/names.ts";
+import { countedText, entityName, problemName, stateText } from "../data/names.ts";
 import { t } from "../i18n/index.ts";
 import { renderDeviceMarker } from "./device-marker.ts";
 import { DOUBLE_TAP_MS } from "./taps.ts";
@@ -137,6 +137,11 @@ export abstract class ExoPlanView extends LitElement {
   /** Start with the whole garden, not only with the house. */
   @property({ type: Boolean }) wholeGarden = false;
 
+  private spots: ReadonlyMap<string, Point | null> = new Map();
+  /** Where something that plays went, away from other devices. */
+  private readonly places = new Map<string, number>();
+  private readonly widths = new Map<string, Point>();
+  private widthsFor = "";
   private roomTimer: ReturnType<typeof setTimeout> | undefined;
   size: Size = { width: 0, height: 0 };
   protected geometry?: FloorGeometry;
@@ -263,6 +268,7 @@ export abstract class ExoPlanView extends LitElement {
 
   protected override updated(_changed: PropertyValues<this>): void {
     this.labels = null;
+    this.widths.clear();
   }
 
   protected get stage(): HTMLElement | null {
@@ -277,10 +283,13 @@ export abstract class ExoPlanView extends LitElement {
     const { geometry, renderRoot: root, stage } = this;
     if (!geometry || !stage || this.size.width === 0) return;
     stage.style.setProperty("--marker", `${this.markerSize}px`);
+    stage.style.setProperty("--player", `${this.playerSize}px`);
     stage.classList.toggle("no-notes", !this.hasNotes);
+    stage.classList.toggle("edits", this.editing);
+    this.spots = this.findSpots();
     for (const element of root.querySelectorAll<HTMLElement>("[data-device]")) {
-      const device = this.shownDevices.find((d) => d.id === element.dataset["device"]);
-      if (device) put(element, this.screenOf([device.x, device.y], device.z));
+      const id = element.dataset["device"]!;
+      if (this.spots.has(id)) put(element, this.spots.get(id)!);
     }
     for (const element of root.querySelectorAll<HTMLElement>("[data-opening]")) {
       const g = geometry.openings.find((o) => o.opening.id === element.dataset["opening"]);
@@ -350,17 +359,59 @@ export abstract class ExoPlanView extends LitElement {
     }
   }
 
-  /** In the editor, only what one can move. */
+  /** Players stay large enough to read what they play. */
+  private get playerSize(): number {
+    return this.editing ? this.markerSize : Math.max(28, this.markerSize);
+  }
+
+  /** The editor also shows what is only planned. */
   private get shownDevices(): readonly Device[] {
     const floor = this.geometry?.floor;
     if (!floor) return [];
-    return this.editing ? floor.devices : shownDevices(floor);
+    return this.editing ? [...floor.devices, ...linkedPlayers(floor)] : shownDevices(floor);
+  }
+
+  private plays({ entity_id, display }: Device): boolean {
+    return (
+      domainOf(entity_id) === "media_player" &&
+      /^(auto|label)$/.test(display) &&
+      isPlaying(this.hass?.states[entity_id])
+    );
+  }
+
+  /** Where every device is on the screen. Something that plays moves away from others. */
+  private findSpots(): Map<string, Point | null> {
+    const spots = new Map<string, Point | null>();
+    const { editing } = this;
+    const players: Device[] = [];
+    for (const device of this.shownDevices) {
+      spots.set(device.id, this.screenOf([device.x, device.y], device.z));
+      if (!editing && this.plays(device)) players.push(device);
+    }
+    if (players.length === 0) return spots;
+    const boxes = new Map<string, Box>();
+    for (const device of this.shownDevices) {
+      const at = spots.get(device.id);
+      if (at && device.display !== "hidden") boxes.set(device.id, this.boxAt(device, at));
+    }
+    for (const player of players) {
+      const [at, box] = [spots.get(player.id), boxes.get(player.id)];
+      if (!at || !box) continue;
+      boxes.delete(player.id);
+      const found = besides(box, [...boxes.values()], this.size.width, this.places.get(player.id));
+      this.places.set(player.id, found.place);
+      boxes.set(player.id, found.box);
+      spots.set(player.id, [found.box.x + box.w / 2, found.box.y + box.h / 2]);
+    }
+    return spots;
   }
 
   /** What a player shows next to its cover. */
   private titleOf({ entity_id, display }: Device): string | null {
     if (domainOf(entity_id) !== "media_player" || display === "icon") return null;
-    return mediaNow(this.hass?.states[entity_id]).title;
+    const state = this.hass?.states[entity_id];
+    const { title } = mediaNow(state);
+    return title ?? (state && isPlaying(state) ? stateText(this.hass!, state) : null);
   }
 
   /** A counter also says which time its number is about. */
@@ -372,25 +423,38 @@ export abstract class ExoPlanView extends LitElement {
     return period ? this.markerSize * 0.66 + 2 + letter * (value.length + 0.82 * period.length) : 0;
   }
 
+  private boxAt(device: Device, [x, y]: Point): Box {
+    // The same for every frame while the plan turns.
+    const look = `${this.markerSize} ${this.hasNotes}`;
+    if (look !== this.widthsFor) this.widths.clear();
+    this.widthsFor = look;
+    let size = this.widths.get(device.id);
+    if (!size) this.widths.set(device.id, (size = this.sizeOf(device)));
+    const [w, h] = size;
+    return { x: x - w / 2 - 2, y: y - h / 2 - 2, w: w + 4, h: h + 4 };
+  }
+
+  private sizeOf(device: Device): Point {
+    const plays = this.plays(device);
+    const marker = plays ? this.playerSize : this.markerSize;
+    if (device.display === "picture") return [marker * 3.2, marker * 1.8];
+    const readable = this.hasNotes || (plays && !this.editing);
+    const title = readable ? this.titleOf(device) : null;
+    const isValue = /^(sensor|climate)\./.test(device.entity_id);
+    const w = title
+      ? Math.min(marker * 2.6 + 46, marker * 1.4 + title.length * (marker * 0.07 + 3.8))
+      : isValue
+        ? Math.max(marker * 1.9, this.counterWidth(device))
+        : marker;
+    return [w, marker];
+  }
+
   /** Where the buttons of devices are on the screen. */
   private deviceBoxes(): Box[] {
     if (!this.showDevices) return [];
-    const marker = this.markerSize;
     return this.shownDevices.flatMap((device) => {
-      const at = this.screenOf([device.x, device.y], device.z);
-      if (!at || device.display === "hidden") return [];
-      const isValue = /^(sensor|climate)\./.test(device.entity_id);
-      const isPicture = device.display === "picture";
-      const title = this.hasNotes && !isPicture ? this.titleOf(device) : null;
-      const w = isPicture
-        ? marker * 3.2
-        : title
-          ? Math.min(marker * 2.6 + 46, marker * 1.4 + title.length * (marker * 0.07 + 3.8))
-          : isValue
-            ? Math.max(marker * 1.9, this.counterWidth(device))
-            : marker;
-      const h = isPicture ? marker * 1.8 : marker;
-      return [{ x: at[0] - w / 2 - 2, y: at[1] - h / 2 - 2, w: w + 4, h: h + 4 }];
+      const at = this.spots.get(device.id);
+      return at && device.display !== "hidden" ? [this.boxAt(device, at)] : [];
     });
   }
 
@@ -468,18 +532,19 @@ export abstract class ExoPlanView extends LitElement {
   // Taps
 
   /** The device at a screen point. Of two that are close, the nearer one wins. */
-  protected deviceAt(point: Point): Device | null {
+  protected deviceAt(point: Point, reach = TAP_REACH): Device | null {
     const { geometry } = this;
     if (!geometry || !this.showDevices) return null;
     const box = this.getBoundingClientRect();
     let best: Device | null = null;
-    let bestDistance = TAP_REACH;
+    let bestDistance = reach;
     for (const element of this.renderRoot.querySelectorAll<HTMLElement>("[data-device]")) {
       if (element.hidden) continue;
       const r = element.getBoundingClientRect();
       const dx = Math.max(r.left - box.left - point[0], 0, point[0] - (r.right - box.left));
       const dy = Math.max(r.top - box.top - point[1], 0, point[1] - (r.bottom - box.top));
-      const d = Math.hypot(dx, dy);
+      // What plays lies on top of other devices.
+      const d = Math.hypot(dx, dy) - (element.classList.contains("playing") ? 0.5 : 0);
       if (d <= bestDistance) {
         const device = this.shownDevices.find((i) => i.id === element.dataset["device"]);
         if (device) {

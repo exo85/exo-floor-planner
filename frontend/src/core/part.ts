@@ -3,6 +3,7 @@ import type { Floor, Place, Room } from "./types.ts";
 import { edges, labelPoint, pointInPolygon } from "./geometry/polygon.ts";
 import { isRun } from "./fences.ts";
 import { floorGeometry, devicesOutside } from "./floor-geometry.ts";
+import { plannedKind } from "./planned.ts";
 import { sensorDoors } from "./piece-doors.ts";
 import { edgeKey } from "./topology.ts";
 
@@ -24,7 +25,8 @@ export function entitiesInRoom(floor: Floor, room: Place): string[] {
     ...new Set([
       ...floor.devices
         .filter((d) => pointInPolygon([d.x, d.y], room.points) && !(outside && inRoom(d.x, d.y)))
-        .map((d) => d.entity_id),
+        .map((d) => d.entity_id)
+        .filter((id) => plannedKind(id) === null),
       ...floor.openings
         .flatMap((o) => (own.has(o.wall_id) ? [o.cover_entity, o.lock_entity] : []))
         .filter((id): id is string => id !== null),

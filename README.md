@@ -21,6 +21,8 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **People in rooms**: who is in which room, which rooms are in use, when somebody was there last, and the last 24 hours.
 - **Media players**: the cover and title of what plays, on the television or speaker on your plan. Tap it for play, volume, source and more.
 - **Electrical installation**: which breaker feeds which sockets, lamps and devices, which switch turns on which lamp, and where the network sockets are.
+- **Security**: what your cameras and motion sensors see, what two of them see, and the blind spots. Which doors and windows are open, what sets off the alarm in each mode, and which rooms have no smoke detector. Try out a camera on the plan before you buy it.
+- **Warnings**: smoke, gas and water at once, and open windows when nobody is at home, when the alarm is on, or when it rains.
 - **Tap to control**: tap a lamp to switch it, or a room to see all of its devices. Locks, gates, garage doors and the alarm always ask first.
 - **For phones, wall tablets and computers**, light and dark.
 
@@ -33,6 +35,8 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 ![A television and a speaker that show what they play, and next to the plan the window of the television](docs/images/media.webp)
 
 ![The electrical installation of the ground floor: cables in the colours of their breakers, and next to it the list of all breakers](docs/images/wiring.webp)
+
+![What two cameras and a motion sensor see on the ground floor, with stripes where nobody looks, and next to it how much of every room is seen](docs/images/security.webp)
 
 ![The house with its garden, terrace, pool and driveway in 3D](docs/images/garden.webp)
 
@@ -123,6 +127,7 @@ energy: button # the energy behind a button (standard), on the plan always, or h
 heatmap: button # heat maps behind a button (standard), hidden, or the one to start with: temperature, difference, humidity, co2, air, power or efficiency
 people: button # people in the rooms behind a button (standard), on the plan always, or hidden
 show_wiring: true # the button of the electrical installation, if your plan has one
+show_security: true # the button for cameras, doors and windows, the alarm and smoke
 kiosk: false # only the plan, without buttons
 ```
 
@@ -180,7 +185,7 @@ For a wall tablet that always shows everybody, set **People in the rooms** in th
 
 ## Televisions and speakers
 
-A media player shows its cover and what it plays, right on the plan. Tap it to open its window: play and pause, next, position, volume, source, shuffle and repeat, as far as your player can do that. **More in Home Assistant** opens the usual dialog, for example to browse your music.
+A media player shows its cover and what it plays, right on the plan, also when the plan is small. Tap it to open its window: play and pause, next, position, volume, source, shuffle and repeat, as far as your player can do that. **More in Home Assistant** opens the usual dialog, for example to browse your music.
 
 There are two ways to put a player on the plan, and one is enough: place it from the list of **Devices**, or tap a television or speaker in the editor and choose the player as its **Linked device**.
 
@@ -205,6 +210,30 @@ If a breaker has a switch or a power sensor in Home Assistant, choose it as **Se
 
 > [!WARNING]
 > The cables are only drawn along the walls to show what belongs together. Nobody knows where the real ones are, so never drill by this plan. Before you work on something, check that it has no power, also when a breaker is off on the plan.
+
+## Planning your security
+
+The button with a shield and a magnifying glass is there as soon as your plan has a camera, a motion sensor, a door sensor, a lock, an alarm or a smoke detector. It has four parts, in 2D and in 3D:
+
+- **Seen**: what every camera and motion sensor sees. Where two of them look has its own colour, and stripes mark the blind spots. Next to it is how much of every room is seen. Tap a camera, and only what it sees stays bright.
+- **Doors**: every door and window that leads outside, on all floors: open, not locked, closed, or without a sensor, and which camera sees it.
+- **Alarm**: what sets off the alarm in each mode, for example at night, and what does not. Only Alarmo tells this. With another alarm, you see all sensors that it could use.
+- **Smoke**: all smoke, gas and water sensors, and the rooms without a smoke detector.
+
+**Try it before you buy it.** In the editor, choose **Devices** and open **Plan something you do not have yet**. Put a camera, a motion sensor, a smoke detector or a water sensor on the plan, and drag its handles to turn it. The normal plan does not show it. When you have bought it, select it, press **I have it now** and choose the device: the place and the direction stay.
+
+Your own motion sensors get a direction too: select one in the editor and switch on **Show what it notices**. Until then, the plan guesses that it looks into the room.
+
+> [!NOTE]
+> This is a drawing, not a measurement. Furniture, sunlight and the height of a sensor are left out. Ask somebody who knows your home and the rules where you live before you rely on it.
+
+### Warnings
+
+**Smoke, gas and water** are told on every plan at once, with a button that leads to the place. A water sensor has to be in a room on the plan for that, because a flower pot can be wet as well. You can hide a warning; it comes back when something new happens.
+
+**Open doors and windows** are told when it matters: when the alarm is set to away, when nobody is at home, or when it rains (that needs a weather entity). In the editor under **Home**, you can change this to always or never.
+
+These warnings are only on the screen. For a message on your phone, make an automation in Home Assistant.
 
 ## Your alarm on the plan
 

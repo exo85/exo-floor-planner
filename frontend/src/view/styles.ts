@@ -194,7 +194,7 @@ export const markerStyles = css`
       0 1px 3px rgba(0, 0, 0, 0.28),
       0 0 0 1.5px var(--on);
   }
-  /* What a player plays: its cover, and the title. From far away, only the cover. */
+  /* What a player plays: its cover, and the title. From far away, only the cover when it waits. */
   .device.media {
     gap: calc(var(--marker) * 0.16);
     width: max-content;
@@ -249,11 +249,23 @@ export const markerStyles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .no-notes .device.media {
+  .no-notes .device.media:not(.playing) {
     width: var(--marker);
     padding: 0 2px;
   }
-  .no-notes .device.media span {
+  .no-notes .device.media:not(.playing) span {
+    display: none;
+  }
+  /* What plays can be read on a small plan as well, and no other device covers it. */
+  .stage:not(.edits) .device.playing {
+    --marker: var(--player);
+    z-index: 1;
+  }
+  .no-notes.edits .device.playing {
+    width: var(--marker);
+    padding: 0 2px;
+  }
+  .no-notes.edits .device.playing span {
     display: none;
   }
   .device .level {
@@ -293,6 +305,10 @@ export const markerStyles = css`
     background: var(--ph-surface);
     color: var(--ph-text-2);
     box-shadow: 0 0 0 1.5px var(--ph-error);
+  }
+  .device.planned {
+    outline: 2px dashed var(--ph-text-2);
+    outline-offset: -2px;
   }
   .device.missing {
     color: var(--ph-error);
@@ -546,6 +562,65 @@ export const switchStyles = css`
       animation: none;
     }
   }
+  .chips .warnings {
+    display: flex;
+    flex: 1 0 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .warning {
+    display: flex;
+    align-items: center;
+    max-width: 100%;
+    min-height: 44px;
+    padding-inline-start: 12px;
+    box-sizing: border-box;
+    overflow: hidden;
+    border-radius: 22px;
+    background: #b86208;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+    font-size: 14px;
+    pointer-events: auto;
+  }
+  .warning.danger {
+    background: var(--ph-error);
+  }
+  .warning svg {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+  }
+  .warning span {
+    min-width: 0;
+    padding: 5px 10px;
+    overflow-wrap: anywhere;
+  }
+  .warning b {
+    display: block;
+    font-weight: 600;
+  }
+  .warning button {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 11px;
+    border: none;
+    border-inline-start: 1px solid rgba(255, 255, 255, 0.5);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .warning button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+    border-radius: 22px;
+  }
   .heat-chip {
     display: flex;
     align-items: center;
@@ -581,6 +656,16 @@ export const switchStyles = css`
     font: inherit;
     font-size: 14px;
     font-weight: 500;
+  }
+  /* All of them next to each other on most phones. */
+  @media (max-width: 480px) {
+    .chips {
+      gap: 4px;
+    }
+    .people-chip {
+      gap: 3px;
+      padding: 0 7px;
+    }
   }
   .heat-chip svg {
     width: 22px;

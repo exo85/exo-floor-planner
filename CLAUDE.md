@@ -24,7 +24,7 @@ Read `docs/PLAN.md` for milestones and decisions, `docs/PLAN_FORMAT.md` for the 
 - No CDN, no external fonts, no telemetry.
 - Every schema change needs a migration on both sides (`schema.py`, `core/schema.ts`) and a test.
 - All visible text is in `frontend/src/i18n/en.json` (card and views), `editor.en.json`, `alarm.en.json`,
-  `energy.en.json`, `heat.en.json`, `people.en.json`, `wiring.en.json` and `media.en.json` (only loaded when needed) or `translations/en.json` (Python).
+  `energy.en.json`, `heat.en.json`, `people.en.json`, `wiring.en.json`, `security.en.json` and `media.en.json` (only loaded when needed) or `translations/en.json` (Python).
 - **The repo is public.** Everybody can read what is pushed, at once and also when it is deleted later. Look for
   personal data before every push, not after it.
 
@@ -62,6 +62,8 @@ pytest                 # needs requirements_test.txt in a Python 3.14 environmen
 - 3D must stay idle when nothing changes. Every change goes through `PlanScene.invalidate()`. Tests count frames.
 - After `npm run build`, restart the test Home Assistant: it remembers the names of the old files.
 - What changes every second (power, countdown) has its own small element or canvas. It must not draw the plan again.
+- A device with `planned.…` as its entity is not bought yet (`core/planned.ts`). Only the editor and the security view
+  may show it: use `shownDevices` for everything else.
 - Register elements only with `ui/define.ts`, because two of our files can need the same one.
 - `HA_VERSION=2026.12 npm run ha` starts the oldest supported version.
 - **A new version in `manifest.json` on `main` publishes a release to everybody**, without another click. Push it only

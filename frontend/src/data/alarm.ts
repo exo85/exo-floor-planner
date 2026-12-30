@@ -1,5 +1,5 @@
 /** Asks Home Assistant about an alarm: its past, who it was, and what Alarmo knows. */
-import type { PastState } from "../core/alarm.ts";
+import { modeOf, type AlarmMode, type PastState } from "../core/alarm.ts";
 import { domainOf } from "../core/device-state.ts";
 import type { HomeAssistant } from "./hass.ts";
 
@@ -125,20 +125,63 @@ interface AlarmoSensor {
   readonly type?: string;
   readonly area?: string | null;
   readonly enabled?: boolean;
+  /** "armed_away" */
+  readonly modes?: readonly string[];
+  readonly always_on?: boolean;
+}
+
+/** A sensor of an alarm, and when it sets it off. */
+export interface Guard {
+  readonly entityId: string;
+  readonly modes: readonly AlarmMode[];
+  /** Also while the alarm is off, for example smoke. */
+  readonly always: boolean;
+  /** The part of the home that has its own alarm. */
+  readonly zone: string;
+}
+
+interface AlarmoAnswers {
+  readonly panels: readonly { readonly entity_id: string; readonly area_id: string | number }[];
+  /** The sensors of this alarm that are not switched off. */
+  readonly used: readonly (readonly [entityId: string, sensor: AlarmoSensor])[];
+}
+
+async function askAlarmo(hass: HomeAssistant, entityId: string): Promise<AlarmoAnswers> {
+  const [panels, sensors] = await Promise.all([
+    hass.callWS<AlarmoAnswers["panels"]>({ type: "alarmo/entities" }),
+    hass.callWS<Record<string, AlarmoSensor>>({ type: "alarmo/sensors" }),
+  ]);
+  // The one for all areas has the area 0.
+  const own = panels.find((p) => p.entity_id === entityId)?.area_id;
+  const used = Object.entries(sensors).filter(
+    ([, { area, enabled }]) => enabled !== false && (!own || area === own),
+  );
+  return { panels, used };
+}
+
+/** Which sensors set off the alarm in which mode. Null when the alarm does not tell. */
+export async function loadGuards(hass: HomeAssistant, entityId: string): Promise<Guard[] | null> {
+  if (!isAlarmo(hass, entityId)) return null;
+  try {
+    const [{ used }, areas] = await Promise.all([
+      askAlarmo(hass, entityId),
+      hass.callWS<Record<string, { name?: string } | undefined>>({ type: "alarmo/areas" }),
+    ]);
+    return used.map(([id, { modes, always_on, area }]) => ({
+      entityId: id,
+      modes: (modes ?? []).flatMap((mode) => modeOf(mode) ?? []),
+      always: always_on === true,
+      zone: (area && areas[area]?.name) || "",
+    }));
+  } catch {
+    return null;
+  }
 }
 
 export async function loadAlarmo(hass: HomeAssistant, entityId: string): Promise<Alarmo | null> {
   if (!isAlarmo(hass, entityId)) return null;
   try {
-    const [panels, sensors] = await Promise.all([
-      hass.callWS<{ entity_id: string; area_id: string | number }[]>({ type: "alarmo/entities" }),
-      hass.callWS<Record<string, AlarmoSensor>>({ type: "alarmo/sensors" }),
-    ]);
-    // The one for all areas has the area 0.
-    const own = panels.find((p) => p.entity_id === entityId)?.area_id;
-    const used = Object.entries(sensors).filter(
-      ([, { area, enabled }]) => enabled !== false && (!own || area === own),
-    );
+    const { panels, used } = await askAlarmo(hass, entityId);
     return {
       zones: panels
         .map((p) => ({ entityId: p.entity_id, whole: !p.area_id }))

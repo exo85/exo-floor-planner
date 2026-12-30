@@ -168,12 +168,18 @@ export class FakeAlarm {
         { entity_id: GARAGE, area_id: "garage" },
       ];
     }
+    if (type === "alarmo/areas") {
+      return { house: { name: "House" }, garage: { name: "Garage" } };
+    }
     return Object.fromEntries(
       Object.entries(SENSORS).map(([id, { area, motion }]) => [
         id,
         {
           area,
           enabled: true,
+          // At night and with somebody at home, people move around.
+          modes: ["armed_away", "armed_vacation", ...(motion ? [] : ["armed_home", "armed_night"])],
+          always_on: false,
           type: motion ? "motion" : id.endsWith("window") ? "window" : "door",
         },
       ]),

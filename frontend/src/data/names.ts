@@ -1,6 +1,7 @@
 /** Names and values the way Home Assistant shows them, always as plain text. */
 import type { EntityState } from "../core/entity-state.ts";
 import { domainOf, type Problem } from "../core/device-state.ts";
+import { plannedKind } from "../core/planned.ts";
 import { isCounter, isMeter } from "../core/periods.ts";
 import type { Device } from "../core/types.ts";
 import { t } from "../i18n/index.ts";
@@ -8,6 +9,8 @@ import type { Counted } from "./counted-values.ts";
 import type { HomeAssistant } from "./hass.ts";
 
 export function entityName(hass: HomeAssistant, entityId: string): string {
+  const planned = plannedKind(entityId);
+  if (planned) return t(`planned.${planned}`);
   const state = hass.states[entityId];
   if (state) {
     const name = hass.formatEntityName?.(state) ?? state.attributes["friendly_name"];

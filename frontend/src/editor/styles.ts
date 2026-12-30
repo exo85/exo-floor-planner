@@ -468,6 +468,25 @@ const layout = css`
     height: 24px;
     fill: currentColor;
   }
+  .planned summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .planned summary::before {
+    width: 7px;
+    height: 7px;
+    margin: 0 12px 0 4px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+    content: "";
+  }
+  .planned[open] summary::before {
+    transform: rotate(45deg);
+  }
   .breakers {
     margin: 0 0 12px;
     padding: 0;

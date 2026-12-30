@@ -7,7 +7,6 @@ import {
   EMPTY_BACKGROUND,
   SCHEMA_VERSION,
   type Device,
-  type DeviceCamera,
   type Floor,
   type Furniture,
   type Ground,
@@ -40,7 +39,8 @@ import { closeGaps, isRun } from "./fences.ts";
 import { furnitureType } from "./furniture.ts";
 import { idMaker } from "./ids.ts";
 import { nameAfter } from "./labels.ts";
-import { CAMERA_DEFAULTS, directionTo } from "./sights.ts";
+import { plannedKind, type PlannedKind } from "./planned.ts";
+import { newCamera, MOTION_DEFAULTS } from "./sights.ts";
 import { edgeKey, fitOpening, mergeStraightWalls, normalizeFloor, wallLength } from "./topology.ts";
 
 export const ITEM_KINDS = [
@@ -114,6 +114,7 @@ export const emptyPlan = (name: string, floorName: string): Plan => ({
   people: [],
   circuits: [],
   main_box: null,
+  warn_open: "useful",
   floors: [emptyFloor("floor1", floorName)],
 });
 
@@ -579,13 +580,12 @@ const DEVICE_HEIGHTS: Readonly<Record<string, number>> = {
   vacuum: 0.1,
 };
 
-/** Cameras hang in corners and look into the middle of the room, or down the plan outside. */
-export function newCamera(floor: Floor, at: Point): DeviceCamera {
-  const room = floor.rooms.find((r) => pointInPolygon(at, r.points));
-  const middle = room && labelPoint(room.points);
-  const direction = middle && distance(middle, at) > 0.3 ? directionTo(at, middle) : 0;
-  return { ...CAMERA_DEFAULTS, direction };
-}
+const PLANNED_HEIGHTS: Readonly<Record<PlannedKind, number>> = {
+  camera: 2.2,
+  motion: 2.2,
+  smoke: 2.4,
+  water: 0.05,
+};
 
 /** `motion` is the sensor that belongs to a camera. */
 export function addDevice(
@@ -596,12 +596,14 @@ export function addDevice(
 ): { floor: Floor; id: string } {
   const id = idMaker("d", floor.devices)();
   const [x, y] = roundPoint(at);
+  const domain = entityId.split(".")[0]!;
+  const planned = plannedKind(entityId);
   const device: Device = {
     id,
     entity_id: entityId,
     x,
     y,
-    z: DEVICE_HEIGHTS[entityId.split(".")[0]!] ?? 1,
+    z: (planned ? PLANNED_HEIGHTS[planned] : DEVICE_HEIGHTS[domain]) ?? 1,
     display: "auto",
     label: null,
     tap_action: null,
@@ -612,9 +614,12 @@ export function addDevice(
     outline_on: null,
     outline_off: null,
     period: null,
-    camera: entityId.startsWith("camera.")
-      ? { ...newCamera(floor, [x, y]), motion_entity: motion }
-      : null,
+    camera:
+      domain === "camera" || planned === "camera"
+        ? { ...newCamera(floor, [x, y]), motion_entity: motion }
+        : planned === "motion"
+          ? { ...newCamera(floor, [x, y]), ...MOTION_DEFAULTS }
+          : null,
   };
   return { id, floor: { ...floor, devices: [...floor.devices, device] } };
 }

@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 export type Point = readonly [x: number, y: number];
 
@@ -391,6 +391,10 @@ export interface Person {
   readonly hidden: boolean;
 }
 
+/** `useful`: when nobody is at home, the alarm is on, or it rains. */
+export const OPEN_WARNINGS = ["useful", "always", "never"] as const;
+export type OpenWarning = (typeof OPEN_WARNINGS)[number];
+
 export interface Plan {
   readonly schema: number;
   readonly name: string;
@@ -404,6 +408,8 @@ export interface Plan {
   readonly alarm_entity: string | null;
   /** The fuse box where all cables start, when there are several. `null`: the first one. */
   readonly main_box: string | null;
+  /** When the plan tells that windows are open. */
+  readonly warn_open: OpenWarning;
   /** Where the colours of heat maps begin and end. What is missing has the usual ones. */
   readonly heat: Readonly<Partial<Record<HeatScaleKind, HeatRange>>>;
   readonly people: readonly Person[];

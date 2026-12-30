@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 13
+SCHEMA_VERSION: Final = 14
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -108,6 +108,8 @@ PERSON_ICONS: Final = (
     "star",
     "heart",
 )
+OPEN_WARNINGS: Final = ("useful", "always", "never")
+
 WIRING_KINDS: Final = (
     "socket",
     "switch",
@@ -545,6 +547,7 @@ _plan = _object(
         "accent": _optional(_or_none(_color), None),
         "alarm_entity": _optional(_or_none(_entity_id), None),
         "main_box": _optional(_or_none(_id), None),
+        "warn_open": _optional(_one_of(OPEN_WARNINGS), "useful"),
         "heat": _optional(_some(HEAT_SCALES, _heat_range), {}),
         "people": _optional(_list(_person, MAX_PEOPLE), []),
         "circuits": _optional(_list(_circuit, MAX_CIRCUITS), []),
@@ -644,6 +647,9 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     11: lambda plan: plan,
     # 13 knows outlines of buttons, periods of counters, and the main fuse box.
     12: lambda plan: _change_all(plan, "devices", _line_around),
+    # 14 knows when to warn about open windows, where motion sensors look, and what is
+    # planned.
+    13: lambda plan: plan,
 }
 
 

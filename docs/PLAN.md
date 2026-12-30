@@ -210,6 +210,18 @@ Not tested, because there was no way to: a real old wall tablet, the app of Home
 - The three colours are not the ones of Home Assistant. Those look the same to many people who do not see all colours.
 - The numbers for some days come from the statistics of Home Assistant.
 
+## How the security view works
+
+- `core/sights.ts` knows what one camera or motion sensor sees. A camera looks through glass, a motion sensor does not,
+  because glass stops the warmth of a person. `core/coverage.ts` puts them together: how much of a room is seen, with
+  points all over it, and which doors a camera sees. The card only loads `core/security.ts`, for the warnings.
+- Equipment that is not bought yet is an ordinary device with a made-up entity (`core/planned.ts`).
+- `view/layer-view.ts` is the base of the installation and the security view: a button, a layer on the plan and a window,
+  loaded when somebody opens it.
+- Which sensors the alarm uses in which mode comes from Alarmo (`alarmo/sensors`, `alarmo/areas`). No admin is needed.
+- `view/warning-view.ts` looks at all states, at most four times per second, and draws the plan again only when a warning
+  changes. Water only counts for sensors on the plan: a flower pot can be "wet" as well.
+
 ## How the heat maps work
 
 - `core/heat.ts` knows the maps, the scales and the colours. Both views, the legend and the list ask it, so a room has
@@ -260,7 +272,9 @@ angle is the other way round there.
 - `core/media.ts` decides what a player plays, and which buttons it understands (`supported_features`). Titles that are
   left over while it is off or idle are ignored.
 - `shownDevices(floor)` are the devices of a floor, and the players that are only linked to furniture. The views use it.
-  The editor does not, because there is nothing to move.
+  The editor shows both as well, and planned devices. A tap on a linked one selects its furniture.
+- What plays is shown at every size, at least 28 pixels high (`.playing`). `besides()` in `core/labels.ts` moves it to the
+  side or by one row when it would hide other devices. In the editor it stays at its place and gets small from far away.
 - `media/media-panel.ts` counts the seconds itself. Home Assistant only tells the position when something changes.
 - **Tested with invented players**, not with real televisions or speakers.
 

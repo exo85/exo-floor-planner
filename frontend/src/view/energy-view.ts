@@ -162,11 +162,13 @@ export class EnergyView implements ReactiveController {
         (event) => void this.showDevice((event as CustomEvent<string>).detail),
       );
       desk.layer.covered = () => {
-        const chips = this.host.renderRoot.querySelector(".chips");
-        if (!chips) return [];
+        // Each on its own: beside a second row, there is a lot of space.
+        const chips = this.host.renderRoot.querySelectorAll(".chips > :not(.warnings), .warning");
         const box = desk.layer.getBoundingClientRect();
-        const { left, top, width, height } = chips.getBoundingClientRect();
-        return [{ x: left - box.left, y: top - box.top, w: width, h: height }];
+        return [...chips].map((chip) => {
+          const { left, top, width, height } = chip.getBoundingClientRect();
+          return { x: left - box.left, y: top - box.top, w: width, h: height };
+        });
       };
       desk.start(this.hass, this.setup);
       this.desk = desk;

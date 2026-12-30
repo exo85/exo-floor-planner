@@ -3,6 +3,7 @@
  * the same colour in 2D and in 3D.
  */
 import type { EntityState } from "./entity-state.ts";
+import { plannedKind } from "./planned.ts";
 import { sensorDoors, type SensorDoor } from "./piece-doors.ts";
 import type { ActionType, Device, DeviceAction, Floor, Opening } from "./types.ts";
 
@@ -242,7 +243,8 @@ export function deviceState(device: Device, states: States): DeviceState {
   const state = states[device.entity_id];
   const domain = domainOf(device.entity_id);
   const found = problemOf(state);
-  const problem = found === "unknown" && UNKNOWN_IS_FINE.has(domain) ? null : found;
+  const isFine = found === "unknown" && UNKNOWN_IS_FINE.has(domain);
+  const problem = isFine || plannedKind(device.entity_id) ? null : found;
   const sensor = device.camera?.motion_entity;
   const motion = Boolean(sensor && isActive(states[sensor]));
   const active = isActive(state) || motion;

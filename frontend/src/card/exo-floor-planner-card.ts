@@ -208,6 +208,7 @@ export class ExoCard extends LitElement {
       heatmap: config?.heatmap ?? "button",
       people: config?.people ?? "button",
       showWiring: config?.show_wiring ?? true,
+      showSecurity: config?.show_security ?? true,
     };
     const manyFloors = plan.floors.length > 1 && !(kiosk && config?.floor);
     return html`

@@ -299,7 +299,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
           ${guard([geometry, paint], () => renderFurniture(geometry, paint))}
           ${renderPieceDoors(geometry, planStates, paint)}
           ${planStates && !this.tints ? renderGlows(lampsOf(geometry, planStates), paint) : nothing}
-          ${this.showDevices ? renderSights(sightsOf(geometry, planStates)) : nothing}
+          ${this.showDevices ? renderSights(sightsOf(geometry, planStates, this.editing)) : nothing}
           ${guard([geometry, paint], () => renderWalls(geometry, paint))}
           ${renderOpenings(geometry, planStates, this.view.rotation)}
         </g>

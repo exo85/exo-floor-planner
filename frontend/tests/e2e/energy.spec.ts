@@ -243,6 +243,8 @@ test("there is space for one window: energy, alarm or a room", async ({ page }) 
   await expect(page.locator("exo-floor-planner-room-panel")).toHaveCount(0);
 });
 
+type Box = { x: number; y: number; width: number; height: number };
+
 test.describe("on a phone", () => {
   const { defaultBrowserType: _type, ...phone } = devices["Pixel 7"];
   test.use(phone);
@@ -252,18 +254,18 @@ test.describe("on a phone", () => {
     await chip(page).tap();
     await expect(tag(page, "Sun, 4.2 kW")).toBeVisible();
     await page.waitForTimeout(900);
-    const boxes = [
-      (await page.locator(".chips").boundingBox())!,
-      ...(await layer(page)
-        .locator("[data-tag]")
-        .evaluateAll((all) =>
-          all.map((e) => {
-            const { x, y, width, height } = e.getBoundingClientRect();
-            return { x, y, width, height };
-          }),
-        )),
-    ];
-    expect(boxes.length).toBeGreaterThan(7);
+    const boxesOf = (some: Locator): Promise<Box[]> =>
+      some.evaluateAll((all) =>
+        all.map((e) => {
+          const { x, y, width, height } = e.getBoundingClientRect();
+          return { x, y, width, height };
+        }),
+      );
+    const chips = await boxesOf(page.locator(".chips > *"));
+    // One row, so that the plan is not hidden.
+    expect(new Set(chips.map((c) => c.y)).size).toBe(1);
+    const boxes = [...chips, ...(await boxesOf(layer(page).locator("[data-tag]")))];
+    expect(boxes.length).toBeGreaterThan(12);
     boxes.forEach((a, i) =>
       boxes.slice(i + 1).forEach((b) => {
         const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);

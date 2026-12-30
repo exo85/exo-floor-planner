@@ -1,5 +1,5 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
-import { calls, device, open, setState } from "./helpers.ts";
+import { calls, device, Editor, open, setState } from "./helpers.ts";
 
 const TV = "media_player.living_room";
 const tv = (page: Page): Locator => device(page, /^Living room TV, /);
@@ -130,6 +130,27 @@ test("there is space for one window", async ({ page }) => {
   await expect(panel(page)).toHaveCount(0);
 });
 
+test("without a title, the plan says that it is on", async ({ page }) => {
+  await open(page);
+  const nothing = { media_title: undefined, app_name: undefined, source: undefined };
+  await setState(page, TV, "on", nothing);
+  await expect(tv(page).locator("span")).toHaveText("On");
+  await setState(page, TV, "playing", nothing);
+  await expect(tv(page).locator("span")).toHaveText("Playing");
+  await setState(page, TV, "off", nothing);
+  await expect(tv(page).locator("span")).toHaveCount(0);
+});
+
+test("the editor shows the player of a piece of furniture, and a tap selects the piece", async ({
+  page,
+}) => {
+  await new Editor(page).start();
+  await expect(speaker(page)).toContainText("Paper boats");
+  const { x, y, width, height } = (await speaker(page).boundingBox())!;
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await expect(page.locator("aside")).toContainText("Smart speaker");
+});
+
 test("the players are in 3D as well", async ({ page }) => {
   const errors = await open(page);
   await page.getByRole("button", { name: "Show in 3D" }).click();
@@ -144,6 +165,43 @@ test("the players are in 3D as well", async ({ page }) => {
 test.describe("on a phone", () => {
   const { viewport, isMobile, hasTouch, userAgent } = devices["Pixel 7"];
   test.use({ viewport, isMobile, hasTouch, userAgent });
+
+  for (const view of ["2D", "3D"]) {
+    test(`what plays can be read on the whole plan in ${view}`, async ({ page }) => {
+      await open(page);
+      if (view === "3D") {
+        await page.getByRole("button", { name: "Show in 3D" }).click();
+        await expect(page.locator("exo-floor-planner-view-3d")).toBeVisible({ timeout: 30_000 });
+      }
+      for (const [player, title] of [
+        [tv(page), "The last lighthouse"],
+        [speaker(page), "Paper boats"],
+      ] as const) {
+        const text = player.getByText(title);
+        await expect(text).toBeVisible();
+        const { width, height } = (await text.boundingBox())!;
+        expect(width).toBeGreaterThan(40);
+        expect(height).toBeGreaterThan(10);
+        await expect(player).toBeInViewport({ ratio: 0.99 });
+      }
+      // What only waits stays small.
+      await setState(page, TV, "paused");
+      await expect(tv(page).locator("span")).toBeHidden();
+    });
+  }
+
+  test("the players do not cover each other, and a tap opens the right one", async ({ page }) => {
+    await open(page);
+    const [a, b] = [(await tv(page).boundingBox())!, (await speaker(page).boundingBox())!];
+    const wide = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+    const high = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+    expect(Math.min(wide, high)).toBeLessThan(6);
+    await speaker(page).tap();
+    await expect(panel(page)).toContainText("The Lanterns");
+    await button(page, "Close").click();
+    await tv(page).tap();
+    await expect(panel(page)).toContainText("The last lighthouse");
+  });
 
   test("the buttons are there without scrolling", async ({ page }) => {
     await open(page);

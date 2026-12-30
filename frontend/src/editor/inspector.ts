@@ -21,12 +21,14 @@ import { area, pointInPolygon } from "../core/geometry/polygon.ts";
 import { middle, normalizeDegrees } from "../core/geometry/vec.ts";
 import { isEmptyFloor, lineUp, moveFloor } from "../core/import/place.ts";
 import { entitiesOnPlan } from "../core/locate.ts";
+import { plannedKind, type PlannedKind } from "../core/planned.ts";
+import { seerOf } from "../core/security.ts";
+import { MOTION_DEFAULTS, newCamera } from "../core/sights.ts";
 import {
   addDevice,
   copyItems,
   deleteItems,
   findItem,
-  newCamera,
   OPENING_DEFAULTS,
   removeFloor,
   reorderFloor,
@@ -49,6 +51,7 @@ import { THRESHOLD_COLORS, sortThresholds, usualThresholds } from "../core/thres
 import { normalizeFloor, wallLength } from "../core/topology.ts";
 import { pasteWired } from "../core/wiring.ts";
 import {
+  OPEN_WARNINGS,
   ACTIONS,
   COUNT_PERIODS,
   DEVICE_DISPLAYS,
@@ -439,6 +442,13 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
       },
     })}
     <p class="help">${t("plan.alarm_help")}</p>
+    ${selectField({
+      label: t("plan.warn_open"),
+      value: plan.warn_open,
+      options: OPEN_WARNINGS.map((value) => ({ value, label: t(`warn_open.${value}`) })),
+      change: (warn_open) => state.commit({ ...plan, warn_open }, { merge: "plan.warn_open" }),
+    })}
+    <p class="help">${t("plan.warn_open_help")}</p>
     ${themeField(plan.theme, (theme) => state.commit({ ...plan, theme }, { merge: "plan.theme" }))}
     ${selectField({
       label: t("plan.theme_night"),
@@ -1532,29 +1542,32 @@ function renderPeriod(
     }`;
 }
 
-/** Where a camera looks, and its motion sensor. */
+/** Where a camera or a motion sensor looks, and the sensor of a camera. */
 function renderCamera(
   host: InspectorHost,
   d: Device,
   change: (patch: Partial<Device>) => void,
-): TemplateResult {
+): TemplateResult | typeof nothing {
   const { hass, state } = host;
   const { camera } = d;
+  const kind = seerOf(d.entity_id, hass.states);
+  if (!kind) return nothing;
+  const isCamera = kind === "camera";
   const set = (patch: Partial<DeviceCamera>): void => change({ camera: { ...camera!, ...patch } });
   const start = (): DeviceCamera => ({
     ...newCamera(state.committedFloor, [d.x, d.y]),
-    motion_entity: motionSensorOf(hass, d.entity_id),
+    ...(isCamera ? { motion_entity: motionSensorOf(hass, d.entity_id) } : MOTION_DEFAULTS),
   });
   const sensor = camera?.motion_entity ?? null;
-  return html`<h3>${t("camera.title")}</h3>
+  return html`<h3>${t(isCamera ? "camera.title" : "motion.title")}</h3>
     ${checkField({
-      label: t("camera.shows"),
+      label: t(isCamera ? "camera.shows" : "motion.shows"),
       value: camera !== null,
       change: (on) => change({ camera: on ? start() : null }),
     })}
     ${
       camera
-        ? html`<p class="help">${t("camera.help")}</p>
+        ? html`<p class="help">${t(isCamera ? "camera.help" : "motion.help")}</p>
             <div class="row three">
               ${numberField({
                 label: t("camera.direction"),
@@ -1583,31 +1596,84 @@ function renderCamera(
                 change: (range) => set({ range }),
               })}
             </div>
-            ${linkField({
-              label: t("camera.motion"),
-              value: sensor ? entityName(hass, sensor) : null,
-              placeholder: t("field.choose"),
-              clearLabel: t("field.clear", { name: sensor ? entityName(hass, sensor) : "" }),
-              clear: () => set({ motion_entity: null }),
-              choose: () => {
-                void host
-                  .pickEntity({
-                    title: t("camera.motion"),
-                    area: null,
-                    filter: (id) => domainOf(id) === "binary_sensor",
+            ${
+              isCamera && !plannedKind(d.entity_id)
+                ? linkField({
+                    label: t("camera.motion"),
+                    value: sensor ? entityName(hass, sensor) : null,
+                    placeholder: t("field.choose"),
+                    clearLabel: t("field.clear", { name: sensor ? entityName(hass, sensor) : "" }),
+                    clear: () => set({ motion_entity: null }),
+                    choose: () => {
+                      void host
+                        .pickEntity({
+                          title: t("camera.motion"),
+                          area: null,
+                          filter: (id) => domainOf(id) === "binary_sensor",
+                        })
+                        .then((entity) => {
+                          if (entity) set({ motion_entity: entity });
+                          return entity;
+                        });
+                    },
                   })
-                  .then((entity) => {
-                    if (entity) set({ motion_entity: entity });
-                    return entity;
-                  });
-              },
-            })}`
+                : nothing
+            }`
         : nothing
     }`;
 }
 
+/** Something that is not bought yet: only its place, and later the device that it became. */
+function renderPlanned(host: InspectorHost, d: Device, kind: PlannedKind): TemplateResult {
+  const { hass, state } = host;
+  const change = (patch: Partial<Device>): void => set(host, "device", d.id, patch);
+  const placed = entitiesOnPlan(state.plan);
+  // A new device can come while this is open, so this always asks for the newest states.
+  const fits = (id: string): boolean => {
+    const what = String(host.hass.states[id]?.attributes["device_class"] ?? "");
+    if (placed.has(id)) return false;
+    if (kind === "camera" || kind === "motion") return seerOf(id, host.hass.states) === kind;
+    return domainOf(id) === "binary_sensor" && what === (kind === "smoke" ? "smoke" : "moisture");
+  };
+  const found = (): void => {
+    void host
+      .pickEntity({ title: t("planned.choose"), area: null, filter: fits })
+      .then((entity) => {
+        if (!entity) return entity;
+        const motion = kind === "camera" ? motionSensorOf(host.hass, entity) : null;
+        // Its own name says more than what somebody wrote down before.
+        change({
+          entity_id: entity,
+          ...(d.camera ? { camera: { ...d.camera, motion_entity: motion } } : {}),
+        });
+        return entity;
+      });
+  };
+  return html`
+    <h2>${deviceName(hass, d)}</h2>
+    <p class="help">${t("planned.help")}</p>
+    <div class="buttons">${button(t("planned.found"), found, { look: "main" })}</div>
+    ${textField({
+      label: t("device.label"),
+      value: d.label ?? "",
+      placeholder: entityName(hass, d.entity_id),
+      change: (label) => change({ label: label || null }),
+    })}
+    ${numberField({
+      label: t("device.z"),
+      value: d.z,
+      min: 0,
+      max: 20,
+      change: (z) => change({ z }),
+    })}
+    ${renderCamera(host, d, change)} ${renderItemButtons(host, false)}
+  `;
+}
+
 function renderDevice(host: InspectorHost, d: Device): TemplateResult {
   const { hass } = host;
+  const planned = plannedKind(d.entity_id);
+  if (planned) return renderPlanned(host, d, planned);
   const change = (patch: Partial<Device>): void => set(host, "device", d.id, patch);
   const actionField = (label: string, field: "tap_action" | "hold_action"): TemplateResult => {
     const now = d[field];
@@ -1665,10 +1731,10 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
       change: (z) => change({ z }),
     })}
     ${host.state.plan.circuits.length > 0 ? deviceBreaker(host, d.entity_id) : nothing}
-    ${domainOf(d.entity_id) === "camera" ? renderCamera(host, d, change) : nothing}
-    ${renderPeriod(host, d, change)} ${renderThresholds(d, hass, change)}
-    ${renderButtonColors(host, d, change)} ${actionField(t("device.tap"), "tap_action")}
-    ${actionField(t("device.hold"), "hold_action")} ${renderItemButtons(host, false)}
+    ${renderCamera(host, d, change)} ${renderPeriod(host, d, change)}
+    ${renderThresholds(d, hass, change)} ${renderButtonColors(host, d, change)}
+    ${actionField(t("device.tap"), "tap_action")} ${actionField(t("device.hold"), "hold_action")}
+    ${renderItemButtons(host, false)}
   `;
 }
 

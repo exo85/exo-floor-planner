@@ -739,3 +739,83 @@ test("a player that is only linked to furniture is shown, and opens its window",
   }
   expect(errors).toEqual([]);
 });
+
+test("a planned camera is stored and seen, and a window warns while nobody is at home", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  const [{ id }] = (await ha.ws<{ id: string }[]>({ type: "exo_floor_planner/plan/list" })) as [
+    { id: string },
+  ];
+  type Loaded = { revision: number; plan: Plan };
+  const load = (): Promise<Loaded> => ha.ws({ type: "exo_floor_planner/plan/get", plan_id: id });
+  const save = async (change: (plan: Plan) => Plan): Promise<void> => {
+    const { plan, revision } = await load();
+    await ha.ws({
+      type: "exo_floor_planner/plan/save",
+      plan_id: id,
+      base_revision: revision,
+      plan: change(plan),
+    });
+  };
+  const set = (entity: string, state: string, attributes: object): Promise<unknown> =>
+    ha.post(`/api/states/${entity}`, { state, attributes });
+  const { plan: before } = await load();
+  try {
+    await set("binary_sensor.test_window", "on", {
+      device_class: "window",
+      friendly_name: "Test window",
+    });
+    await save((plan) => ({
+      ...plan,
+      warn_open: "always",
+      floors: plan.floors.map((floor, i) =>
+        i > 0
+          ? floor
+          : {
+              ...floor,
+              openings: floor.openings.map((o) =>
+                o.type === "window" ? { ...o, contact_entity: "binary_sensor.test_window" } : o,
+              ),
+              devices: [
+                ...floor.devices,
+                {
+                  ...floor.devices[0]!,
+                  id: "planned1",
+                  entity_id: "planned.camera",
+                  x: 2,
+                  y: 2,
+                  camera: { direction: 45, angle: 90, range: 6, motion_entity: null },
+                },
+              ],
+            },
+      ),
+    }));
+    const wrong = { ...before, warn_open: "sometimes" } as unknown as Plan;
+    await expect(save(() => wrong)).rejects.toThrow();
+
+    await login(page, "/plan-demo/0");
+    const card = page.locator("exo-floor-planner-card");
+    const warning = card.locator(".warning");
+    await expect(warning).toContainText("Test window is open");
+    await expect(card.getByRole("button", { name: /Planned camera/ })).toHaveCount(0);
+    await set("binary_sensor.test_window", "off", { device_class: "window" });
+    await expect(warning).toHaveCount(0);
+
+    await card.getByRole("button", { name: "Security", exact: true }).click();
+    const panel = card.locator("exo-floor-planner-security");
+    await expect(panel.locator(".row", { hasText: "Planned camera" })).toBeVisible();
+    await expect(card.locator("exo-floor-planner-security-layer path.area.planned")).toHaveCount(1);
+    await set("binary_sensor.test_smoke", "on", {
+      device_class: "smoke",
+      friendly_name: "Test smoke",
+    });
+    await expect(warning).toContainText("Test smoke");
+  } finally {
+    await set("binary_sensor.test_smoke", "off", { device_class: "smoke" });
+    await save((plan) => ({ ...plan, warn_open: before.warn_open, floors: before.floors }));
+    ha.close();
+  }
+  expect(errors).toEqual([]);
+});

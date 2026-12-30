@@ -120,6 +120,7 @@ describe("parsePlan", () => {
       ...old,
       schema: SCHEMA_VERSION,
       main_box: null,
+      warn_open: "useful",
       floors,
       alarm_entity: null,
       heat: {},
@@ -136,6 +137,7 @@ describe("parsePlan", () => {
         ...old,
         schema: SCHEMA_VERSION,
         main_box: null,
+        warn_open: "useful",
         floors: floorsOfVersion5(old),
         alarm_entity: null,
         heat: {},
@@ -161,6 +163,7 @@ describe("parsePlan", () => {
         ...old,
         schema: SCHEMA_VERSION,
         main_box: null,
+        warn_open: "useful",
         floors: [{ ...floor!, furniture }, ...others],
         heat: {},
         people: [],
@@ -177,6 +180,7 @@ describe("parsePlan", () => {
         ...old,
         schema: SCHEMA_VERSION,
         main_box: null,
+        warn_open: "useful",
         floors: floorsOfVersion6(old),
         heat: {},
         people: [],
@@ -193,6 +197,7 @@ describe("parsePlan", () => {
         ...old,
         schema: SCHEMA_VERSION,
         main_box: null,
+        warn_open: "useful",
         floors: floorsOfVersion8(old),
         heat: {},
         people: [],
@@ -209,6 +214,7 @@ describe("parsePlan", () => {
         ...old,
         schema: SCHEMA_VERSION,
         main_box: null,
+        warn_open: "useful",
         floors: floorsOfVersion8(old),
         heat: {},
         people: [],
@@ -225,6 +231,7 @@ describe("parsePlan", () => {
         ...old,
         schema: SCHEMA_VERSION,
         main_box: null,
+        warn_open: "useful",
         people: [],
         circuits: [],
         floors: unwired(old),
@@ -236,7 +243,14 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-10.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, main_box: null, circuits: [], floors: unwired(old) },
+      plan: {
+        ...old,
+        schema: SCHEMA_VERSION,
+        main_box: null,
+        warn_open: "useful",
+        circuits: [],
+        floors: unwired(old),
+      },
     });
   });
 
@@ -244,7 +258,13 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-11.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, main_box: null, floors: plain(old) },
+      plan: {
+        ...old,
+        schema: SCHEMA_VERSION,
+        main_box: null,
+        warn_open: "useful",
+        floors: plain(old),
+      },
     });
   });
 
@@ -252,8 +272,21 @@ describe("parsePlan", () => {
     const old = files("valid").find(([name]) => name === "version-12.json")![1] as Plan;
     expect(parsePlan(old)).toEqual({
       ok: true,
-      plan: { ...old, schema: SCHEMA_VERSION, main_box: null, floors: uncounted(old) },
+      plan: {
+        ...old,
+        schema: SCHEMA_VERSION,
+        main_box: null,
+        warn_open: "useful",
+        floors: uncounted(old),
+      },
     });
+  });
+
+  test("a plan of version 13 stays as it is: it warns about open windows when it matters", () => {
+    const old = files("valid").find(([name]) => name === "version-13.json")![1] as Plan;
+    const result = parsePlan(old);
+    if (!result.ok) throw new Error("should be accepted");
+    expect(result.plan).toMatchObject({ ...old, schema: SCHEMA_VERSION, warn_open: "useful" });
   });
 
   test("what is wrong in an old plan is found, and nothing breaks before that", () => {

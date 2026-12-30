@@ -1,9 +1,10 @@
 {
-  "schema": 13,
+  "schema": 14,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
   "main_box": "f1",
+  "warn_open": "always",
   "floors": [
     {
       "id": "ground",

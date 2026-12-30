@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.15.0
+
+**Plan your security.** A new button with a shield and a magnifying glass opens four parts, in 2D and in 3D:
+
+- **Seen**: what your cameras and motion sensors see, where two of them look, and stripes for the blind spots. With how
+  much of every room is seen, in percent.
+- **Doors**: every door and window that leads outside, on all floors: open, not locked, closed or without a sensor, and
+  which camera sees it.
+- **Alarm**: what sets off the alarm in each mode, and what does not. This needs Alarmo.
+- **Smoke**: smoke, gas and water sensors, and the rooms without a smoke detector.
+
+**Try a camera before you buy it.** In the editor under **Devices**, open **Plan something you do not have yet**: place a
+camera, a motion sensor, a smoke detector or a water sensor and turn it. Only the editor and the security window show it.
+When you have it, press **I have it now** and choose the device. The place and the direction stay.
+
+**Motion sensors have a direction.** Select one in the editor and switch on **Show what it notices**.
+
+**Warnings on every plan:**
+
+- **Smoke, gas and water** at once, with a button that leads to the place.
+- **Open doors and windows** when it matters: the alarm is set to away, nobody is at home, or it rains. Change it to always or
+  never in the editor under **Home**.
+
+**What plays can always be read, in 2D and in 3D.** Before, the title of a player was hidden when the plan was small, for
+example on a phone, and only a button was left:
+
+- **The cover and the title** now stay readable at every size, next to other devices instead of below them.
+- **A player that does not tell what it plays** says at least that it is on.
+- **The editor** now also shows players that belong to a television or a speaker in 2D. Tap one to select its furniture.
+- When it pauses, it gets small again. To always see only the icon, choose **Icon** for the device in the editor.
+
+A new option `show_security: false` hides the button on a card.
+
+Your plans are updated by themselves. An older version of the integration cannot open them any more, so make a backup
+first if you may want to go back.
+
 ## 0.14.0
 
 **Colours for the buttons of all devices.** Select a device in the editor and look under **Colours of the button**:

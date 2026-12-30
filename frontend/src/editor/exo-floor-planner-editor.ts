@@ -63,6 +63,8 @@ import { button, checkField, numberField, parseNumber, selectField } from "./fie
 import { piecePicture } from "./catalog.ts";
 import { groundKinds } from "./finish-fields.ts";
 import { distanceForm } from "./forms.ts";
+import { entityIconPath, iconPath } from "../ui/icons.ts";
+import { PLANNED_KINDS, plannedId } from "../core/planned.ts";
 import { icon } from "./icons.ts";
 import type { ImportChoice, ImportSource } from "./import-wizard.ts";
 import {
@@ -1816,20 +1818,20 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
       case "device":
         return (
           selected ??
-          html`<exo-floor-planner-entity-list
-            class="list"
-            .hass=${this.hass}
-            .placed=${this.placedEntities}
-            filters
-            ?compact=${compact}
-            .search=${this.deviceSearch}
-            @search-changed=${(event: CustomEvent<{ search: DeviceSearch }>) => {
-              this.deviceSearch = event.detail.search;
-              void this.scrollPanel(0);
-            }}
-            @entity-picked=${(event: CustomEvent<{ entityId: string }>) =>
-              this.chooseDevice(event.detail.entityId)}
-          ></exo-floor-planner-entity-list>`
+          html`${this.renderPlannedKinds()}<exo-floor-planner-entity-list
+              class="list"
+              .hass=${this.hass}
+              .placed=${this.placedEntities}
+              filters
+              ?compact=${compact}
+              .search=${this.deviceSearch}
+              @search-changed=${(event: CustomEvent<{ search: DeviceSearch }>) => {
+                this.deviceSearch = event.detail.search;
+                void this.scrollPanel(0);
+              }}
+              @entity-picked=${(event: CustomEvent<{ entityId: string }>) =>
+                this.chooseDevice(event.detail.entityId)}
+            ></exo-floor-planner-entity-list>`
         );
       case "picture":
         return this.renderPicturePanel();
@@ -1857,6 +1859,22 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
       <p class="help">${t("look.help", { name: tool.name })}</p>
       ${take("floor", t("look.floor"))} ${take("walls", t("look.walls"))}
       <div class="buttons">${button(t("editor.done"), () => this.done(), { look: "main" })}</div>`;
+  }
+
+  /** For things that somebody only thinks about buying. */
+  private renderPlannedKinds(): TemplateResult {
+    return html`<details class="planned">
+      <summary>${t("planned.title")}</summary>
+      <p class="help">${t("planned.list_help")}</p>
+      <div class="wiring-kinds">
+        ${PLANNED_KINDS.map((kind) => {
+          const id = plannedId(kind);
+          return html`<button type="button" @click=${() => this.chooseDevice(id)}>
+            ${iconPath(entityIconPath(id))}<span>${t(`planned.${kind}`)}</span>
+          </button>`;
+        })}
+      </div>
+    </details>`;
   }
 
   private get placedEntities(): ReadonlySet<string> {

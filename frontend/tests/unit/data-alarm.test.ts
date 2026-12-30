@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { isAlarmo, loadAlarmo, loadPast, loadWho, sensorsAmong } from "../../src/data/alarm.ts";
+import {
+  isAlarmo,
+  loadAlarmo,
+  loadGuards,
+  loadPast,
+  loadWho,
+  sensorsAmong,
+} from "../../src/data/alarm.ts";
 import { isSameTime, stepsOf } from "../../src/core/alarm.ts";
 import type { HomeAssistant } from "../../src/data/hass.ts";
 
@@ -190,5 +197,52 @@ describe("Alarmo", () => {
     expect(await loadAlarmo(other.hass, HOME)).toBeNull();
     expect(other.asked).toEqual([]);
     expect(await loadAlarmo(fake({}, { entities }).hass, HOME)).toBeNull();
+  });
+});
+
+describe("which sensors belong to which mode", () => {
+  const sensors = {
+    "binary_sensor.door": { modes: ["armed_away", "armed_night"], area: "a1" },
+    "binary_sensor.hall": { modes: ["armed_away"], area: "a1", type: "motion" },
+    "binary_sensor.smoke": { modes: [], always_on: true, area: "a1" },
+    "binary_sensor.shed": { modes: ["armed_away", "armed_custom_bypass"], area: "a2" },
+    "binary_sensor.old": { modes: ["armed_away"], area: "a1", enabled: false },
+  };
+  const answers = {
+    "alarmo/entities": [
+      { entity_id: HOME, area_id: 0 },
+      { entity_id: "alarm_control_panel.shed", area_id: "a2" },
+    ],
+    "alarmo/sensors": sensors,
+    "alarmo/areas": { a1: { name: "House" }, a2: { name: "Shed" } },
+  };
+  const entities = {
+    [HOME]: { platform: "alarmo" },
+    "alarm_control_panel.shed": { platform: "alarmo" },
+  } as unknown as HomeAssistant["entities"];
+
+  test("with their zone, and without what is switched off", async () => {
+    const { hass } = fake(answers, { entities });
+    expect(await loadGuards(hass, HOME)).toEqual([
+      { entityId: "binary_sensor.door", modes: ["away", "night"], always: false, zone: "House" },
+      { entityId: "binary_sensor.hall", modes: ["away"], always: false, zone: "House" },
+      { entityId: "binary_sensor.smoke", modes: [], always: true, zone: "House" },
+      { entityId: "binary_sensor.shed", modes: ["away", "custom"], always: false, zone: "Shed" },
+    ]);
+  });
+
+  test("the alarm of one zone only knows its own", async () => {
+    const { hass } = fake(answers, { entities });
+    const found = await loadGuards(hass, "alarm_control_panel.shed");
+    expect(found?.map((g) => g.entityId)).toEqual(["binary_sensor.shed"]);
+  });
+
+  test("other alarms do not tell, and neither does an Alarmo that is different", async () => {
+    expect(await loadGuards(fake(answers).hass, HOME)).toBeNull();
+    expect(await loadGuards(fake({}, { entities }).hass, HOME)).toBeNull();
+    const odd = { ...answers, "alarmo/sensors": { "binary_sensor.x": {} }, "alarmo/areas": [] };
+    expect(await loadGuards(fake(odd, { entities }).hass, HOME)).toEqual([
+      { entityId: "binary_sensor.x", modes: [], always: false, zone: "" },
+    ]);
   });
 });

@@ -1,0 +1,12 @@
+{
+  "problems": ["warn_open"],
+  "plan": {
+    "schema": 14,
+    "warn_open": "sometimes",
+    "floors": [
+      {
+        "id": "a"
+      }
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 /** Sorts devices into the kinds that people look for: "Lights", "Door and window sensors". */
 import { domainOf } from "./device-state.ts";
 import type { EntityState } from "./entity-state.ts";
+import { plannedKind } from "./planned.ts";
 
 /** In the order of a list. */
 export const DEVICE_KINDS = [
@@ -73,6 +74,8 @@ const classes = new Map(
 );
 
 export function deviceKind(entityId: string, state?: EntityState): DeviceKind {
+  const planned = plannedKind(entityId);
+  if (planned) return planned === "camera" || planned === "motion" ? planned : "danger";
   const domain = domainOf(entityId);
   const deviceClass = String(state?.attributes["device_class"] ?? "");
   return classes.get(`${domain}.${deviceClass}`) ?? BY_DOMAIN[domain] ?? "other";

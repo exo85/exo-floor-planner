@@ -59,6 +59,7 @@ const only3d = (page, config = {}) =>
         show_devices: false,
         show_alarm: false,
         show_wiring: false,
+        show_security: false,
         ...more,
       }),
     config,
@@ -255,6 +256,14 @@ const PICTURES = {
     await page.mouse.click(5, 5);
     await page.waitForTimeout(700);
     await save(page, "wiring");
+  },
+  async security() {
+    const page = await open("", [1180, 720]);
+    await page.getByRole("button", { name: "Security", exact: true }).click();
+    await page.locator("exo-floor-planner-security-layer .area").first().waitFor();
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(700);
+    await save(page, "security");
   },
   async "alarm-history"() {
     const page = await open("", [900, 620]);

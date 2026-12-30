@@ -1,6 +1,7 @@
 /** What a media player plays, and which of its buttons work. */
 import { domainOf } from "./device-state.ts";
 import type { EntityState } from "./entity-state.ts";
+import { plannedKind } from "./planned.ts";
 import type { Device, Floor } from "./types.ts";
 
 /** Bits of `supported_features`, from the entity model of Home Assistant. */
@@ -36,6 +37,10 @@ export interface MediaNow {
 
 /** Old titles often stay in the attributes when nothing plays any more. */
 const SILENT = new Set(["off", "standby", "idle", "unavailable", "unknown"]);
+
+/** It plays, or is at least on. Not when it only waits. */
+export const isPlaying = (state: EntityState | undefined): boolean =>
+  state !== undefined && !SILENT.has(state.state) && state.state !== "paused";
 
 const NOTHING: MediaNow = { title: null, detail: null, app: null, picture: null };
 
@@ -94,19 +99,26 @@ export function timeText(seconds: number): string {
   return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
 }
 
+const PIECE = "piece:";
+
+/** The piece of furniture that a button of `linkedPlayers` belongs to. */
+export const pieceOfPlayer = (deviceId: string): string | null =>
+  deviceId.startsWith(PIECE) ? deviceId.slice(PIECE.length) : null;
+
 const shown = new WeakMap<Floor, { linked: readonly Device[]; all: readonly Device[] }>();
 
 function find(floor: Floor): { linked: readonly Device[]; all: readonly Device[] } {
   let found = shown.get(floor);
   if (!found) {
-    const placed = new Set(floor.devices.map((d) => d.entity_id));
+    const real = floor.devices.filter((d) => !plannedKind(d.entity_id));
+    const placed = new Set(real.map((d) => d.entity_id));
     const linked = floor.furniture.flatMap((f): Device[] => {
       const { entity } = f;
       if (!entity || domainOf(entity) !== "media_player" || placed.has(entity)) return [];
       placed.add(entity);
       return [
         {
-          id: `piece:${f.id}`,
+          id: `${PIECE}${f.id}`,
           entity_id: entity,
           x: f.x,
           y: f.y,
@@ -125,7 +137,11 @@ function find(floor: Floor): { linked: readonly Device[]; all: readonly Device[]
         },
       ];
     });
-    found = { linked, all: linked.length ? [...floor.devices, ...linked] : floor.devices };
+    found = {
+      linked,
+      all:
+        linked.length || real.length < floor.devices.length ? [...real, ...linked] : floor.devices,
+    };
     shown.set(floor, found);
   }
   return found;
@@ -134,5 +150,5 @@ function find(floor: Floor): { linked: readonly Device[]; all: readonly Device[]
 /** The player of a television or a speaker. The furniture is its place on the plan. */
 export const linkedPlayers = (floor: Floor): readonly Device[] => find(floor).linked;
 
-/** All devices with a button on the plan. The editor only shows the ones it can move. */
+/** All devices with a button on the plan, without the planned ones. */
 export const shownDevices = (floor: Floor): readonly Device[] => find(floor).all;

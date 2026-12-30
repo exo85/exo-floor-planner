@@ -77,8 +77,14 @@ def test_migrate() -> None:
     }
 
 
+def _drop_version_14(plan: dict[str, Any]) -> None:
+    """Before version 14, nothing warned about open windows."""
+    assert plan.pop("warn_open") == "useful"
+
+
 def _drop_version_13(plan: dict[str, Any]) -> None:
     """Before version 13, the colours of a button with a value were its outline."""
+    _drop_version_14(plan)
     assert plan.pop("main_box") is None
     for floor in plan["floors"]:
         for device in floor["devices"]:
@@ -154,7 +160,7 @@ def test_old_plan_becomes_the_current_version() -> None:
     """Nothing of an old plan is lost, and what is new looks as before."""
     old = json.loads((PLANS / "valid" / "version-1.json").read_text())
     plan = parse_plan(old)
-    assert plan["schema"] == SCHEMA_VERSION == 13
+    assert plan["schema"] == SCHEMA_VERSION == 14
     assert plan.pop("alarm_entity") is None
     floor = plan["floors"][0]
     assert floor["devices"][0].pop("thresholds") is None
@@ -277,6 +283,15 @@ def test_version_12_looks_as_before() -> None:
     plan = parse_plan(old)
     _drop_version_13(plan)
     assert plan == {**old, "schema": SCHEMA_VERSION}
+
+
+def test_version_13_stays_as_it_is() -> None:
+    """It warns about open windows when it matters."""
+    old = json.loads((PLANS / "valid" / "version-13.json").read_text())
+    plan = parse_plan(old)
+    assert plan["warn_open"] == "useful"
+    assert plan["main_box"] == old["main_box"]
+    assert plan["schema"] == SCHEMA_VERSION
 
 
 def test_wrong_device_in_an_old_plan() -> None:
