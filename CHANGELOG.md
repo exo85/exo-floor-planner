@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1
+
+**Fences and garden walls no longer block the view in 3D.** Fences, hedges, gates and walls that stand outside now do the
+same as the walls of the house: when they are in front of the house or of what they enclose, they go down, or turn into
+glass. The ones behind and beside stay. **What is shown → Walls** decides for both.
+
 ## 0.10.0
 
 **Heat maps of your rooms.** A new button on the plan (three waves) gives every room one colour, in 2D and 3D:

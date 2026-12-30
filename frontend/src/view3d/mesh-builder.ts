@@ -379,15 +379,15 @@ export class LineBuilder {
     }
   }
 
-  loop(points: readonly Point[], z: number, color: string): void {
+  loop(points: readonly Point[], z: number, color: string, wall = NO_WALL, bottom = z): void {
     points.forEach((a, i) => {
       const b = points[(i + 1) % points.length]!;
-      this.line([...a, z], [...b, z], color);
+      this.line([...a, z], [...b, z], color, wall, bottom);
     });
   }
 
   /** The edges of a part of a piece of furniture. */
-  part(at: Point, rotation: number, part: Part, color: string): void {
+  part(at: Point, rotation: number, part: Part, color: string, wall = NO_WALL): void {
     const move = (p: Point): Point => {
       const [x, y] = rotate(p, part.turn);
       const [px, py] = rotate([x + part.x, y + part.y], rotation);
@@ -403,21 +403,21 @@ export class LineBuilder {
       ];
       corners.forEach((a, i) => {
         const b = corners[(i + 1) % 4]!;
-        if (taper !== 1) this.line(at(a, 1, z), at(b, 1, z), color);
-        if (taper !== 1) this.line(at(a, 1, z), at(a, taper, top), color);
-        if (taper > 0.02) this.line(at(a, taper, top), at(b, taper, top), color);
+        if (taper !== 1) this.line(at(a, 1, z), at(b, 1, z), color, wall, z);
+        if (taper !== 1) this.line(at(a, 1, z), at(a, taper, top), color, wall, z);
+        if (taper > 0.02) this.line(at(a, taper, top), at(b, taper, top), color, wall, z);
       });
       return;
     }
     if (shape === "box") {
       const outline = roundedBox(w, d, part.r).map(move);
-      this.loop(outline, top, color);
+      this.loop(outline, top, color, wall, z);
       if (h < 0.05) return;
-      this.loop(outline, z, color);
+      this.loop(outline, z, color, wall, z);
       const step = outline.length / 4;
       for (let i = 0; i < 4; i++) {
         const p = outline[Math.floor((i + 0.5) * step)]!;
-        this.line([...p, z], [...p, top], color);
+        this.line([...p, z], [...p, top], color, wall, z);
       }
       return;
     }
@@ -428,12 +428,12 @@ export class LineBuilder {
         return move([(Math.cos(angle) * w * size) / 2, (Math.sin(angle) * d * size) / 2]);
       });
     if (shape === "ball") {
-      this.loop(ring(1), z + h / 2, color);
-      this.loop(ring(0.72), z + h * 0.85, color);
+      this.loop(ring(1), z + h / 2, color, wall, z);
+      this.loop(ring(0.72), z + h * 0.85, color, wall, z);
       return;
     }
-    if (taper > 0.02) this.loop(ring(taper), top, color);
-    if (h >= 0.05) this.loop(ring(1), z, color);
+    if (taper > 0.02) this.loop(ring(taper), top, color, wall, z);
+    if (h >= 0.05) this.loop(ring(1), z, color, wall, z);
   }
 
   build(): BufferGeometry {

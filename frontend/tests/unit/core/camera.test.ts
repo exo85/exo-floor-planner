@@ -12,11 +12,19 @@ import {
   type Camera,
   type Point3,
 } from "../../../src/core/camera.ts";
-import { wallLooks, type WallLook, type WallStyle } from "../../../src/core/cutaway.ts";
+import {
+  outsideFences,
+  wallLooks,
+  type WallLook,
+  type WallStyle,
+} from "../../../src/core/cutaway.ts";
+import { addFence, insertGate } from "../../../src/core/fences.ts";
 import { floorGeometry } from "../../../src/core/floor-geometry.ts";
+import type { Floor, Point } from "../../../src/core/types.ts";
 import { daylight } from "../../../src/core/sun.ts";
 import { chooseView, type Hardware } from "../../../src/core/view-choice.ts";
 import { sampleHome } from "../../../../scripts/samples/home.ts";
+import { floor, room, wall } from "./helpers.ts";
 
 const SIZE = { width: 800, height: 600 };
 const BOX: Box3 = { minX: 0, maxX: 9, minY: 0, maxY: 7, minZ: 0, maxZ: 2.5 };
@@ -180,6 +188,93 @@ describe("walls in the way", () => {
     expect(at(19).some(isOpen)).toBe(false);
     expect(at(19, open)).toEqual(open);
     expect(at(16, open).some(isOpen)).toBe(false);
+  });
+});
+
+describe("fences and walls outside", () => {
+  const box = (x0: number, y0: number, x1: number, y1: number): Point[] => [
+    [x0, y0],
+    [x1, y0],
+    [x1, y1],
+    [x0, y1],
+  ];
+  const [a, b, c, d] = box(0, 0, 6, 5) as [Point, Point, Point, Point];
+  const house = floor({
+    rooms: [room("r", [a, b, c, d])],
+    walls: [wall("n", a, b), wall("e", b, c), wall("s", c, d), wall("w", d, a)],
+  });
+  const closed = (points: Point[]): Point[] => [...points, points[0]!];
+  /** What stands in the garden, by its id. The camera is at the bottom of the plan. */
+  const looksAt = (
+    home: Floor,
+    { style = "cut" as WallStyle, polar = 50, eye = [3, 22, 18] as Point3 } = {},
+  ): Record<string, WallLook> => {
+    const g = floorGeometry(home);
+    const ids = [...g.walls.map((w) => w.wall.id), ...outsideFences(g).map((f) => f.piece.id)];
+    const looks = wallLooks(g, style, eye, polar);
+    expect(looks).toHaveLength(ids.length);
+    return Object.fromEntries(ids.map((id, i) => [id, looks[i]!]));
+  };
+
+  test("a fence in front goes down, and the ones behind and beside stay", () => {
+    const { floor: home, ids } = addFence(house, "plank_fence", closed(box(-4, -4, 10, 9)));
+    const [back, right, front, left] = ids as [string, string, string, string];
+    const looks = looksAt(home);
+    expect(looks[front]!.height).toBeLessThan(0.5);
+    for (const id of [back, right, left]) expect(looks[id]!.height).toBeGreaterThan(1.2);
+    // From the other side, it is the other one.
+    const north = looksAt(home, { eye: [3, -17, 18] });
+    expect(north[back]!.height).toBeLessThan(0.5);
+    expect(north[front]!.height).toBeGreaterThan(1.2);
+  });
+
+  test("a gate goes down with its fence", () => {
+    const { floor: fenced, ids } = addFence(house, "plank_fence", [
+      [-4, 9],
+      [10, 9],
+    ]);
+    const { floor: home, id } = insertGate(fenced, ids[0]!, 5, "plank_gate")!;
+    expect(looksAt(home)[id]!.height).toBeLessThan(0.5);
+  });
+
+  test("a wall in the garden without rooms goes down as well", () => {
+    const home = {
+      ...house,
+      walls: [...house.walls, wall("front", [-4, 9], [10, 9]), wall("back", [-4, -4], [10, -4])],
+    };
+    const looks = looksAt(home);
+    expect(looks["front"]!.height).toBeLessThan(0.5);
+    expect(looks["back"]!.height).toBe(2.5);
+  });
+
+  test("around a pool behind the house, the side in front of the pool goes down", () => {
+    const { floor: home, ids } = addFence(house, "glass_fence", closed(box(0, -9, 6, -5)));
+    const looks = looksAt(home);
+    const [back, , front] = ids as [string, string, string];
+    expect(looks[front]!.height).toBeLessThan(0.5);
+    expect(looks[back]!.height).toBeGreaterThan(0.8);
+  });
+
+  test("it does what was chosen for walls", () => {
+    const { floor: home, ids } = addFence(house, "plank_fence", [
+      [-4, 9],
+      [10, 9],
+    ]);
+    const [id] = ids as [string];
+    const whole = looksAt(home, { style: "full" })[id]!;
+    expect(whole.height).toBeGreaterThan(1.2);
+    expect(looksAt(home, { style: "glass" })[id]).toEqual({ height: whole.height, clear: true });
+    expect(looksAt(home, { style: "low" })[id]).toEqual({ height: 1, clear: false });
+    // From above, nothing is in the way.
+    expect(looksAt(home, { polar: 5 })[id]).toEqual(whole);
+  });
+
+  test("a railing inside of the house stays", () => {
+    const { floor: home } = addFence(house, "railing", [
+      [1, 4],
+      [5, 4],
+    ]);
+    expect(outsideFences(floorGeometry(home))).toEqual([]);
   });
 });
 

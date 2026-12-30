@@ -232,9 +232,16 @@ test("walls, floors and the view from above can be chosen", async ({ page }) => 
   const heights = (): Promise<number[]> =>
     view(page).evaluate((v) => {
       const { scene } = v as unknown as {
-        scene: { models: { model: { wantedLooks: { height: number }[] } }[] };
+        scene: {
+          models: {
+            model: { wantedLooks: { height: number }[]; geometry: { walls: unknown[] } };
+          }[];
+        };
       };
-      return scene.models.flatMap((m) => m.model.wantedLooks.map((look) => look.height));
+      // After the walls come the fences, and they have other heights.
+      return scene.models.flatMap(({ model }) =>
+        model.wantedLooks.slice(0, model.geometry.walls.length).map((look) => look.height),
+      );
     });
   expect(new Set(await heights()).size).toBeGreaterThan(1);
   await button(page, "What is shown").click();
@@ -252,6 +259,31 @@ test("walls, floors and the view from above can be chosen", async ({ page }) => 
   await page.reload();
   await rests(page);
   expect((await heights()).length).toBeGreaterThan(one * 2);
+  expect(errors).toEqual([]);
+});
+
+test("a hedge goes down when it is in the way", async ({ page }) => {
+  const errors = await show3d(page);
+  /** The hedges of the demo are at the top of the plan. */
+  const hedges = (): Promise<number[]> =>
+    view(page).evaluate((v) => {
+      const { scene } = v as unknown as {
+        scene: {
+          models: {
+            model: { wantedLooks: { height: number }[]; geometry: { walls: unknown[] } };
+          }[];
+        };
+      };
+      const { wantedLooks, geometry } = scene.models[0]!.model;
+      return wantedLooks.slice(geometry.walls.length).map((look) => look.height);
+    });
+  const before = await hedges();
+  expect(before).toHaveLength(2);
+  for (const height of before) expect(height).toBeGreaterThan(1);
+  await view(page).locator(".stage").focus();
+  for (let i = 0; i < 18; i++) await page.keyboard.press("ArrowRight");
+  await rests(page);
+  for (const height of await hedges()) expect(height).toBeLessThan(0.5);
   expect(errors).toEqual([]);
 });
 

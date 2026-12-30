@@ -123,6 +123,9 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
 - **Walls are lowered in the shader.** Each wall has a number, and a list says how high it is drawn. So
   nothing has to be built again while the camera turns. The same list says how clear a wall is: in most themes, walls
   in front turn into glass and keep their height. They are drawn by a second mesh with the same shape.
+- **Fences, hedges and gates outside go down like walls.** They are furniture, but `core/cutaway.ts` treats them as walls
+  of the garden: they are in the way when the middle of the house, or of what they enclose, is behind them. Walls without
+  a room on either side follow the same rule.
 - **3D looks the same when Home Assistant is light or dark.** Day and night come from the sun, or from the theme.
 - **Most themes draw their light** instead of calculating it (`Shade` in `core/themes.ts`): sides are darker than tops,
   and everything is darker near the floor. Recoloured themes start from the colours of the neon theme; a formula turns

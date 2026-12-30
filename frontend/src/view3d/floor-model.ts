@@ -13,7 +13,7 @@ import {
   type Texture,
 } from "three";
 import { darken, toHex } from "../core/colors.ts";
-import type { WallLook } from "../core/cutaway.ts";
+import { outsideFences, type OutsideFence, type WallLook } from "../core/cutaway.ts";
 import {
   domainOf,
   openingState,
@@ -169,7 +169,11 @@ export class FloorModel {
   private readonly moving: readonly Moving[];
   private readonly pieces: readonly MovingPiece[];
   private readonly corners: readonly Corner[];
-  /** Height and clearness of all walls, then of all corners. */
+  /** They go down like walls. Their numbers come after the ones of walls and corners. */
+  private readonly fences: readonly OutsideFence[];
+  /** Gates with a sensor, solid and as glass. */
+  private readonly gates: readonly Mesh[];
+  /** Height and clearness of all walls, then of all corners, then of all fences. */
   private readonly looks: Float32Array;
   private wanted: readonly WallLook[] = [];
   private looksTo: readonly WallLook[] = [];
@@ -202,6 +206,7 @@ export class FloorModel {
     this.lampMap = new LampMap(this.bounds, this.uniforms);
     this.looks = this.uniforms.cuts.value.image.data as Float32Array;
     this.corners = findCorners(geometry);
+    this.fences = outsideFences(geometry);
 
     const index = new Map(geometry.walls.map((w, i) => [w.wall.id, i]));
     const closets = findFaces(geometry.floor.walls).small;
@@ -232,7 +237,7 @@ export class FloorModel {
     const glass = new MeshBuilder();
     this.addWalls();
     this.setLooks(
-      geometry.walls.map((w) => ({ height: w.height, clear: false })),
+      [...geometry.walls, ...this.fences].map(({ height }) => ({ height, clear: false })),
       true,
     );
     this.addSlab(solids);
@@ -249,6 +254,8 @@ export class FloorModel {
     if (!sheer.isEmpty) this.add(sheer.build(), this.sheer).renderOrder = 3;
 
     this.doors = this.add(new BufferGeometry(), this.solid, true);
+    const hasGates = this.pieces.some((p) => this.fenceNumber(p.at.piece) >= 0);
+    this.gates = hasGates ? this.addWallMesh(new MeshBuilder(), null) : [];
     this.panes = this.add(new BufferGeometry(), this.glass);
     this.panes.renderOrder = 2;
     this.cloths = this.add(new BufferGeometry(), this.sheer);
@@ -342,14 +349,15 @@ export class FloorModel {
     }
   }
 
-  private addWallMesh(builder: MeshBuilder, picture: WallPicture | null): void {
+  private addWallMesh(builder: MeshBuilder, picture: WallPicture | null): Mesh[] {
     const { solid, clear } = wallMaterials(this.uniforms, this.paint, picture);
     this.others.push(solid, clear);
     const geometry = builder.build();
-    this.add(geometry, solid, true);
+    const mesh = this.add(geometry, solid, true);
     const twin = this.add(geometry, clear);
     twin.renderOrder = 3;
     this.clearWalls.push(twin);
+    return [mesh, twin];
   }
 
   /** Thin lines along the edges of walls, openings and furniture. */
@@ -391,7 +399,10 @@ export class FloorModel {
       lines.loop(ground.points, groundHeight(ground, i) + 0.004, thin);
     });
     for (const f of floor.furniture) {
-      for (const part of stillParts(f)) lines.part([f.x, f.y], f.rotation, raised(part, f.z), thin);
+      const wall = this.fenceNumber(f);
+      for (const part of stillParts(f)) {
+        lines.part([f.x, f.y], f.rotation, raised(part, f.z), thin, wall);
+      }
     }
     if (lines.isEmpty) return;
     const material = lineMaterial(this.uniforms, this.paint);
@@ -440,13 +451,25 @@ export class FloorModel {
     return this.geometry.floor.holes.map((h) => h.points);
   }
 
+  /** The number of a fence in the list of heights, or -1 for everything that is never cut. */
+  private fenceNumber(f: Furniture): number {
+    const i = this.fences.findIndex(({ piece }) => piece === f);
+    const wall = this.geometry.walls.length + this.corners.length + i;
+    return i >= 0 && wall < MAX_WALLS ? wall : -1;
+  }
+
   private addFurniture(solids: MeshBuilder, glass: MeshBuilder, sheer: MeshBuilder): void {
+    const fences = new MeshBuilder();
     for (const f of this.geometry.floor.furniture) {
+      const wall = this.fenceNumber(f);
+      const solid = wall >= 0 ? fences : solids;
       for (const part of stillParts(f)) {
-        const target = part.tone === "glass" ? glass : part.clear ? sheer : solids;
-        target.part([f.x, f.y], f.rotation, raised(part, f.z), this.colorOf(part.tone, f));
+        const target = part.tone === "glass" ? glass : part.clear ? sheer : solid;
+        const color = this.colorOf(part.tone, f);
+        target.part([f.x, f.y], f.rotation, raised(part, f.z), color, { wall });
       }
     }
+    if (!fences.isEmpty) this.addWallMesh(fences, null);
   }
 
   /** Small cameras, turned to where they look. */
@@ -631,10 +654,15 @@ export class FloorModel {
     const glass = new MeshBuilder();
     for (const m of this.moving) addMoving(solid, glass, m, this.paint.parts);
     const cloths = new MeshBuilder();
-    for (const p of this.pieces) this.addPieceDoor(solid, glass, cloths, p);
+    const gates = new MeshBuilder();
+    for (const p of this.pieces) {
+      const wall = this.fenceNumber(p.at.piece);
+      this.addPieceDoor(wall >= 0 ? gates : solid, glass, cloths, p, { wall });
+    }
     replace(this.doors, solid);
     replace(this.panes, glass);
     replace(this.cloths, cloths);
+    for (const mesh of this.gates) replace(mesh, gates);
   }
 
   private addPieceDoor(
@@ -642,6 +670,7 @@ export class FloorModel {
     glass: MeshBuilder,
     cloths: MeshBuilder,
     moving: MovingPiece,
+    surface: Surface,
   ): void {
     const { at, open, openTo, problem } = moving;
     const { piece, door } = at;
@@ -650,7 +679,8 @@ export class FloorModel {
     const own = door.parts[0]!;
     if (open > 0.01) {
       for (const part of behindDoor(door, piece.d, open)) {
-        solid.part(middle, piece.rotation, raised(part, piece.z), this.colorOf(part.tone, piece));
+        const color = this.colorOf(part.tone, piece);
+        solid.part(middle, piece.rotation, raised(part, piece.z), color, surface);
       }
     }
     // From the plan to the piece, along with its door, and back.
@@ -669,7 +699,7 @@ export class FloorModel {
       const target = part.clear ? cloths : part.tone === "glass" && !marked ? glass : solid;
       const color = marked ? signal : this.colorOf(part.tone, piece);
       const hung = raised(part, piece.z);
-      target.moved(move, () => target.part(middle, piece.rotation, hung, color));
+      target.moved(move, () => target.part(middle, piece.rotation, hung, color, surface));
     }
   }
 
@@ -714,17 +744,19 @@ export class FloorModel {
   /** Walls get these heights, or turn into glass. With `now`, at once. */
   setLooks(looks: readonly WallLook[], now: boolean): void {
     this.wanted = looks;
+    const { length } = this.geometry.walls;
     this.looksTo = [
-      ...looks,
+      ...looks.slice(0, length),
       ...this.corners.map(({ walls }) => ({
         height: Math.max(...walls.map((i) => looks[i]!.height)),
         clear: walls.every((i) => looks[i]!.clear),
       })),
+      ...looks.slice(length),
     ];
     if (now) this.moveWalls(Infinity);
   }
 
-  /** Of the walls, as they were set. */
+  /** Of the walls and then of the fences, as they were set. */
   get wantedLooks(): readonly WallLook[] {
     return this.wanted;
   }
