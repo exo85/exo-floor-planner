@@ -12,7 +12,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **One plan**: change a wall once, and both views have it.
 - **Inside and outside**: 497 pieces of furniture, textures for floors and walls, and a garden with terrace, paths, driveway, and fences with gates.
 - **More than one floor**: stairs have a real hole in the floor above, and furniture can move from one floor to another.
-- **Your look**: own colours for walls, floors, furniture, and for switches that are on or off. 11 themes, from a neon sign to a blueprint, and another one for the night.
+- **Your look**: own colours for walls, floors, furniture, and for switches that are on or off. 14 themes, from a neon sign to a blueprint or an evening at home, and another one for the night.
 - **Import a PDF or DXF plan**: walls, doors, windows, rooms, names and much of the furniture are found for you. You check them before anything is saved.
 - **Cameras**: see where they look and what they see, on the plan and in the list of a room. Red while something moves.
 - **Alarm system**: arm and disarm on the plan, and see what is open. When it goes off, you see where. With [Alarmo](https://github.com/nielsfaber/alarmo) or any other alarm of Home Assistant.
@@ -24,7 +24,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 
 ![The house with its garden, terrace, pool and driveway in 3D](docs/images/garden.webp)
 
-![Six of the themes: neon, blueprint, paper sketch, winter, synthwave and an architect's model](docs/images/themes.webp)
+![Six of the themes: neon, synthwave, blueprint, evening, architect's model, wood and paper](docs/images/themes.webp)
 
 ![What two cameras see: the garage, and the front door, where something moves](docs/images/cameras.webp)
 
@@ -107,7 +107,7 @@ floor: floor1 # the floor that is shown first
 rooms: [r1, r2] # only these rooms of that floor
 view: auto # 2d (standard), 3d, or auto: 3D, but 2D on weak devices
 camera: { azimuth: -30, polar: 50 } # where to look from in 3D, in degrees
-theme: neon # another look for this card: home, neon, synthwave, blueprint, model, night, cozy, pastel, paper, winter or ink
+theme: neon # another look for this card: home, neon, blueprint, day, focus, synthwave, cozy, evening, winter, model, pastel, paper, night or ink
 theme_night: night # and another one while the sun is down
 surroundings: house # start at the house (standard), with all of the garden (all), or without it (hidden)
 show_view_toggle: true # the button that switches between 2D and 3D
@@ -198,7 +198,7 @@ Exo Floor Planner is written from scratch. These projects showed what a floor pl
 [floor3d-card](https://github.com/adizanni/floor3d-card),
 [Easy Floorplan](https://github.com/irori-org/easy-floorplan),
 [House Plan](https://github.com/Matysh/houseplan-card),
-[NeonPlan 3D](https://github.com/Mastershort/neonplan3d),
+[NeonPlan 3D](https://github.com/Mastershort/neonplan3d) (the colours of most themes come from there, with thanks),
 [Diorama](https://github.com/CarlesRojas/ha-diorama) and
 [Homeslice](https://github.com/headtr1ck/homeslice).
 

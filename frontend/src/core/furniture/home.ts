@@ -29,6 +29,8 @@ const bath = group("bath");
 const utility = group("utility");
 const hobby = group("hobby");
 const outdoor = group("outdoor");
+const plants = group("plants");
+const water = group("water");
 const vehicles = group("vehicles");
 const building = group("building");
 
@@ -696,10 +698,10 @@ const loungerParts: MakeParts = (w, d, h) => [
 ];
 
 const bushParts: MakeParts = (w, d, h) => [
-  ball(0, 0, 0, w * 0.82, d * 0.82, h * 0.9, "green"),
-  ball(-w * 0.2, d * 0.14, 0, w * 0.58, d * 0.6, h * 0.72, "green"),
-  ball(w * 0.2, -d * 0.12, h * 0.1, w * 0.56, d * 0.62, h * 0.74, "green"),
-  ball(w * 0.12, d * 0.2, 0, w * 0.52, d * 0.54, h * 0.62, "green"),
+  ball(0, 0, 0, w * 0.82, d * 0.82, h * 0.9, "leaf"),
+  ball(-w * 0.2, d * 0.14, 0, w * 0.58, d * 0.6, h * 0.72, "leaf"),
+  ball(w * 0.2, -d * 0.12, h * 0.1, w * 0.56, d * 0.62, h * 0.74, "leaf"),
+  ball(w * 0.12, d * 0.2, 0, w * 0.52, d * 0.54, h * 0.62, "leaf"),
 ];
 
 export const OUTDOOR: readonly FurnitureType[] = [
@@ -759,32 +761,32 @@ export const OUTDOOR: readonly FurnitureType[] = [
       ),
     ),
   ]),
-  outdoor.free("pool", [6, 3, 0.12], (w, d, h) => [
+  water.free("pool", [6, 3, 0.12], (w, d, h) => [
     box(0, 0, 0, w, d, h, "sand", 0.2),
     box(0, 0, h, w - 0.6, d - 0.6, 0.004, "water", 0.12),
     ...[-1, 1].map((i) => box(w / 2 - 0.34, i * 0.2, h, 0.3, 0.04, 0.04, "metal", 0)),
   ]),
-  outdoor.free("round_pool", [3.6, 3.6, 0.9], (w, d, h) => [
+  water.free("round_pool", [3.6, 3.6, 0.9], (w, d, h) => [
     round(0, 0, 0, w, d, h, "main"),
     round(0, 0, h, w - 0.24, d - 0.24, 0.004, "water"),
   ]),
-  outdoor.free("hot_tub", [2, 2, 0.9], (w, d, h) => [
+  water.free("hot_tub", [2, 2, 0.9], (w, d, h) => [
     box(0, 0, 0, w, d, h * 0.86, "wood", 0.18),
     box(0, 0, h * 0.86, w, d, h * 0.14, "white", 0.2),
     box(0, 0, h, w - 0.4, d - 0.4, 0.004, "water", 0.3),
   ]),
-  outdoor.free("tree", [3, 3, 4.5], (w, d, h) => [
+  plants.free("tree", [3, 3, 4.5], (w, d, h) => [
     round(0, 0, 0, w * 0.1, d * 0.1, h * 0.46, "wood", 0.8),
-    ...leaves(w, d, h * 0.34, h * 0.66),
+    ...leaves(w, d, h * 0.34, h * 0.66, "leaf"),
   ]),
-  outdoor.free("conifer", [1.8, 1.8, 4.2], (w, d, h) => [
+  plants.free("conifer", [1.8, 1.8, 4.2], (w, d, h) => [
     round(0, 0, 0, 0.18, 0.18, h * 0.14, "wood"),
-    round(0, 0, h * 0.1, w, d, h * 0.42, "green", 0.42),
-    round(0, 0, h * 0.38, w * 0.74, d * 0.74, h * 0.36, "green", 0.36),
-    round(0, 0, h * 0.64, w * 0.48, d * 0.48, h * 0.36, "green", 0.04),
+    round(0, 0, h * 0.1, w, d, h * 0.42, "leaf", 0.42),
+    round(0, 0, h * 0.38, w * 0.74, d * 0.74, h * 0.36, "leaf", 0.36),
+    round(0, 0, h * 0.64, w * 0.48, d * 0.48, h * 0.36, "leaf", 0.04),
   ]),
-  outdoor.free("bush", [1, 0.9, 0.85], bushParts),
-  outdoor.free("flower_bed", [1.6, 0.7, 0.45], (w, d, h) => [
+  plants.free("bush", [1, 0.9, 0.85], bushParts),
+  plants.free("flower_bed", [1.6, 0.7, 0.45], (w, d, h) => [
     box(0, 0, 0, w, d, h * 0.3, "wood", 0.02),
     box(0, 0, h * 0.3, w - 0.08, d - 0.08, 0.01, "dark", 0),
     ...times(Math.max(6, Math.round(w * 9)), (i) => {
@@ -801,7 +803,7 @@ export const OUTDOOR: readonly FurnitureType[] = [
       );
     }),
   ]),
-  outdoor.free("raised_bed", [1.5, 0.8, 0.8], (w, d, h) => [
+  plants.free("raised_bed", [1.5, 0.8, 0.8], (w, d, h) => [
     ...times(4, (i) => box(0, 0, (i * h * 0.8) / 4, w, d, (h * 0.8) / 4 - 0.01, "wood", 0)),
     box(0, 0, h * 0.8, w - 0.1, d - 0.1, 0.01, "dark", 0),
     ...times(8, (i) =>
@@ -816,7 +818,7 @@ export const OUTDOOR: readonly FurnitureType[] = [
       ),
     ),
   ]),
-  outdoor.free("planter", [0.9, 0.36, 0.85], (w, d, h) => [
+  plants.free("planter", [0.9, 0.36, 0.85], (w, d, h) => [
     box(0, 0, 0, w, d, h * 0.48, "main", 0.02),
     ...row(3, w * 0.94, (x, each) => ball(x, 0, h * 0.42, each, d * 0.94, h * 0.58, "green")),
   ]),

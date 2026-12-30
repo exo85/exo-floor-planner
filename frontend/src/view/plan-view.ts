@@ -21,6 +21,7 @@ import {
 import { distance } from "../core/geometry/vec.ts";
 import { placeLabels, type Box, type LabelRequest } from "../core/labels.ts";
 import { sensorDoors, type SensorDoor } from "../core/piece-doors.ts";
+import { sunIsDown } from "../core/sun.ts";
 import { paintOf, type Paint } from "../core/themes.ts";
 import type { Device, Floor, Furniture, Point, Plan, ThemeId } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
@@ -45,6 +46,8 @@ const NOTES_FROM = 31;
 export const stageVars = ({ stage, top, parts }: Paint): Record<string, string> =>
   stage
     ? {
+        // What inherits its colour would take the one of Home Assistant otherwise.
+        color: stage.text,
         "--ph-surface": stage.surface,
         "--ph-text": stage.text,
         "--ph-text-2": stage.quiet,
@@ -52,6 +55,14 @@ export const stageVars = ({ stage, top, parts }: Paint): Record<string, string> 
         "--ph-wall": top,
         "--ph-frame": parts.frame,
         "--ph-glass": parts.glass,
+        "--ph-accent": stage.accent,
+        "--ph-on-accent": stage.onAccent,
+        // Home Assistant's name for text on top of the accent.
+        "--text-primary-color": stage.onAccent,
+        "--ph-chosen": stage.accent,
+        "--ph-sight": "#1f9fd6",
+        "--ph-plate": stage.plate,
+        "--ph-on-plate": stage.onPlate ?? "#eef3ff",
       }
     : {};
 
@@ -208,9 +219,16 @@ export abstract class ExoPlanView extends LitElement {
   }
 
   /** A theme brings its own colours for everything on top of the plan. */
+  protected get stageClass(): string {
+    return this.paint.stage ? "stage plates" : "stage";
+  }
+
   protected get stageStyle(): DirectiveResult | typeof nothing {
     const { stage } = this.paint;
-    return stage ? styleMap({ background: stage.back, ...stageVars(this.paint) }) : nothing;
+    if (!stage) return nothing;
+    const isNight = stage.nightBack && sunIsDown(this.hass?.states);
+    const background = isNight ? stage.nightBack : stage.back;
+    return styleMap({ background, ...stageVars(this.paint) });
   }
 
   /** The floor that one sees through the holes of this one. */

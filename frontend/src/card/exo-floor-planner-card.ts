@@ -349,7 +349,10 @@ export class ExoCard extends LitElement {
         -webkit-tap-highlight-color: transparent;
       }
       .floors button[aria-selected="true"] {
-        color: var(--ph-accent);
+        border: 4px solid transparent;
+        padding: 0 8px;
+        background: var(--ph-chosen, none) padding-box;
+        color: var(--ph-on-accent, var(--ph-accent));
         box-shadow: inset 0 0 0 1px var(--ph-line);
       }
       .message {

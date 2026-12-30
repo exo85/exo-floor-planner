@@ -108,7 +108,7 @@ const PICTURES = {
   },
   async themes() {
     const pictures = [];
-    for (const theme of ["neon", "blueprint", "paper", "winter", "synthwave", "model"]) {
+    for (const theme of ["neon", "synthwave", "blueprint", "evening", "model", "paper"]) {
       const page = await open("", [520, 340]);
       await only3d(page, { theme });
       const view = await best3d(page);

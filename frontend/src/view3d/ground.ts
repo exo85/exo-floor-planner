@@ -1,11 +1,21 @@
 /** Pictures for floors and walls, painted in code: planks, tiles, bricks, and soft shadows. */
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
+  Color,
+  RepeatWrapping,
+  SRGBColorSpace,
+  type Texture,
+} from "three";
 import { darken, lighten } from "../core/colors.ts";
 import type { FloorGeometry } from "../core/floor-geometry.ts";
+import { furnitureParts, type Part } from "../core/furniture.ts";
+import { add, rotate } from "../core/geometry/vec.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
 import { rectangle } from "../core/geometry/polygon.ts";
 import { cellColor, randomNumbers, wrapped, type Cell, type Finish } from "../core/surfaces.ts";
-import type { Point } from "../core/types.ts";
+import type { Furniture, Point } from "../core/types.ts";
 
 /** Fine lines along a board. */
 function paintGrain(
@@ -128,16 +138,23 @@ const trace = (c: CanvasRenderingContext2D, points: readonly Point[]): void => {
   c.closePath();
 };
 
+/** Of a part of a piece, on the plan. Always in the same direction, so that they add up. */
+function footprint(f: Furniture, { x, y, w, d, turn, shape }: Part): Point[] {
+  const outline =
+    shape === "box"
+      ? rectangle([x, y], w, d, turn)
+      : Array.from({ length: 14 }, (_, i): Point => {
+          const angle = (i / 14) * Math.PI * 2;
+          return [x + (Math.cos(angle) * w) / 2, y + (Math.sin(angle) * d) / 2];
+        });
+  return outline.map((p) => add([f.x, f.y], rotate(p, f.rotation)));
+}
+
 /**
  * Soft dark edges where walls and furniture stand on the floor, and around the house. Eyes
  * need them to see that things do not float. Black, only the transparency changes.
- * With a `glow`, light of this colour comes from the foot of the walls instead.
  */
-export function shadeTexture(
-  geometry: FloorGeometry,
-  bounds: Bounds,
-  glow: string | null,
-): CanvasTexture {
+export function shadeTexture(geometry: FloorGeometry, bounds: Bounds): CanvasTexture {
   const w = bounds.maxX - bounds.minX;
   const h = bounds.maxY - bounds.minY;
   const scale = 768 / Math.max(w, h);
@@ -147,10 +164,8 @@ export function shadeTexture(
   const c = canvas.getContext("2d")!;
   // Only the blurred shadow is wanted. The shape itself is drawn far outside.
   const far = canvas.width * 2;
-  const blurred = (radius: number, alpha: number, draw: () => void, color = "#000000"): void => {
-    c.shadowColor = `${color}${Math.round(alpha * 255)
-      .toString(16)
-      .padStart(2, "0")}`;
+  const blurred = (radius: number, alpha: number, draw: () => void): void => {
+    c.shadowColor = `rgb(0 0 0 / ${alpha})`;
     c.shadowBlur = radius * scale;
     c.shadowOffsetX = far;
     c.fillStyle = "#000";
@@ -160,17 +175,41 @@ export function shadeTexture(
     c.fill();
   };
   const walls = (): void => geometry.walls.forEach((wall) => trace(c, wall.outline));
-  if (glow) {
-    blurred(0.9, 0.5, walls, glow);
-    blurred(0.3, 0.55, walls, glow);
-  } else blurred(0.5, 0.3, walls);
+  blurred(0.5, 0.3, walls);
   for (const f of geometry.floor.furniture) {
     // Flat things, and what hangs on the wall.
     if (f.h < 0.05 || f.z > 0.3) continue;
-    blurred(0.22, 0.42, () => trace(c, rectangle([f.x, f.y], f.w, f.d, f.rotation)));
+    const outlines = furnitureParts(f).map((part) => footprint(f, part));
+    blurred(0.22, 0.42, () => outlines.forEach((outline) => trace(c, outline)));
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.flipY = false;
   return texture;
+}
+
+/** Thin lines on the ground, every metre. They fade out around the house. */
+export function groundGrid({ minX, minY, maxX, maxY }: Bounds, color: string): BufferGeometry {
+  const center: Point = [(minX + maxX) / 2, (minY + maxY) / 2];
+  const reach = Math.ceil(Math.max(maxX - minX, maxY - minY) * 1.1) + 6;
+  const { r, g, b } = new Color(color);
+  const [positions, colors]: [number[], number[]] = [[], []];
+  const corner = (x: number, y: number): void => {
+    const far = Math.min(1, Math.hypot(x, y) / reach);
+    positions.push(center[0] + x, 0, center[1] + y);
+    colors.push(r, g, b, 0.55 * (1 - far) ** 1.5);
+  };
+  const step = reach / 10;
+  for (let i = -reach; i <= reach; i++) {
+    for (let k = -10; k < 10; k++) {
+      corner(i, k * step);
+      corner(i, (k + 1) * step);
+      corner(k * step, i);
+      corner((k + 1) * step, i);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute("color", new BufferAttribute(new Float32Array(colors), 4));
+  return geometry;
 }

@@ -176,12 +176,12 @@ export const FENCES: readonly FurnitureType[] = [
     ),
   ]),
   fences.free("hedge", [2, 0.5, 1.4], (w, d, h) => [
-    box(0, 0, 0, w, d, h * 0.94, "green", 0.1),
+    box(0, 0, 0, w, d, h * 0.94, "leaf", 0.1),
     ...row(Math.max(2, Math.round(w / 0.4)), w, (x, each) =>
-      ball(x, 0, h * 0.86, each * 0.98, d * 0.92, h * 0.14, "green"),
+      ball(x, 0, h * 0.86, each * 0.98, d * 0.92, h * 0.14, "leaf"),
     ),
   ]),
-  fences.free("box_hedge", [1.5, 0.35, 0.45], (w, d, h) => [box(0, 0, 0, w, d, h, "green", 0.04)]),
+  fences.free("box_hedge", [1.5, 0.35, 0.45], (w, d, h) => [box(0, 0, 0, w, d, h, "leaf", 0.04)]),
   fences.free("railing", [2, 0.08, 1], (w, d, h) => [
     box(0, 0, h - 0.05, w, d, 0.05, "wood", 0),
     ...row(Math.max(3, Math.round(w / 0.14)), w, (x) =>

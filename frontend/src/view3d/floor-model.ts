@@ -13,6 +13,7 @@ import {
   type Texture,
 } from "three";
 import { darken, toHex } from "../core/colors.ts";
+import type { WallLook } from "../core/cutaway.ts";
 import {
   contactState,
   domainOf,
@@ -57,7 +58,7 @@ import {
 import { findFaces } from "../core/rooms.ts";
 import { sightsOf, type Sight } from "../core/sights.ts";
 import type { Finish } from "../core/surfaces.ts";
-import type { Paint, PartColors } from "../core/themes.ts";
+import type { EdgeLines, Paint, PartColors } from "../core/themes.ts";
 import type { Floor, Furniture, Ground, Point } from "../core/types.ts";
 import { shadeTexture } from "./ground.ts";
 import { LampMap } from "./lamp-map.ts";
@@ -68,8 +69,9 @@ import {
   groundMaterial,
   lineMaterial,
   solidMaterial,
-  wallMaterial,
+  wallMaterials,
   type FloorUniforms,
+  type WallPicture,
 } from "./materials.ts";
 import { LineBuilder, MeshBuilder, triangulate, type Surface } from "./mesh-builder.ts";
 
@@ -121,9 +123,11 @@ export class FloorModel {
   readonly group = new Group();
   readonly geometry: FloorGeometry;
   readonly bounds: Bounds;
-  private readonly uniforms: FloorUniforms = floorUniforms();
+  private readonly uniforms: FloorUniforms;
   private readonly solid: Material;
-  private readonly glass = glassMaterial(this.uniforms);
+  private readonly glass: Material;
+  /** The walls once more, for those that one looks through. */
+  private readonly clearWalls: Mesh[] = [];
   private readonly bright = new MeshBasicMaterial({ vertexColors: true });
   private readonly selection = new MeshBasicMaterial({
     transparent: true,
@@ -151,10 +155,10 @@ export class FloorModel {
   private readonly moving: readonly Moving[];
   private readonly pieces: readonly MovingPiece[];
   private readonly corners: readonly Corner[];
-  /** Of all walls, then of all corners. */
-  private readonly heights: Float32Array;
-  private wanted: readonly number[] = [];
-  private heightsTo: readonly number[] = [];
+  /** Height and clearness of all walls, then of all corners. */
+  private readonly looks: Float32Array;
+  private wanted: readonly WallLook[] = [];
+  private looksTo: readonly WallLook[] = [];
   private statesKnown = false;
 
   constructor(
@@ -169,8 +173,9 @@ export class FloorModel {
       return textureOf(finish);
     };
     this.geometry = geometry;
-    const outlined = paint.lines !== null;
-    this.solid = solidMaterial(this.uniforms, outlined);
+    this.uniforms = floorUniforms(paint.shade);
+    this.solid = solidMaterial(this.uniforms, paint);
+    this.glass = glassMaterial(this.uniforms, paint);
     const box = boundsOf([
       ...geometry.walls.flatMap((w) => w.outline),
       ...geometry.grounds.flatMap((g) => g.ground.points),
@@ -183,12 +188,8 @@ export class FloorModel {
       maxY: box.maxY + MARGIN,
     };
     this.lampMap = new LampMap(this.bounds, this.uniforms);
-    this.heights = this.uniforms.cuts.value.image.data as Float32Array;
+    this.looks = this.uniforms.cuts.value.image.data as Float32Array;
     this.corners = findCorners(geometry);
-    this.setHeights(
-      geometry.walls.map((w) => w.height),
-      true,
-    );
 
     const index = new Map(geometry.walls.map((w, i) => [w.wall.id, i]));
     const closets = findFaces(geometry.floor.walls).small;
@@ -217,7 +218,11 @@ export class FloorModel {
 
     const solids = new MeshBuilder();
     const glass = new MeshBuilder();
-    this.addWalls(solids);
+    this.addWalls();
+    this.setLooks(
+      geometry.walls.map((w) => ({ height: w.height, clear: false })),
+      true,
+    );
     this.addSlab(solids);
     this.addFurniture(solids, glass);
     this.addCameras(solids);
@@ -266,23 +271,25 @@ export class FloorModel {
   // -------------------------------------------------------------------------------------
   // What never moves
 
-  private addWalls(solids: MeshBuilder): void {
+  private addWalls(): void {
     const { walls, rooms, floor } = this.geometry;
-    const { top, shine, parts } = this.paint;
+    const { cap, parts } = this.paint;
+    const plain = new MeshBuilder();
     const pictures = new Map<string, { finish: Finish; mesh: MeshBuilder }>();
-    const topSurface = { lit: 0.1, shine };
+    const topSurface = { lit: 0.1 };
     walls.forEach((wall, i) => {
       const finishOn = sideFinishes(wall, rooms, floor, this.paint);
       const surface: Surface = { wall: i < MAX_WALLS ? i : -1 };
       const along = (p: Point): number =>
         (p[0] - wall.wall.a[0]) * wall.direction[0] + (p[1] - wall.wall.a[1]) * wall.direction[1];
       for (const piece of wall.pieces) {
-        solids.prism(
+        plain.prism(
           piece.outline,
           piece.z0,
           piece.z1,
           {
-            top,
+            // Under a window, one sees its sill.
+            top: piece.z1 > wall.height - 1e-3 ? cap : parts.frame,
             side: (a, b) => {
               const found = finishOn(a, b);
               if (!found) return parts.wall;
@@ -301,57 +308,79 @@ export class FloorModel {
         );
       }
     });
-    for (const { finish, mesh } of pictures.values()) {
-      const material = wallMaterial(
-        this.uniforms,
-        this.textureOf(finish),
-        finish.pattern!.h,
-        this.paint.lines !== null,
-      );
-      this.others.push(material);
-      this.add(mesh.build(), material, true);
-    }
     this.corners.forEach(({ shapes, walls: meeting }, i) => {
       const wall = walls.length + i;
       if (wall >= MAX_WALLS) return;
       const height = Math.max(...meeting.map((w) => walls[w]!.height));
       for (const shape of shapes) {
-        const colors = { top, side: () => parts.wall };
-        solids.prism(shape, 0, height, colors, { wall, lit: 1 }, { wall, ...topSurface });
+        const colors = { top: cap, side: () => parts.wall };
+        plain.prism(shape, 0, height, colors, { wall, lit: 1 }, { wall, ...topSurface });
       }
     });
+    if (!plain.isEmpty) this.addWallMesh(plain, null);
+    for (const { finish, mesh } of pictures.values()) {
+      this.addWallMesh(mesh, { map: this.textureOf(finish), height: finish.pattern!.h });
+    }
   }
 
-  /** Outlines, for themes that look drawn. */
-  private addLines(colors: NonNullable<Paint["lines"]>): void {
-    const lines = new LineBuilder();
-    this.geometry.walls.forEach(({ pieces, wall, normal }, i) => {
-      const number = i < MAX_WALLS ? i : -1;
+  private addWallMesh(builder: MeshBuilder, picture: WallPicture | null): void {
+    const { solid, clear } = wallMaterials(this.uniforms, this.paint, picture);
+    this.others.push(solid, clear);
+    const geometry = builder.build();
+    this.add(geometry, solid, true);
+    const twin = this.add(geometry, clear);
+    twin.renderOrder = 3;
+    this.clearWalls.push(twin);
+  }
+
+  /** Thin lines along the edges of walls, openings and furniture. */
+  private addLines({ walls: top, soft, pieces: thin, strength }: EdgeLines): void {
+    const lines = new LineBuilder(strength[3]);
+    const [atTop, atCorner, atFloor] = strength;
+    const { walls, openings, grounds, floor } = this.geometry;
+    const numberOf = (i: number): number => (i < MAX_WALLS ? i : -1);
+    walls.forEach(({ pieces, wall, normal, height }, i) => {
       for (const { outline, z0, z1 } of pieces) {
         outline.forEach((a, k) => {
           const b = outline[(k + 1) % outline.length]!;
           const d = sub(middle(a, b), wall.a);
           // Only along the wall. Pieces of a wall touch each other at their ends.
           if (Math.abs(d[0] * normal[0] + d[1] * normal[1]) < wall.thickness * 0.4) return;
-          lines.line([...a, z1 + 0.004], [...b, z1 + 0.004], colors.walls, number, z0);
-          lines.line([...a, z0 + 0.012], [...b, z0 + 0.012], colors.walls, number, z0);
+          const edge = (z: number, color: string, much: number): void =>
+            lines.line([...a, z], [...b, z], color, numberOf(i), z0, much);
+          const isTop = z1 > height - 1e-3;
+          edge(z1 + 0.004, isTop ? top : soft, isTop ? atTop : atCorner);
+          edge(z0 + 0.012, soft, z0 < 1e-3 ? atFloor : atCorner);
         });
       }
     });
-    this.geometry.grounds.forEach(({ ground }, i) => {
-      lines.loop(ground.points, groundHeight(ground, i) + 0.004, colors.pieces);
-    });
-    for (const f of this.geometry.floor.furniture) {
-      for (const part of stillParts(f)) {
-        lines.part([f.x, f.y], f.rotation, raised(part, f.z), colors.pieces);
+    for (const { at, wall, height } of uprights(this.geometry)) {
+      lines.line([...at, 0], [...at, height], soft, numberOf(wall), 0, atCorner);
+    }
+    for (const { outline, opening, wall } of openings) {
+      const i = walls.findIndex((w) => w.wall.id === wall.wall.id);
+      const z1 = Math.min(walls[i]!.height, opening.sill + opening.height);
+      for (const p of outline) {
+        const [from, to]: [Vertex, Vertex] = [
+          [...p, opening.sill],
+          [...p, z1],
+        ];
+        lines.line(from, to, soft, numberOf(i), opening.sill, atCorner);
       }
     }
+    grounds.forEach(({ ground }, i) => {
+      lines.loop(ground.points, groundHeight(ground, i) + 0.004, thin);
+    });
+    for (const f of floor.furniture) {
+      for (const part of stillParts(f)) lines.part([f.x, f.y], f.rotation, raised(part, f.z), thin);
+    }
     if (lines.isEmpty) return;
-    const material = lineMaterial(this.uniforms);
+    const material = lineMaterial(this.uniforms, this.paint);
     this.others.push(material);
     const mesh = new LineSegments(lines.build(), material);
     mesh.frustumCulled = false;
     mesh.matrixAutoUpdate = false;
+    mesh.renderOrder = 4;
     this.group.add(mesh);
   }
 
@@ -428,11 +457,7 @@ export class FloorModel {
       byFinish.set(finish.key, group);
     });
     for (const { finish, rooms } of byFinish.values()) {
-      const material = groundMaterial(
-        this.uniforms,
-        this.textureOf(finish),
-        this.paint.lines !== null,
-      );
+      const material = groundMaterial(this.uniforms, this.paint, this.textureOf(finish));
       this.others.push(material);
       const outlines = rooms.flatMap((r) => cutOut(r.inner, this.holes));
       const mesh = this.add(flat(outlines, 0, tiled(finish)), material, true);
@@ -453,11 +478,7 @@ export class FloorModel {
     grounds.forEach(({ ground }, i) => {
       const finish = this.paint.ground(ground.material, ground.color, i);
       const z = groundHeight(ground, i);
-      const material = groundMaterial(
-        this.uniforms,
-        this.textureOf(finish),
-        this.paint.lines !== null,
-      );
+      const material = groundMaterial(this.uniforms, this.paint, this.textureOf(finish));
       this.others.push(material);
       const mesh = this.add(flat([ground.points], z, tiled(finish)), material, true);
       mesh.castShadow = false;
@@ -477,7 +498,7 @@ export class FloorModel {
   private addShade(outlines: readonly (readonly Point[])[], z: number): void {
     const { minX, minY, maxX, maxY } = this.bounds;
     if (!this.shade) {
-      const texture = shadeTexture(this.geometry, this.bounds, this.paint.glow);
+      const texture = shadeTexture(this.geometry, this.bounds);
       const material = new MeshBasicMaterial({
         map: texture,
         transparent: true,
@@ -493,8 +514,16 @@ export class FloorModel {
   // -------------------------------------------------------------------------------------
   // What follows the states
 
-  setLampPower(power: number): void {
-    this.uniforms.lampPower.value = power;
+  /** How strong lamps are, how strong the sun is, and how much of the day is left. All 0 to 1. */
+  setLight(lamps: number, sun: number, day: number): void {
+    const { lampPower, lampMix, dusk } = this.uniforms;
+    const { shade, light, lamps: own } = this.paint;
+    lampPower.value = lamps * own;
+    lampMix.value.z = shade ? shade.shadow * sun : 0;
+    // Themes that are always dark do not wait for the night.
+    const late = shade?.dusk ? (light === "real" ? 1 - day : 1) : 0;
+    const [r, g, b] = shade?.dusk ?? [1, 1, 1];
+    dusk.value.set(1 + (r - 1) * late, 1 + (g - 1) * late, 1 + (b - 1) * late);
   }
 
   /** Returns what changed: nothing, only the light, or also things that throw shadows. */
@@ -615,36 +644,46 @@ export class FloorModel {
     const parts = room ? cutOut(outline, this.holes) : [outline];
     this.selected.geometry = flat(parts, z + 0.012, () => [0, 0]);
     this.selection.color = new Color(color);
+    this.selection.opacity = this.paint.shade ? 0.07 : 0.15;
   }
 
-  /** Walls move to these heights. With `now`, at once. */
-  setHeights(heights: readonly number[], now: boolean): void {
-    this.wanted = heights;
-    this.heightsTo = [
-      ...heights,
-      ...this.corners.map(({ walls }) => Math.max(...walls.map((i) => heights[i]!))),
+  /** Walls get these heights, or turn into glass. With `now`, at once. */
+  setLooks(looks: readonly WallLook[], now: boolean): void {
+    this.wanted = looks;
+    this.looksTo = [
+      ...looks,
+      ...this.corners.map(({ walls }) => ({
+        height: Math.max(...walls.map((i) => looks[i]!.height)),
+        clear: walls.every((i) => looks[i]!.clear),
+      })),
     ];
     if (now) this.moveWalls(Infinity);
   }
 
   /** Of the walls, as they were set. */
-  get wantedHeights(): readonly number[] {
+  get wantedLooks(): readonly WallLook[] {
     return this.wanted;
   }
 
   private moveWalls(seconds: number): boolean {
     let moving = false;
     let changed = false;
-    const full = this.geometry.floor.height;
-    const step = (seconds / WALL_TIME) * full;
-    this.heightsTo.slice(0, MAX_WALLS).forEach((to, i) => {
-      const from = this.heights[i]!;
+    let anyClear = false;
+    const part = seconds / WALL_TIME;
+    const go = (at: number, to: number, step: number): void => {
+      const from = this.looks[at]!;
       if (Math.abs(from - to) < 1e-4) return;
       const next = Math.abs(to - from) <= step ? to : from + Math.sign(to - from) * step;
-      this.heights[i] = next;
+      this.looks[at] = next;
       changed = true;
       moving ||= next !== to;
+    };
+    this.looksTo.slice(0, MAX_WALLS).forEach(({ height, clear }, i) => {
+      go(i * 2, height, part * this.geometry.floor.height);
+      go(i * 2 + 1, clear ? 1 : 0, part);
+      anyClear ||= this.looks[i * 2 + 1]! > 0;
     });
+    for (const mesh of this.clearWalls) mesh.visible = anyClear;
     if (changed) this.uniforms.cuts.value.needsUpdate = true;
     return moving;
   }
@@ -708,6 +747,30 @@ function findCorners({ walls, joints }: FloorGeometry): Corner[] {
   });
   for (const joint of joints) corners.get(pointKey(joint[0]!))?.shapes.push(joint);
   return [...corners.values()].filter((c) => c.shapes.length > 0);
+}
+
+/** Where walls end or turn: the lines from the floor to the top. */
+function uprights({
+  walls,
+}: FloorGeometry): Iterable<{ at: Point; wall: number; height: number; ways: Point[] }> {
+  const found = new Map<string, { at: Point; wall: number; height: number; ways: Point[] }>();
+  walls.forEach(({ corners, direction, height }, i) => {
+    for (const at of [corners.aRight, corners.aLeft, corners.bRight, corners.bLeft]) {
+      const key = pointKey(at);
+      const known = found.get(key);
+      if (!known) found.set(key, { at, wall: i, height, ways: [direction] });
+      else {
+        known.ways.push(direction);
+        if (height > known.height) Object.assign(known, { wall: i, height });
+      }
+    }
+  });
+  // Where a wall only goes on, there is no edge.
+  return [...found.values()].filter(({ ways }) => {
+    const [first, ...others] = ways as [Point, ...Point[]];
+    const goesOn = (d: Point): boolean => Math.abs(first[0] * d[1] - first[1] * d[0]) < 0.02;
+    return others.length === 0 || !others.every(goesOn);
+  });
 }
 
 /** Relative to the place of the camera. It looks to +y, like the front of furniture. */
@@ -781,7 +844,7 @@ function replace(mesh: Mesh, builder: MeshBuilder): void {
 }
 
 /** How deep the ground around the house goes. Without it, it would look like paper. */
-const EARTH = 0.2;
+export const EARTH = 0.2;
 
 /** Above each other, so that a path does not flicker on the lawn. */
 const groundHeight = (ground: Ground, index: number): number =>

@@ -399,9 +399,10 @@ test("a theme changes the plan, and another one comes when the sun goes down", a
     );
   await sun("above_horizon");
   await expect(stage).toHaveAttribute("style", /linear-gradient/);
+  const blueprint = await stage.getAttribute("style");
   await expect(card.locator(".wall-glow")).toHaveCount(0);
   await sun("below_horizon");
-  await expect(stage).toHaveAttribute("style", /radial-gradient/);
+  await expect(stage).not.toHaveAttribute("style", blueprint!);
   await expect(card.locator(".wall-glow").first()).toBeAttached();
   // What things mean does not change.
   await expect(card.locator(".opening.open .leaf").first()).toHaveCSS(

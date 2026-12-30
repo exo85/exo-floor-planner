@@ -318,10 +318,19 @@ export class LineBuilder {
     return this.positions.length === 0;
   }
 
-  line(a: Vertex, b: Vertex, color: string, wall = NO_WALL, bottom = Math.min(a[2], b[2])): void {
+  constructor(private readonly strength = 1) {}
+
+  line(
+    a: Vertex,
+    b: Vertex,
+    color: string,
+    wall = NO_WALL,
+    bottom = Math.min(a[2], b[2]),
+    strength = this.strength,
+  ): void {
     for (const p of [a, b]) {
       this.positions.push(p[0], p[2], p[1]);
-      this.colors.push(...linear(color));
+      this.colors.push(...linear(color), strength);
       this.surfaces.push(wall, bottom, 0, 1);
     }
   }
@@ -372,7 +381,7 @@ export class LineBuilder {
   build(): BufferGeometry {
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new BufferAttribute(new Float32Array(this.positions), 3));
-    geometry.setAttribute("color", new BufferAttribute(new Float32Array(this.colors), 3));
+    geometry.setAttribute("color", new BufferAttribute(new Float32Array(this.colors), 4));
     geometry.setAttribute("surface", new BufferAttribute(new Float32Array(this.surfaces), 4));
     // The shader wants to know where things face. Lines face nowhere.
     geometry.setAttribute(

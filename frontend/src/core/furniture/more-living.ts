@@ -1,5 +1,7 @@
 /** More for living, eating, sleeping and children. */
 import {
+  noise,
+  rod,
   ball,
   bed,
   box,
@@ -26,11 +28,6 @@ const living = group("living");
 const dining = group("dining");
 const sleeping = group("sleeping");
 const kids = group("kids");
-
-const noise = (i: number, k = 0.7549): number => (i * k) % 1;
-
-const rod = (x: number, y: number, z: number, h: number, size = 0.03, tone: Tone = "metal"): Part =>
-  round(x, y, z, size, size, h, tone);
 
 /** Leaves that hang to all sides. */
 const fronds = (count: number, w: number, d: number, z: number, h: number): Part[] =>

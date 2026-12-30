@@ -85,6 +85,8 @@ function licences(): Plugin {
         return `${name} ${about.version} (${about.license})\n\n${text}`;
       });
       const own = readFileSync(resolve(root, "LICENSE"), "utf8").trim();
+      const neon = readFileSync(resolve(root, "scripts/licences/neonplan3d.txt"), "utf8").trim();
+      parts.push(`NeonPlan 3D: colours of the themes (MIT)\n\n${neon}`);
       this.emitFile({
         type: "asset",
         fileName: "LICENSES.txt",

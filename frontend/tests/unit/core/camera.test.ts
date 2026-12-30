@@ -12,7 +12,7 @@ import {
   type Camera,
   type Point3,
 } from "../../../src/core/camera.ts";
-import { wallHeights } from "../../../src/core/cutaway.ts";
+import { wallLooks, type WallLook, type WallStyle } from "../../../src/core/cutaway.ts";
 import { floorGeometry } from "../../../src/core/floor-geometry.ts";
 import { daylight } from "../../../src/core/sun.ts";
 import { chooseView, type Hardware } from "../../../src/core/view-choice.ts";
@@ -122,10 +122,12 @@ describe("camera", () => {
 
 describe("walls in the way", () => {
   const geometry = floorGeometry(sampleHome());
-  const heights = (azimuth: number, polar: number, before: number[] | null = null): number[] => {
+  const looks = (style: WallStyle, azimuth: number, polar: number): WallLook[] => {
     const camera = fitCamera(BOX, SIZE, { azimuth, polar });
-    return wallHeights(geometry, "auto", cameraAxes(camera).eye, polar, before);
+    return wallLooks(geometry, style, cameraAxes(camera).eye, polar);
   };
+  const heights = (azimuth: number, polar: number): number[] =>
+    looks("cut", azimuth, polar).map((l) => l.height);
   const along = (axis: 0 | 1, at: number): number[] =>
     geometry.walls.flatMap((w, i) => (w.wall.a[axis] === at && w.wall.b[axis] === at ? [i] : []));
 
@@ -148,19 +150,36 @@ describe("walls in the way", () => {
 
   test("full and low walls do not depend on the camera", () => {
     const eye: Point3 = [0, 30, 20];
-    expect(new Set(wallHeights(geometry, "full", eye, 50))).toEqual(new Set([2.5]));
-    expect(new Set(wallHeights(geometry, "low", eye, 50))).toEqual(new Set([1]));
+    for (const [style, height] of [
+      ["full", 2.5],
+      ["low", 1],
+    ] as const) {
+      for (const look of wallLooks(geometry, style, eye, 50)) {
+        expect(look).toEqual({ height, clear: false });
+      }
+    }
   });
 
-  test("a wall does not flicker at the limit", () => {
+  test("glass walls keep their height, and are the same ones that would go down", () => {
+    for (const azimuth of [0, 45, 130, 270]) {
+      const cut = looks("cut", azimuth, 50);
+      const glass = looks("glass", azimuth, 50);
+      expect(glass.map((l) => l.height)).toEqual(geometry.walls.map((w) => w.height));
+      expect(glass.map((l) => l.clear)).toEqual(cut.map((l, i) => l.height < glass[i]!.height));
+      expect(glass.some((l) => l.clear)).toBe(true);
+    }
+  });
+
+  test.each(["cut", "glass"] as const)("a wall does not flicker at the limit: %s", (style) => {
     const eye: Point3 = [4.5, 22, 30];
-    const at = (polar: number, before: number[] | null = null): number[] =>
-      wallHeights(geometry, "auto", eye, polar, before);
-    const low = at(21);
-    expect(low.some((h) => h < 2.5)).toBe(true);
-    expect(at(19).some((h) => h < 2.5)).toBe(false);
-    expect(at(19, low)).toEqual(low);
-    expect(at(16, low).some((h) => h < 2.5)).toBe(false);
+    const at = (polar: number, before: WallLook[] | null = null): WallLook[] =>
+      wallLooks(geometry, style, eye, polar, before);
+    const isOpen = ({ height, clear }: WallLook): boolean => clear || height < 2.5;
+    const open = at(21);
+    expect(open.some(isOpen)).toBe(true);
+    expect(at(19).some(isOpen)).toBe(false);
+    expect(at(19, open)).toEqual(open);
+    expect(at(16, open).some(isOpen)).toBe(false);
   });
 });
 

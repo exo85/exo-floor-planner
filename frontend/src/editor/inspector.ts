@@ -405,9 +405,9 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
         state.commit({ ...plan, theme_night: theme || null }, { merge: "plan.theme_night" }),
     })}
     ${
-      paintOf(plan.theme, null, false).glow ||
-      (plan.theme_night && paintOf(plan.theme_night, null, false).glow) ||
-      plan.theme === "blueprint"
+      [plan.theme, plan.theme_night].some(
+        (theme) => theme && paintOf(theme, null, false).takesAccent,
+      )
         ? colorField({
             label: t("plan.accent"),
             value: plan.accent,
@@ -1069,6 +1069,8 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
   const { state, hass } = host;
   const change = (patch: Partial<Furniture>): void => set(host, "furniture", f.id, patch);
   const tones = new Set(furnitureParts(f).map((p) => p.tone));
+  // What the colour of the piece changes: the thing itself, or else its flowers or its leaves.
+  const ownTone = (["main", "soft", "bloom", "leaf"] as const).find((tone) => tones.has(tone));
   return html`
     <h2>${pieceName(f.type)}</h2>
     <div class="row three">
@@ -1118,15 +1120,11 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
     </div>
     ${renderStairwell(host, f)} ${isRun(f) ? renderRun(host, f) : nothing}
     ${
-      tones.has("main") || tones.has("soft") || tones.has("bloom")
+      ownTone
         ? colorField({
             label: t("furniture.color"),
             value: f.color,
-            standard: toneColor(
-              tones.has("main") || !tones.has("bloom") ? "main" : "bloom",
-              null,
-              null,
-            ),
+            standard: toneColor(ownTone, null, null),
             used: usedColors(state.plan),
             change: (color) => change({ color }),
           })

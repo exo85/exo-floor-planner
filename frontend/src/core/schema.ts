@@ -353,6 +353,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   5: (plan) => changeFurniture(plan, hang),
   // 7 has colours for devices that are on and off, and holes in floors.
   6: (plan) => plan,
+  // 8 knows three more themes.
+  7: (plan) => plan,
 };
 
 export function migrate(

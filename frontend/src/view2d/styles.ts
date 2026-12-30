@@ -130,13 +130,13 @@ export const planStyles = css`
     stroke-dasharray: 3 3;
   }
   .sights path {
-    stroke: var(--ph-accent);
+    stroke: var(--ph-sight, var(--ph-accent));
     stroke-width: 1;
     stroke-opacity: 0.55;
     stroke-linejoin: round;
   }
   .sights stop {
-    stop-color: var(--ph-accent);
+    stop-color: var(--ph-sight, var(--ph-accent));
   }
   .sights .motion path {
     stroke: var(--ph-error);

@@ -1,42 +1,53 @@
 /**
- * The materials of the 3D view. They are the simple ones of three.js with two additions:
+ * The materials of the 3D view. They are the simple ones of three.js with some additions:
  *
- * - Walls are cut at a height that can change without building them again.
+ * - Walls are cut at a height that can change without building them again, or turn into glass.
  * - Lamps shine from a small picture of the floor (see lamp-map.ts), not from real light
  *   sources. So light stops at walls, and a hundred lamps cost as much as one.
+ * - Themes can draw their own light (see `Shade` in themes.ts).
  */
 import {
+  AdditiveBlending,
   DataTexture,
   DoubleSide,
   FloatType,
   LineBasicMaterial,
   MeshLambertMaterial,
   NearestFilter,
-  RedFormat,
+  NormalBlending,
+  RGFormat,
+  Vector3,
   Vector4,
   type IUniform,
   type Material,
   type Texture,
 } from "three";
+import type { Shade } from "../core/themes.ts";
 
 /** More walls and corners than this on one floor are not cut. They stay as they are. */
 export const MAX_WALLS = 1024;
 
 export interface FloorUniforms {
-  /** One height per wall. */
+  /** For every wall, how high it is and how clear, 0 to 1. */
   readonly cuts: IUniform<DataTexture>;
   readonly lamps: IUniform<Texture | null>;
   /** Left, top, and one divided by the size of the area that the lamp picture covers. */
   readonly lampArea: IUniform<Vector4>;
   readonly lampPower: IUniform<number>;
+  /** Light by colour of the surface, light without it, and how dark the sun's shadow is. */
+  readonly lampMix: IUniform<Vector3>;
+  /** `sun`, `feet` and `depth` of the theme. */
+  readonly shade: IUniform<Vector3>;
+  /** What is left of the colours in the evening. */
+  readonly dusk: IUniform<Vector3>;
 }
 
-export function floorUniforms(): FloorUniforms {
+export function floorUniforms(shade: Shade | null): FloorUniforms {
   const heights = new DataTexture(
-    new Float32Array(MAX_WALLS).fill(100),
+    new Float32Array(MAX_WALLS * 2).map((_, i) => (i % 2 ? 0 : 100)),
     MAX_WALLS,
     1,
-    RedFormat,
+    RGFormat,
     FloatType,
   );
   heights.minFilter = NearestFilter;
@@ -47,6 +58,9 @@ export function floorUniforms(): FloorUniforms {
     lamps: { value: null },
     lampArea: { value: new Vector4(0, 0, 1, 1) },
     lampPower: { value: 0 },
+    lampMix: { value: new Vector3(...(shade?.lamp ?? [1, 0]), 0) },
+    shade: { value: shade ? new Vector3(shade.sun, shade.feet, shade.depth) : new Vector3() },
+    dusk: { value: new Vector3(1, 1, 1) },
   };
 }
 
@@ -56,6 +70,8 @@ varying vec3 vPlace;
 varying vec3 vFacing;
 varying float vLit;
 varying float vShine;
+varying float vRise;
+varying float vClear;
 #ifdef IS_WALL
   uniform float uTile;
 #endif
@@ -71,14 +87,27 @@ const VERTEX_PLACE = /* glsl */ `
 #include <begin_vertex>
 vLit = 1.0;
 vShine = 0.0;
+vRise = 9.0;
+vClear = 0.0;
 #ifdef IS_CUT
   vLit = surface.z;
   vShine = surface.w;
+  vRise = transformed.y - surface.y;
   if (surface.x >= 0.0) {
-    float height = texelFetch(uCuts, ivec2(int(surface.x + 0.5), 0), 0).r;
+    vec2 wall = texelFetch(uCuts, ivec2(int(surface.x + 0.5), 0), 0).rg;
+    vRise = transformed.y;
+    vClear = wall.g;
+    bool hidden = surface.y >= wall.r - 0.001;
+    // A clear wall is drawn by another mesh with the same shape.
+    #ifdef IS_SOLID_WALL
+      hidden = hidden || wall.g > 0.001;
+    #endif
+    #ifdef IS_CLEAR_WALL
+      hidden = hidden || wall.g <= 0.001;
+    #endif
     // What hangs above the cut, such as the piece above a door, disappears in one point.
-    if (surface.y >= height - 0.001) transformed = vec3(0.0, -2.0, 0.0);
-    else transformed.y = min(transformed.y, height);
+    if (hidden) transformed = vec3(0.0, -2.0, 0.0);
+    else transformed.y = min(transformed.y, wall.r);
   }
 #endif
 #ifdef IS_WALL
@@ -95,68 +124,116 @@ varying vec3 vPlace;
 varying vec3 vFacing;
 varying float vLit;
 varying float vShine;
+varying float vRise;
+varying float vClear;
 uniform sampler2D uLamps;
 uniform vec4 uLampArea;
 uniform float uLampPower;
+uniform vec3 uLampMix;
+uniform vec3 uShade;
+uniform vec3 uDusk;
+`;
+
+/** Sides get darker towards the floor, and where they look away from the light. */
+const FRAGMENT_SHADE = /* glsl */ `
+#ifdef IS_DRAWN
+  float up = max(vFacing.y, 0.0);
+  up *= up;
+  float side = (0.8 + 0.14 * (1.0 + dot(vFacing.xz, vec2(-0.75, 0.66)))) *
+    (0.5 + 0.5 * clamp(vRise / 1.6, 0.0, 1.0));
+  float shade = 1.0 - uShade.z * (1.0 - up) * (1.0 - side);
+  shade *= 1.0 - uShade.x * (0.5 - 0.5 * dot(vFacing, vec3(-0.45, 0.8, 0.4)));
+  shade *= 1.0 - uShade.y * (1.0 - up) * (1.0 - smoothstep(0.0, 0.45, max(vPlace.y, 0.0)));
+  #ifdef USE_SHADOWMAP
+    if (uLampMix.z > 0.0) shade *= 1.0 - uLampMix.z * (1.0 - getShadowMask());
+  #endif
+  outgoingLight = diffuseColor.rgb * shade * uDusk;
+#endif
+`;
+
+/** A little of its colour, and a cool shine. */
+const FRAGMENT_CLEAR = /* glsl */ `
+#ifdef IS_CLEAR_WALL
+  outgoingLight = mix(outgoingLight, outgoingLight * 1.7 + vec3(0.015, 0.05, 0.075), vClear);
+  diffuseColor.a = mix(1.0, 0.2, vClear);
+#endif
 `;
 
 const FRAGMENT_LIGHT = /* glsl */ `
+${FRAGMENT_SHADE}
 if (uLampPower > 0.0 && vLit > 0.0) {
   // A little in front of the surface: what faces a lamp gets more light than its back.
   vec2 at = (vPlace.xz + vFacing.xz * 0.2 - uLampArea.xy) * uLampArea.zw;
   vec3 lamp = texture2D(uLamps, at).rgb;
-  outgoingLight += lamp * diffuseColor.rgb * (uLampPower * vLit * (0.8 + 0.2 * vFacing.y));
+  vec3 back = diffuseColor.rgb * uLampMix.x + uLampMix.y;
+  outgoingLight += lamp * back * (uLampPower * vLit * (0.8 + 0.2 * vFacing.y));
 }
+${FRAGMENT_CLEAR}
 outgoingLight = mix(outgoingLight, diffuseColor.rgb, vShine);
 #include <opaque_fragment>
 `;
 
+type Define = "IS_CUT" | "IS_WALL" | "IS_SOLID_WALL" | "IS_CLEAR_WALL";
+
 function patch<T extends Material>(
   material: T,
   uniforms: FloorUniforms,
-  isCut: boolean,
-  tile: number | null = null,
+  { shade }: Look,
+  defines: readonly Define[],
+  tile = 1,
 ): T {
-  if (isCut) material.defines = { ...material.defines, IS_CUT: "" };
-  if (tile !== null) material.defines = { ...material.defines, IS_WALL: "" };
+  const all = shade ? [...defines, "IS_DRAWN"] : defines;
+  material.defines = {
+    ...material.defines,
+    ...Object.fromEntries(all.map((name) => [name, ""])),
+  };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uCuts: uniforms.cuts,
       uLamps: uniforms.lamps,
       uLampArea: uniforms.lampArea,
       uLampPower: uniforms.lampPower,
-      uTile: { value: tile ?? 1 },
+      uLampMix: uniforms.lampMix,
+      uShade: uniforms.shade,
+      uDusk: uniforms.dusk,
+      uTile: { value: tile },
     });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", VERTEX_HEAD)
       .replace("#include <begin_vertex>", VERTEX_PLACE);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", FRAGMENT_HEAD)
+      .replace(
+        "#include <shadowmap_pars_fragment>",
+        "#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>",
+      )
       .replace("#include <opaque_fragment>", FRAGMENT_LIGHT);
   };
-  material.customProgramCacheKey = () =>
-    `exo-floor-planner-${isCut ? "cut" : "whole"}${tile === null ? "" : "-wall"}`;
+  material.customProgramCacheKey = () => `exo-floor-planner-${all.join()}`;
   return material;
 }
 
-/** With outlines, everything is a little further away than it is, so that they are in front. */
-const behindLines = (outlined: boolean): object =>
-  outlined ? { polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 } : {};
+/** What the materials need to know about the theme. */
+export interface Look {
+  readonly shade: Shade | null;
+  readonly lines: { readonly glow: boolean } | null;
+}
 
-/** Walls, furniture, frames and doors: one material, the colours are in the mesh. */
-export const solidMaterial = (uniforms: FloorUniforms, outlined: boolean): MeshLambertMaterial =>
+/** With outlines, everything is a little further away than it is, so that they are in front. */
+const behindLines = ({ lines }: Look): object =>
+  lines ? { polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 } : {};
+
+/** Furniture, frames and doors: one material, the colours are in the mesh. */
+export const solidMaterial = (uniforms: FloorUniforms, look: Look): MeshLambertMaterial =>
   patch(
     // Both sides throw shadows. Otherwise the sun shines through the corners of the walls.
-    new MeshLambertMaterial({
-      vertexColors: true,
-      shadowSide: DoubleSide,
-      ...behindLines(outlined),
-    }),
+    new MeshLambertMaterial({ vertexColors: true, shadowSide: DoubleSide, ...behindLines(look) }),
     uniforms,
-    true,
+    look,
+    ["IS_CUT"],
   );
 
-export const glassMaterial = (uniforms: FloorUniforms): MeshLambertMaterial =>
+export const glassMaterial = (uniforms: FloorUniforms, look: Look): MeshLambertMaterial =>
   patch(
     new MeshLambertMaterial({
       vertexColors: true,
@@ -166,30 +243,60 @@ export const glassMaterial = (uniforms: FloorUniforms): MeshLambertMaterial =>
       side: DoubleSide,
     }),
     uniforms,
-    true,
+    look,
+    ["IS_CUT"],
   );
 
-/** Walls with bricks, tiles or stripes. `height` is how many metres the picture covers. */
-export const wallMaterial = (
+/** A picture with bricks, tiles or stripes. `height` is how many metres it covers. */
+export interface WallPicture {
+  readonly map: Texture;
+  readonly height: number;
+}
+
+/** The same walls twice: solid, and as glass. Every wall is only drawn by one of them. */
+export function wallMaterials(
   uniforms: FloorUniforms,
-  map: Texture,
-  height: number,
-  outlined: boolean,
-): MeshLambertMaterial =>
-  patch(
-    new MeshLambertMaterial({ map, shadowSide: DoubleSide, ...behindLines(outlined) }),
-    uniforms,
-    true,
-    1 / height,
-  );
+  look: Look,
+  picture: WallPicture | null,
+): { solid: MeshLambertMaterial; clear: MeshLambertMaterial } {
+  const own = picture ? { map: picture.map } : { vertexColors: true };
+  const defines: readonly Define[] = picture ? ["IS_CUT", "IS_WALL"] : ["IS_CUT"];
+  const tile = picture ? 1 / picture.height : 1;
+  return {
+    solid: patch(
+      new MeshLambertMaterial({ ...own, shadowSide: DoubleSide, ...behindLines(look) }),
+      uniforms,
+      look,
+      [...defines, "IS_SOLID_WALL"],
+      tile,
+    ),
+    clear: patch(
+      new MeshLambertMaterial({ ...own, transparent: true, depthWrite: false }),
+      uniforms,
+      look,
+      [...defines, "IS_CLEAR_WALL"],
+      tile,
+    ),
+  };
+}
 
 /** Outlines of walls and furniture. */
-export const lineMaterial = (uniforms: FloorUniforms): LineBasicMaterial =>
-  patch(new LineBasicMaterial({ vertexColors: true }), uniforms, true);
+export const lineMaterial = (uniforms: FloorUniforms, look: Look): LineBasicMaterial =>
+  patch(
+    new LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      blending: look.lines?.glow ? AdditiveBlending : NormalBlending,
+    }),
+    uniforms,
+    { ...look, shade: null },
+    ["IS_CUT"],
+  );
 
 export const groundMaterial = (
   uniforms: FloorUniforms,
+  look: Look,
   map: Texture | null,
-  outlined: boolean,
 ): MeshLambertMaterial =>
-  patch(new MeshLambertMaterial({ map, ...behindLines(outlined) }), uniforms, false);
+  patch(new MeshLambertMaterial({ map, ...behindLines(look) }), uniforms, look, []);

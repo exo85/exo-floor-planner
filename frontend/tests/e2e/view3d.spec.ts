@@ -232,9 +232,9 @@ test("walls, floors and the view from above can be chosen", async ({ page }) => 
   const heights = (): Promise<number[]> =>
     view(page).evaluate((v) => {
       const { scene } = v as unknown as {
-        scene: { models: { model: { wantedHeights: number[] } }[] };
+        scene: { models: { model: { wantedLooks: { height: number }[] } }[] };
       };
-      return scene.models.flatMap((m) => [...m.model.wantedHeights]);
+      return scene.models.flatMap((m) => m.model.wantedLooks.map((look) => look.height));
     });
   expect(new Set(await heights()).size).toBeGreaterThan(1);
   await button(page, "What is shown").click();
@@ -464,7 +464,17 @@ test("every theme works in 3D, and gives back what the one before used", async (
         ).scene.memory,
     );
   const start = await memory();
-  for (const theme of ["neon", "blueprint", "model", "pastel", "ink", "night", "home"]) {
+  await button(page, "What is shown").click();
+  for (const [theme, text] of [
+    ["neon", "rgb(232, 238, 252)"],
+    ["blueprint"],
+    ["model"],
+    ["pastel"],
+    ["evening"],
+    ["ink", "rgb(0, 0, 0)"],
+    ["night"],
+    ["home"],
+  ] as const) {
     await page.locator("exo-floor-planner-card").evaluate(
       (card, name) =>
         (card as unknown as { setConfig(config: object): void }).setConfig({
@@ -475,6 +485,8 @@ test("every theme works in 3D, and gives back what the one before used", async (
     );
     await rests(page);
     expect((await memory()).calls).toBeLessThan(40);
+    // Also readable when Home Assistant itself is light.
+    if (text) await expect(button(page, "Stacked")).toHaveCSS("color", text);
   }
   const end = await memory();
   expect(end.geometries).toBeLessThanOrEqual(start.geometries + 1);

@@ -1,5 +1,6 @@
 /** More for the garden and the terrace. */
 import {
+  noise,
   ball,
   box,
   four,
@@ -19,9 +20,8 @@ import {
 } from "./parts.ts";
 
 const outdoor = group("outdoor");
-
-/** Always the same, but without a pattern that one sees. */
-const noise = (i: number, k = 0.7549): number => (i * k) % 1;
+const plants = group("plants");
+const water = group("water");
 
 const slats = (
   count: number,
@@ -452,7 +452,7 @@ export const GARDEN: readonly FurnitureType[] = [
     ball(0, 0, h * 0.18, w * 0.6, d * 0.76, h * 0.5, "main"),
     box(0, -d * 0.3, h - 0.04, w * 0.88, 0.04, 0.04, "dark", 0),
   ]),
-  outdoor.free("vegetable_patch", [2.4, 1.2, 0.4], (w, d, h) => [
+  plants.free("vegetable_patch", [2.4, 1.2, 0.4], (w, d, h) => [
     box(0, 0, 0, w, d, h * 0.24, "dark", 0.04),
     ...times(3, (j) =>
       row(Math.max(4, Math.round(w / 0.3)), w - 0.16, (x, each, i) => {
@@ -598,7 +598,7 @@ export const GARDEN: readonly FurnitureType[] = [
   ]),
 
   // To look at
-  outdoor.free("fountain", [1.7, 1.7, 1.5], (w, d, h) => [
+  water.free("fountain", [1.7, 1.7, 1.5], (w, d, h) => [
     round(0, 0, 0, w, d, h * 0.24, "main"),
     round(0, 0, h * 0.24, w * 0.88, d * 0.88, 0.005, "water"),
     round(0, 0, h * 0.2, w * 0.14, d * 0.14, h * 0.4, "main"),
@@ -717,7 +717,7 @@ export const GARDEN: readonly FurnitureType[] = [
   ]),
 
   // Plants
-  outdoor.free("flower_pot", [0.55, 0.55, 1.05], (w, d, h) => [
+  plants.free("flower_pot", [0.55, 0.55, 1.05], (w, d, h) => [
     pot(0, 0, 0, w * 0.94, d * 0.94, h * 0.46),
     ball(0, 0, h * 0.4, w * 0.96, d * 0.96, h * 0.42, "green"),
     ...blossoms(12, w * 0.92, d * 0.92, h * 0.5, h * 0.44, 0.11).map((p) => ({
@@ -725,12 +725,12 @@ export const GARDEN: readonly FurnitureType[] = [
       tone: "fire" as const,
     })),
   ]),
-  outdoor.free("olive_tree", [0.95, 0.95, 2], (w, d, h) => [
+  plants.free("olive_tree", [0.95, 0.95, 2], (w, d, h) => [
     pot(0, 0, 0, w * 0.56, d * 0.56, h * 0.22, "brick"),
     round(0, 0, h * 0.2, 0.08, 0.08, h * 0.36, "wood"),
     ...leaves(w, d, h * 0.46, h * 0.54),
   ]),
-  outdoor.free("fruit_tree", [2.6, 2.6, 3.2], (w, d, h) => [
+  plants.free("fruit_tree", [2.6, 2.6, 3.2], (w, d, h) => [
     trunk(0.2, h * 0.44),
     ...leaves(w, d, h * 0.32, h * 0.68),
     ...times(18, (i) => {
@@ -748,28 +748,28 @@ export const GARDEN: readonly FurnitureType[] = [
       );
     }),
   ]),
-  outdoor.free("blossom_tree", [2.8, 2.8, 3.6], (w, d, h) => [
+  plants.free("blossom_tree", [2.8, 2.8, 3.6], (w, d, h) => [
     trunk(0.2, h * 0.46),
     ...leaves(w, d, h * 0.34, h * 0.66).map((p) => ({ ...p, tone: "bloom" as const })),
   ]),
-  outdoor.free("birch", [2.2, 2.2, 5.8], (w, d, h) => [
+  plants.free("birch", [2.2, 2.2, 5.8], (w, d, h) => [
     trunk(0.18, h * 0.7, "white"),
     ...times(5, (i) => box(0.02, 0.07, h * (0.08 + i * 0.07), 0.1, 0.05, 0.04, "dark", 0)),
-    ...leaves(w, d, h * 0.32, h * 0.44),
-    ...leaves(w * 0.76, d * 0.76, h * 0.58, h * 0.42),
+    ...leaves(w, d, h * 0.32, h * 0.44, "leaf"),
+    ...leaves(w * 0.76, d * 0.76, h * 0.58, h * 0.42, "leaf"),
   ]),
-  outdoor.free("cypress", [0.85, 0.85, 3.8], (w, d, h) => [
+  plants.free("cypress", [0.85, 0.85, 3.8], (w, d, h) => [
     trunk(0.12, h * 0.1),
-    round(0, 0, h * 0.06, w * 0.7, d * 0.7, h * 0.24, "green", 1.4),
-    round(0, 0, h * 0.3, w * 0.98, d * 0.98, h * 0.4, "green", 0.66),
-    round(0, 0, h * 0.7, w * 0.64, d * 0.64, h * 0.3, "green", 0.05),
+    round(0, 0, h * 0.06, w * 0.7, d * 0.7, h * 0.24, "leaf", 1.4),
+    round(0, 0, h * 0.3, w * 0.98, d * 0.98, h * 0.4, "leaf", 0.66),
+    round(0, 0, h * 0.7, w * 0.64, d * 0.64, h * 0.3, "leaf", 0.05),
   ]),
-  outdoor.free("flower_bush", [1.1, 1, 0.95], (w, d, h) => [
+  plants.free("flower_bush", [1.1, 1, 0.95], (w, d, h) => [
     ball(0, 0, 0, w * 0.9, d * 0.9, h * 0.92, "green"),
     ball(-w * 0.2, d * 0.14, 0, w * 0.56, d * 0.6, h * 0.76, "green"),
     ...blossoms(22, w * 0.86, d * 0.86, h * 0.14, h * 0.82, 0.14),
   ]),
-  outdoor.free("lavender", [1.2, 0.45, 0.55], (w, d, h) =>
+  plants.free("lavender", [1.2, 0.45, 0.55], (w, d, h) =>
     row(Math.max(2, Math.round(w / 0.4)), w, (x, each) => [
       ball(x, 0, 0, each * 0.96, d * 0.92, h * 0.6, "green"),
       ...times(9, (i) => {
@@ -787,7 +787,7 @@ export const GARDEN: readonly FurnitureType[] = [
       }),
     ]),
   ),
-  outdoor.free("ornamental_grass", [0.9, 0.9, 1.3], (w, d, h) => [
+  plants.free("ornamental_grass", [0.9, 0.9, 1.3], (w, d, h) => [
     round(0, 0, 0, w * 0.3, d * 0.3, h * 0.5, "green", 2.4),
     ...times(16, (i) => {
       const a = i * 2.4;
@@ -815,7 +815,7 @@ export const GARDEN: readonly FurnitureType[] = [
       ];
     }),
   ]),
-  outdoor.free("sunflowers", [1, 0.45, 1.9], (w, d, h) =>
+  plants.free("sunflowers", [1, 0.45, 1.9], (w, d, h) =>
     row(Math.max(2, Math.round(w / 0.3)), w, (x, _each, i) => {
       const y = (i % 2 ? 1 : -1) * d * 0.14;
       const top = h * (0.82 + noise(i) * 0.1);
@@ -921,7 +921,7 @@ export const GARDEN: readonly FurnitureType[] = [
   ]),
 
   // Technology, and what else stands there
-  outdoor.wall("outdoor_shower", [0.8, 0.8, 2.25], (w, d, h) => [
+  water.wall("outdoor_shower", [0.8, 0.8, 2.25], (w, d, h) => [
     ...slats(6, w, d, 0, 0.05),
     box(0, -d / 2 + 0.05, 0.05, 0.12, 0.08, h - 0.05, "wood", 0),
     box(0, -d * 0.24, h - 0.06, 0.03, d * 0.44, 0.03, "metal", 0),

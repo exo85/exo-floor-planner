@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 7
+SCHEMA_VERSION: Final = 8
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -67,14 +67,17 @@ WALL_MATERIALS: Final = (
 THEMES: Final = (
     "home",
     "neon",
-    "synthwave",
     "blueprint",
-    "model",
-    "night",
+    "day",
+    "focus",
+    "synthwave",
     "cozy",
+    "evening",
+    "winter",
+    "model",
     "pastel",
     "paper",
-    "winter",
+    "night",
     "ink",
 )
 OPENING_TYPES: Final = ("door", "window", "sliding_door", "garage_door", "opening")
@@ -489,6 +492,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     5: lambda plan: _change_furniture(plan, _hang),
     # 7 has colours for devices that are on and off, and holes in floors.
     6: lambda plan: plan,
+    # 8 knows three more themes.
+    7: lambda plan: plan,
 }
 
 

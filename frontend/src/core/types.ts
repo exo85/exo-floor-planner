@@ -4,7 +4,7 @@
  */
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export type Point = readonly [x: number, y: number];
 
@@ -57,14 +57,17 @@ export type WallMaterial = (typeof WALL_MATERIALS)[number];
 export const THEMES = [
   "home",
   "neon",
-  "synthwave",
   "blueprint",
-  "model",
-  "night",
+  "day",
+  "focus",
+  "synthwave",
   "cozy",
+  "evening",
+  "winter",
+  "model",
   "pastel",
   "paper",
-  "winter",
+  "night",
   "ink",
 ] as const;
 export type ThemeId = (typeof THEMES)[number];

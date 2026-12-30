@@ -223,8 +223,9 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
 
   /** From the bottom to the top. */
   private shownFloors(): ShownFloor[] {
-    const { geometry, plan, floorMode, walls, below } = this;
+    const { geometry, plan, floorMode, below } = this;
     if (!geometry) return [];
+    const walls = this.walls === "auto" ? this.paint.frontWalls : this.walls;
     const floors = plan?.floors ?? [];
     const active = floors.findIndex((f) => f.id === geometry.floor.id);
     if (floorMode === "one" || floors.length < 2 || active < 0) {
@@ -446,7 +447,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
     const { floor, hass } = this;
     if (!floor || !hass) return nothing;
     return html`<div
-      class=${this.scrollPage ? "stage scrolls" : "stage"}
+      class=${`${this.stageClass}${this.scrollPage ? " scrolls" : ""}`}
       style=${this.stageStyle}
       tabindex="0"
       role="group"

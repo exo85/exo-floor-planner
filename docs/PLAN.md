@@ -123,8 +123,12 @@ The format is documented in [PLAN_FORMAT.md](PLAN_FORMAT.md). Rules that the ren
   floor has one picture of its lamp light, painted with the same light areas as in 2D. Walls, floors and
   furniture read it. Light stops at walls and closed doors, and 50 lamps cost as much as one.
 - **Walls are lowered in the shader.** Each wall has a number, and a list says how high it is drawn. So
-  nothing has to be built again while the camera turns.
-- **3D looks the same in the light and the dark theme.** Day and night come from the sun, not from the theme.
+  nothing has to be built again while the camera turns. The same list says how clear a wall is: in most themes, walls
+  in front turn into glass and keep their height. They are drawn by a second mesh with the same shape.
+- **3D looks the same when Home Assistant is light or dark.** Day and night come from the sun, or from the theme.
+- **Most themes draw their light** instead of calculating it (`Shade` in `core/themes.ts`): sides are darker than tops,
+  and everything is darker near the floor. Recoloured themes start from the colours of the neon theme; a formula turns
+  their brightness into two other colours. Both come from NeonPlan 3D (see `THIRD_PARTY_NOTICES.md`).
 - **2D stays the standard.** A card shows 3D with `view: 3d` or `view: auto`, or when somebody presses the
   button. That choice is remembered on the device.
 - **A door without a sensor** stands open inside the home, as on a paper plan, and is closed when it leads outside.

@@ -23,8 +23,18 @@ export const TONES = [
   "brick",
   "sand",
   "bloom",
+  "leaf",
+  "leaf_light",
+  "leaf_dark",
+  "red",
+  "yellow",
+  "violet",
 ] as const;
-/** `main`, `soft` and `bloom` (flowers) can be changed with the colour of the piece, and `wood` with its second colour. */
+/**
+ * The colour of the piece changes `main`, `soft`, `bloom` (flowers) and `leaf` with its two
+ * shades, and its second colour `wood`. Leaves that keep their colour, for example in a pot,
+ * are `green`.
+ */
 export type Tone = (typeof TONES)[number];
 
 /**
@@ -69,6 +79,8 @@ export const FURNITURE_GROUPS = [
   "utility",
   "hobby",
   "outdoor",
+  "plants",
+  "water",
   "fences",
   "vehicles",
   "building",
@@ -341,12 +353,31 @@ export const counter: MakeParts = (w, d, h) => [
   box(0, 0, h - 0.04, w, d, 0.04, "wood", 0.01),
 ];
 
+/** Always the same, but without a pattern that one sees. From 0 to 1. */
+export const noise = (i: number, k = 0.7549): number => (i * k) % 1;
+
+/** A thin upright stick. */
+export const rod = (
+  x: number,
+  y: number,
+  z: number,
+  h: number,
+  size = 0.03,
+  tone: Tone = "metal",
+): Part => round(x, y, z, size, size, h, tone);
+
 /** Leaves of a plant or a tree around a middle. */
-export const leaves = (w: number, d: number, z: number, h: number): Part[] => [
-  ball(0, 0, z, w * 0.78, d * 0.78, h * 0.86, "green"),
-  ball(-w * 0.17, d * 0.13, z + h * 0.1, w * 0.62, d * 0.62, h * 0.6, "green"),
-  ball(w * 0.18, -d * 0.12, z + h * 0.2, w * 0.6, d * 0.6, h * 0.62, "green"),
-  ball(w * 0.06, d * 0.17, z + h * 0.42, w * 0.55, d * 0.55, h * 0.58, "green"),
+export const leaves = (
+  w: number,
+  d: number,
+  z: number,
+  h: number,
+  tone: Tone = "green",
+): Part[] => [
+  ball(0, 0, z, w * 0.78, d * 0.78, h * 0.86, tone),
+  ball(-w * 0.17, d * 0.13, z + h * 0.1, w * 0.62, d * 0.62, h * 0.6, tone),
+  ball(w * 0.18, -d * 0.12, z + h * 0.2, w * 0.6, d * 0.6, h * 0.62, tone),
+  ball(w * 0.06, d * 0.17, z + h * 0.42, w * 0.55, d * 0.55, h * 0.58, tone),
 ];
 
 /** A bin, a pot, a bucket: wider at the top. */

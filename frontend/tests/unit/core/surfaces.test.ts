@@ -62,13 +62,51 @@ describe("themes", () => {
     for (const darkHome of theme === "home" ? [false] : [false, true]) {
       const paint = paintOf(theme, null, darkHome);
       const floor = paint.floor("wood", null, 0);
-      // The architect's model is white on purpose. There, lines and shadows show the walls.
       const onPaper = paint.paperFloor(floor.base);
-      if (!paint.lines) expect(contrast(paint.top, onPaper)).toBeGreaterThan(0.12);
-      else expect(contrast(paint.lines.walls, floor.base)).toBeGreaterThan(0.25);
-      if (paint.stage) expect(contrast(paint.stage.text, onPaper)).toBeGreaterThan(0.4);
+      expect(contrast(paint.top, onPaper)).toBeGreaterThan(0.2);
+      if (paint.lines) expect(contrast(paint.lines.walls, paint.cap)).toBeGreaterThan(0.2);
+      if (paint.stage) {
+        const { surface, text, quiet, accent, onAccent } = paint.stage;
+        expect(contrast(text, surface)).toBeGreaterThan(0.6);
+        expect(contrast(quiet, surface)).toBeGreaterThan(0.3);
+        expect(contrast(accent, surface)).toBeGreaterThan(0.3);
+        expect(contrast(accent, onAccent)).toBeGreaterThan(0.35);
+      }
       expect(paintOf(theme, null, darkHome)).toBe(paint);
     }
+  });
+
+  test("recoloured themes use the formula and the colours of NeonPlan 3D", () => {
+    // Read from pictures of its demo: a terrace and a lawn in the same light.
+    const near = (color: string, expected: string): void => {
+      parseHex(color).forEach((v, i) => {
+        expect(Math.abs(v - parseHex(expected)[i]!), `${color} ${expected}`).toBeLessThan(14);
+      });
+    };
+    for (const [theme, terrace, lawn] of [
+      ["neon", "#1d1c30", "#0d2620"],
+      ["blueprint", "#406c9c", "#406c9c"],
+      ["day", "#8e8e9b", "#8a9c96"],
+      ["focus", "#383e48", "#383e48"],
+      ["synthwave", "#4c2869", "#4a2b66"],
+      ["model", "#e9e7e9", "#e7ece7"],
+      ["pastel", "#c2c2f2", "#b2e9e2"],
+      ["paper", "#d9ccc4", "#d5d5c1"],
+    ] as const) {
+      const { ground } = paintOf(theme, null, false);
+      near(ground("paving", null, 0).base, terrace);
+      near(ground("grass", null, 0).base, lawn);
+    }
+  });
+
+  test("own colours stay in homely themes", () => {
+    for (const theme of ["home", "cozy", "evening", "winter", "night"] as const) {
+      const paint = paintOf(theme, null, true);
+      expect(paint.piece("main", "#aa3344", null)).toBe("#aa3344");
+      expect(paint.floor("wood", "#884422", 0).base).toBe("#884422");
+    }
+    const { piece } = paintOf("neon", null, true);
+    expect(piece("main", "#aa3344", null)).toBe(piece("main", null, null));
   });
 
   test("the accent only changes themes with glowing lines", () => {

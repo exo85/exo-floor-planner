@@ -256,7 +256,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
     const { geometry, hass, paint, floor, planStates, below } = this;
     if (!geometry || !hass || !floor) return nothing;
     return html`<div
-      class="stage"
+      class=${this.stageClass}
       style=${this.stageStyle}
       tabindex="0"
       role="group"

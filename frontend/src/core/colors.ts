@@ -18,6 +18,12 @@ const TONE_COLORS: Readonly<Record<Tone, string>> = {
   brick: "#b9745a",
   sand: "#e4d2a8",
   bloom: "#e08fb2",
+  leaf: "#7fae74",
+  leaf_light: "#9cc381",
+  leaf_dark: "#5f9165",
+  red: "#cf4a48",
+  yellow: "#f0c244",
+  violet: "#8f74c6",
 };
 
 export function parseHex(color: string): Rgb {
@@ -50,13 +56,16 @@ export const darken = (color: string, t: number): string =>
   toHex(mixRgb(parseHex(color), BLACK, t));
 
 /**
- * The colour of a furniture part. The colour of the piece replaces `main` and `soft`, its
- * second colour what is made of wood.
+ * The colour of a furniture part. The colour of the piece replaces `main` and `soft`, flowers
+ * and leaves, its second colour what is made of wood.
  */
 export function toneColor(tone: Tone, color: string | null, wood: string | null): string {
   if (wood && tone === "wood") return wood;
-  if (color && (tone === "main" || tone === "bloom")) return color;
-  if (color && tone === "soft") return lighten(color, 0.18);
+  if (color) {
+    if (tone === "main" || tone === "bloom" || tone === "leaf") return color;
+    if (tone === "soft" || tone === "leaf_light") return lighten(color, 0.18);
+    if (tone === "leaf_dark") return darken(color, 0.16);
+  }
   return TONE_COLORS[tone];
 }
 

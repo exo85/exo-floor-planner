@@ -16,4 +16,8 @@ the JBIG2 decoder of PDFium (BSD-3-Clause / Apache-2.0), qcms (MIT) and a colour
 The words in the logo and the banner are set in [Outfit](https://github.com/Outfitio/Outfit-Fonts) (SIL Open Font
 License 1.1). The font itself is not part of this project.
 
-No code, icons, models or texts of other floor plan projects are used.
+The look of most themes comes from [NeonPlan 3D](https://github.com/Mastershort/neonplan3d) (MIT, Copyright (c) 2026
+Mastershort): its colours, how strong its lines, lamps and shadows are, and the formula that makes one theme from
+another. They are written again for this project, in `frontend/src/core/themes.ts` and `frontend/src/view3d/materials.ts`.
+
+No icons, models, pictures or texts of other floor plan projects are used.

@@ -9,6 +9,8 @@ import {
   DoubleSide,
   Group,
   HemisphereLight,
+  LineBasicMaterial,
+  LineSegments,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -22,24 +24,24 @@ import {
 } from "three";
 import { FIELD_OF_VIEW, cameraAxes, type Box3, type Camera, type Point3 } from "../core/camera.ts";
 import { toHex } from "../core/colors.ts";
-import { wallHeights, type WallMode } from "../core/cutaway.ts";
+import { wallLooks, type WallStyle } from "../core/cutaway.ts";
 import type { States } from "../core/device-state.ts";
 import type { FloorGeometry } from "../core/floor-geometry.ts";
 import { commonParts } from "../core/geometry/cut.ts";
 import { boundsOf, type Bounds } from "../core/geometry/polygon.ts";
 import type { Daylight } from "../core/sun.ts";
 import type { Finish } from "../core/surfaces.ts";
-import { paintOf, type Paint } from "../core/themes.ts";
+import type { Paint } from "../core/themes.ts";
 import type { Hole } from "../core/types.ts";
 import type { Size } from "../core/view.ts";
-import { FloorModel, HOLE, MASK_ORDER, flat } from "./floor-model.ts";
-import { finishTexture } from "./ground.ts";
+import { EARTH, FloorModel, HOLE, MASK_ORDER, flat } from "./floor-model.ts";
+import { finishTexture, groundGrid } from "./ground.ts";
 
 export interface ShownFloor {
   readonly geometry: FloorGeometry;
   /** Height above zero in the picture. */
   readonly z: number;
-  readonly walls: WallMode;
+  readonly walls: WallStyle;
   /** One only sees this floor through these holes in the next one. */
   readonly through?: readonly Hole[];
 }
@@ -102,9 +104,12 @@ export class PlanScene {
       stencilZPass: ReplaceStencilOp,
     }),
   );
+  private readonly grid = new LineSegments(
+    new BufferGeometry(),
+    new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }),
+  );
   /** Floors and walls with the same finish share their picture. */
   private readonly textures = new Map<string, Texture>();
-  private paint = paintOf("home", null, false);
   private models: { floor: ShownFloor; model: FloorModel }[] = [];
   private size: Size = { width: 0, height: 0 };
   private camera: Camera | null = null;
@@ -140,7 +145,8 @@ export class PlanScene {
     this.mask.renderOrder = MASK_ORDER;
     this.mask.frustumCulled = false;
     this.mask.visible = false;
-    this.scene.add(this.floors, this.mask, this.sky, this.sun, this.sun.target);
+    this.grid.frustumCulled = false;
+    this.scene.add(this.floors, this.mask, this.grid, this.sky, this.sun, this.sun.target);
     this.applyQuality();
     canvas.addEventListener("webglcontextlost", this.onContextLost);
     canvas.addEventListener("webglcontextrestored", this.onContextRestored);
@@ -151,7 +157,6 @@ export class PlanScene {
 
   setFloors(shown: readonly ShownFloor[], states: States | null, paint: Paint): void {
     const before = this.models;
-    this.paint = paint;
     const reusable = new Map(
       before.filter((m) => m.model.paint === paint).map((m) => [m.floor.geometry, m.model]),
     );
@@ -164,7 +169,7 @@ export class PlanScene {
       const model = known ?? new FloorModel(floor.geometry, paint, this.textureOf, isBehind);
       model.group.position.set(0, floor.z, 0);
       if (!known) {
-        model.setLampPower(this.lampPower * paint.lamps);
+        this.lightUp(model);
         model.setStates(states);
         model.showSights(this.withSights);
         this.floors.add(model.group);
@@ -173,6 +178,7 @@ export class PlanScene {
     });
     for (const model of [...reusable.values(), ...outdated.map((m) => m.model)]) model.dispose();
     this.setMask(shown);
+    this.setGrid(paint.grid);
     this.dropTextures();
     this.updateWalls(before.length === 0);
     this.fitSun();
@@ -190,6 +196,15 @@ export class PlanScene {
       below.through!.flatMap((h) => commonParts(room.points, h.points)),
     );
     this.mask.geometry = flat(parts, above.z, () => [0, 0]);
+  }
+
+  private setGrid(color: string | null): void {
+    const { box } = this;
+    this.grid.visible = color !== null && box !== null;
+    this.grid.geometry.dispose();
+    if (!color || !box) return;
+    this.grid.geometry = groundGrid(box, color);
+    this.grid.position.y = box.minZ - EARTH - 0.05;
   }
 
   private readonly textureOf = (finish: Finish): Texture => {
@@ -243,7 +258,8 @@ export class PlanScene {
     this.sky.groundColor.lerpColors(NIGHT_GROUND, DAY_GROUND, day);
     this.sun.intensity = 1.9 * sun;
     this.lampPower = 1.5 - 0.55 * day;
-    for (const { model } of this.models) model.setLampPower(this.lampPower * this.paint.lamps);
+    this.day = { day, sun };
+    for (const { model } of this.models) this.lightUp(model);
     this.sun.color.set(toHex(color));
     this.sun.visible = sun > 0.01;
     this.sunFrom = direction;
@@ -252,6 +268,12 @@ export class PlanScene {
   }
   private sunFrom: Point3 = [0.4, 0.4, 0.8];
   private lampPower = 1;
+  private day = { day: 1, sun: 1 };
+
+  private lightUp(model: FloorModel): void {
+    const { day, sun } = this.day;
+    model.setLight(this.lampPower, sun, day);
+  }
 
   /** The sun has to see everything, but nothing more: its picture has few pixels. */
   private fitSun(): void {
@@ -335,11 +357,8 @@ export class PlanScene {
     if (!this.camera) return;
     const { eye } = cameraAxes(this.camera);
     for (const { floor, model } of this.models) {
-      const before = model.wantedHeights.length ? model.wantedHeights : null;
-      model.setHeights(
-        wallHeights(floor.geometry, floor.walls, eye, this.camera.polar, before),
-        now || !before,
-      );
+      const { geometry, walls } = floor;
+      model.setLooks(wallLooks(geometry, walls, eye, this.camera.polar, model.wantedLooks), now);
     }
   }
 
@@ -468,6 +487,8 @@ export class PlanScene {
     this.models = [];
     this.mask.geometry.dispose();
     this.mask.material.dispose();
+    this.grid.geometry.dispose();
+    this.grid.material.dispose();
     for (const texture of this.textures.values()) texture.dispose();
     this.sun.shadow.map?.dispose();
     this.sun.dispose();

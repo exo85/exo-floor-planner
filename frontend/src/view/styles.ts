@@ -78,6 +78,16 @@ export const markerStyles = css`
       0 0 3px var(--ph-surface),
       0 0 3px var(--ph-surface);
   }
+  /* In themes, names lie on small plates. */
+  .plates .room-name {
+    height: auto;
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: var(--ph-plate);
+    color: var(--ph-on-plate);
+    opacity: 0.94;
+    text-shadow: none;
+  }
   /* Cables do not go through names. */
   .room-name.above {
     z-index: 2;
@@ -96,6 +106,10 @@ export const markerStyles = css`
   .room-name.selected {
     opacity: 1;
     color: var(--ph-accent);
+  }
+  .plates .room-name.selected {
+    background: var(--ph-accent);
+    color: var(--ph-on-accent);
   }
   button[hidden] {
     display: none;

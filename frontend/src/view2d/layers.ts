@@ -105,7 +105,7 @@ export function renderGrounds(
     ${geometry.grounds.map(({ ground }, i) => {
       const finish = finishes[i]!;
       return svg`<path d=${pathOf(ground.points)} fill=${fillOf(finish, paint)}
-        stroke=${paint.lines?.pieces ?? paint.paperFloor(darken(finish.base, 0.22))} />`;
+        stroke=${paint.ink?.pieces ?? paint.paperFloor(darken(finish.base, 0.22))} />`;
     })}
     ${geometry.grounds.map(({ ground }) =>
       ground.id === selected
@@ -224,7 +224,7 @@ export function renderWalls(geometry: FloorGeometry, paint: Paint): SVGTemplateR
 function renderPart(part: Part, f: Furniture, paint: Paint): SVGTemplateResult {
   const fill = paint.paperPiece(paint.piece(part.tone, f.color, f.wood_color));
   const opacity = part.tone === "glass" ? 0.45 : 1;
-  const edge = paint.lines?.pieces ?? darken(fill, paint.dark ? 0.35 : 0.22);
+  const edge = paint.ink?.pieces ?? darken(fill, paint.dark ? 0.35 : 0.22);
   const turn = part.turn ? `rotate(${n(part.turn)} ${n(part.x)} ${n(part.y)})` : nothing;
   // Bowls are wider at the top, and cones at the bottom. From above one sees the wider end.
   const size = part.shape === "cylinder" ? Math.max(1, part.taper) : 1;
@@ -262,7 +262,7 @@ function renderRunLine(f: Furniture, parts: readonly Part[], paint: Paint): SVGT
     ? lighten(color, Math.max(0.3, 0.9 - luminance(parseHex(color))))
     : darken(color, 0.25);
   return svg`<path class="run" d="M${n(-f.w / 2)} 0H${n(f.w / 2)}"
-    stroke=${paint.lines?.pieces ?? line} />`;
+    stroke=${paint.ink?.pieces ?? line} />`;
 }
 
 /** Where a gate swings, like the doors of the house. */

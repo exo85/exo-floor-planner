@@ -111,6 +111,11 @@ describe("parsePlan", () => {
     });
   });
 
+  test("a plan of version 7 stays as it is: version 8 only knows more themes", () => {
+    const old = files("valid").find(([name]) => name === "version-7.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({ ok: true, plan: { ...old, schema: SCHEMA_VERSION } });
+  });
+
   test("what is wrong in an old plan is found, and nothing breaks before that", () => {
     const pieces = [
       { id: "f1", type: "wall_tv", x: 0, y: 0, w: "wide", d: 0.1, h: 1.75 },

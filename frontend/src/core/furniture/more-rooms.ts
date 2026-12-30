@@ -1,5 +1,7 @@
 /** More for kitchen, bath, utility room, work, hobbies, vehicles, and parts of the building. */
 import {
+  noise,
+  rod,
   ball,
   box,
   cabinet,
@@ -28,11 +30,6 @@ const work = group("work");
 const hobby = group("hobby");
 const vehicles = group("vehicles");
 const building = group("building");
-
-const noise = (i: number, k = 0.7549): number => (i * k) % 1;
-
-const rod = (x: number, y: number, z: number, h: number, size = 0.03, tone: Tone = "metal"): Part =>
-  round(x, y, z, size, size, h, tone);
 
 /** Lying on its side: a wheel, or a roll. Seen from the side it is round. */
 const wheel = (x: number, y: number, size: number, thick = 0.1, tone: Tone = "dark"): Part =>
