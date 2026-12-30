@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.16.0
+
+**Your furniture is the button.** Tap a lamp on the plan and its light goes on or off, in 2D and in 3D. It needs no icon.
+
+- In the editor, select a lamp and choose **Its light**. This can be a light, or the smart plug that the lamp hangs on.
+- **It works for all furniture**: link a cabinet to its strip of light, or a coffee machine to its plug, with
+  **Linked device**.
+- **You see what is on**: the lamp glows in the colour of its light and shines on the floor. Furniture without a lamp gets
+  a line of light around it.
+- Hold it for the window with brightness and colour. Several lamps can switch the same light.
+- **Hide the icon**: when the light has an icon as well, one click in the editor hides it, and another one shows it again.
+- A lamp that can not be reached has a small **!** and is not shown as off.
+
+The editor now shows hidden icons faintly, so that you can select them again.
+
 ## 0.15.1
 
 **A player on the plan, with its buttons.** While music or television plays, a small card next to the player shows what it

@@ -1,7 +1,7 @@
 /** Draws a floor as SVG. One unit is one metre; the group around it does the scaling. */
 import { nothing, svg, type SVGTemplateResult, type TemplateResult } from "lit";
 import { mdiLock, mdiLockOpenVariant } from "@mdi/js";
-import { darken, lighten, luminance, parseHex, toHex } from "../core/colors.ts";
+import { darken, lighten, luminance, mixRgb, parseHex, toHex } from "../core/colors.ts";
 import {
   openingState,
   pieceDoorState,
@@ -21,6 +21,7 @@ import { sharedArea } from "../core/geometry/cut.ts";
 import { rectangle } from "../core/geometry/polygon.ts";
 import { add, along, cross, distance, scale, sub } from "../core/geometry/vec.ts";
 import type { Lamp } from "../core/lamps.ts";
+import type { PieceGlow } from "../core/piece-buttons.ts";
 import { doorOutline, doorsOf, sensorDoors, stillParts } from "../core/piece-doors.ts";
 import type { Sight } from "../core/sights.ts";
 import { cellColor, wrapped, type Finish } from "../core/surfaces.ts";
@@ -413,6 +414,28 @@ export function renderGlows(
           )}
         </radialGradient>
         <path d=${pathOf(area)} fill="url(#lamp-${device.id})" />`;
+    })}
+  </g>`;
+}
+
+/** Lamps that are on, and a line around other furniture that is switched on. */
+export function renderPieceGlows(glows: readonly PieceGlow[]): SVGTemplateResult {
+  return svg`<g class="piece-glows">
+    ${glows.map(({ piece: f, parts, color, isRim }) => {
+      const [halo, fill] = [toHex(color), toHex(mixRgb(color, [255, 255, 255], 0.4))];
+      const shape = (p: Part, size: number, style: string): SVGTemplateResult => {
+        const [w, d] = [p.w * size, p.d * size];
+        const turn = `rotate(${n(p.turn)} ${n(p.x)} ${n(p.y)})`;
+        return p.shape === "box"
+          ? svg`<rect x=${n(p.x - w / 2)} y=${n(p.y - d / 2)} width=${n(w)} height=${n(d)}
+              rx=${n(p.r)} transform=${turn} style=${style} />`
+          : svg`<ellipse cx=${n(p.x)} cy=${n(p.y)} rx=${n(w / 2)} ry=${n(d / 2)}
+              transform=${turn} style=${style} />`;
+      };
+      return svg`<g transform="translate(${n(f.x)} ${n(f.y)}) rotate(${n(f.rotation)})">
+        ${isRim ? nothing : parts.map((p) => shape(p, 1.5, `fill:${halo};fill-opacity:0.35`))}
+        ${parts.map((p) => shape(p, 1, `fill:${isRim ? halo : fill};stroke:${halo}`))}
+      </g>`;
     })}
   </g>`;
 }

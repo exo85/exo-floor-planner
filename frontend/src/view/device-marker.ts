@@ -66,6 +66,7 @@ export function renderDeviceMarker(
       outlined: view.outline !== null,
       problem: view.problem !== null,
       missing: view.problem === "missing",
+      unseen: device.display === "hidden",
       planned: plannedKind(device.entity_id) !== null,
       alert: view.alert,
       selected,

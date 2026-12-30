@@ -267,6 +267,18 @@ A finish has two keys: `key` with the angle, for the patterns in 2D, and `pictur
 only once. In 3D, floors turn in their UVs and walls in the shader (`WallPicture.turn`). On a wall, `y` goes up, so the
 angle is the other way round there.
 
+## How furniture becomes a button
+
+- `core/piece-buttons.ts` finds every piece whose `entity` is something that a tap switches (`defaultTap`). It makes a
+  `Device` for it that is not in the plan, so that tap, hold and names work as for an icon. If the entity has an icon,
+  its own actions count.
+- `litParts` is what of a piece shines. A new lamp in the furniture list needs a line in `BRIGHT`. Without such a part,
+  `glowsOf` gives a rim around the piece. Both views draw exactly these parts.
+- `lampsOf` puts the light on the floor where the lamp is, but only when no icon for it is shown. A lamp on a `switch`
+  gives light as well, a coffee machine does not.
+- A tap goes to what is exactly there: first icons, then the outline of a piece on the screen, then what is close
+  (`targetAt` in `view/plan-view.ts`). The buttons `[data-piece]` are for the keyboard, screen readers and the mouse.
+
 ## How media players work
 
 - `core/media.ts` decides what a player plays, and which buttons it understands (`supported_features`). Titles that are

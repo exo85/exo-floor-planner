@@ -144,7 +144,7 @@ A hole has an `id` and `points`, like a room without walls. It is needed above s
 `z` is how high its lower edge is above the floor, for what hangs on a wall. If it is missing, the piece stands on the floor.
 `rotation` is clockwise. With `rotation: 0` the back of a sofa is at the top of the plan and its front looks
 down. `color` changes the main colour, and `wood_color` the parts of wood. `entity` links the piece to a device,
-for example a TV.
+for example a TV. If a tap can switch this device, such as a light, the piece is a button for it.
 
 `part_colors` gives single parts their own colour: `{"top": "#4a4f55", "front": "#7f9a8b"}`. The parts are `top`,
 `body`, `front` (doors and drawers), `handle`, `legs` and `cushion`. What is missing has the colours above.

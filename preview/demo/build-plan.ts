@@ -314,7 +314,9 @@ function groundFloor(empty: Floor): Floor {
         color: "#a8493c",
         door_entities: ["binary_sensor.mailbox"],
       })
-      .put("garden_lamp", [6.2, 10.6], { free: true })
+      // The lamps themselves are the buttons. There is no icon for them.
+      .put("floor_lamp", [4.15, 2.35], { entity: "light.reading_lamp" })
+      .put("garden_lamp", [6.2, 10.6], { free: true, entity: "light.path_light" })
       .device("light.living_room_ceiling", [2.6, 2.9])
       .device("light.living_room_floor_lamp", [5.45, 4.65], { z: 1.5 })
       .device("light.living_room_tv_strip", [0.9, 4.95], { z: 0.6 })
@@ -351,8 +353,7 @@ function groundFloor(empty: Floor): Floor {
           motion_entity: "binary_sensor.porch_motion",
         },
       })
-      .device("light.terrace_light", [4.6, -0.7], { z: 2.2 })
-      .device("light.path_light", [6.2, 10.6], { z: 0.8 }).floor
+      .device("light.terrace_light", [4.6, -0.7], { z: 2.2 }).floor
   );
 }
 

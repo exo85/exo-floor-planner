@@ -4,7 +4,7 @@ import type { DirectiveResult } from "lit/directive.js";
 import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { domainOf, openingState, pieceDoorState } from "../core/device-state.ts";
+import { deviceState, domainOf, openingState, pieceDoorState } from "../core/device-state.ts";
 import {
   floorGeometry,
   placeAt,
@@ -21,6 +21,7 @@ import {
 import { distance } from "../core/geometry/vec.ts";
 import { besides, placeLabels, type Box, type LabelRequest } from "../core/labels.ts";
 import { isPlaying, linkedPlayers, mediaNow, shownDevices } from "../core/media.ts";
+import { pieceButtons, type PieceButton } from "../core/piece-buttons.ts";
 import { sensorDoors, type SensorDoor } from "../core/piece-doors.ts";
 import { sunIsDown } from "../core/sun.ts";
 import { paintOf, type Paint } from "../core/themes.ts";
@@ -29,12 +30,14 @@ import type { Size } from "../core/view.ts";
 import { fireEvent, runDeviceAction, showMoreInfo } from "../data/actions.ts";
 import { CountedValues } from "../data/counted-values.ts";
 import type { HomeAssistant } from "../data/hass.ts";
-import { countedText, entityName, problemName, stateText } from "../data/names.ts";
+import { countedText, deviceName, entityName, problemName, stateText } from "../data/names.ts";
 import { t } from "../i18n/index.ts";
 import { renderDeviceMarker } from "./device-marker.ts";
 import { DOUBLE_TAP_MS } from "./taps.ts";
 
 /** A tap this close to a device still counts, so small icons are easy to hit. */
+/** Small lamps are as easy to hit as a button. */
+const PIECE_REACH = 20;
 const TAP_REACH = 14;
 const LABEL_SIZE = 12;
 /** Metres around places that somebody should look at, to see where that is. */
@@ -328,6 +331,11 @@ export abstract class ExoPlanView extends LitElement {
       element.style.width = `${reach}px`;
       element.style.height = `${reach}px`;
     }
+    const lamps = new Map(pieceButtons(geometry.floor).map((b) => [b.device.id, b.piece]));
+    for (const element of root.querySelectorAll<HTMLElement>("[data-piece]")) {
+      const piece = lamps.get(element.dataset["piece"]!);
+      if (piece) this.placePiece(element, this.outlineOf(piece));
+    }
     this.placePins();
     this.overlay?.place(
       this.size,
@@ -338,6 +346,22 @@ export abstract class ExoPlanView extends LitElement {
     // Also people and what else is on the plan should not be below a card.
     this.players?.place([...this.deviceBoxes(), ...(this.overlay?.boxes() ?? [])]);
     this.placeNames(geometry);
+  }
+
+  /** As large as the piece. Only what is really on the piece reacts to the mouse. */
+  private placePiece(element: HTMLElement, outline: readonly Point[]): void {
+    if (outline.length === 0) {
+      element.hidden = true;
+      return;
+    }
+    const { minX, minY, maxX, maxY } = boundsOf(outline)!;
+    put(element, [(minX + maxX) / 2, (minY + maxY) / 2]);
+    element.style.width = `${(maxX - minX).toFixed(1)}px`;
+    element.style.height = `${(maxY - minY).toFixed(1)}px`;
+    const corners = outline.map(
+      ([x, y]) => `${(x - minX).toFixed(1)}px ${(y - minY).toFixed(1)}px`,
+    );
+    element.querySelector("i")!.style.clipPath = `polygon(${corners.join()})`;
   }
 
   private get hasNotes(): boolean {
@@ -486,7 +510,7 @@ export abstract class ExoPlanView extends LitElement {
     if (!this.showDevices) return [];
     return this.shownDevices.flatMap((device) => {
       const at = this.spots.get(device.id);
-      return at && device.display !== "hidden" ? [this.boxAt(device, at)] : [];
+      return at && (this.editing || device.display !== "hidden") ? [this.boxAt(device, at)] : [];
     });
   }
 
@@ -627,6 +651,33 @@ export abstract class ExoPlanView extends LitElement {
     return near.sort((a, b) => a.gap - b.gap)[0]?.entity ?? null;
   }
 
+  /** The lamp or other piece at a screen point that switches something. Of two, the smaller one. */
+  private pieceAt(point: Point, reach: number): Device | null {
+    if (!this.floor || !this.showDevices) return null;
+    let best: Device | null = null;
+    let smallest = Infinity;
+    for (const { piece, device } of pieceButtons(this.floor)) {
+      const outline = this.outlineOf(piece);
+      if (outline.length === 0) continue;
+      const { minX, minY, maxX, maxY } = boundsOf(outline)!;
+      const isNear = distance(point, [(minX + maxX) / 2, (minY + maxY) / 2]) <= reach;
+      if (!isNear && !pointInPolygon(point, outline)) continue;
+      const area = (maxX - minX) * (maxY - minY);
+      if (area < smallest) [best, smallest] = [device, area];
+    }
+    return best;
+  }
+
+  /** What a tap switches or opens: exactly there first, then a little next to it. */
+  private targetAt(point: Point): Device | null {
+    return (
+      this.deviceAt(point, 0) ??
+      this.pieceAt(point, 0) ??
+      this.deviceAt(point) ??
+      this.pieceAt(point, PIECE_REACH)
+    );
+  }
+
   /** A piece of furniture as it is on the screen. */
   private outlineOf(f: Furniture): Point[] {
     const corners = rectangle([f.x, f.y], f.w, f.d, f.rotation);
@@ -643,7 +694,7 @@ export abstract class ExoPlanView extends LitElement {
   onTap(point: Point, _event?: PointerEvent): void {
     clearTimeout(this.roomTimer);
     if (this.overlay?.tap(point)) return;
-    const device = this.deviceAt(point);
+    const device = this.targetAt(point);
     if (device) {
       this.act(device, "tap");
       return;
@@ -663,16 +714,23 @@ export abstract class ExoPlanView extends LitElement {
 
   onDoubleTap(point: Point, _event?: PointerEvent): void {
     clearTimeout(this.roomTimer);
-    const device = this.deviceAt(point);
+    const device = this.targetAt(point);
     if (device) this.act(device, "tap");
     else this.fitNext();
   }
 
   onHold(point: Point, _event?: PointerEvent): boolean {
-    const device = this.deviceAt(point);
+    const device = this.targetAt(point);
     if (!device) return false;
     this.act(device, "hold");
     return true;
+  }
+
+  private findDevice(id: string): Device | undefined {
+    const pieces = this.floor ? pieceButtons(this.floor) : [];
+    return (
+      this.shownDevices.find((d) => d.id === id) ?? pieces.find((b) => b.device.id === id)?.device
+    );
   }
 
   private act(device: Device, gesture: "tap" | "hold"): void {
@@ -691,11 +749,12 @@ export abstract class ExoPlanView extends LitElement {
     if (event.detail !== 0 || this.editing) return;
     const target = event.target as HTMLElement;
     const button = target.closest<HTMLElement>(
-      "[data-device],[data-opening],[data-piece-door],[data-room]",
+      "[data-device],[data-piece],[data-opening],[data-piece-door],[data-room]",
     );
-    const { device, opening, pieceDoor, room } = button?.dataset ?? {};
+    const { piece, opening, pieceDoor, room } = button?.dataset ?? {};
+    const device = button?.dataset["device"] ?? piece;
     if (device) {
-      const found = this.shownDevices.find((d) => d.id === device);
+      const found = this.findDevice(device);
       if (found) this.act(found, "tap");
     } else if (opening) {
       const found = this.geometry?.openings.find((o) => o.opening.id === opening);
@@ -710,8 +769,9 @@ export abstract class ExoPlanView extends LitElement {
 
   /** A button that gets the focus with the keyboard must be visible. */
   protected focusedDevice(event: FocusEvent): Device | null {
-    const { device } = (event.target as HTMLElement).dataset;
-    const found = this.shownDevices.find((d) => d.id === device);
+    const { dataset } = event.target as HTMLElement;
+    const device = dataset["device"] ?? dataset["piece"];
+    const found = device ? this.findDevice(device) : undefined;
     if (!found) return null;
     const at = this.screenOf([found.x, found.y], found.z);
     const { width, height } = this.size;
@@ -763,11 +823,16 @@ export abstract class ExoPlanView extends LitElement {
       (d) => d.id,
       (d) => this.renderPieceDoorButton(d),
     )}
+    ${repeat(
+      this.editing || !this.showDevices ? [] : pieceButtons(floor),
+      (b) => b.device.id,
+      (b) => this.renderPieceButton(b),
+    )}
     ${this.overlay ?? nothing} ${this.floorPins.length > 0 ? this.renderPins() : nothing}
     ${
       this.showDevices
         ? repeat(
-            this.shownDevices.filter((d) => d.display !== "hidden"),
+            this.shownDevices.filter((d) => this.editing || d.display !== "hidden"),
             (d) => d.id,
             (d) =>
               renderDeviceMarker(
@@ -821,6 +886,24 @@ export abstract class ExoPlanView extends LitElement {
       data-opening=${g.opening.id}
       aria-label=${words.filter(Boolean).join(", ")}
     ></button>`;
+  }
+
+  /** The piece itself is the button. One only sees something when it can not be switched. */
+  private renderPieceButton({ device }: PieceButton): TemplateResult {
+    const hass = this.hass!;
+    const state = hass.states[device.entity_id];
+    const { problem } = deviceState(device, hass.states);
+    const now = problem ? problemName(problem) : state ? stateText(hass, state) : "";
+    const words = `${deviceName(hass, device)}, ${now}`;
+    return html`<button
+      type="button"
+      class=${problem ? "piece-button problem" : "piece-button"}
+      data-piece=${device.id}
+      aria-label=${words}
+      title=${words}
+    >
+      <i></i>${problem ? html`<b aria-hidden="true">!</b>` : nothing}
+    </button>`;
   }
 
   private renderPieceDoorButton(door: SensorDoor): TemplateResult {

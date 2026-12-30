@@ -137,9 +137,35 @@ export const markerStyles = css`
   button[hidden] {
     display: none;
   }
-  .opening-button {
+  .opening-button,
+  .piece-button {
     border-radius: 8px;
     pointer-events: none;
+  }
+  .piece-button {
+    display: grid;
+    place-items: center;
+  }
+  .piece-button i {
+    position: absolute;
+    inset: 0;
+    pointer-events: auto;
+  }
+  @media (hover: hover) {
+    .piece-button i:hover {
+      background: color-mix(in srgb, var(--ph-accent) 26%, transparent);
+    }
+  }
+  .piece-button b {
+    width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    background: var(--ph-surface);
+    color: var(--ph-error);
+    font-size: 13px;
+    line-height: 18px;
+    text-align: center;
+    box-shadow: 0 0 0 1.5px var(--ph-error);
   }
 
   .device {
@@ -318,6 +344,10 @@ export const markerStyles = css`
     background: var(--ph-surface);
     color: var(--ph-text-2);
     box-shadow: 0 0 0 1.5px var(--ph-error);
+  }
+  /** Only the editor shows it, so that one can select it. */
+  .device.unseen:not(.selected) {
+    opacity: 0.4;
   }
   .device.planned {
     outline: 2px dashed var(--ph-text-2);

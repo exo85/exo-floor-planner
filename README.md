@@ -192,6 +192,12 @@ There are two ways to put a player on the plan, and one is enough: place it from
 
 Covers are only loaded from your own Home Assistant, never from the internet. When there is none, you see an icon.
 
+## Lamps and furniture as buttons
+
+A lamp on your plan can be the button for its own light. In the editor, tap the lamp and choose **Its light**: a light, or the smart plug that it hangs on. From then on, a tap on the lamp switches it, in 2D and in 3D, and it glows while it is on. Hold it for brightness and colour.
+
+This works for all furniture. Choose the light or the switch as its **Linked device**, for example for a cabinet with a strip of light. If the light has an icon as well, **Hide the icon** takes it away from the plan.
+
 ## Your electrical installation
 
 The button with a flash and a line shows what is behind your walls, in 2D and in 3D. It is there as soon as your plan has a breaker or a socket. It has three lists:

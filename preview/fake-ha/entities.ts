@@ -57,6 +57,7 @@ export const AREAS: Readonly<
         rgb_color: [255, 140, 90],
         brightness: 150,
       }),
+      light("reading_lamp", "Reading lamp", true, { color_temp_kelvin: 2700, brightness: 170 }),
       light("living_room_tv_strip", "Living room TV strip", true, {
         color_mode: "hs",
         rgb_color: [90, 130, 255],

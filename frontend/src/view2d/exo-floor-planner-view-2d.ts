@@ -6,6 +6,7 @@ import { isEmpty, LOCK_SIZE, lockPlace } from "../core/floor-geometry.ts";
 import type { Bounds } from "../core/geometry/polygon.ts";
 import { distance } from "../core/geometry/vec.ts";
 import { lampsOf } from "../core/lamps.ts";
+import { glowsOf } from "../core/piece-buttons.ts";
 import { sightsOf } from "../core/sights.ts";
 import type { Floor, Point } from "../core/types.ts";
 import {
@@ -30,6 +31,7 @@ import {
   renderOpenings,
   renderPatterns,
   renderPieceDoors,
+  renderPieceGlows,
   renderRooms,
   renderTints,
   renderSights,
@@ -299,6 +301,7 @@ export class ExoView2d extends ExoPlanView implements PanZoomHost {
             ${guard([geometry, paint], () => renderFurniture(geometry, paint))}
             ${renderPieceDoors(geometry, planStates, paint)}
             ${planStates && !this.tints ? renderGlows(lampsOf(geometry, planStates), paint) : nothing}
+            ${planStates && !this.tints ? renderPieceGlows(glowsOf(floor, planStates)) : nothing}
             ${this.showDevices ? renderSights(sightsOf(geometry, planStates, this.editing)) : nothing}
             ${guard([geometry, paint], () => renderWalls(geometry, paint))}
             ${renderOpenings(geometry, planStates, this.view.rotation)}

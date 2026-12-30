@@ -3,7 +3,8 @@ import { mixRgb } from "./colors.ts";
 import { domainOf, lightPasses, lightState, type Rgb, type States } from "./device-state.ts";
 import { lightBlockers, type FloorGeometry } from "./floor-geometry.ts";
 import { lightPolygon, type Segment } from "./geometry/light.ts";
-import type { Device, Point } from "./types.ts";
+import { givesLight, pieceButtons } from "./piece-buttons.ts";
+import type { Device, Floor, Point } from "./types.ts";
 
 export interface Lamp {
   readonly device: Device;
@@ -29,10 +30,27 @@ interface Cache {
 }
 const cache = new WeakMap<FloorGeometry, Cache>();
 
+const lights = new WeakMap<Floor, readonly Device[]>();
+
+/** Everything that can shine. Without an icon, the light comes from the lamp itself. */
+function lightsOf(floor: Floor): readonly Device[] {
+  let found = lights.get(floor);
+  if (!found) {
+    const lamps = pieceButtons(floor).filter((b) => givesLight(b) && !b.hasIcon);
+    const inPieces = new Set(lamps.map((b) => b.device.entity_id));
+    found = [
+      ...floor.devices.filter(
+        (d) => domainOf(d.entity_id) === "light" && !inPieces.has(d.entity_id),
+      ),
+      ...lamps.map((b) => b.device),
+    ];
+    lights.set(floor, found);
+  }
+  return found;
+}
+
 export function lampsOf(geometry: FloorGeometry, states: States): Lamp[] {
-  const lit = geometry.floor.devices.filter(
-    (d) => domainOf(d.entity_id) === "light" && states[d.entity_id]?.state === "on",
-  );
+  const lit = lightsOf(geometry.floor).filter((d) => states[d.entity_id]?.state === "on");
   if (lit.length === 0) return [];
 
   const passing = new Set(

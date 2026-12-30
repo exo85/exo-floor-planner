@@ -33,6 +33,8 @@ test("a room shows its devices, and all its lights go off together", async ({ pa
         "light.living_room_ceiling",
         "light.living_room_floor_lamp",
         "light.living_room_tv_strip",
+        // It has no icon. The floor lamp of the furniture is its button.
+        "light.reading_lamp",
       ],
     },
   ]);

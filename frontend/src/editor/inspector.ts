@@ -12,7 +12,8 @@ import {
 } from "../core/arrange.ts";
 import { live } from "lit/directives/live.js";
 import { toneColor } from "../core/colors.ts";
-import { domainOf, hasTwoStates } from "../core/device-state.ts";
+import { defaultTap, domainOf, hasTwoStates } from "../core/device-state.ts";
+import { isLampPiece } from "../core/piece-buttons.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
 import { furnitureParts, rolesOf } from "../core/furniture.ts";
 import { FRONTS } from "../core/furniture/fronts.ts";
@@ -1246,14 +1247,71 @@ function renderRun(host: InspectorHost, f: Furniture): TemplateResult {
     </div>`;
 }
 
+/** Its device. Whatever one can switch, the piece itself is the button for it. */
+function renderPieceLink(
+  host: InspectorHost,
+  f: Furniture,
+  change: (patch: Partial<Furniture>) => void,
+): TemplateResult {
+  const { hass, state } = host;
+  const isLamp = isLampPiece(f.type);
+  const label = t(isLamp ? "furniture.light" : "furniture.entity");
+  const name = f.entity ? entityName(hass, f.entity) : "";
+  const at = state.floor.rooms.find((r) => pointInPolygon([f.x, f.y], r.points));
+  const isSwitch = (id: string): boolean => defaultTap(id) === "toggle";
+  const icons = state.floor.devices.filter((d) => d.entity_id === f.entity);
+  const isShown = icons.some((d) => d.display !== "hidden");
+  const show = (display: Device["display"]): void => {
+    for (const { id } of icons) set(host, "device", id, { display });
+  };
+  return html`${linkField({
+    label,
+    value: f.entity ? name : null,
+    placeholder: t("field.choose"),
+    clearLabel: t("field.clear", { name }),
+    clear: () => change({ entity: null }),
+    choose: () => {
+      void host
+        .pickEntity({
+          title: label,
+          area: isLamp ? (at?.area_id ?? null) : null,
+          filter: isLamp ? isSwitch : () => true,
+        })
+        .then((entity) => {
+          if (entity) change({ entity });
+          return entity;
+        });
+    },
+  })}
+  ${
+    f.entity && isSwitch(f.entity)
+      ? html`<p class="help">
+            ${t("furniture.switches", { name })} ${isShown ? t("furniture.has_icon") : nothing}
+          </p>
+          ${
+            icons.length > 0
+              ? html`<div class="buttons">
+                  ${button(t(isShown ? "furniture.hide_icon" : "furniture.show_icon"), () =>
+                    show(isShown ? "hidden" : "auto"),
+                  )}
+                </div>`
+              : nothing
+          }`
+      : isLamp
+        ? html`<p class="help">${t("furniture.light_help")}</p>`
+        : nothing
+  }`;
+}
+
 function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
-  const { state, hass } = host;
+  const { state } = host;
   const change = (patch: Partial<Furniture>): void => set(host, "furniture", f.id, patch);
   const tones = new Set(furnitureParts(f).map((p) => p.tone));
   // What the colour of the piece changes: the thing itself, or else its flowers or its leaves.
   const ownTone = (["main", "soft", "bloom", "leaf"] as const).find((tone) => tones.has(tone));
   return html`
     <h2>${pieceName(f.type)}</h2>
+    ${isLampPiece(f.type) ? renderPieceLink(host, f, change) : nothing}
     <div class="row three">
       ${numberField({
         label: t(isRun(f) ? "fence.length" : "furniture.width"),
@@ -1325,21 +1383,7 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
     }
     ${renderPartColors(f, state.plan, change)} ${renderFront(f, change)}
     ${renderPieceDoors(host, f, change)}
-    ${linkField({
-      label: t("furniture.entity"),
-      value: f.entity ? entityName(hass, f.entity) : null,
-      placeholder: t("field.choose"),
-      clearLabel: t("field.clear", { name: f.entity ? entityName(hass, f.entity) : "" }),
-      clear: () => change({ entity: null }),
-      choose: () => {
-        void host
-          .pickEntity({ title: t("furniture.entity"), area: null, filter: () => true })
-          .then((entity) => {
-            if (entity) change({ entity });
-            return entity;
-          });
-      },
-    })}
+    ${isLampPiece(f.type) ? nothing : renderPieceLink(host, f, change)}
     ${renderItemButtons(host, true)}
   `;
 }

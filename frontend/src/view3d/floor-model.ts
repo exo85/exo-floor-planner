@@ -12,7 +12,7 @@ import {
   type Material,
   type Texture,
 } from "three";
-import { darken, toHex } from "../core/colors.ts";
+import { darken, mixRgb, toHex } from "../core/colors.ts";
 import { outsideFences, type OutsideFence, type WallLook } from "../core/cutaway.ts";
 import {
   domainOf,
@@ -46,6 +46,7 @@ import {
 } from "../core/geometry/vec.ts";
 import type { WallGeometry } from "../core/geometry/walls.ts";
 import { lampsOf } from "../core/lamps.ts";
+import { glowsOf, pieceButtons, type PieceGlow } from "../core/piece-buttons.ts";
 import { SLAB } from "../core/ops.ts";
 import {
   doorMotion,
@@ -164,6 +165,7 @@ export class FloorModel {
   private readonly sights: Mesh;
   /** What the cameras see, as it was drawn. */
   private seen = "";
+  private glowing = "";
   private readonly selected: Mesh;
   private readonly tinted: Mesh;
   private readonly moving: readonly Moving[];
@@ -585,10 +587,13 @@ export class FloorModel {
   /** Returns what changed: nothing, only the light, or also things that throw shadows. */
   setStates(states: States | null): { lamps: boolean; doors: boolean } {
     const lamps = states ? lampsOf(this.geometry, states) : [];
-    const lit = this.lampMap.paint(lamps);
+    const glows = glowsOf(this.geometry.floor, states);
+    const glowing = glows.map((g) => `${g.piece.id}:${g.color.join()}`).join("|");
+    const lit = this.lampMap.paint(lamps) || glowing !== this.glowing;
+    this.glowing = glowing;
     const changed = this.setSights(sightsOf(this.geometry, states)) || lit;
     if (changed || !this.statesKnown) {
-      this.buildBulbs(new Map(lamps.map((l) => [l.device.id, toHex(l.color)])));
+      this.buildBulbs(new Map(lamps.map((l) => [l.device.id, toHex(l.color)])), glows);
     }
     let doors = !this.statesKnown;
     for (const m of this.moving) {
@@ -640,10 +645,23 @@ export class FloorModel {
     this.sights.visible = visible;
   }
 
-  private buildBulbs(colors: ReadonlyMap<string, string>): void {
+  private buildBulbs(colors: ReadonlyMap<string, string>, glows: readonly PieceGlow[]): void {
     const bulbs = new MeshBuilder();
+    const { floor } = this.geometry;
+    const inPieces = new Set(
+      pieceButtons(floor).flatMap((b) => (b.hasIcon ? [] : [b.device.entity_id])),
+    );
+    for (const { piece, parts, color } of glows) {
+      const bright = toHex(mixRgb(color, [255, 255, 255], 0.35));
+      for (const part of parts) {
+        // A little larger than the lamp that is off, which is always there.
+        const [w, d] = [part.w * 1.04, part.d * 1.04];
+        const larger = { ...part, w, d, z: part.z - 0.004, h: part.h + 0.008 };
+        bulbs.part([piece.x, piece.y], piece.rotation, raised(larger, piece.z), bright);
+      }
+    }
     for (const d of this.geometry.floor.devices) {
-      if (domainOf(d.entity_id) !== "light") continue;
+      if (domainOf(d.entity_id) !== "light" || inPieces.has(d.entity_id)) continue;
       const color = colors.get(d.id) ?? this.paint.parts.lampOff;
       bulbs.part([d.x, d.y], 0, { ...BULB, z: d.z - 0.07 }, color);
     }
