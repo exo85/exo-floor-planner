@@ -411,6 +411,12 @@ where nothing is drawn has the shape of the floor below. `floorUnder` leaves out
 everything inside is hidden (`showsInside`), and it goes back to the rooms when somebody wants to see something in them, for
 example a pin or a heat map.
 
+## The tablet on the wall
+
+`card/dimmer.ts` puts a dark layer over the card at night (`core/night.ts` says when). That layer also catches the touch that
+wakes it, so that nobody presses a lamp by accident. Full screen is a fixed box below the windows of Home Assistant, not
+the full screen of the browser, because that would need a touch first.
+
 ## What moves on the plan
 
 `core/travel.ts` knows where a robot or a car is. The place of a robot depends only on the time, so every screen shows the

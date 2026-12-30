@@ -2,6 +2,7 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import type { CameraAngles } from "../core/camera.ts";
+import { clockOf, MOST_DIMMING } from "../core/night.ts";
 import { ENERGY_OPTIONS } from "../core/energy.ts";
 import { HEAT_OPTIONS } from "../core/heat.ts";
 import { PEOPLE_OPTIONS } from "../core/people-option.ts";
@@ -33,6 +34,7 @@ const STANDARD: Readonly<Record<SwitchName, boolean>> = {
   show_room_panel: true,
   show_alarm: true,
   kiosk: false,
+  full_screen: false,
 };
 const FIRST_CAMERA: CameraAngles = { azimuth: 25, polar: 48 };
 
@@ -174,7 +176,77 @@ export class ExoCardEditor extends LitElement {
       ).map((name) => this.renderSwitch(name))}
       ${this.renderSwitch("kiosk")}
       <p class="help">${t("card_editor.kiosk_help")}</p>
+      ${config.kiosk ? this.renderKiosk() : nothing}
     `;
+  }
+
+  private renderKiosk(): TemplateResult {
+    const { night_dimming = 0, night_from, night_to } = this.config!;
+    const text = (time: string | number | undefined): string => {
+      const minutes = clockOf(time) ?? 0;
+      const two = (n: number): string => String(n).padStart(2, "0");
+      return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+    };
+    const timeField = (name: "night_from" | "night_to", value: string | number): TemplateResult =>
+      html`<label class="field">
+        <span>${t(`card_editor.${name}`)}</span>
+        <input
+          type="time"
+          required
+          .value=${text(value)}
+          @change=${(event: Event) => {
+            const { value: chosen } = event.target as HTMLInputElement;
+            if (clockOf(chosen) !== null) this.change({ [name]: chosen });
+          }}
+        />
+      </label>`;
+    return html`${this.renderSwitch("full_screen")}
+      <p class="help">${t("card_editor.full_screen_help")}</p>
+      <label class="field">
+        <span
+          >${t("card_editor.night_dimming")}:
+          ${night_dimming ? `${night_dimming} %` : t("card_editor.night_off")}</span
+        >
+        <input
+          type="range"
+          min="0"
+          max=${MOST_DIMMING}
+          step="5"
+          .value=${String(night_dimming)}
+          @input=${(event: Event) => {
+            const value = Number((event.target as HTMLInputElement).value);
+            this.change(
+              value
+                ? { night_dimming: value }
+                : { night_dimming: undefined, night_from: undefined, night_to: undefined },
+            );
+          }}
+        />
+      </label>
+      <p class="help">${t("card_editor.night_help")}</p>
+      ${
+        night_dimming
+          ? html`${selectField({
+              label: t("card_editor.night_when"),
+              value: night_from === undefined ? "sun" : "times",
+              options: [
+                { value: "sun", label: t("card_editor.night_sun") },
+                { value: "times", label: t("card_editor.night_times") },
+              ],
+              change: (value) =>
+                this.change(
+                  value === "times"
+                    ? { night_from: "22:00", night_to: "06:30" }
+                    : { night_from: undefined, night_to: undefined },
+                ),
+            })}
+            ${
+              night_from !== undefined && night_to !== undefined
+                ? html`${timeField("night_from", night_from)} ${timeField("night_to", night_to)}`
+                : nothing
+            }`
+          : nothing
+      }`;
   }
 
   private renderTheme(): TemplateResult {

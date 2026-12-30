@@ -9,6 +9,7 @@
   "card.not_set_up": "Exo Floor Planner is not running. Add it under Settings > Devices & services.",
   "card.plan_missing": "The floor plan of this card was deleted. Choose another one in the card settings.",
   "card.plan_problem": "This floor plan can not be shown: {problem}",
+  "card.leave_full_screen": "Leave full screen",
   "card.old_page": "This page is older than your floor plan. Reload the page.",
   "card.error": "The floor plan could not be loaded: {message}",
   "confirm.title": "Are you sure?",

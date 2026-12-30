@@ -3,6 +3,7 @@ import { MAX_POLAR, type CameraAngles } from "../core/camera.ts";
 import { ENERGY_OPTIONS, type EnergyOption } from "../core/energy.ts";
 import { HEAT_OPTIONS, type HeatOption } from "../core/heat.ts";
 import { PEOPLE_OPTIONS, type PeopleOption } from "../core/people-option.ts";
+import { clockOf, MOST_DIMMING } from "../core/night.ts";
 import type { PresetOption } from "../core/presets.ts";
 import { DAYTIMES, THEMES, type Daytime, type ThemeId } from "../core/types.ts";
 import { MENU_LOOKS, type MenuLook } from "../ui/menus.ts";
@@ -75,6 +76,13 @@ export interface ExoCardConfig {
   readonly camera?: CameraAngles;
   /** Only the plan, without buttons. Goes back to the start when nobody touches it. */
   readonly kiosk?: boolean;
+  /** In kiosk mode: above the menu and the header of Home Assistant. */
+  readonly full_screen?: boolean;
+  /** In kiosk mode: how much darker it is at night while nobody touches it, 0 to 95 percent. */
+  readonly night_dimming?: number;
+  /** The night, such as "22:00" to "06:30". Without both: while the sun is down. */
+  readonly night_from?: string | number;
+  readonly night_to?: string | number;
 }
 
 export const SWITCHES = [
@@ -90,9 +98,10 @@ export const SWITCHES = [
   "show_room_panel",
   "show_alarm",
   "kiosk",
+  "full_screen",
 ] as const;
 
-const isAngle = (v: unknown, low: number, high: number): boolean =>
+const isBetween = (v: unknown, low: number, high: number): boolean =>
   typeof v === "number" && v >= low && v <= high;
 
 /** Throws with a message that Home Assistant shows instead of the card. */
@@ -139,9 +148,19 @@ export function checkConfig(config: ExoCardConfig): void {
       throw new Error(`"${key}" must be true or false`);
     }
   }
+  const { night_dimming, night_from, night_to } = config;
+  if (night_dimming !== undefined && !isBetween(night_dimming, 0, MOST_DIMMING)) {
+    throw new Error(`"night_dimming" must be a number from 0 to ${MOST_DIMMING}`);
+  }
+  if ((night_from === undefined) !== (night_to === undefined)) {
+    throw new Error('"night_from" and "night_to" only work together');
+  }
+  if (night_from !== undefined && (clockOf(night_from) === null || clockOf(night_to) === null)) {
+    throw new Error('"night_from" and "night_to" must be times such as "22:00"');
+  }
   if (
     camera !== undefined &&
-    !(isAngle(camera?.azimuth, -360, 360) && isAngle(camera?.polar, 0, MAX_POLAR))
+    !(isBetween(camera?.azimuth, -360, 360) && isBetween(camera?.polar, 0, MAX_POLAR))
   ) {
     throw new Error(`"camera" needs azimuth (-360 to 360) and polar (0 to ${MAX_POLAR})`);
   }

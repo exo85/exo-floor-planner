@@ -312,6 +312,18 @@ test("the form of the card writes only what is not standard", async ({ page }) =
   expect(await config()).toMatchObject({ preset: "night" });
   await form.getByRole("combobox", { name: /Presets/ }).selectOption({ index: 0 });
   await form.getByLabel("Names of rooms").check();
+  await form.getByLabel("Fill the whole screen").check();
+  await form.getByRole("slider", { name: /Darker at night/ }).fill("70");
+  await form.getByLabel("When it is night").selectOption("Between two times");
+  await form.getByLabel("Until").fill("07:15");
+  expect(await config()).toMatchObject({
+    full_screen: true,
+    night_dimming: 70,
+    night_from: "22:00",
+    night_to: "07:15",
+  });
+  await form.getByRole("slider", { name: /Darker at night/ }).fill("0");
+  await form.getByLabel("Fill the whole screen").uncheck();
   await form.getByLabel("Kiosk mode").uncheck();
   await form.getByLabel("Choose where to look from in 3D").uncheck();
   await form.getByRole("button", { name: "Bathroom" }).click();

@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { state } from "lit/decorators.js";
+import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { statesChanged } from "../core/device-state.ts";
 import { onlyRooms, withoutSurroundings } from "../core/part.ts";
@@ -19,9 +20,12 @@ import { stageVars, type ExoPlanView } from "../view/plan-view.ts";
 import { switchStyles } from "../view/styles.ts";
 import { ViewSwitch, type ShownPlan } from "../view/view-switch.ts";
 import { checkConfig, type ExoCardConfig } from "./config.ts";
+import { Dimmer } from "./dimmer.ts";
 
 /** A wall tablet goes back to the start when nobody touches it for this long. */
 const KIOSK_REST_MS = 2 * 60 * 1000;
+/** The button that brings back Home Assistant is there for so long after a touch. */
+const WAY_OUT_MS = 8_000;
 
 export class ExoCard extends LitElement {
   @state() private config?: ExoCardConfig;
@@ -30,6 +34,12 @@ export class ExoCard extends LitElement {
   @state() private floorId: string | null = null;
   @state() private roomId: string | null = null;
   @state() private turned: QuarterTurn | null = null;
+  /** In full screen, somebody wants to see the menu of Home Assistant for a while. */
+  @state() private hasLeft = false;
+  @state() private showsWayOut = false;
+  private entered = false;
+  private wayOutTimer: ReturnType<typeof setTimeout> | undefined;
+  private isPreview = false;
 
   /** The newest one, for actions. */
   /** From Home Assistant, and without what this person may not see. */
@@ -40,6 +50,11 @@ export class ExoCard extends LitElement {
   private readonly switch = new ViewSwitch(this);
   /** The plan with only the chosen rooms. Kept, so that it is the same object every time. */
   private cropped: { of: Plan; key: string; plan: Plan } | null = null;
+  private readonly dimmer = new Dimmer(this, () => ({
+    hass: this.all,
+    config: this.isPreview ? undefined : this.config,
+    isUrgent: this.switch.isUrgent(this.plan, this.latest),
+  }));
   private restTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** The form in the dashboard. Only loaded when somebody opens it. */
@@ -77,6 +92,21 @@ export class ExoCard extends LitElement {
   set hass(hass: HomeAssistant | undefined) {
     this.all = hass;
     this.take();
+  }
+
+  /** Home Assistant sets it while somebody changes the dashboard. */
+  get preview(): boolean {
+    return this.isPreview;
+  }
+
+  set preview(value: boolean) {
+    this.isPreview = value;
+    this.requestUpdate();
+  }
+
+  private get isFull(): boolean {
+    const { kiosk = false, full_screen = false } = this.config ?? {};
+    return kiosk && full_screen && !this.isPreview && !this.hasLeft;
   }
 
   private take(): void {
@@ -152,24 +182,62 @@ export class ExoCard extends LitElement {
     super.connectedCallback();
     this.addEventListener("pointerdown", this.onTouched);
     this.addEventListener("keydown", this.onTouched);
+    this.addEventListener("click", this.onClicked);
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.removeEventListener("pointerdown", this.onTouched);
     this.removeEventListener("keydown", this.onTouched);
+    this.removeEventListener("click", this.onClicked);
     clearTimeout(this.restTimer);
+    clearTimeout(this.wayOutTimer);
+    this.showsWayOut = false;
+    this.hasLeft = false;
+    this.leaveBrowser();
   }
 
   private readonly onTouched = (): void => {
     clearTimeout(this.restTimer);
     if (!this.config?.kiosk) return;
+    this.dimmer.touch();
+    clearTimeout(this.wayOutTimer);
+    this.showsWayOut = this.isFull;
+    this.wayOutTimer = setTimeout(() => {
+      this.showsWayOut = false;
+    }, WAY_OUT_MS);
     this.restTimer = setTimeout(() => {
       this.floorId = null;
       this.roomId = null;
+      this.hasLeft = false;
       this.switch.closeWindows();
       void this.updateComplete.then(() => this.view?.home());
     }, KIOSK_REST_MS);
+  };
+
+  /** Tablets can also hide the bars of the browser, but only while somebody touches them. */
+  private readonly onClicked = (event: Event): void => {
+    const page = document.documentElement;
+    if (!this.isFull || document.fullscreenElement || !matchMedia("(pointer: coarse)").matches) {
+      return;
+    }
+    if (event.composedPath().some((e) => e instanceof Element && e.matches(".way-out"))) return;
+    // Not every browser can, and some do not want to.
+    void page
+      .requestFullscreen?.()
+      .then(() => (this.entered = true))
+      .catch(() => false);
+  };
+
+  private leaveBrowser(): void {
+    if (this.entered && document.fullscreenElement) void document.exitFullscreen();
+    this.entered = false;
+  }
+
+  private readonly leave = (): void => {
+    this.hasLeft = true;
+    this.showsWayOut = false;
+    this.leaveBrowser();
   };
 
   private get view(): ExoPlanView | null {
@@ -177,7 +245,21 @@ export class ExoCard extends LitElement {
   }
 
   override render(): TemplateResult {
-    return html`<ha-card>${this.config && this.shown ? this.renderContent() : nothing}</ha-card>`;
+    return html`<ha-card class=${classMap({ full: this.isFull })}>
+      ${this.config && this.shown ? this.renderContent() : nothing}
+      ${
+        this.isFull
+          ? html`<button
+              type="button"
+              class=${classMap({ "way-out": true, visible: this.showsWayOut })}
+              @click=${this.leave}
+            >
+              ${t("card.leave_full_screen")}
+            </button>`
+          : nothing
+      }
+      ${this.dimmer.render()}
+    </ha-card>`;
   }
 
   private renderContent(): TemplateResult {
@@ -349,6 +431,61 @@ export class ExoCard extends LitElement {
         min-height: 320px;
         box-sizing: border-box;
         overflow: hidden;
+        position: relative;
+      }
+      /* Above the menu and the header of Home Assistant, but below its windows. */
+      ha-card.full {
+        position: fixed;
+        inset: 0;
+        z-index: 7;
+        height: auto;
+        padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0)
+          env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+        border: none;
+        border-radius: 0;
+      }
+      .way-out {
+        position: absolute;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        inset-inline-start: 12px;
+        z-index: 20;
+        min-height: 44px;
+        padding: 0 20px;
+        border: 1px solid var(--ph-line);
+        border-radius: 22px;
+        background: var(--ph-surface);
+        color: var(--ph-text);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        visibility: hidden;
+        opacity: 0;
+        transition:
+          opacity 0.3s,
+          visibility 0.3s;
+      }
+      .way-out.visible,
+      .way-out:focus-visible {
+        visibility: visible;
+        opacity: 1;
+      }
+      .night {
+        position: absolute;
+        inset: 0;
+        z-index: 100;
+        background: #000;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.3s;
+      }
+      .night.dark {
+        opacity: var(--night);
+        pointer-events: auto;
+        transition: opacity 3s;
+      }
+      .night.waking {
+        pointer-events: auto;
       }
       .toolbar {
         display: flex;

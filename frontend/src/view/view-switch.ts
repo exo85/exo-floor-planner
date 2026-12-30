@@ -425,6 +425,12 @@ export class ViewSwitch implements ReactiveController {
     return [...groups, new Set([...ids, ...climateEntities(hass, room, ids)])];
   }
 
+  /** Something is wrong at home, and everybody should see it. */
+  isUrgent(plan: Plan | null, hass: HomeAssistant | undefined): boolean {
+    const phase = plan?.alarm_entity && hass ? alarmOf(plan.alarm_entity, hass.states).phase : null;
+    return phase === "pending" || phase === "triggered" || this.warnings.isDanger;
+  }
+
   hostDisconnected(): void {
     this.stopMenus?.();
     this.sizes.disconnect();

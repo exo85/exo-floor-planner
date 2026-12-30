@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.0
+
+**For the tablet on the wall.** The kiosk mode of the card on your dashboard has two new choices. Edit the card, tick **Kiosk
+mode**, and they appear below it:
+
+- **Fill the whole screen**: the plan covers the menu and the header of Home Assistant. Touch the plan, and the button **Leave full
+  screen** appears for a few seconds. After two minutes without a touch, the plan fills the screen again. Tablets also hide the
+  bars of the browser after the first touch, if they can.
+- **Darker at night**: choose how much darker, and when: while the sun is down, or between two times. The first touch only makes
+  the plan bright and presses nothing. After one minute without a touch it is dark again.
+
+When the alarm goes off, or with smoke, gas or water, the plan is always bright.
+
 ## 0.34.0
 
 **The robot vacuum and the car.** Your plan now shows where they are, in 2D and 3D.

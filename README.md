@@ -145,9 +145,20 @@ show_security: true # the button for cameras, doors and windows, the alarm and s
 preset: button # the presets of your plan behind a button (standard), hidden, or the id of the one to start with
 show_player_cards: true # what plays, with its buttons, on the plan. Without: only the title
 kiosk: false # only the plan, without buttons
+full_screen: false # in kiosk mode: above the menu and the header of Home Assistant
+night_dimming: 0 # in kiosk mode: how much darker at night, 0 to 95 percent
+night_from: "22:00" # the night. Without night_from and night_to: while the sun is down
+night_to: "06:30"
 ```
 
 <img src="docs/images/room.webp" alt="The devices of a room on a phone" width="300">
+
+## A tablet on the wall
+
+Edit the card on your dashboard and tick **Kiosk mode**: only the plan is left, and after two minutes without a touch it goes back to the start. Two more choices appear:
+
+- **Fill the whole screen** covers the menu and the header of Home Assistant. Touch the plan to see the button **Leave full screen** for a few seconds. While you edit the dashboard, the card has its usual size.
+- **Darker at night** makes the plan darker while the sun is down, or between two times. The first touch only makes it bright. When the alarm goes off, or with smoke, gas or water, it is always bright. This is a dark layer over the plan: the light behind the screen of the tablet stays as it is.
 
 ## Two looks for the menus
 

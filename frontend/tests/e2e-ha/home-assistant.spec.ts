@@ -94,6 +94,93 @@ test("the card has a useful size in every kind of dashboard", async ({ page }) =
   }
 });
 
+test("a tablet on the wall: the plan is above the menu, and windows are above the plan", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const ha = await connect(url);
+  const card = { type: "custom:exo-floor-planner-card", kiosk: true, full_screen: true };
+  await ha.ws({
+    type: "lovelace/dashboards/create",
+    url_path: "plan-tablet",
+    title: "Tablet",
+    mode: "storage",
+    show_in_sidebar: false,
+    require_admin: false,
+  });
+  /** Whether one sees and touches the plan at this place. */
+  const isPlanAt = (x: number, y: number): Promise<boolean> =>
+    page.evaluate(
+      ([u, v]) => {
+        let element = document.elementFromPoint(u!, v!);
+        while (element) {
+          if (element.localName === "exo-floor-planner-card") return true;
+          const inside: Element | null = element.shadowRoot?.elementFromPoint(u!, v!) ?? null;
+          if (!inside || inside === element) return false;
+          element = inside;
+        }
+        return false;
+      },
+      [x, y],
+    );
+  try {
+    await ha.ws({
+      type: "lovelace/config/save",
+      url_path: "plan-tablet",
+      config: {
+        views: [
+          { title: "Masonry", path: "masonry", type: "masonry", cards: [card] },
+          { title: "Panel", path: "panel", type: "panel", cards: [card] },
+          { title: "Sidebar", path: "sidebar", type: "sidebar", cards: [card] },
+          {
+            title: "Sections",
+            path: "sections",
+            type: "sections",
+            sections: [{ type: "grid", cards: [card] }],
+          },
+        ],
+      },
+    });
+    const { width, height } = page.viewportSize()!;
+    await login(page, "/plan-tablet/masonry");
+    for (const view of ["masonry", "panel", "sidebar", "sections"]) {
+      await page.goto(`/plan-tablet/${view}`);
+      const frame = page.locator("exo-floor-planner-card ha-card");
+      await expect(frame.locator("exo-floor-planner-view-2d"), view).toBeVisible();
+      expect(await frame.boundingBox(), view).toEqual({ x: 0, y: 0, width, height });
+      for (const [x, y] of [
+        [20, 20],
+        [20, height / 2],
+        [width - 20, 20],
+        [width / 2, 30],
+        [20, height - 20],
+      ] as const) {
+        await expect.poll(() => isPlanAt(x, y), `${view} ${x},${y}`).toBe(true);
+      }
+      // The window of a device opens above it.
+      await page.locator("exo-floor-planner-card").evaluate((e) => {
+        const detail = { entityId: "sun.sun" };
+        const more = new CustomEvent("hass-more-info", { detail, bubbles: true, composed: true });
+        e.dispatchEvent(more);
+      });
+      await expect.poll(() => isPlanAt(width / 2, height / 2), view).toBe(false);
+      await page.keyboard.press("Escape");
+      await expect.poll(() => isPlanAt(width / 2, height / 2), view).toBe(true);
+    }
+    // Who edits the dashboard sees the dashboard.
+    await page.goto("/plan-tablet/masonry?edit=1");
+    await expect(page.locator("exo-floor-planner-card ha-card").first()).not.toHaveClass(/full/);
+    expect(errors).toEqual([]);
+  } finally {
+    const all = await ha.ws<{ id: string; url_path: string }[]>({
+      type: "lovelace/dashboards/list",
+    });
+    const mine = all.find((d) => d.url_path === "plan-tablet");
+    if (mine) await ha.ws({ type: "lovelace/dashboards/delete", dashboard_id: mine.id });
+    ha.close();
+  }
+});
+
 test("import a DXF as a new floor, keep the drawing, and save", async ({ page }) => {
   test.slow();
   const errors = watchErrors(page);
