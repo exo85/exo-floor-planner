@@ -732,15 +732,16 @@ export class ViewSwitch implements ReactiveController {
                 @room-double-tapped=${lights}
               ></exo-floor-planner-view-2d>`
         }${heat.renderLegend()}
-      </div>
-      <div class="above" style=${colors}>
-        <div class="chips">
-          ${hass && shown.alarm ? alarm.renderChip(plan, floor.id, hass, shown.alarm, around) : nothing}
-          ${energy.renderChip()} ${heat.renderChip()} ${people.renderChip()} ${wiring.renderChip()}
-          ${security.renderChip()} ${presets.renderChip()} ${find.renderChip()} ${news.renderChip()}
-          ${shown.showWeather && hass ? weatherChip(this.host, hass, plan.weather) : nothing}
+        <div class="above" style=${colors}>
+          <div class="chips">
+            ${hass && shown.alarm ? alarm.renderChip(plan, floor.id, hass, shown.alarm, around) : nothing}
+            ${energy.renderChip()} ${heat.renderChip()} ${people.renderChip()}
+            ${wiring.renderChip()} ${security.renderChip()} ${presets.renderChip()}
+            ${find.renderChip()} ${news.renderChip()}
+            ${shown.showWeather && hass ? weatherChip(this.host, hass, plan.weather) : nothing}
+          </div>
+          ${warnings.render(floor.id, (id, places) => void this.showPlaces(id, places))}
         </div>
-        ${warnings.render(floor.id, (id, places) => void this.showPlaces(id, places))}
       </div>
       ${hass ? alarm.renderPanel(plan, floor.id, hass, isDark, colors, around) : nothing}
       ${energy.renderPanel()} ${heat.renderPanel()} ${people.renderPanel()}

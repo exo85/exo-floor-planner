@@ -185,6 +185,15 @@ function hexagons(side: number): Cell[] {
 
 const grid = (n: number, m: number, w: number, h: number): Cell[] => rows(m, h, n, w, "none", 13);
 
+/** Narrow boards that stand next to each other, with something else between them. */
+function slats(count: number, step: number, width: number, height: number): Cell[] {
+  const random = randomNumbers(59);
+  return Array.from({ length: count }, (_, i): Cell[] => [
+    { points: rect(i * step, 0, width, height), tone: random() * 2 - 1 },
+    { points: rect(i * step + width, 0, step - width, height), tone: 0, alt: true },
+  ]).flat();
+}
+
 interface Design {
   readonly base: string;
   readonly line?: string;
@@ -396,6 +405,17 @@ const WALLS: Readonly<Record<WallMaterial, Design>> = {
       ],
       { joint: 0.006, spread: 0.05 },
     ),
+  },
+  acoustic: {
+    base: "#c49a6c",
+    // The felt stays dark, whatever colour the wood has.
+    line: "#2b2a29",
+    alt: "#2b2a29",
+    pattern: pattern(0.6, 2.4, slats(15, 0.04, 0.027, 2.4), {
+      grain: "wood",
+      spread: 0.14,
+      joint: 0,
+    }),
   },
   wood: {
     base: "#c9a57a",

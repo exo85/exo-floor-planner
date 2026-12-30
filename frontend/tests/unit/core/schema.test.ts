@@ -587,6 +587,11 @@ describe("parsePlan", () => {
     });
   });
 
+  test("a plan of version 28 only gets a new number", () => {
+    const old = files("valid").find(([name]) => name === "version-28.json")![1] as Plan;
+    expect(parsePlan(old)).toEqual({ ok: true, plan: { ...old, schema: SCHEMA_VERSION } });
+  });
+
   test("what is wrong in an old plan is found, and nothing breaks before that", () => {
     const pieces = [
       { id: "f1", type: "wall_tv", x: 0, y: 0, w: "wide", d: 0.1, h: 1.75 },

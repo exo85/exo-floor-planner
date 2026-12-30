@@ -748,6 +748,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   26: (plan) => plan,
   // 28 knows where robots and vehicles are.
   27: (plan) => plan,
+  // 29 has acoustic panels for walls.
+  28: (plan) => plan,
 };
 
 export function migrate(

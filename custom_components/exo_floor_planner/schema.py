@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 28
+SCHEMA_VERSION: Final = 29
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -108,6 +108,7 @@ WALL_MATERIALS: Final = (
     "dots",
     "panels",
     "wainscot",
+    "acoustic",
     "wood",
     "tile",
     "metro",
@@ -988,6 +989,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     26: lambda plan: plan,
     # 28 knows where robots and vehicles are.
     27: lambda plan: plan,
+    # 29 has acoustic panels for walls.
+    28: lambda plan: plan,
 }
 
 

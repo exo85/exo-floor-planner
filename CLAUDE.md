@@ -50,6 +50,7 @@ pytest                 # needs requirements_test.txt in a Python 3.14 environmen
 
 ## Working style
 
+- Every progress message and every closing message has a small table: each open task, and how many percent of it are finished.
 - Small commits with Conventional Commit messages.
 - At the end of a milestone: run all checks, look at screenshots at phone, tablet and desktop
   size in light and dark, fix, commit, push, and report in plain sentences.

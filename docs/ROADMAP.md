@@ -7,8 +7,7 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- Version 1.0.0
-- After that: walking through the house at eye level
+- Walking through the house at eye level
 
 ## Later
 

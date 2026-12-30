@@ -6,7 +6,7 @@
 import type { LengthSystem } from "./lengths.ts";
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 28;
+export const SCHEMA_VERSION = 29;
 
 export type Point = readonly [x: number, y: number];
 
@@ -46,6 +46,7 @@ export const WALL_MATERIALS = [
   "dots",
   "panels",
   "wainscot",
+  "acoustic",
   "wood",
   "tile",
   "metro",

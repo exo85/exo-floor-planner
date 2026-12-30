@@ -984,6 +984,7 @@ export const switchStyles = css`
   }
   /* The plan, and below it the legend of a heat map. */
   .plan-and-legend {
+    position: relative;
     display: flex;
     flex: 1;
     flex-direction: column;

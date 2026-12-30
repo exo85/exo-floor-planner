@@ -1,5 +1,5 @@
 {
-  "schema": 28,
+  "schema": 29,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",

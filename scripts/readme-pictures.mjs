@@ -32,7 +32,7 @@ async function open(query, [width, height], theme = "light") {
 /** The best quality, also on a computer without a graphics chip. */
 async function best3d(page) {
   const view = page.locator("exo-floor-planner-view-3d");
-  await view.locator("canvas").waitFor();
+  await view.locator("canvas").first().waitFor();
   await view.evaluate((v) => {
     v.scene.quality = 0;
     v.scene.applyQuality();

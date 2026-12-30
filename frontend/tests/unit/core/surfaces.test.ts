@@ -68,6 +68,22 @@ describe("surfaces", () => {
     expect(paint.floor("wood", null, 0, 90).key).not.toBe(paint.floor("wood", null, 0).key);
   });
 
+  test("acoustic panels are narrow slats of wood on dark felt, in any colour", () => {
+    const usual = wallFinish("acoustic", null);
+    const { cells, w } = usual.pattern!;
+    const [slats, felt] = [cells.filter((c) => !c.alt), cells.filter((c) => c.alt)];
+    expect(slats).toHaveLength(felt.length);
+    // About 25 in one metre, as in the shop.
+    expect(slats.length / w).toBeCloseTo(25);
+    const light = (f: typeof usual, c: (typeof cells)[0]) => luminance(parseHex(cellColor(f, c)));
+    const own = wallFinish("acoustic", "#4a3b30");
+    for (const f of [usual, own]) {
+      expect(light(f, slats[0]!)).toBeGreaterThan(light(f, felt[0]!) + 0.05);
+    }
+    expect(cellColor(own, slats[0]!)).not.toBe(cellColor(usual, slats[0]!));
+    expect(canTurn("wall", "acoustic")).toBe(true);
+  });
+
   test("every surface has a name", () => {
     for (const m of FLOOR_MATERIALS) expect(texts).toHaveProperty([`material.${m}`]);
     for (const m of WALL_MATERIALS) expect(texts).toHaveProperty([`wall_material.${m}`]);

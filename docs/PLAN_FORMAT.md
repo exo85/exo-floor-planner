@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                                           | If missing            |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `28`.                                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `29`.                                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                                          | **required**          |
@@ -400,6 +400,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `26`    | `solar` for roofs                                                                                                                                                                    |
 | `27`    | `chores` for furniture                                                                                                                                                               |
 | `28`    | `travel` for furniture                                                                                                                                                               |
+| `29`    | The finish `acoustic` for walls                                                                                                                                                      |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

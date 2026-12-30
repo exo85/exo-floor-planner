@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.0.0
+
+**The first full version.** Everything that was planned for it is there. Your plans, your cards and your settings stay as they are.
+
+**New: acoustic panels.** Walls have one more texture: narrow slats of wood on dark felt. Select a room, a single wall, or the
+outside of the house, and choose **Acoustic panels**. The colour is the one of the wood, from light oak to black, and the slats
+can also lie down when you turn the texture.
+
+**Fixed:** on a card of medium width, the round buttons above the plan covered the title of an open side panel. Now they stay on
+the plan, and use a second row when they need it.
+
+What Exo Floor Planner can do now:
+
+- **Draw or import**: rooms, walls, doors, windows, stairs and roofs on as many floors as you have, or start with a PDF or DXF file.
+- **Furnish**: 853 pieces for the house and the garden, kitchens and stairs built like yours, your own 3D models, 14 themes, and your
+  own colours and textures.
+- **See it live** in 2D and 3D: lamps, doors, blinds, awnings, cameras, media players and screens, the robot vacuum and the car, the
+  sun and the weather.
+- **Control it**: tap a lamp, a room or a piece of furniture. Locks, gates, garage doors and the alarm always ask first.
+- **Understand it**: energy, heat maps, people in rooms, the electrical installation, security, what happened, and what there is to
+  do at home.
+- **Share it**: you choose who sees what and who can edit, with a card for every dashboard, also for a tablet on the wall.
+
+**What stays the same from now on:** a plan that you made with any version since 0.1.0 opens in every later one. Before a big
+update, a backup is still a good idea: **Options > Backup of all plans** in the editor.
+
 ## 0.35.0
 
 **For the tablet on the wall.** The kiosk mode of the card on your dashboard has two new choices. Edit the card, tick **Kiosk

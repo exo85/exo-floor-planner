@@ -299,3 +299,17 @@ test("in 3D, a card above each device says more, and one can switch that off", a
   await expect(layer(page)).not.toHaveAttribute("raised");
   expect(errors).toEqual([]);
 });
+
+test("beside an open panel, the buttons above the plan do not cover it", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 620 });
+  const errors = await open(page);
+  await openEnergy(page);
+  const { x } = (await panel(page).boundingBox())!;
+  const chips = page.locator(".chips > *");
+  expect(await chips.count()).toBeGreaterThan(8);
+  for (const button of await chips.all()) {
+    const box = (await button.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(x);
+  }
+  expect(errors).toEqual([]);
+});
