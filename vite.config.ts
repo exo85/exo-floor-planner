@@ -87,6 +87,9 @@ function licences(): Plugin {
       const own = readFileSync(resolve(root, "LICENSE"), "utf8").trim();
       const neon = readFileSync(resolve(root, "scripts/licences/neonplan3d.txt"), "utf8").trim();
       parts.push(`NeonPlan 3D: colours of the themes (MIT)\n\n${neon}`);
+      parts.push(
+        "Simple Icons 16.42.0: logos of apps (CC0-1.0)\n\nThe logos are marks of their owners, who have nothing to do with this project.",
+      );
       this.emitFile({
         type: "asset",
         fileName: "LICENSES.txt",

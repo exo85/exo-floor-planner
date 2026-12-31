@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EntityState } from "../../../src/core/entity-state.ts";
 import { FURNITURE, furnitureType } from "../../../src/core/furniture.ts";
-import { appColor, screenFace, screensOf, shownOn } from "../../../src/core/screens.ts";
+import { screenFace, screensOf, shownOn } from "../../../src/core/screens.ts";
 import { NO_LINKS, USUAL_LOOK, type Floor, type Furniture } from "../../../src/core/types.ts";
 
 const piece = (type: string, more: Partial<Furniture> = {}): Furniture => {
@@ -71,7 +71,7 @@ describe("what a screen shows", () => {
     const tv = piece("tv", { entity: TV });
     const shown = shownOn(tv, { [TV]: film }, NOW)!;
     expect(shown.what).toMatchObject({ kind: "player", title: "A film", picture: "/art" });
-    expect(shown.what).toMatchObject({ color: appColor("Netflix") });
+    expect(shown.what).toMatchObject({ brand: { name: "Netflix", logo: "netflix" } });
   });
 
   it("is dark when the player is off or gone", () => {
@@ -155,10 +155,4 @@ it("finds the screens of a floor", () => {
     "tv",
     "desk",
   ]);
-});
-
-it("knows the colours of apps, also with other names around them", () => {
-  expect(appColor("YouTube Kids")).toBe(appColor("youtube"));
-  expect(appColor("Something else")).toBeNull();
-  expect(appColor(null)).toBeNull();
 });

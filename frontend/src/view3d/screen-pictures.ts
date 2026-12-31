@@ -20,6 +20,7 @@ import type { Floor } from "../core/types.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { t } from "../i18n/index.ts";
 import { CAMERA_EVERY_MS, cameraAddress, ownPicture } from "../view/camera-picture.ts";
+import { loadLogos, logoPath } from "../view/app-logo.ts";
 import { loadOwnFile } from "./own-models.ts";
 
 /** Pixels of the longer side. A TV is never large on the plan. */
@@ -153,6 +154,10 @@ export class ScreenPictures {
       this.changed();
       return;
     }
+    if (what.kind === "player" && what.brand?.logo) {
+      await loadLogos();
+      if (turn !== live.turn) return;
+    }
     // The title is there at once. Its picture comes a little later.
     if (isNew && what.kind === "player") this.put(live, what, null);
     let picture: CanvasImageSource | null = null;
@@ -285,7 +290,7 @@ function paintPlayer(
   picture: CanvasImageSource | null,
 ): void {
   const { width: w, height: h } = c.canvas;
-  const color = what.color ?? "#2c5b86";
+  const color = what.brand?.color ?? "#2c5b86";
   const back = c.createLinearGradient(0, 0, w, h);
   back.addColorStop(0, color);
   back.addColorStop(1, darken(color, 0.7));
@@ -314,6 +319,35 @@ function paintPlayer(
     return;
   }
   if (!what.title) return;
+  const logo = picture ? null : logoPath(what.brand);
+  // Nothing but the app is known.
+  const isApp = !picture && !what.detail && !what.app && (logo !== null || what.brand !== null);
+  if (logo) {
+    const large = Math.min(w, h) * (isApp ? 0.5 : 0.38);
+    c.save();
+    c.translate((w - large) / 2, h * (isApp ? 0.5 : 0.36) - large / 2);
+    c.scale(large / 24, large / 24);
+    c.fillStyle = "#ffffff";
+    const drawing = new Path2D(logo);
+    // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- not an array
+    c.fill(drawing);
+    c.restore();
+  } else if (what.brand && !picture) {
+    c.textAlign = "center";
+    const large = h * (isApp ? 0.24 : 0.17);
+    write(
+      c,
+      what.brand.name,
+      w / 2,
+      h * (isApp ? 0.5 : 0.36) + large / 3,
+      w - 2 * pad,
+      large,
+      "#ffffff",
+      true,
+    );
+    c.textAlign = "left";
+  }
+  if (isApp) return;
   const shade = c.createLinearGradient(0, h * 0.5, 0, h);
   shade.addColorStop(0, "rgba(0,0,0,0)");
   shade.addColorStop(1, "rgba(0,0,0,0.75)");

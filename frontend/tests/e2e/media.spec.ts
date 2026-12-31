@@ -85,6 +85,26 @@ test("it turns off and on again", async ({ page }) => {
   await expect(tv(page)).toContainText("The last lighthouse");
 });
 
+test("an app has its logo, or at least a name that one can read", async ({ page }) => {
+  const errors = await open(page);
+  const nothing = { media_title: undefined, source: undefined, entity_picture: undefined };
+  await setState(page, TV, "playing", { ...nothing, app_name: "com.netflix.ninja" });
+  await expect(tv(page)).toHaveAccessibleName(/Netflix/);
+  // The path of the logo, in the button on the plan and in the card.
+  const logo = 'path[d^="m5.398 0"]';
+  await expect(tv(page).locator(logo)).toHaveCount(1);
+  await expect(card(page, "Living room TV").locator(logo)).toHaveCount(1);
+
+  await setState(page, TV, "playing", { ...nothing, app_name: "com.disney.disneyplus" });
+  await expect(tv(page)).toContainText("Disney+");
+  await expect(card(page, "Living room TV").locator("b")).toHaveText("Disney+");
+  await withoutCards(page);
+  await tv(page).click();
+  await expect(panel(page).locator(".cover")).toHaveText("Disney+");
+  await expect(page.locator("body")).not.toContainText("com.disney");
+  expect(errors).toEqual([]);
+});
+
 test("only buttons that the player understands", async ({ page }) => {
   await open(page);
   await setState(page, TV, "on", {

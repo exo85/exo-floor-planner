@@ -242,7 +242,7 @@ For a wall tablet that always shows everybody, set **People in rooms** in the fo
 
 ## Televisions and speakers
 
-While a media player plays, a small card on the plan shows the cover, the title and the most important buttons. When there is no space for it, you see the title next to the button. Tap it to open its window: play and pause, next, position, volume, source, shuffle and repeat, as far as your player can do that. **Open in Home Assistant** opens the usual dialog, for example to browse your music.
+While a media player plays, a small card on the plan shows the cover, the title and the most important buttons. When there is no space for it, you see the title next to the button. Tap it to open its window: play and pause, next, position, volume, source, shuffle and repeat, as far as your player can do that. When your player sends no picture, you see the logo of the app that is running, or its name. **Open in Home Assistant** opens the usual dialog, for example to browse your music.
 
 There are two ways to put a player on the plan, and one is enough: place it from the list of **Devices**, or tap a television or speaker in the editor and choose the player as its **Linked device**.
 

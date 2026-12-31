@@ -51,7 +51,7 @@ export type OnScreen =
   | { readonly kind: "camera"; readonly entity: string }
   /** The id of a file on the server. */
   | { readonly kind: "own"; readonly id: string }
-  | ({ readonly kind: "player"; readonly color: string | null } & MediaNow);
+  | ({ readonly kind: "player" } & MediaNow);
 
 export interface ShownOnScreen {
   readonly what: OnScreen;
@@ -79,8 +79,7 @@ function sourceOn(source: string, states: States | null): OnScreen | null {
   const state = states?.[source];
   if (domainOf(source) === "media_player") {
     if (!isPlaying(state) && state?.state !== "paused") return { kind: "off" };
-    const now = mediaNow(state);
-    return { kind: "player", color: appColor(now.app ?? now.title), ...now };
+    return { kind: "player", ...mediaNow(state) };
   }
   return state && state.state !== "unavailable" ? { kind: "camera", entity: source } : null;
 }
@@ -116,26 +115,3 @@ export const screensOf = (floor: Floor): PlacedScreen[] =>
     const face = screenFace(piece);
     return face ? [{ piece, face }] : [];
   });
-
-const APPS: readonly (readonly [RegExp, string])[] = [
-  [/netflix/i, "#b1060f"],
-  [/youtube/i, "#d9252a"],
-  [/spotify/i, "#1a9c4b"],
-  [/disney/i, "#14318a"],
-  [/prime|amazon/i, "#1577b8"],
-  [/plex/i, "#c98a12"],
-  [/\b(hbo|max)\b/i, "#4a2fb0"],
-  [/twitch/i, "#7a3fe0"],
-  [/kodi/i, "#1b86b5"],
-  [/jellyfin/i, "#7d57b8"],
-  [/emby/i, "#3f9a41"],
-  [/apple/i, "#5a5f68"],
-  [/deezer/i, "#8a35d6"],
-  [/tidal/i, "#26343f"],
-  [/dazn/i, "#4d5a18"],
-  [/skyshowtime|paramount/i, "#1450c8"],
-];
-
-/** The usual colour of an app, for a screen without a picture. */
-export const appColor = (app: string | null): string | null =>
-  app === null ? null : (APPS.find(([name]) => name.test(app))?.[1] ?? null);

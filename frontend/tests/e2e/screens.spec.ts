@@ -57,6 +57,32 @@ test("a TV shows in 3D what it plays, and is dark when it is off", async ({ page
   expect(errors).toEqual([]);
 });
 
+test("a TV without a picture shows the logo of its app", async ({ page }) => {
+  const errors = await open(page);
+  await page.getByRole("button", { name: "Show in 3D" }).click();
+  await expect.poll(async () => (await seen(page, "tv"))?.visible).toBe(true);
+  /** The colour in the middle of the screen, and white parts around it. */
+  const white = () =>
+    view(page).evaluate((element) => {
+      const { scene } = element as unknown as { scene: Screens };
+      const { context } = scene.screens.screens.find((s) => s.piece.type === "tv")!;
+      const { width: w, height: h } = context.canvas;
+      const { data } = context.getImageData(0, h * 0.2, w, h * 0.6);
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4)
+        if (data[i + 1]! > 240 && data[i + 2]! > 240) count++;
+      return count / (data.length / 4);
+    });
+  const nothing = { media_title: undefined, source: undefined, entity_picture: undefined };
+  await setState(page, TV, "playing", { ...nothing, app_name: "com.netflix.ninja" });
+  await expect.poll(async () => (await seen(page, "tv"))!.key).toContain("Netflix");
+  await expect.poll(white).toBeGreaterThan(0.03);
+  await setState(page, TV, "playing", { ...nothing, app_name: "com.disney.disneyplus" });
+  await expect.poll(async () => (await seen(page, "tv"))!.key).toContain("Disney+");
+  await expect.poll(white).toBeGreaterThan(0.02);
+  expect(errors).toEqual([]);
+});
+
 test("a screen shows a camera while somebody is at the door", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start("plan=none");

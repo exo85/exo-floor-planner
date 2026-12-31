@@ -19,6 +19,7 @@ import {
   mdiVolumeOff,
   mdiVolumePlus,
 } from "@mdi/js";
+import { appName } from "../core/apps.ts";
 import { problemOf } from "../core/device-state.ts";
 import type { EntityState } from "../core/entity-state.ts";
 import {
@@ -37,6 +38,7 @@ import { icon, iconPath } from "../ui/icons.ts";
 import { sliders } from "../ui/sliders.ts";
 import { Menus, modernMenus } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
+import { logoPath } from "../view/app-logo.ts";
 import { ownPicture } from "../view/camera-picture.ts";
 import { mainControl } from "./controls.ts";
 import { isSmall, setSmall } from "./small.ts";
@@ -160,16 +162,26 @@ export class ExoMediaPanel extends LitElement {
     const now = mediaNow(entity);
     const picture = ownPicture(hass, now.picture);
     const isMusic = entity.attributes["media_content_type"] === "music";
+    const hasPicture = picture !== null && picture !== this.lost;
+    const brand = hasPicture ? null : now.brand;
+    const logo = logoPath(brand);
     const isOff = entity.state === "off" || entity.state === "standby";
     const words = [stateText(hass, entity), now.app].filter(Boolean).join(" · ");
     const others = listOf(entity.attributes["group_members"]).filter((id) => id !== this.entityId);
     return html`${
         now.title
-          ? html`<div class=${isMusic ? "cover square" : "cover"}>
+          ? html`<div
+              class=${`cover ${isMusic ? "square" : ""} ${brand ? "app" : ""}`}
+              style=${brand ? `background:${brand.color}` : nothing}
+            >
               ${
-                picture && picture !== this.lost
+                hasPicture
                   ? html`<img src=${picture} alt="" @error=${() => (this.lost = picture)} />`
-                  : iconPath(isMusic ? mdiMusicNote : mdiTelevision)
+                  : logo
+                    ? iconPath(logo)
+                    : brand
+                      ? html`<strong>${brand.name}</strong>`
+                      : iconPath(isMusic ? mdiMusicNote : mdiTelevision)
               }
             </div>`
           : nothing
@@ -378,7 +390,7 @@ export class ExoMediaPanel extends LitElement {
         }}
       >
         ${isKnown ? nothing : html`<option value="" .selected=${live(true)}>${t("choose")}</option>`}
-        ${options.map((o) => html`<option value=${o} .selected=${live(o === now)}>${o}</option>`)}
+        ${options.map((o) => html`<option value=${o} .selected=${live(o === now)}>${appName(o)}</option>`)}
       </select>
     </label>`;
   }
@@ -442,6 +454,14 @@ export class ExoMediaPanel extends LitElement {
       .cover.square {
         width: 150px;
         aspect-ratio: 1;
+      }
+      .cover.app {
+        color: #fff;
+      }
+      .cover strong {
+        padding: 0 8px;
+        font-size: 26px;
+        text-align: center;
       }
       .cover img {
         width: 100%;

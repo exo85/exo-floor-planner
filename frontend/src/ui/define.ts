@@ -3,9 +3,11 @@ import { onLanguage } from "../i18n/language.ts";
 
 /** What is on the page now. */
 const shown = new Set<LitElement>();
-onLanguage(() => {
+/** Draws everything again, for things that no element has as a property. */
+export function refreshAll(): void {
   for (const element of shown) element.requestUpdate();
-});
+}
+onLanguage(refreshAll);
 
 /** Registers an element once. Two of our files can both need the same one. */
 export function define(name: string, element: typeof LitElement): boolean {

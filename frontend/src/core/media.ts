@@ -1,4 +1,5 @@
 /** What a media player plays, and which of its buttons work. */
+import { appBrand, appName, isPackage, type AppBrand } from "./apps.ts";
 import type { EntityState } from "./entity-state.ts";
 
 /** Bits of `supported_features`, from the entity model of Home Assistant. */
@@ -28,6 +29,8 @@ export interface MediaNow {
   /** Who sings it, or which episode. */
   readonly detail: string | null;
   readonly app: string | null;
+  /** When it is an app that we know. */
+  readonly brand: AppBrand | null;
   /** An address as Home Assistant gives it. It still has to be checked. */
   readonly picture: unknown;
 }
@@ -39,7 +42,7 @@ const SILENT = new Set(["off", "standby", "idle", "unavailable", "unknown"]);
 export const isPlaying = (state: EntityState | undefined): boolean =>
   state !== undefined && !SILENT.has(state.state) && state.state !== "paused";
 
-const NOTHING: MediaNow = { title: null, detail: null, app: null, picture: null };
+const NOTHING: MediaNow = { title: null, detail: null, app: null, brand: null, picture: null };
 
 export function mediaNow(state: EntityState | undefined): MediaNow {
   if (!state || SILENT.has(state.state)) return NOTHING;
@@ -49,19 +52,32 @@ export function mediaNow(state: EntityState | undefined): MediaNow {
     if (typeof value === "number" && Number.isFinite(value)) return String(value);
     return typeof value === "string" && value.trim() ? value.trim() : null;
   };
-  const app = text("app_name") ?? text("source");
+  const id = text("app_id");
+  const isId = id !== null && isPackage(id);
+  // Some players put the id of the app into the title.
+  const given = text("media_title");
+  const title = given && isPackage(given) ? null : given;
+  const raw =
+    text("app_name") ?? text("source") ?? (isId ? id : null) ?? (title === null ? given : null);
+  const app = raw === null ? null : appName(raw);
+  const brand = appBrand(isId ? id : null) ?? appBrand(raw);
   const picture = attributes["entity_picture_local"] ?? attributes["entity_picture"] ?? null;
   const series = text("media_series_title");
-  const title = text("media_title");
   if (series) {
     const [season, episode] = [text("media_season"), text("media_episode")];
     const number = [season && `S${season}`, episode && `E${episode}`].filter(Boolean).join(" ");
     const detail = [number, title === series ? null : title].filter(Boolean).join(" · ");
-    return { title: series, detail: detail || null, app, picture };
+    return { title: series, detail: detail || null, app, brand, picture };
   }
   const by = text("media_artist") ?? text("media_album_artist") ?? text("media_channel");
   const main = title ?? by ?? app;
-  return { title: main, detail: by === main ? null : by, app: app === main ? null : app, picture };
+  return {
+    title: main,
+    detail: by === main ? null : by,
+    app: app === main ? null : app,
+    brand,
+    picture,
+  };
 }
 
 const numberOf = (state: EntityState, name: string): number | null => {

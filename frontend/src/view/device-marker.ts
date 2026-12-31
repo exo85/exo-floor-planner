@@ -14,6 +14,7 @@ import type { Counted } from "../data/counted-values.ts";
 import { countedText, deviceName, problemName, stateText, valueText } from "../data/names.ts";
 import { t } from "../i18n/index.ts";
 import { ICONS, entityIconPath, iconPath } from "../ui/icons.ts";
+import { logoPath } from "./app-logo.ts";
 import { ownPicture } from "./camera-picture.ts";
 import {
   renderCaption,
@@ -70,6 +71,8 @@ export function renderDeviceMarker(
       : null;
   const showMedia = !rows && title !== null && /^(auto|label)$/.test(device.display);
   const cover = showMedia ? ownPicture(hass, media.picture) : null;
+  // An icon that somebody has chosen stays.
+  const logo = showMedia && !cover && !look.icon ? logoPath(media.brand) : null;
   const showPicture =
     device.display === "picture" &&
     !view.problem &&
@@ -149,7 +152,7 @@ export function renderDeviceMarker(
             .pixels=${320}
           ></exo-floor-planner-camera>`
         : showMedia
-          ? html`${renderCover(cover, renderIcon(hass, device, states, look.icon))}<span
+          ? html`${renderCover(cover, logo ? iconPath(logo) : renderIcon(hass, device, states, look.icon))}<span
                 >${title}</span
               >`
           : showValue

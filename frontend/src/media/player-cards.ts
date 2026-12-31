@@ -23,6 +23,7 @@ import { deviceName, stateText } from "../data/names.ts";
 import { t } from "../i18n/media.ts";
 import { iconPath } from "../ui/icons.ts";
 import { sliders } from "../ui/sliders.ts";
+import { logoPath } from "../view/app-logo.ts";
 import { ownPicture } from "../view/camera-picture.ts";
 import type { PlayerCards } from "../view/plan-view.ts";
 import { mainControl } from "./controls.ts";
@@ -172,6 +173,9 @@ export class ExoPlayerCards extends LitElement implements PlayerCards {
     const status = stateText(hass, entity);
     const isMusic = entity.attributes["media_content_type"] === "music";
     const sign = iconPath(isMusic ? mdiMusicNote : mdiTelevision);
+    const hasPicture = picture !== null && !this.lost.has(picture);
+    const brand = hasPicture ? null : now.brand;
+    const logo = logoPath(brand);
     return html`<section data-card=${device.id} aria-label=${name}>
       <header>
         <i>${sign}</i><span class="name" title=${name}>${name}</span>
@@ -190,15 +194,19 @@ export class ExoPlayerCards extends LitElement implements PlayerCards {
         </button>
       </header>
       <button type="button" class="what" title=${t("open")} @click=${() => openEntity(this, id)}>
-        <span class="cover"
+        <span
+          class=${brand ? "cover app" : "cover"}
+          style=${brand ? `background:${brand.color}` : nothing}
           >${
-            picture && !this.lost.has(picture)
+            hasPicture
               ? html`<img
                   src=${picture}
                   alt=""
                   @error=${() => (this.lost = new Set([...this.lost, picture]))}
                 />`
-              : sign
+              : logo
+                ? iconPath(logo)
+                : sign
           }</span
         >
         <span class="words">
@@ -410,6 +418,9 @@ export class ExoPlayerCards extends LitElement implements PlayerCards {
         border-radius: 10px;
         background: var(--ph-line);
         color: var(--ph-text-2);
+      }
+      .cover.app {
+        color: #fff;
       }
       .cover img {
         width: 100%;

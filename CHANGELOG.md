@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.10.0
+
+**New: logos of apps on media players.** When a TV or speaker sends no picture, the plan shows the logo of the app that is running:
+large on the screen of the TV in 3D, on its button on the plan, in its card and in its window. More than 30 apps have a logo, such as
+Netflix, YouTube, Spotify, HBO Max, Plex, Apple TV, TV4 Play and Viaplay.
+
+**Names instead of ids.** An app is never called `com.disney.disneyplus` any more, but Disney+. Apps without a free logo, such as
+Disney+, Prime Video and SVT Play, show their name in their colour. An app that nobody knows gets a readable name made from its id.
+
+The logos are part of the integration. Nothing is loaded from the internet.
+
 ## 1.9.1
 
 **Clearer names everywhere.** More than 800 names and texts in the menus, windows and the furniture list say more naturally what they

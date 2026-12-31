@@ -13,6 +13,9 @@ pdf.js brings some files of others. Their licences are next to them in the `pdfj
 Foxit fonts (BSD-3-Clause), Liberation fonts (SIL Open Font License 1.1), OpenJPEG (BSD-2-Clause),
 the JBIG2 decoder of PDFium (BSD-3-Clause / Apache-2.0), qcms (MIT) and a colour profile (CC0).
 
+The logos of apps on media players come from [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0-1.0). They are marks
+of their owners, who have nothing to do with this project. They only show which app is running.
+
 The words in the logo and the banner are set in [Outfit](https://github.com/Outfitio/Outfit-Fonts) (SIL Open Font
 License 1.1). The font itself is not part of this project.
 

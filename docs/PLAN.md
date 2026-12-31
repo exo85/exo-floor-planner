@@ -325,6 +325,8 @@ angle is the other way round there.
   left over while it is off or idle are ignored.
 - `shownDevices(floor)` are the devices of a floor, and the players that are only linked to furniture. The views use it.
   The editor shows both as well, and planned devices. A tap on a linked one selects its furniture.
+- `core/apps.ts` knows apps by their id and their name: a readable name, a colour and a logo. The drawings are in
+  `view/app-logos.ts` (Simple Icons, CC0) and load once, when the first one is needed. A new app needs one line there.
 - What plays is shown at every size, at least 28 pixels high (`.playing`). `besides()` in `core/labels.ts` moves it to the
   side or by one row when it would hide other devices. In the editor it stays at its place and gets small from far away.
 - `media/player-cards.ts` are the cards on the plan. They lie next to the stage and not in it, because the stage takes

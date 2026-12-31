@@ -44,6 +44,23 @@ describe("what is playing", () => {
     expect(mediaNow(player("playing")).title).toBeNull();
   });
 
+  it("never shows the id of an app", () => {
+    const id = "com.disney.disneyplus";
+    for (const attributes of [
+      { app_name: id },
+      { source: id },
+      { app_id: id },
+      { media_title: id },
+    ]) {
+      const now = mediaNow(player("playing", attributes));
+      expect([now.title, now.app]).toEqual(["Disney+", null]);
+      expect(now.brand).toMatchObject({ name: "Disney+" });
+    }
+    const film = mediaNow(player("playing", { media_title: "A film", app_id: id }));
+    expect([film.title, film.app]).toEqual(["A film", "Disney+"]);
+    expect(mediaNow(player("playing", { app_id: "CC1AD845" })).title).toBeNull();
+  });
+
   it("is nothing while it is off or idle, whatever is left in its attributes", () => {
     for (const state of ["off", "standby", "idle", "unavailable", "unknown"]) {
       const now = mediaNow(player(state, { media_title: "Old", entity_picture: "/old" }));
