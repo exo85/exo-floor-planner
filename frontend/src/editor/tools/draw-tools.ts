@@ -1,3 +1,4 @@
+import { RAILINGS, addBalcony, isUpper } from "../../core/balcony.ts";
 import { nothing, svg } from "lit";
 import { isSimplePolygon } from "../../core/geometry/polygon.ts";
 import { addFence, fenceEnds } from "../../core/fences.ts";
@@ -216,11 +217,17 @@ export class GroundTool extends RoomTool {
 
   protected override add(points: readonly Point[]): void {
     const { state } = this.host;
+    this.points = [];
+    if (this.kind === "balcony" && isUpper(state.plan, state.floorId)) {
+      const name = t("ground.balcony");
+      const { floor, id } = addBalcony(state.committedFloor, points, RAILINGS[0], name);
+      state.commitFloor(floor, { select: [{ kind: "ground", id }] });
+      return;
+    }
     const { floor, id } = addGround(state.committedFloor, points, {
       ...GROUND_KINDS[this.kind],
       name: this.kind === "terrace" || this.kind === "balcony" ? t(`ground.${this.kind}`) : "",
     });
-    this.points = [];
     state.commitFloor(floor, { select: [{ kind: "ground", id }] });
   }
 }

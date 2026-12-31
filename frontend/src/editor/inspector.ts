@@ -1,4 +1,13 @@
 /** The properties of what is selected, or of the floor when nothing is. */
+import {
+  RAILINGS,
+  addBalconyDoor,
+  addBalconyPosts,
+  doorPlace,
+  isUpper,
+  railingOf,
+  setRailing,
+} from "../core/balcony.ts";
 import { isRoofWindow } from "../core/leaning.ts";
 import { slopeOver } from "../core/roof-windows.ts";
 import { resizing } from "./own-models.ts";
@@ -970,12 +979,52 @@ function renderGround(host: InspectorHost, ground: Ground): TemplateResult {
       open: true,
       hint: [ground.name, surface(area(ground.points))].filter(Boolean).join(", "),
     })}
+    ${isUpper(state.plan, state.floorId) ? renderBalcony(host, ground) : nothing}
     ${section("look", t("ground.look"), look, {
       icon: "texture",
       hint: t(`material.${ground.material}`),
     })}
     ${renderItemButtons(host, true)}
   `;
+}
+
+/** Its railing, the door to it, and what carries it. */
+function renderBalcony(host: InspectorHost, { id }: Ground): TemplateResult {
+  const { state } = host;
+  const { floor, plan, floorId, floorBelow } = state;
+  const now = railingOf(floor, id).find((f) => !isGate(f))?.type ?? "";
+  const kinds: string[] = [...RAILINGS];
+  if (now && !kinds.includes(now)) kinds.push(now);
+  const door = doorPlace(floor, id) ? addBalconyDoor(floor, id) : null;
+  const withPosts = addBalconyPosts(plan, floorId, id);
+  const content = html`${selectField({
+      label: t("balcony.railing"),
+      value: now,
+      options: [
+        { value: "", label: t("balcony.no_railing") },
+        ...kinds.map((type) => ({ value: type, label: pieceName(type) })),
+      ],
+      change: (type) => state.commitFloor(setRailing(floor, id, type || null)),
+    })}
+    <p class="help">${t("balcony.railing_help")}</p>
+    <div class="buttons">
+      ${
+        door
+          ? button(
+              t("balcony.door"),
+              () => state.commitFloor(door.floor, { select: [{ kind: "opening", id: door.id }] }),
+              { icon: "opening" },
+            )
+          : nothing
+      }
+      ${withPosts ? button(t("balcony.posts"), () => state.commit(withPosts), { icon: "balcony" }) : nothing}
+    </div>
+    ${withPosts ? html`<p class="help">${t("balcony.posts_help", { floor: floorBelow?.name ?? "" })}</p>` : nothing}`;
+  return section("balcony", t("balcony.title"), content, {
+    icon: "balcony",
+    open: true,
+    hint: now ? pieceName(now) : t("balcony.no_railing"),
+  });
 }
 
 function renderHole(host: InspectorHost, { points }: Hole): TemplateResult {

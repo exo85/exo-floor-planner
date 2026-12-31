@@ -1,3 +1,4 @@
+import { isUpper } from "../core/balcony.ts";
 import { OWN_MODEL, ownModels } from "../core/own-model.ts";
 import { bringModel, isModelFile, ModelProblem, sameModel, type OwnPiece } from "./own-models.ts";
 import { gridSteps, lengthUnit } from "../core/lengths.ts";
@@ -177,7 +178,11 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
   @state() private toolId: ToolId = "select";
   @state() private openingType: OpeningType | "hole" = "door";
   /** What the tool for the garden draws. Fences and gates are pieces of the catalogue. */
-  @state() private groundKind: GroundKind = "lawn";
+  /** One draws other things around the house than on the floors above. */
+  @state() private groundKinds: { garden: GroundKind; upper: GroundKind } = {
+    garden: "lawn",
+    upper: "balcony",
+  };
   @state() private fenceType: string | null = null;
   /** The breaker whose settings are open. */
   @state() openCircuit: string | null = null;
@@ -250,6 +255,11 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("loaded")) this.takeLoaded();
     this.useLengths();
+    // On another floor, one draws other things.
+    const { tool } = this;
+    if (tool instanceof GroundTool && tool.kind !== this.groundKind) {
+      this.useTool(this.gardenTool, "ground");
+    }
     if (this.state.selection.length > 0) this.roofLooks = 0;
     const { shownList } = this;
     // Last moment to ask: the next content of the panel can be shorter.
@@ -579,6 +589,14 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
     state.commit(plan);
   };
 
+  private get isUpper(): boolean {
+    return isUpper(this.state.plan, this.state.floorId);
+  }
+
+  private get groundKind(): GroundKind {
+    return this.groundKinds[this.isUpper ? "upper" : "garden"];
+  }
+
   private get gardenTool(): Tool {
     const { fenceType: type } = this;
     if (!type) return new GroundTool(this, this.groundKind);
@@ -586,7 +604,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
   }
 
   private chooseGround(kind: GroundKind): void {
-    this.groundKind = kind;
+    this.groundKinds = { ...this.groundKinds, [this.isUpper ? "upper" : "garden"]: kind };
     this.fenceType = null;
     this.state.select([]);
     this.useTool(this.gardenTool, "ground");
@@ -1508,7 +1526,9 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
                 aria-pressed=${id === this.toolId}
                 @click=${() => this.chooseTool(id)}
               >
-                ${icon(id)}<span>${t(`tool.${id}`)}</span>
+                ${icon(id === "ground" && this.isUpper ? "balcony" : id)}<span
+                  >${t(id === "ground" && this.isUpper ? "tool.balcony" : `tool.${id}`)}</span
+                >
               </button>`,
           )}
         </nav>
@@ -2054,11 +2074,12 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
   }
 
   private renderGroundKinds(): TemplateResult {
+    const { isUpper } = this;
     return html`${
       this.state.floor.grounds.length === 0
-        ? html`<p class="help">${t("ground.help")}</p>
+        ? html`<p class="help">${t(isUpper ? "balcony.help" : "ground.help")}</p>
             ${
-              floorGeometry(this.state.floor).bounds
+              !isUpper && floorGeometry(this.state.floor).bounds
                 ? html`<div class="buttons">
                     ${button(t("ground.around"), this.addLawn, { look: "main" })}
                   </div>`
@@ -2066,11 +2087,11 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
             }`
         : nothing
     }
-    ${groundKinds(this.fenceType ? null : this.groundKind, (kind) => this.chooseGround(kind))}
+    ${groundKinds(this.fenceType ? null : this.groundKind, (kind) => this.chooseGround(kind), isUpper)}
     ${this.renderFences(
       t("fence.title"),
       FENCES,
-      this.state.floor.grounds.length > 0
+      !isUpper && this.state.floor.grounds.length > 0
         ? html`<div class="buttons">
             ${button(t("fence.around"), this.addFenceAround, { icon: "ground" })}
           </div>`

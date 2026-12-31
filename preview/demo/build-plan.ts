@@ -3,6 +3,7 @@
  * Used by the demo page, the test Home Assistant, the tests and the screenshots.
  */
 import { wireDemo } from "./wire.ts";
+import { addBalcony, addBalconyDoor, addBalconyPosts } from "../../frontend/src/core/balcony.ts";
 import { layRoofWindows } from "../../frontend/src/core/roof-windows.ts";
 import { PLAIN_ROOF } from "../../frontend/src/core/roof.ts";
 import { snapFurnitureToWall, nearestWall } from "../../frontend/src/core/snap.ts";
@@ -58,6 +59,14 @@ class FloorBuilder {
   /** Lawn, terrace and so on. */
   ground(points: Point[], options: Partial<Ground>): this {
     this.floor = addGround(this.floor, points, options).floor;
+    return this;
+  }
+
+  /** With its railing, and a glass door from the house. */
+  balcony(name: string, points: Point[], door: Partial<Opening> = {}): this {
+    const drawn = addBalcony(this.floor, points, "glass_railing", name);
+    const { floor, id } = addBalconyDoor(drawn.floor, drawn.id)!;
+    this.floor = updateItem(floor, { kind: "opening", id }, door);
     return this;
   }
 
@@ -494,9 +503,20 @@ function firstFloor(empty: Floor): Floor {
       part_colors: { front: "#8fb39a" },
     })
     .put("double_bed", [1.4, 5.5], { color: "#c08a7a" })
-    .put("sideboard", [1.8, 8.05])
+    .put("sideboard", [3.35, 7.2])
     .put("stairs", [4.95, 7.7], { rotation: 90, d: 2.4 })
     .put("plant", [7.5, 7.9])
+    .balcony(
+      "Balcony",
+      [
+        [0.3, 8.55],
+        [3.3, 8.55],
+        [3.3, 10],
+        [0.3, 10],
+      ],
+      { width: 1.6 },
+    )
+    .put("bistro_set", [2.5, 9.35], { free: true, rotation: 0 })
     .device("light.bedroom_ceiling", [2.9, 2.2])
     .device("light.bedside_lamp", [0.45, 3.4], { z: 0.8 })
     .device("sensor.bedroom_temperature", [3.6, 0.8])
@@ -602,6 +622,8 @@ export function buildDemoPlan(): Plan {
     ...f,
     roof: { ...PLAIN_ROOF, pitch: 30, solar: ["bottom"] },
   }));
+  const first = plan.floors[1]!;
+  plan = addBalconyPosts(plan, first.id, first.grounds[0]!.id)!;
   // Only the garage has nothing above it.
   plan = updateFloor(plan, plan.floors[0]!.id, (f) => ({
     ...f,

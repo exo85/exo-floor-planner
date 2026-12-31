@@ -148,7 +148,11 @@ function calculate(floor: Floor): FloorGeometry {
     ...[...floor.rooms, ...floor.grounds].flatMap((r) => (r.name && r.name_at ? [r.name_at] : [])),
   ];
   const bounds = boundsOf([...house, ...floor.grounds.flatMap((g) => g.points), ...things]);
-  const inner = floor.grounds.length > 0 ? boundsOf(house) : null;
+  const total = (shapes: readonly { readonly points: readonly Point[] }[]): number =>
+    shapes.reduce((sum, { points }) => sum + area(points), 0);
+  // A balcony belongs to the house. A garden would make it small.
+  const hasGarden = total(floor.grounds) > total(floor.rooms) / 2;
+  const inner = hasGarden ? boundsOf(house) : null;
 
   return {
     floor,

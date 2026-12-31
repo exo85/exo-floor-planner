@@ -1,4 +1,5 @@
 /** What is being edited, with undo. Knows nothing about the screen. */
+import { followBalconies } from "../core/balcony.ts";
 import {
   findFloor,
   findItem,
@@ -101,10 +102,14 @@ export class EditorState {
 
   /** Shows a change while something is dragged. Nothing is saved until `commitFloor`. */
   preview(floor: Floor | null): void {
-    // Windows in a roof stay in it while they, or the walls below it, are dragged.
-    const plan = floor && layRoofWindows(updateFloor(this.current, this.floorId, () => floor));
+    const plan = floor && this.follow(updateFloor(this.current, this.floorId, () => floor));
     this.draft = (plan && findFloor(plan, this.floorId)) || null;
     this.notify();
+  }
+
+  /** Some things hang on others: windows on their roof, and railings on their balcony. */
+  private follow(plan: Plan): Plan {
+    return layRoofWindows(followBalconies(this.current, plan));
   }
 
   commitFloor(floor: Floor, options: { select?: readonly ItemRef[]; merge?: string } = {}): void {
@@ -124,7 +129,7 @@ export class EditorState {
     options: { select?: readonly ItemRef[]; merge?: string; floorId?: string } = {},
   ): void {
     this.draft = null;
-    const plan = changed === this.current ? changed : layRoofWindows(changed);
+    const plan = changed === this.current ? changed : this.follow(changed);
     const { merge, select, floorId } = options;
     if (plan !== this.current) {
       const now = Date.now();

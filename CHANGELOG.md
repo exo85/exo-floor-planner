@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0
+
+**New: balconies.** On an upper floor, the tool **Garden** is now called **Balcony**. Draw the balcony along the outside of a wall.
+Its railing comes by itself on all sides where the house does not stand, and it goes along when you change the size later. The box
+**Railing, door and posts** has the kind of railing (bars, glass, metal or wood, or none), a button that sets a glass door in the
+wall, and a button for posts on the floor below. A roof terrace works the same way. You can put furniture, plants and devices on
+it, like everywhere else.
+
+**Better:** when you walk through your house, low fences and railings stop you. Before, you could walk through them, and gates
+were not needed. A plan with a balcony or a small terrace now shows it from the start, and not only the walls.
+
 ## 1.3.0
 
 **New: windows in the roof.** You find **Roof window** and **Skylight dome** in the list of furniture. Place one on the floor

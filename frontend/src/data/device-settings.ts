@@ -12,6 +12,7 @@ export const SECTIONS = [
   "actions",
   "alarm",
   "arrange",
+  "balcony",
   "breakers",
   "button_colors",
   "button_text",

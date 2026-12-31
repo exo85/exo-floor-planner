@@ -5,7 +5,7 @@
 import { isRoofWindow } from "./leaning.ts";
 import { wingShapes } from "./wings.ts";
 import type { Camera } from "./camera.ts";
-import { isGate } from "./fences.ts";
+import { isFence, isGate } from "./fences.ts";
 import { lightBlockers, type FloorGeometry } from "./floor-geometry.ts";
 import { furnitureParts } from "./furniture.ts";
 import { isStairs } from "./furniture/stairs.ts";
@@ -43,6 +43,8 @@ const BODY = 0.2;
 const LOW = 1.1;
 /** Nothing is as thin as this, so nobody jumps over it. */
 const STEP = 0.08;
+/** Nobody climbs over a railing, but over a border of a flower bed. */
+const RAILING = 0.6;
 const RAD = Math.PI / 180;
 
 /** Something in the way: a box with its own direction. */
@@ -100,7 +102,18 @@ function wayOf(geometry: FloorGeometry): Way {
           halfDepth: p.d / 2,
         })),
     );
-  way = { blocks: [...walls, ...furniture], sight: lightBlockers(geometry, () => true) };
+  const railings = geometry.floor.furniture
+    .filter((f) => isFence(f) && f.z < LOW && f.z + f.h >= RAILING)
+    .map((f): Block => ({
+      middle: [f.x, f.y],
+      along: rotate([1, 0], f.rotation),
+      halfLength: f.w / 2,
+      halfDepth: f.d / 2,
+    }));
+  way = {
+    blocks: [...walls, ...furniture, ...railings],
+    sight: lightBlockers(geometry, () => true),
+  };
   ways.set(geometry, way);
   return way;
 }

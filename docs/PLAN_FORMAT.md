@@ -133,7 +133,7 @@ when one stands in front of the wall. Finishes without a direction, and panels t
 
 ## Grounds: areas outside
 
-Lawn, terrace, paths and so on. They have no walls and can lie under the house. Small ones are on top of large ones.
+Lawn, terrace, paths and so on. They have no walls and can lie under the house. Small ones are on top of large ones. A balcony is such an area on an upper floor. Its railing is furniture along its edge.
 
 | Field                        | Meaning                                                | If missing             |
 | ---------------------------- | ------------------------------------------------------ | ---------------------- |

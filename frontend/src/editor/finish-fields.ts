@@ -482,14 +482,21 @@ export const turnField = (
     ${button(t("texture.turn_45"), () => change(normalizeDegrees(value + 45)), { icon: "turn" })}
   </div>`;
 
+/** On an upper floor, the balcony comes first. */
+const kindsFor = (isUpper: boolean): GroundKind[] => {
+  const kinds = Object.keys(GROUND_KINDS) as GroundKind[];
+  return isUpper ? ["balcony", ...kinds.filter((k) => k !== "balcony")] : kinds;
+};
+
 /** What to draw around the house. */
 export const groundKinds = (
   value: GroundKind | null,
   change: (kind: GroundKind) => void,
+  isUpper = false,
 ): TemplateResult =>
   html`<div class="materials">
     <div role="radiogroup" aria-label=${t("ground.kind")}>
-      ${(Object.keys(GROUND_KINDS) as GroundKind[]).map((kind) => {
+      ${kindsFor(isUpper).map((kind) => {
         const { material, color }: Partial<Ground> = GROUND_KINDS[kind];
         return html`<button
           type="button"
