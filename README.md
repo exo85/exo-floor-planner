@@ -440,25 +440,6 @@ What comes next is in the [roadmap](docs/ROADMAP.md), and what changed is in the
 
 <!-- ha-marketplace:exclude-start -->
 
-## Try it without touching your Home Assistant
-
-You need Docker and the files of this repository:
-
-```bash
-docker compose up
-```
-
-Then open <http://localhost:8123> and log in with `demo` / `demo`.
-
-## Work on it
-
-```bash
-npm ci
-npm run dev
-```
-
-This opens a demo page with an invented house and a fake Home Assistant. [CLAUDE.md](CLAUDE.md) lists the other commands, and [docs/PLAN_FORMAT.md](docs/PLAN_FORMAT.md) describes how a plan is stored.
-
 <!-- ha-marketplace:exclude-end -->
 
 ## Credits

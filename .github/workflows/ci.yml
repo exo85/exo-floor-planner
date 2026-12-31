@@ -89,7 +89,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Start the test system the way the README says
+      - name: Start the test system
         run: docker compose up --detach && docker compose wait setup
       # The package server is sometimes so slow that the whole job would be stopped. Then the
       # browser alone has to be enough: what it needs is usually there already.
