@@ -438,10 +438,6 @@ More in [docs/PLAN.md](docs/PLAN.md).
 
 What comes next is in the [roadmap](docs/ROADMAP.md), and what changed is in the [changelog](CHANGELOG.md).
 
-<!-- ha-marketplace:exclude-start -->
-
-<!-- ha-marketplace:exclude-end -->
-
 ## Credits
 
 Exo Floor Planner is written from scratch. These projects showed what a floor plan in Home Assistant can be:
