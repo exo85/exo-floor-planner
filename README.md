@@ -4,6 +4,8 @@
 
 Draw your home once, inside Home Assistant. See the same plan live in **2D** or in **3D**, and switch with one button. No Blender, no Sweet Home 3D, no YAML.
 
+**Do you like it?** You can support the project with a [donation on PayPal](https://paypal.me/exo85). Thank you!
+
 | 2D                                                                                      | 3D                                                                          |
 | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | ![The plan of an invented house in 2D, with lamps and values](docs/images/plan-2d.webp) | ![The same house in 3D, with walls and furniture](docs/images/plan-3d.webp) |
@@ -459,6 +461,11 @@ npm run dev
 This opens a demo page with an invented house and a fake Home Assistant. [CLAUDE.md](CLAUDE.md) lists the other commands, and [docs/PLAN_FORMAT.md](docs/PLAN_FORMAT.md) describes how a plan is stored.
 
 <!-- ha-marketplace:exclude-end -->
+
+## Support the project
+
+Exo Floor Planner is free for private use. If it is useful for you, a donation helps to keep it going:
+[paypal.me/exo85](https://paypal.me/exo85). It is voluntary, and does not include a licence for commercial use.
 
 ## Credits
 
