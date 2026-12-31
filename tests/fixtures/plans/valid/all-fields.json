@@ -1,5 +1,7 @@
 {
-  "schema": 31,
+  "schema": 32,
+  "piece_mark": "outline",
+  "piece_mark_color": "#22aa66",
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -143,6 +145,8 @@
           "z": 0.35,
           "rotation": 90,
           "tilt": 0,
+          "mark": "dot",
+          "mark_color": "#cc3366",
           "color": "#336699",
           "entity": "switch.sofa",
           "light": 40,

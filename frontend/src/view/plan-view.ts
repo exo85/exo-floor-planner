@@ -1,4 +1,4 @@
-import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { LitElement, html, nothing, type PropertyValues, type TemplateResult, svg } from "lit";
 import { property } from "lit/decorators.js";
 import type { DirectiveResult } from "lit/directive.js";
 import { classMap } from "lit/directives/class-map.js";
@@ -32,6 +32,7 @@ import { besides, placeLabels, type Box, type LabelRequest } from "../core/label
 import { isCloth } from "../core/furniture/rolled.ts";
 import { isPlaying, mediaNow } from "../core/media.ts";
 import { pieceButtons, type PieceButton } from "../core/piece-buttons.ts";
+import { pieceMarks, silhouette, type MarkedPiece } from "../core/piece-marks.ts";
 import { sensorDoors, type SensorDoor } from "../core/piece-doors.ts";
 import { choresOn, sayAll, type PieceChores } from "../core/chores.ts";
 import { linkedDevices, shownDevices, type ShownDevice } from "../core/plates.ts";
@@ -351,6 +352,13 @@ export abstract class ExoPlanView extends LitElement {
     return pieceButtons(this.floor).filter(({ piece }) => this.isInView([piece.x, piece.y]));
   }
 
+  private get pieceMarks(): readonly MarkedPiece[] {
+    if (!this.plan || !this.floor || !this.showDevices) return [];
+    return pieceMarks(this.plan, this.floor, this.hass?.states ?? null).filter(({ piece }) =>
+      this.isInView([piece.x, piece.y]),
+    );
+  }
+
   private get sensorDoors(): readonly SensorDoor[] {
     if (!this.floor) return [];
     // An awning is a button itself.
@@ -548,6 +556,7 @@ export abstract class ExoPlanView extends LitElement {
       const piece = lamps.get(element.dataset["piece"]!);
       if (piece) this.placePiece(element, this.outlineOf(piece));
     }
+    this.placeMarks();
     this.placePins();
     this.overlay?.place(
       this.size,
@@ -575,6 +584,41 @@ export abstract class ExoPlanView extends LitElement {
       ([x, y]) => `${(x - minX).toFixed(1)}px ${(y - minY).toFixed(1)}px`,
     );
     element.querySelector("i")!.style.clipPath = `polygon(${corners.join()})`;
+  }
+
+  private placeMarks(): void {
+    const elements = this.renderRoot.querySelectorAll<SVGGElement>("[data-mark]");
+    if (elements.length === 0) return;
+    const marks = new Map(this.pieceMarks.map((m) => [m.id, m]));
+    for (const element of elements) {
+      const mark = marks.get(element.dataset["mark"]!);
+      if (!mark) continue;
+      const { piece, device, look } = mark;
+      const at = look === "dot" ? this.screenOf([device.x, device.y], device.z) : null;
+      if (at) element.setAttribute("transform", `translate(${at.map((n) => n.toFixed(1)).join()})`);
+      const line = look === "dot" ? "" : this.markLine(piece);
+      element.toggleAttribute("hidden", !at && !line);
+      if (line) for (const path of element.querySelectorAll("path")) path.setAttribute("d", line);
+    }
+  }
+
+  /** Around the piece with a little space, and never too small to see. */
+  private markLine(piece: Furniture): string {
+    const seen = hull(
+      silhouette(piece).flatMap(([x, y, z]): Point[] => {
+        const at = this.screenOf([x, y], z);
+        return at ? [at] : [];
+      }),
+    );
+    if (seen.length < 3) return "";
+    const { minX, minY, maxX, maxY } = boundsOf(seen)!;
+    const [cx, cy] = [(minX + maxX) / 2, (minY + maxY) / 2];
+    const grow = (size: number): number => Math.max(size + 6, 18) / Math.max(size, 1);
+    const [gx, gy] = [grow(maxX - minX), grow(maxY - minY)];
+    const points = seen.map(
+      ([x, y]) => `${(cx + (x - cx) * gx).toFixed(1)} ${(cy + (y - cy) * gy).toFixed(1)}`,
+    );
+    return `M${points.join("L")}Z`;
   }
 
   private get hasNotes(): boolean {
@@ -1175,6 +1219,7 @@ export abstract class ExoPlanView extends LitElement {
       (d) => d.id,
       (d) => this.renderPieceDoorButton(d),
     )}
+    ${this.renderMarks()}
     ${repeat(
       this.editing || !this.showDevices ? [] : this.pieceButtons,
       (b) => b.device.id,
@@ -1248,6 +1293,30 @@ export abstract class ExoPlanView extends LitElement {
       data-opening=${g.opening.id}
       aria-label=${words.filter(Boolean).join(", ")}
     ></button>`;
+  }
+
+  /** Where one can tap on furniture. Also in the editor, so that one sees what one chooses. */
+  private renderMarks(): TemplateResult | typeof nothing {
+    const marks = this.pieceMarks;
+    if (marks.length === 0) return nothing;
+    return html`<svg class="marks" aria-hidden="true">
+      ${repeat(
+        marks,
+        (m) => m.id,
+        ({ id, look, color, isOn }) =>
+          svg`<g
+            data-mark=${id}
+            class=${isOn ? `${look} on` : look}
+            style=${color ? `--mark: ${color}` : nothing}
+          >
+            ${
+              look === "dot"
+                ? svg`<circle r="6" />`
+                : svg`${look === "outline" ? svg`<path class="edge" />` : nothing}<path class="line" />`
+            }
+          </g>`,
+      )}
+    </svg>`;
   }
 
   /** The piece itself is the button. One only sees something when it can not be switched. */

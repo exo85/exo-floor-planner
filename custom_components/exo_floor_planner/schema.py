@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 31
+SCHEMA_VERSION: Final = 32
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -171,6 +171,7 @@ PERSON_ICONS: Final = (
     "star",
     "heart",
 )
+PIECE_MARKS: Final = ("none", "outline", "glow", "dot")
 OPEN_WARNINGS: Final = ("useful", "always", "never")
 
 WIRING_KINDS: Final = (
@@ -701,6 +702,8 @@ _furniture = _object(
         "show_period": _show_period,
         "style": _style,
         "plate_colors": _optional(_some(BUTTON_COLORS, _color), {}),
+        "mark": _optional(_or_none(_one_of(PIECE_MARKS)), None),
+        "mark_color": _optional(_or_none(_color), None),
         "seen_by": _seen_by,
     }
 )
@@ -867,6 +870,8 @@ _plan = _object(
         "alarm_entity": _optional(_or_none(_entity_id), None),
         "main_box": _optional(_or_none(_id), None),
         "warn_open": _optional(_one_of(OPEN_WARNINGS), "useful"),
+        "piece_mark": _optional(_one_of(PIECE_MARKS), "none"),
+        "piece_mark_color": _optional(_or_none(_color), None),
         "heat": _optional(_some(HEAT_SCALES, _heat_range), {}),
         "people": _optional(_list(_person, MAX_PEOPLE), []),
         "circuits": _optional(_list(_circuit, MAX_CIRCUITS), []),
@@ -1005,6 +1010,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     29: lambda plan: plan,
     # 31 has windows in roofs.
     30: lambda plan: plan,
+    # 32 marks furniture that is a button.
+    31: lambda plan: plan,
 }
 
 

@@ -610,6 +610,7 @@ const PRESETS: readonly Preset[] = [
 
 export function buildDemoPlan(): Plan {
   let plan = emptyPlan("Demo house", "Ground floor");
+  plan = { ...plan, piece_mark: "outline" };
   for (const name of ["First floor", "Attic"]) {
     ({ plan } = addFloor(plan, name, { above: plan.floors[plan.floors.length - 1]!.id }));
   }

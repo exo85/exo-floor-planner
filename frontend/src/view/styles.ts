@@ -595,6 +595,48 @@ export const markerStyles = css`
     width: 14px;
     height: 14px;
   }
+  .marks {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .marks g {
+    --mark: var(--ph-accent);
+  }
+  .marks g.on {
+    --mark: var(--ph-on);
+  }
+  .marks g[hidden] {
+    display: none;
+  }
+  .marks path {
+    fill: none;
+    stroke: var(--mark);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+  }
+  /* The line is visible on every floor. */
+  .marks .edge {
+    stroke: var(--ph-surface);
+    stroke-width: 5;
+    opacity: 0.8;
+  }
+  .marks .on .line {
+    fill: color-mix(in srgb, var(--mark) 22%, transparent);
+  }
+  .marks .glow .line {
+    fill: color-mix(in srgb, var(--mark) 35%, transparent);
+    stroke-width: 9;
+    filter: blur(4px);
+  }
+  .marks circle {
+    fill: var(--mark);
+    stroke: var(--ph-surface);
+    stroke-width: 2.5;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+  }
   .leads {
     position: absolute;
     inset: 0;

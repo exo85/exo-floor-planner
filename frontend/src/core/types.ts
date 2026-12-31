@@ -6,7 +6,7 @@
 import type { LengthSystem } from "./lengths.ts";
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 31;
+export const SCHEMA_VERSION = 32;
 
 export type Point = readonly [x: number, y: number];
 
@@ -259,6 +259,10 @@ export type DrawerPlace = (typeof DRAWER_PLACES)[number];
  * `x`/`y` is the middle, `w` the width, `d` the depth, `h` the height of the piece itself, and
  * `z` how high above the floor its lower edge is.
  */
+/** How furniture that is a button stands out. */
+export const PIECE_MARKS = ["none", "outline", "glow", "dot"] as const;
+export type PieceMark = (typeof PIECE_MARKS)[number];
+
 export interface Furniture {
   readonly id: string;
   readonly type: string;
@@ -311,6 +315,9 @@ export interface Furniture {
   readonly style: ButtonStyle | null;
   /** The colours for that. The same as for a device. */
   readonly plate_colors: Partial<Record<ButtonColor, string>>;
+  /** When it is a button: how one sees that. `null`: as the plan says. */
+  readonly mark: PieceMark | null;
+  readonly mark_color: string | null;
   readonly seen_by: SeenBy;
 }
 
@@ -528,6 +535,8 @@ export const NO_LINKS = {
   style: null,
   seen_by: null,
   plate_colors: {},
+  mark: null,
+  mark_color: null,
 } as const satisfies Partial<Furniture>;
 
 /** From this value on, a sensor has this colour. */
@@ -824,6 +833,10 @@ export interface Plan {
   readonly main_box: string | null;
   /** When the plan tells that windows are open. */
   readonly warn_open: OpenWarning;
+  /** For all furniture that is a button. */
+  readonly piece_mark: PieceMark;
+  /** `null`: it depends on whether it is on. */
+  readonly piece_mark_color: string | null;
   /** Where the colours of heat maps begin and end. What is missing has the usual ones. */
   readonly heat: Readonly<Partial<Record<HeatScaleKind, HeatRange>>>;
   readonly people: readonly Person[];

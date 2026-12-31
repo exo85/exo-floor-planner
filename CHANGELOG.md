@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.0
+
+**New: furniture that is a button stands out.** A lamp or another piece that switches something when you tap it looked like all
+other furniture, and was hard to find. In the editor, select nothing and open **Furniture as buttons**: a **coloured outline** along
+its shape, a **soft glow** or a **small dot**. By itself, the mark is yellow while the device is on, and has the main colour of your
+Home Assistant while it is off. You can choose your own colour as well. It works in 2D and 3D.
+
+A single piece can be different: select it and open **Make it stand out**. So you can also mark only the lamps that are hard to
+find. Furniture whose device has an icon on the plan gets no mark, unless you choose one there. Your plans look as before until you
+choose something.
+
 ## 1.7.1
 
 **Fixed:** in Home Assistant 2027.1 (beta), the fields for icons gave no suggestions while typing. Now they have the search of

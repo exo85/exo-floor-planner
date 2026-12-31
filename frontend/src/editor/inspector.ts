@@ -135,6 +135,7 @@ import {
 } from "./fields.ts";
 import { icon } from "./icons.ts";
 import { peopleFields } from "./people-fields.ts";
+import { homeMarkFields, pieceMarkFields } from "./mark-fields.ts";
 import { presetFields } from "./preset-fields.ts";
 import { choreSection } from "./chore-fields.ts";
 import { travelSection } from "./travel-fields.ts";
@@ -609,6 +610,7 @@ function renderFloorSettings(host: InspectorHost): TemplateResult {
       icon: "theme",
       hint: t(`theme.${plan.theme}`),
     })}
+    ${homeMarkFields(plan, (patch, merge) => state.commit({ ...state.plan, ...patch }, { merge }))}
     ${presetFields({
       hass,
       plan,
@@ -1745,6 +1747,16 @@ function renderPieceLink(
   });
 }
 
+/** Only for furniture that is a button. */
+function renderMark(
+  state: InspectorHost["state"],
+  f: Furniture,
+  change: (patch: Partial<Furniture>) => void,
+): TemplateResult | typeof nothing {
+  const own = pieceButtons(state.committedFloor).find((b) => b.piece.id === f.id);
+  return own ? pieceMarkFields(state.plan, f, own.hasIcon, change) : nothing;
+}
+
 /** Only when it tells something about its device on the plan. */
 function renderPlateLook(
   host: InspectorHost,
@@ -1899,6 +1911,7 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
     ${panelHead(nameOfPiece(f))} ${f.type === "fuse_box" ? renderMainBox(state, f) : nothing}
     ${renderStairwell(host, f)} ${isRun(f) ? renderRun(host, f) : nothing}
     ${isLampPiece(f.type) ? renderPieceLink(host, f, change) : nothing}
+    ${isLampPiece(f.type) ? renderMark(state, f, change) : nothing}
     ${section("size", t("furniture.size"), size, {
       icon: "ruler",
       open: true,
@@ -1911,6 +1924,7 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
     }
     ${renderBuild(f, change)} ${renderFront(f, change)} ${renderPieceDoors(host, f, change)}
     ${isLampPiece(f.type) ? nothing : renderPieceLink(host, f, change)}
+    ${isLampPiece(f.type) ? nothing : renderMark(state, f, change)}
     ${choreSection(
       {
         hass: host.hass,

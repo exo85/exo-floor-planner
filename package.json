@@ -1,6 +1,6 @@
 {
   "name": "exo-floor-planner",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "private": true,
   "description": "A 2D and 3D floor plan for Home Assistant, drawn inside Home Assistant",
   "license": "PolyForm-Noncommercial-1.0.0",

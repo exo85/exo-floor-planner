@@ -40,6 +40,7 @@ import {
   ROOM_SENSORS,
   OPENING_TYPES,
   OPEN_WARNINGS,
+  PIECE_MARKS,
   BUTTON_COLORS,
   MOST_LINES,
   MOST_ROWS,
@@ -494,6 +495,8 @@ const furniture = object({
   show_period: showPeriod,
   style,
   plate_colors: optional(some(BUTTON_COLORS, color), {}),
+  mark: optional(orNull(oneOf(PIECE_MARKS)), null),
+  mark_color: optional(orNull(color), null),
   seen_by: seenBy,
 });
 
@@ -636,6 +639,8 @@ const plan = object({
   alarm_entity: optional(orNull(entityId), null),
   main_box: optional(orNull(id), null),
   warn_open: optional(oneOf(OPEN_WARNINGS), "useful"),
+  piece_mark: optional(oneOf(PIECE_MARKS), "none"),
+  piece_mark_color: optional(orNull(color), null),
   heat: optional(some(HEAT_SCALES, heatRange), {}),
   people: optional(list(person, LIMITS.people), []),
   circuits: optional(list(circuit, LIMITS.circuits), []),
@@ -764,6 +769,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   29: (plan) => plan,
   // 31 has windows in roofs.
   30: (plan) => plan,
+  // 32 marks furniture that is a button.
+  31: (plan) => plan,
 };
 
 export function migrate(

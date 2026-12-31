@@ -14,27 +14,29 @@ The smallest plan is:
 
 ## Plan
 
-| Field          | Meaning                                                                                                                                           | If missing            |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `31`.                                                                                                                 | **required**          |
-| `name`         | Name of the home                                                                                                                                  | `"Home"`              |
-| `north`        | Direction of north, clockwise from the top of the plan                                                                                            | `0`                   |
-| `floors`       | List of floors, from the bottom to the top, at least one                                                                                          | **required**          |
-| `theme`        | `home`, `neon`, `blueprint`, `day`, `focus`, `synthwave`, `cozy`, `evening`, `winter`, `model`, `pastel`, `paper`, `night`, `ink`                 | `"home"`              |
-| `theme_night`  | Another theme while the sun is down                                                                                                               | `null`                |
-| `accent`       | Colour of the lines of some themes                                                                                                                | `null`                |
-| `alarm_entity` | The alarm whose shield is on the plan: an `alarm_control_panel`                                                                                   | `null`                |
-| `main_box`     | `id` of the fuse box where all cables start, when there are several                                                                               | `null`: the first one |
-| `weather`      | The weather that one sees: `auto` is the first weather entity, `off` is none, or an entity                                                        | `auto`                |
-| `sunlight`     | In 2D, the sun shines through windows, and the house throws a shadow into the garden                                                              | `true`                |
-| `lengths`      | What one reads and types in the editor: `metric`, `imperial` (feet and inches) or `auto`, as in Home Assistant. The plan itself always has metres | `"auto"`              |
-| `daytime`      | `auto`: the light follows the sun. `day` or `night`: always like that                                                                             | `auto`                |
-| `warn_open`    | When the plan warns about open windows: `useful` (nobody is at home, the alarm is on, or it rains), `always` or `never`                           | `"useful"`            |
-| `heat`         | Colours of the heat maps, see below                                                                                                               | `{}`                  |
-| `people`       | How people are shown, see below                                                                                                                   | `[]`                  |
-| `presets`      | Looks with a name, see below                                                                                                                      | `[]`                  |
-| `rights`       | Who may open and edit the plan, see "Who sees what"                                                                                               | everybody opens it    |
-| `circuits`     | Circuit breakers of the electrical installation, see "Electrical installation"                                                                    | `[]`                  |
+| Field              | Meaning                                                                                                                                           | If missing            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `schema`           | Version of this format. Now `32`.                                                                                                                 | **required**          |
+| `name`             | Name of the home                                                                                                                                  | `"Home"`              |
+| `north`            | Direction of north, clockwise from the top of the plan                                                                                            | `0`                   |
+| `floors`           | List of floors, from the bottom to the top, at least one                                                                                          | **required**          |
+| `theme`            | `home`, `neon`, `blueprint`, `day`, `focus`, `synthwave`, `cozy`, `evening`, `winter`, `model`, `pastel`, `paper`, `night`, `ink`                 | `"home"`              |
+| `theme_night`      | Another theme while the sun is down                                                                                                               | `null`                |
+| `accent`           | Colour of the lines of some themes                                                                                                                | `null`                |
+| `alarm_entity`     | The alarm whose shield is on the plan: an `alarm_control_panel`                                                                                   | `null`                |
+| `main_box`         | `id` of the fuse box where all cables start, when there are several                                                                               | `null`: the first one |
+| `weather`          | The weather that one sees: `auto` is the first weather entity, `off` is none, or an entity                                                        | `auto`                |
+| `sunlight`         | In 2D, the sun shines through windows, and the house throws a shadow into the garden                                                              | `true`                |
+| `lengths`          | What one reads and types in the editor: `metric`, `imperial` (feet and inches) or `auto`, as in Home Assistant. The plan itself always has metres | `"auto"`              |
+| `daytime`          | `auto`: the light follows the sun. `day` or `night`: always like that                                                                             | `auto`                |
+| `warn_open`        | When the plan warns about open windows: `useful` (nobody is at home, the alarm is on, or it rains), `always` or `never`                           | `"useful"`            |
+| `piece_mark`       | How furniture that is a button stands out: `none`, `outline`, `glow` or `dot`                                                                     | `"none"`              |
+| `piece_mark_color` | The colour for that. `null`: the main colour when it is off, yellow when it is on                                                                 | `null`                |
+| `heat`             | Colours of the heat maps, see below                                                                                                               | `{}`                  |
+| `people`           | How people are shown, see below                                                                                                                   | `[]`                  |
+| `presets`          | Looks with a name, see below                                                                                                                      | `[]`                  |
+| `rights`           | Who may open and edit the plan, see "Who sees what"                                                                                               | everybody opens it    |
+| `circuits`         | Circuit breakers of the electrical installation, see "Electrical installation"                                                                    | `[]`                  |
 
 `heat`: where the colours of the heat maps begin and end, for `temperature` (°C), `difference` (K), `humidity` (%), `co2`
 (ppm) and `power` (W), each with `from` and `to`. What is missing has the usual colours. The units are always these, also
@@ -208,6 +210,9 @@ one wing with `hinge`. Only `door` and `window` use this list.
 down. `tilt` is only for `roof_window` and `roof_dome`: how much the front is lower than the back, in degrees, 0 to 85. When the
 floor has a roof, the editor sets `z`, `rotation` and `tilt` of these, so that they lie in it. `color` changes the main colour, and `wood_color` the parts of wood. `entity` links the piece to a device,
 for example a TV. If a tap can switch this device, such as a light, the piece is a button for it.
+
+`mark` and `mark_color` are for a piece that is a button: how it stands out, like `piece_mark` and `piece_mark_color` of the plan.
+`null` is what the plan says. A piece whose device has its own icon gets no mark unless `mark` says so.
 
 `part_colors` gives single parts their own colour: `{"top": "#4a4f55", "front": "#7f9a8b"}`. The parts are `top`,
 `body`, `front` (doors and drawers), `handle`, `legs` and `cushion`. What is missing has the colours above.
@@ -410,6 +415,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `29`    | The finish `acoustic` for walls                                                                                                                                                      |
 | `30`    | `wings` for openings                                                                                                                                                                 |
 | `31`    | `tilt` for furniture                                                                                                                                                                 |
+| `32`    | `piece_mark`, `piece_mark_color`; `mark` and `mark_color` for furniture                                                                                                              |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

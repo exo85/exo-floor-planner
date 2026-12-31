@@ -322,6 +322,8 @@ Your Home Assistant checks this itself, so what is hidden is not in the plan tha
 
 A lamp on your plan can be the button for its own light. In the editor, tap the lamp and choose **Its light**: a light, or the smart plug that it hangs on. From then on, a tap on the lamp switches it, in 2D and in 3D, and it glows while it is on. Hold it for brightness and colour.
 
+Such furniture is easy to miss. Select nothing in the editor and open **Furniture as buttons** to give it a coloured outline, a soft glow or a small dot. One piece alone can be different under **Make it stand out**.
+
 This works for all furniture. Choose the light or the switch as its **Linked device**, for example for a cabinet with a strip of light. If the light has an icon as well, **Hide the icon** takes it away from the plan.
 
 Is a room too dark or too bright on the plan? Select the light or the lamp in the editor and move **Brightness on the plan**. You see the result at once. This only changes the picture, not your lamp.

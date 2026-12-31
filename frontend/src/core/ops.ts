@@ -128,6 +128,8 @@ export const emptyPlan = (name: string, floorName: string): Plan => ({
   circuits: [],
   main_box: null,
   warn_open: "useful",
+  piece_mark: "none",
+  piece_mark_color: null,
   presets: [],
   rights: { open: null, edit: [], buttons: {} },
   floors: [emptyFloor("floor1", floorName)],

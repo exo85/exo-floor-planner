@@ -31,6 +31,7 @@ export const SECTIONS = [
   "link",
   "links",
   "look",
+  "mark",
   "outside",
   "people",
   "piece_doors",

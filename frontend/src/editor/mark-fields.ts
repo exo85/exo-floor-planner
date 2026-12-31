@@ -1,0 +1,74 @@
+/** How one sees which furniture is a button: for the whole home, and for one piece. */
+import { html, nothing, type TemplateResult } from "lit";
+import { PIECE_MARKS, type Furniture, type PieceMark, type Plan } from "../core/types.ts";
+import { t } from "../i18n/editor.ts";
+import { selectField } from "./fields.ts";
+import { colorField, SIGNALS, usedColors } from "./finish-fields.ts";
+import { section } from "./section.ts";
+
+const looks = (): { value: PieceMark; label: string }[] =>
+  PIECE_MARKS.map((value) => ({ value, label: t(`mark.${value}`) }));
+const AUTOMATIC = "linear-gradient(90deg, var(--ph-accent, #03a9f4) 50%, #ffc107 50%)";
+
+const markColor = (
+  plan: Plan,
+  value: string | null,
+  label: string,
+  change: (color: string | null) => void,
+): TemplateResult =>
+  colorField({
+    label: t("mark.color"),
+    value,
+    standard: "#03a9f4",
+    standardPaint: AUTOMATIC,
+    standardLabel: label,
+    palette: SIGNALS,
+    used: usedColors(plan),
+    change,
+  });
+
+export function homeMarkFields(
+  plan: Plan,
+  change: (patch: Partial<Plan>, merge: string) => void,
+): TemplateResult {
+  const content = html`<p class="help">${t("mark.home_help")}</p>
+    ${selectField<PieceMark>({
+      label: t("mark.look"),
+      value: plan.piece_mark,
+      options: looks(),
+      change: (piece_mark) => change({ piece_mark }, "plan.piece_mark"),
+    })}
+    ${
+      plan.piece_mark === "none"
+        ? nothing
+        : markColor(plan, plan.piece_mark_color, t("mark.auto_color"), (piece_mark_color) =>
+            change({ piece_mark_color }, "plan.piece_mark_color"),
+          )
+    }`;
+  return section("mark", t("mark.home"), content, {
+    icon: "mark",
+    hint: t(`mark.${plan.piece_mark}`),
+  });
+}
+
+export function pieceMarkFields(
+  plan: Plan,
+  f: Furniture,
+  hasIcon: boolean,
+  change: (patch: Partial<Furniture>) => void,
+): TemplateResult {
+  const usual = hasIcon ? "none" : plan.piece_mark;
+  const look = f.mark ?? usual;
+  const content = html`${selectField<PieceMark | "">({
+    label: t("mark.look"),
+    value: f.mark ?? "",
+    options: [{ value: "", label: t("mark.as_home", { look: t(`mark.${usual}`) }) }, ...looks()],
+    change: (mark) => change({ mark: mark || null }),
+  })}
+  ${
+    look === "none"
+      ? nothing
+      : markColor(plan, f.mark_color, t("mark.home_color"), (mark_color) => change({ mark_color }))
+  }`;
+  return section("mark", t("mark.piece"), content, { icon: "mark", hint: t(`mark.${look}`) });
+}
