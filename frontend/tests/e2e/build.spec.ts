@@ -19,13 +19,15 @@ async function place(editor: Editor, search: string, name: string): Promise<void
 test("stairs get a railing, other steps, and turn to the left", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start();
-  await place(editor, "corner stairs", "Stairs with a corner");
-  const stairs = box(page, "How the stairs are built");
-  await expect(stairs.getByRole("group", { name: "Steps" }).locator("output")).toHaveText("15");
-  await stairs.getByRole("button", { name: "Steps: One more" }).click();
-  await stairs.getByLabel("Railing, as one walks up").selectOption({ label: "On both sides" });
-  await stairs.getByLabel("Turn, as one walks up").selectOption({ label: "To the left" });
-  await stairs.getByLabel("Closed below").check();
+  await place(editor, "corner stairs", "L-shaped stairs");
+  const stairs = box(page, "Stair design");
+  await expect(stairs.getByRole("group", { name: "Number of steps" }).locator("output")).toHaveText(
+    "15",
+  );
+  await stairs.getByRole("button", { name: "Steps: Increase" }).click();
+  await stairs.getByLabel("Railing (going up)").selectOption({ label: "Both sides" });
+  await stairs.getByLabel("Turn direction (going up)").selectOption({ label: "Left" });
+  await stairs.getByLabel("Closed underneath").check();
   expect((await lastPiece(editor)).stairs).toEqual({
     steps: 16,
     railing: "both",
@@ -38,17 +40,17 @@ test("stairs get a railing, other steps, and turn to the left", async ({ page })
 test("a kitchen from parts grows around a corner", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start();
-  await place(editor, "own build", "Kitchen from parts");
-  const units = box(page, "Units");
+  await place(editor, "own build", "Custom kitchen");
+  const units = box(page, "Kitchen units");
   const unit = (number: number): Locator => units.getByRole("group", { name: `Unit ${number}` });
   await expect(units.locator("fieldset")).toHaveCount(5);
   await units.getByRole("button", { name: "Delete unit 1" }).click();
   await expect(units.locator("fieldset")).toHaveCount(4);
   await units.getByRole("button", { name: "Add a unit" }).click();
-  await unit(5).getByLabel("What it is").selectOption({ label: "Corner" });
+  await unit(5).getByLabel("Unit type").selectOption({ label: "Corner" });
   await expect(unit(5).getByLabel("Width")).toHaveCount(0);
   await units.getByRole("button", { name: "Add a unit" }).click();
-  await unit(6).getByLabel("What it is").selectOption({ label: "Dishwasher" });
+  await unit(6).getByLabel("Unit type").selectOption({ label: "Dishwasher" });
   await unit(6).getByLabel("Width").fill("45");
   await unit(6).getByLabel("Width").press("Enter");
   await units.getByRole("button", { name: "Move unit 2 to the left" }).click();
@@ -70,8 +72,8 @@ test("a kitchen from parts grows around a corner", async ({ page }) => {
 test("lengths are in feet and inches when somebody wants that", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start();
-  const home = box(page, "Name, direction and grid");
-  await home.getByLabel("Lengths").selectOption({ label: "Feet and inches" });
+  const home = box(page, "Name, north and grid");
+  await home.getByLabel("Units").selectOption({ label: "Imperial (ft, in)" });
   await expect(home.getByLabel("Grid")).toHaveValue("0.0254");
   await place(editor, "bookshelf", "Bookshelf");
   const width = page.getByLabel("Width", { exact: true });

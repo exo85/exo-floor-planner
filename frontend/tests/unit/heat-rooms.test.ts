@@ -175,7 +175,7 @@ describe("values in words", () => {
   test("without a value, one reads why", () => {
     const none: HeatRoom = { value: null, shown: null, t: null, problem: null, silent: 0 };
     expect(heatText("co2", none, {})).toBeNull();
-    expect(heatText("co2", { ...none, problem: "unavailable" }, {})).toBe("not available");
+    expect(heatText("co2", { ...none, problem: "unavailable" }, {})).toBe("unavailable");
     expect(heatText("efficiency", { ...none, value: 0 }, { language: "en" })).toBe("0 kWh");
     // It has a temperature, but nothing to compare it with.
     expect(heatText("difference", { ...none, value: 21 }, {})).toBeNull();

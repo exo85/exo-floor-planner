@@ -197,8 +197,8 @@ test("one can have daylight in the rooms while it is dark outside", async ({ pag
       (v) => (v as unknown as { scene: { sky: { intensity: number } } }).scene.sky.intensity,
     );
   expect(await light()).toBeLessThan(1);
-  await button(page, "What is shown").click();
-  const choice = page.getByRole("group", { name: "Light" });
+  await button(page, "View options").click();
+  const choice = page.getByRole("group", { name: "Time of day" });
   await expect(choice.getByRole("button", { name: "Automatic" })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -212,7 +212,7 @@ test("one can have daylight in the rooms while it is dark outside", async ({ pag
   await page.reload();
   await expect(view(page).locator("canvas")).toBeVisible();
   await expect.poll(light).toBeGreaterThan(2);
-  await button(page, "What is shown").click();
+  await button(page, "View options").click();
   await choice.getByRole("button", { name: "Night" }).click();
   await expect.poll(light).toBeLessThan(1);
   await choice.getByRole("button", { name: "Automatic" }).click();
@@ -278,15 +278,15 @@ test("walls, floors and the view from above can be chosen", async ({ page }) => 
       );
     });
   expect(new Set(await heights()).size).toBeGreaterThan(1);
-  await button(page, "What is shown").click();
-  await button(page, "Full").click();
+  await button(page, "View options").click();
+  await button(page, "Full height").click();
   await rests(page);
   expect(new Set(await heights()).size).toBe(1);
   await button(page, "Above").click();
   await rests(page);
   expect((await camera(page)).polar).toBe(0);
   const one = (await heights()).length;
-  await button(page, "Apart").click();
+  await button(page, "Side by side").click();
   await rests(page);
   expect((await heights()).length).toBeGreaterThan(one * 2);
   // Remembered on this device.
@@ -396,7 +396,7 @@ test("without WebGL there is a short message, and the plan stays in 2D", async (
   });
   const errors = await open(page);
   await button(page, "Show in 3D").click();
-  await expect(page.getByText("This device can not show the plan in 3D.")).toBeVisible();
+  await expect(page.getByText("This device can't show 3D.")).toBeVisible();
   await expect(page.locator("exo-floor-planner-view-2d")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -419,7 +419,7 @@ test("the graphics chip goes away: it comes back, or 2D takes over", async ({ pa
 
   await lose();
   await expect(page.locator("exo-floor-planner-view-2d")).toBeVisible({ timeout: 8000 });
-  await expect(page.getByText("This device can not show the plan in 3D.")).toBeVisible();
+  await expect(page.getByText("This device can't show 3D.")).toBeVisible();
 });
 
 test("the plan has a useful size when the dashboard gives the card no height", async ({ page }) => {
@@ -457,7 +457,7 @@ test("the card can choose the view, and hide the button", async ({ page }) => {
 test("the editor shows the same plan in 3D while drawing", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start("plan=none");
-  await editor.button("Show it in 3D as well").click();
+  await editor.button("Show 3D preview").click();
   await expect(view(page).locator("canvas")).toBeVisible();
   const rooms = (): Promise<number> =>
     view(page).evaluate((v) => {
@@ -476,7 +476,7 @@ test("the editor shows the same plan in 3D while drawing", async ({ page }) => {
   await page.keyboard.press("Control+z");
   await expect.poll(rooms).toBe(1);
   await rests(page);
-  await editor.button("Show it in 3D as well").click();
+  await editor.button("Show 3D preview").click();
   await expect(view(page)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -533,7 +533,7 @@ test("every theme works in 3D, and gives back what the one before used", async (
         ).scene.memory,
     );
   const start = await memory();
-  await button(page, "What is shown").click();
+  await button(page, "View options").click();
   for (const [theme, text] of [
     ["neon", "rgb(232, 238, 252)"],
     ["blueprint"],

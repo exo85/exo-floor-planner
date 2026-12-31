@@ -65,7 +65,7 @@ test("a hidden device is also not in the search", async ({ page }) => {
   await open(page, "page=panel&user=visitor");
   await setRights(page, { devices: { "light.hall_ceiling": [] } });
   await expect(device(page, /Hall ceiling/)).toHaveCount(0);
-  await page.getByRole("button", { name: "Where is…?" }).click();
+  await page.getByRole("button", { name: "Search" }).click();
   await page.getByRole("textbox", { name: "Search for a device" }).fill("ceiling");
   const list = page.locator("exo-floor-planner-find");
   await expect(list.getByText("Kitchen ceiling")).toBeVisible();
@@ -75,7 +75,7 @@ test("a hidden device is also not in the search", async ({ page }) => {
 test("a hidden floor and hidden buttons are gone", async ({ page }) => {
   await open(page, "page=panel&user=visitor");
   await expect(page.getByRole("tab", { name: "Attic" })).toBeVisible();
-  const names = [/^Alarm/, /Energy|using|W$/, "Heat map", "Security", "Where is…?"];
+  const names = [/^Alarm/, /Energy|using|W$/, "Heat map", "Security", "Search"];
   const chips = page.locator(".chips");
   const before = await chips.locator("button").count();
   expect(before).toBeGreaterThan(names.length);
@@ -118,9 +118,9 @@ test("a chosen person edits the plan, but not the rights", async ({ page }) => {
   await page.getByRole("button", { name: "Edit" }).click();
   const editor = new Editor(page);
   await expect(editor.canvas).toBeVisible();
-  await expect(page.getByText("Who may do what")).toHaveCount(0);
+  await expect(page.getByText("Permissions")).toHaveCount(0);
   await page.getByRole("button", { name: "Options" }).click();
-  await expect(page.getByRole("menuitem", { name: "Earlier versions" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Version history" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /Delete/ })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: /Import/ })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: /Backup/ })).toHaveCount(0);
@@ -141,8 +141,8 @@ test("an administrator chooses who sees a room, who edits, and who sees a button
   const errors = await editor.start();
   await page.mouse.click(...(await canvasPoint(page, 9.6, 1.2)));
   const panel = page.locator("aside.panel, .panel").first();
-  const who = panel.getByRole("group", { name: "Who sees it" });
-  await who.getByRole("combobox").selectOption({ label: "Only some people" });
+  const who = panel.getByRole("group", { name: "Visible to" });
+  await who.getByRole("combobox").selectOption({ label: "Selected people" });
   // Administrators always see it, and Home Assistant's own users are not people.
   await expect(who.getByRole("checkbox")).toHaveCount(2);
   await who.getByRole("checkbox", { name: "Visitor" }).uncheck();
@@ -151,7 +151,7 @@ test("an administrator chooses who sees a room, who edits, and who sees a button
   const edit = panel.getByRole("group", { name: "Who can edit this plan" });
   await edit.getByRole("checkbox", { name: "Grandma" }).check();
   const alarm = panel.getByRole("group", { name: "Alarm", exact: true });
-  await alarm.getByRole("combobox").selectOption({ label: "Only some people" });
+  await alarm.getByRole("combobox").selectOption({ label: "Selected people" });
   await alarm.getByRole("checkbox", { name: "Grandma" }).uncheck();
   await editor.button("Save").click();
   await expect

@@ -31,7 +31,7 @@ test("things that are grouped are selected and moved together", async ({ page })
   const editor = new Editor(page);
   const errors = await editor.start();
   await selectChairs(editor);
-  await expect(heading(editor, "3 things selected")).toBeVisible();
+  await expect(heading(editor, "3 items selected")).toBeVisible();
   await editor.button("Group").click();
   await expect(heading(editor, "Group of 3")).toBeVisible();
   await expect(editor.button("Group")).toHaveCount(0);
@@ -55,7 +55,7 @@ test("things that are grouped are selected and moved together", async ({ page })
   expect(new Set(all.map((f) => f.group)).size).toBe(2);
 
   await editor.button("Ungroup").click();
-  await expect(heading(editor, "3 things selected")).toBeVisible();
+  await expect(heading(editor, "3 items selected")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -149,7 +149,7 @@ test("with a finger, more things are added one after the other", async ({ page }
   await editor.tap(9.1, 1.85);
   await expect(page.getByText("Selected: 2", { exact: true })).toBeVisible();
   await editor.button("Done").click();
-  await expect(heading(editor, "2 things selected")).toBeVisible();
+  await expect(heading(editor, "2 items selected")).toBeVisible();
   await editor.tap(...CHAIRS[2]);
   await expect(heading(editor, "Chair")).toBeVisible();
   expect(errors).toEqual([]);
@@ -163,7 +163,7 @@ test("furniture and devices together have their height in common", async ({ page
   const device = editor.canvas.locator("[data-device]").first();
   await device.click({ force: true });
   await page.keyboard.up("Shift");
-  await expect(heading(editor, "2 things selected")).toBeVisible();
+  await expect(heading(editor, "2 items selected")).toBeVisible();
   await expect(page.locator("aside details.section").first()).toContainText("Height");
   await editor.button("Group").click();
   await expect(heading(editor, "Group of 2")).toBeVisible();

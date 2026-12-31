@@ -1,8 +1,7 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import { Editor, calls, onPlan, open, savedPlan, setState } from "./helpers.ts";
 
-const chip = (page: Page): Locator =>
-  page.getByRole("button", { name: "Electrical installation", exact: true });
+const chip = (page: Page): Locator => page.getByRole("button", { name: "Electrics", exact: true });
 const panel = (page: Page): Locator => page.locator("exo-floor-planner-wiring");
 const layer = (page: Page): Locator => page.locator("exo-floor-planner-wiring-layer");
 const breaker = (page: Page, name: string): Locator => panel(page).getByTitle(`Show ${name}`);
@@ -24,7 +23,7 @@ test("a breaker shows what hangs on it, also on another floor", async ({ page })
   const errors = await open(page);
   await expect(layer(page)).toHaveCount(0);
   await chip(page).click();
-  await expect(panel(page)).toContainText("never drill by this plan");
+  await expect(panel(page)).toContainText("never use this plan to decide where to drill");
   await expect(layer(page).locator(".cable").first()).toBeAttached();
   // Its own signs, not the buttons that switch something.
   await expect(page.locator("[data-device]")).toHaveCount(0);
@@ -83,7 +82,7 @@ test("switches and the network have their own lists", async ({ page }) => {
   await expect(panel(page).getByRole("status")).toContainText("Landing light");
 
   await tab(page, "Network").click();
-  await expect(panel(page)).toContainText("Their cables come from: Storage, Attic");
+  await expect(panel(page)).toContainText("Cables run from: Storage, Attic");
   await expect(layer(page).locator(".cable")).toHaveCount(1);
 });
 
@@ -160,12 +159,12 @@ test.describe("in the editor", () => {
 
     await editor.button("Add a breaker").click();
     await field(page, "Name").fill("Workshop");
-    await field(page, "Current").fill("20");
-    await field(page, "Current").blur();
+    await field(page, "Rated current").fill("20");
+    await field(page, "Rated current").blur();
     await page.locator("aside").getByRole("radio", { name: "Socket", exact: true }).click();
     await editor.tap(13, 8.1);
     await editor.tap(12.2, 8.1);
-    await field(page, "Own name").fill("Workbench");
+    await field(page, "Custom name").fill("Workbench");
 
     const plan = await editor.save();
     const added = plan.floors[0]!.wiring.slice(before);
@@ -205,7 +204,7 @@ test.describe("in the editor", () => {
     await editor.tool("Electrics");
     const aside = page.locator("aside");
     await aside.getByRole("button", { name: /^F6 Study/ }).click();
-    await editor.button("Tap what hangs on it").click();
+    await editor.button("Choose what is connected").click();
     // The coffee machine was on another breaker, and the desk lamp is taken off.
     await editor.tap(6.65, 0.75);
     await editor.tap(0.7, 7.5);
@@ -218,7 +217,7 @@ test.describe("in the editor", () => {
 
     const hall = plan.floors[0]!.wiring.find((w) => w.controls.includes("light.hall_ceiling"))!;
     await editor.tap(hall.x, hall.y);
-    await editor.button("Tap what it turns on").click();
+    await editor.button("Choose what it controls").click();
     await editor.tap(9.5, 5.3);
     await editor.button("Done").click();
     await expect(aside).toContainText("Toilet light");

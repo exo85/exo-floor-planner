@@ -89,8 +89,8 @@ test("in the editor, the light is the first thing of a lamp, and its icon can go
 
   await editor.tap(4.15, 2.35);
   await expect(inspector.getByRole("heading", { name: "Floor lamp" })).toBeVisible();
-  await expect(inspector.locator(".field").first()).toContainText("Its light");
-  await expect(inspector).toContainText("A tap on this piece switches “Reading lamp”.");
+  await expect(inspector.locator(".field").first()).toContainText("Linked light");
+  await expect(inspector).toContainText("Tapping this item switches “Reading lamp”.");
 
   await inspector.getByRole("button", { name: "Reading lamp", exact: true }).click();
   const options = page.locator("exo-floor-planner-entity-list .option");
@@ -98,9 +98,9 @@ test("in the editor, the light is the first thing of a lamp, and its icon can go
   // Nothing that one can not switch, such as the temperature of the room.
   await expect(options.filter({ hasText: "temperature" })).toHaveCount(0);
   await options.filter({ hasText: "Living room ceiling" }).click();
-  await expect(inspector).toContainText("It also has an icon on the plan.");
+  await expect(inspector).toContainText("It also has its own icon on the plan.");
   await inspector.getByRole("button", { name: "Hide the icon" }).click();
-  await expect(inspector).not.toContainText("It also has an icon on the plan.");
+  await expect(inspector).not.toContainText("It also has its own icon on the plan.");
   await expect(inspector.getByRole("button", { name: "Show the icon" })).toBeVisible();
   // Only faint, but one can still select it.
   await expect(icon).toHaveCSS("opacity", "0.4");
@@ -122,7 +122,7 @@ test("in the editor one sets how bright a lamp is on the plan, and sees it at on
   const editor = new Editor(page);
   const errors = await editor.start();
   const inspector = page.getByRole("complementary", { name: "Properties" });
-  const slider = inspector.getByRole("slider", { name: "Brightness on the plan" });
+  const slider = inspector.getByRole("slider", { name: "Light effect strength" });
   const middle = page.locator(".glows stop").first();
 
   // Lamps are off in the editor, until one is selected.
@@ -140,7 +140,7 @@ test("in the editor one sets how bright a lamp is on the plan, and sees it at on
   await expect(slider).toHaveAttribute("aria-valuetext", "400 %");
   let plan = await editor.save();
   expect(plan.floors[0]!.furniture.find((f) => f.type === "floor_lamp")!.light).toBe(400);
-  await inspector.getByRole("button", { name: "Back to usual" }).click();
+  await inspector.getByRole("button", { name: "Reset" }).click();
   await expect(slider).toHaveAttribute("aria-valuetext", "100 %");
 
   // The same for a light with an icon.
@@ -165,7 +165,7 @@ test("all lamps are in groups of their own, and a new one shines once it has a l
   const errors = await editor.start();
   await editor.tool("Furniture");
   for (const [group, lamps] of [
-    ["Lamps outside", ["Lamp post", "Deck lights"]],
+    ["Outdoor lights", ["Lamp post", "Deck lights"]],
     ["Lamps", ["Floor lamp", "LED strip", "Ring pendant"]],
   ] as const) {
     await page.getByRole("button", { name: group, exact: true }).click();

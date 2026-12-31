@@ -36,16 +36,16 @@ test("the energy of the home: a number, cables, and where everything goes", asyn
   await openEnergy(page);
   await expect(panel(page).locator(".hero")).toContainText("2.36 kW");
   await expect(panel(page).locator(".sources").first().locator("li")).toHaveText([
-    /Sun\s*gives\s*4\.2 kW/,
-    /Battery\s*is charging · 78 % full\s*1\.2 kW/,
-    /Grid\s*goes back\s*640 W/,
+    /Solar\s*producing\s*4\.2 kW/,
+    /Battery\s*charging · 78 % charged\s*1\.2 kW/,
+    /Grid\s*exporting\s*640 W/,
   ]);
   // The numbers have the plan for themselves.
   await expect(lamps).toHaveCount(0);
   await expect(tag(page, "Your home, 2.36 kW")).toBeVisible();
-  await expect(tag(page, "Sun, 4.2 kW")).toBeVisible();
+  await expect(tag(page, "Solar, 4.2 kW")).toBeVisible();
   await expect(tag(page, "Battery, 1.2 kW, 78 %")).toBeVisible();
-  await expect(tag(page, "Grid, 640 W, goes back")).toBeVisible();
+  await expect(tag(page, "Grid, 640 W, exporting")).toBeVisible();
   await expect(tag(page, "Dishwasher, 1.15 kW")).toBeVisible();
   // Nothing flows to what is switched off.
   await expect(tag(page, /Washing machine/)).toHaveCount(0);
@@ -53,13 +53,13 @@ test("the energy of the home: a number, cables, and where everything goes", asyn
   await expect(page.getByRole("tab", { name: /Attic/ }).locator(".floor-mark")).toHaveText("85 W");
 
   await expect(panel(page).getByText("13.2 kWh used")).toBeVisible();
-  await expect(panel(page).getByText("84 % of it from your own roof")).toBeVisible();
+  await expect(panel(page).getByText("84 % from your own solar panels")).toBeVisible();
   await expect(
-    panel(page).getByRole("img", { name: "Sun 62 %, Battery 22 %, Grid 16 %" }),
+    panel(page).getByRole("img", { name: "Solar 62 %, Battery 22 %, Grid 16 %" }),
   ).toHaveCount(1);
   const rows = panel(page).locator(".rows li");
   await expect(rows.first()).toContainText(/Heat pump\s*4\.6 kWh\s*Outside · 520 W/);
-  await expect(rows.last()).toContainText(/Everything else\s*2\.3 kWh\s*335 W/);
+  await expect(rows.last()).toContainText(/Other\s*2\.3 kWh\s*335 W/);
 
   await panel(page).getByRole("button", { name: "Close the energy window" }).click();
   await expect(panel(page)).toHaveCount(0);
@@ -72,7 +72,7 @@ test("the energy of the home: a number, cables, and where everything goes", asyn
 test("what is switched on appears a moment later", async ({ page }) => {
   await open(page);
   await openEnergy(page);
-  await expect(tag(page, "Grid, 640 W, goes back")).toBeVisible();
+  await expect(tag(page, "Grid, 640 W, exporting")).toBeVisible();
   await setState(page, "switch.washing_machine", "on");
   // Found by itself: its switch is on the plan, and its counter belongs to the same device.
   await expect(tag(page, "Washing machine, 1.93 kW")).toBeVisible();
@@ -84,10 +84,10 @@ test("what is switched on appears a moment later", async ({ page }) => {
 test("days, rooms, and the way to a device on another floor", async ({ page }) => {
   const errors = await open(page);
   await openEnergy(page);
-  await panel(page).getByRole("button", { name: "7 days" }).click();
+  await panel(page).getByRole("button", { name: "Last 7 days" }).click();
   await expect(panel(page).getByText("119 kWh used")).toBeVisible();
   await expect(panel(page).locator(".rows li").nth(1)).toContainText(/Wallbox\s*31 kWh/);
-  await panel(page).getByRole("button", { name: "30 days" }).click();
+  await panel(page).getByRole("button", { name: "Last 30 days" }).click();
   await expect(panel(page).getByText("519 kWh used")).toBeVisible();
 
   await panel(page).getByRole("button", { name: "Rooms" }).click();
@@ -100,7 +100,7 @@ test("days, rooms, and the way to a device on another floor", async ({ page }) =
   await expect(tag(page, "Server, 85 W")).toBeInViewport({ ratio: 1 });
   await expect(tag(page, "This floor, 85 W")).toHaveCount(1);
   // The modules are on its roof, but the grid is not here.
-  await expect(tag(page, "Sun, 4.2 kW")).toHaveCount(1);
+  await expect(tag(page, "Solar, 4.2 kW")).toHaveCount(1);
   await expect(tag(page, /^Grid/)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -114,7 +114,7 @@ test("a tap on a number opens the details, and the numbers can be reached by key
   const details = page.locator("dialog.more-info");
   await expect(details.locator("h2")).toHaveText("Dishwasher power");
   await details.getByRole("button", { name: "Close" }).click();
-  await tag(page, "Sun, 4.2 kW").focus();
+  await tag(page, "Solar, 4.2 kW").focus();
   await page.keyboard.press("Enter");
   await expect(details.locator("h2")).toHaveText("Solar power");
 });
@@ -132,7 +132,7 @@ test("only the cables move: the plan and 3D rest", async ({ page }) => {
   const [scene, cables] = [await frames(), await pictures(page)];
   // A meter that tells something new is no reason to draw the house again.
   await setState(page, "sensor.solar_power", "3900");
-  await expect(tag(page, "Sun, 3.9 kW")).toBeVisible();
+  await expect(tag(page, "Solar, 3.9 kW")).toBeVisible();
   await page.waitForTimeout(700);
   expect(await frames()).toBe(scene);
   expect(await pictures(page)).toBeGreaterThan(cables + 8);
@@ -145,7 +145,7 @@ test("nothing moves for people who do not want that", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
   await openEnergy(page);
-  await expect(tag(page, "Sun, 4.2 kW")).toBeVisible();
+  await expect(tag(page, "Solar, 4.2 kW")).toBeVisible();
   await page.waitForTimeout(600);
   const before = await pictures(page);
   await page.waitForTimeout(600);
@@ -165,8 +165,8 @@ test("when the grid does not answer, nobody claims to know everything", async ({
   await setState(page, "sensor.grid_power", "unavailable");
   await expect(tag(page, "Grid, no answer")).toBeVisible();
   await expect(tag(page, "Your home, no answer")).toBeVisible();
-  await expect(panel(page).locator(".hero")).toContainText("Your devices use this right now");
-  await expect(panel(page).getByText("No answer from: Grid")).toBeVisible();
+  await expect(panel(page).locator(".hero")).toContainText("Your devices are using");
+  await expect(panel(page).getByText("Not responding: Grid")).toBeVisible();
   await expect(chip(page)).toHaveAccessibleName("Energy: 2.03 kW");
 });
 
@@ -180,14 +180,14 @@ test("a counter without numbers: what is known stays, but there is no wrong sum"
     window.demo.home.energy.silent.add("sensor.grid_import");
     window.demo.home.energy.silent.add("sensor.fridge_energy");
   });
-  await panel(page).getByRole("button", { name: "7 days" }).click();
-  await expect(panel(page).getByText("No numbers for this time from: Grid.")).toBeVisible();
+  await panel(page).getByRole("button", { name: "Last 7 days" }).click();
+  await expect(panel(page).getByText("No data for this period from: Grid.")).toBeVisible();
   await expect(panel(page).getByText(/kWh used/)).toHaveCount(0);
-  await expect(panel(page).getByText(/from your own roof/)).toHaveCount(0);
-  await expect(panel(page).locator(".sources li", { hasText: "From the sun" })).toContainText(
+  await expect(panel(page).getByText(/from your own solar panels/)).toHaveCount(0);
+  await expect(panel(page).locator(".sources li", { hasText: "From solar" })).toContainText(
     "121 kWh",
   );
-  await expect(panel(page).locator(".rows li", { hasText: "Fridge" })).toContainText("no numbers");
+  await expect(panel(page).locator(".rows li", { hasText: "Fridge" })).toContainText("no data");
 });
 
 test("always on the plan, hidden, or a home without energy settings", async ({ page }) => {
@@ -217,13 +217,13 @@ test("an old page after an update says that it has to be loaded again", async ({
   const message = page.locator(".view-message");
   await expect(chip(page)).toHaveAccessibleName("Energy: 2.36 kW");
   await chip(page).click();
-  await expect(message).toContainText("please load this page again");
+  await expect(message).toContainText("please reload the page");
   await expect(chip(page)).toHaveAttribute("aria-expanded", "false");
   await page.locator(".alarm-chip button").first().click();
-  await expect(message).toContainText("please load this page again");
+  await expect(message).toContainText("please reload the page");
   await expect(page.locator("exo-floor-planner-alarm")).toHaveCount(0);
   await page.getByRole("button", { name: "Show in 3D" }).click();
-  await expect(message).toContainText("please load this page again");
+  await expect(message).toContainText("please reload the page");
   // Everything else still works.
   await expect(page.locator("[data-device]").first()).toBeVisible();
 });
@@ -253,7 +253,7 @@ test.describe("on a phone", () => {
   test("no number is below a button or another number", async ({ page }) => {
     await open(page);
     await chip(page).tap();
-    await expect(tag(page, "Sun, 4.2 kW")).toBeVisible();
+    await expect(tag(page, "Solar, 4.2 kW")).toBeVisible();
     await page.waitForTimeout(900);
     const boxesOf = (some: Locator): Promise<Box[]> =>
       some.evaluateAll((all) =>
@@ -287,7 +287,7 @@ test("in 3D, a card above each device says more, and one can switch that off", a
   await expect(card).toBeVisible();
   await expect(card).toContainText("Dishwasher");
   await expect(card).toContainText(/kWh today/);
-  const choice = panel(page).getByRole("checkbox", { name: "In 3D, cards above the devices" });
+  const choice = panel(page).getByRole("checkbox", { name: "Show cards above devices in 3D" });
   await expect(choice).toBeChecked();
   await choice.uncheck();
   await expect(tag(page, "Dishwasher, 1.15 kW")).toBeVisible();

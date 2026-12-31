@@ -103,13 +103,13 @@ test("one chooses in the editor how the plan knows where the car is", async ({ p
   await editor.tap(3, 2);
   const choose = (label: string) =>
     page.locator(".field", { hasText: label }).getByRole("button", { name: "Choose" });
-  await choose("Whether it is here").click();
+  await choose("Location").click();
   await page.getByPlaceholder("Search devices").last().fill("car at");
   await page.getByRole("button", { name: /Car at home/ }).click();
   await choose("Battery").click();
   await page.getByPlaceholder("Search devices").last().fill("car battery");
   await page.getByRole("button", { name: /Car battery/ }).click();
-  await expect(page.getByText("Now on the plan: 72 %")).toBeVisible();
+  await expect(page.getByText("Shown now: 72 %")).toBeVisible();
   const plan = await editor.save();
   expect(plan.floors[0]!.furniture[0]!.travel).toEqual({
     place: "binary_sensor.car_at_home",

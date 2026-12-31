@@ -71,7 +71,7 @@ describe("lamps to choose from", () => {
     const names = texts as Record<string, string>;
     expect([names["group.lamps"], names["group.outdoor_lamps"]]).toEqual([
       "Lamps",
-      "Lamps outside",
+      "Outdoor lights",
     ]);
     for (const { type } of LAMPS) {
       expect([type, names[`piece.${type}`]]).toEqual([type, expect.any(String)]);

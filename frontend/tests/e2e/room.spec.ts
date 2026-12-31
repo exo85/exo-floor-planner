@@ -105,7 +105,7 @@ test("every kind of device has its control", async ({ page }) => {
 
   const vacuum = row(page, "vacuum.robot_vacuum");
   await vacuum.getByRole("button", { name: "Start: " }).click();
-  await expect(vacuum.getByRole("button", { name: "Go to the dock: " })).toBeVisible();
+  await expect(vacuum.getByRole("button", { name: "Return to dock: " })).toBeVisible();
 
   const blind = panel(page).locator('[data-entity^="cover."]').first();
   await blind.getByRole("button", { name: "Close: " }).click();
@@ -242,7 +242,7 @@ test("kiosk mode has no buttons and goes back to the start", async ({ page }) =>
   await open(page);
   await configure(page, { kiosk: true });
   await expect(page.getByRole("button", { name: "Show in 3D" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Show everything" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Fit to screen" })).toHaveCount(0);
   await page.getByRole("tab", { name: "Attic" }).click();
   await openRoom(page, "Studio");
   await page.clock.runFor(100_000);
@@ -288,14 +288,14 @@ test("the form of the card writes only what is not standard", async ({ page }) =
     page.evaluate(() => (window as unknown as { config: object }).config);
   const form = page.locator("exo-floor-planner-card-editor");
 
-  await form.getByRole("combobox", { name: /First floor to show/ }).selectOption("First floor");
+  await form.getByRole("combobox", { name: /Starting floor/ }).selectOption("First floor");
   await form.getByRole("button", { name: "Bathroom" }).click();
   const { rooms, floor } = (await config()) as { rooms: string[]; floor: string };
   expect(rooms).toHaveLength(1);
   await form.getByRole("combobox", { name: /View/ }).selectOption({ index: 1 });
-  await form.getByLabel("Choose where to look from in 3D").check();
-  await form.getByRole("slider", { name: /Direction/ }).fill("-90");
-  await form.getByLabel("Names of rooms").uncheck();
+  await form.getByLabel("Set a custom 3D camera angle").check();
+  await form.getByRole("slider", { name: /Rotation/ }).fill("-90");
+  await form.getByLabel("Room names").uncheck();
   await form.getByLabel("Kiosk mode").check();
   await form.getByRole("combobox", { name: /Presets/ }).selectOption("Hidden");
   expect(await config()).toEqual({
@@ -311,10 +311,10 @@ test("the form of the card writes only what is not standard", async ({ page }) =
   await form.getByRole("combobox", { name: /Presets/ }).selectOption("Start with: Night");
   expect(await config()).toMatchObject({ preset: "night" });
   await form.getByRole("combobox", { name: /Presets/ }).selectOption({ index: 0 });
-  await form.getByLabel("Names of rooms").check();
-  await form.getByLabel("Fill the whole screen").check();
-  await form.getByRole("slider", { name: /Darker at night/ }).fill("70");
-  await form.getByLabel("When it is night").selectOption("Between two times");
+  await form.getByLabel("Room names").check();
+  await form.getByLabel("Full screen").check();
+  await form.getByRole("slider", { name: /Dim at night/ }).fill("70");
+  await form.getByLabel("Night hours").selectOption("Set times");
   await form.getByLabel("Until").fill("07:15");
   expect(await config()).toMatchObject({
     full_screen: true,
@@ -322,12 +322,12 @@ test("the form of the card writes only what is not standard", async ({ page }) =
     night_from: "22:00",
     night_to: "07:15",
   });
-  await form.getByRole("slider", { name: /Darker at night/ }).fill("0");
-  await form.getByLabel("Fill the whole screen").uncheck();
+  await form.getByRole("slider", { name: /Dim at night/ }).fill("0");
+  await form.getByLabel("Full screen").uncheck();
   await form.getByLabel("Kiosk mode").uncheck();
-  await form.getByLabel("Choose where to look from in 3D").uncheck();
+  await form.getByLabel("Set a custom 3D camera angle").uncheck();
   await form.getByRole("button", { name: "Bathroom" }).click();
-  await form.getByRole("combobox", { name: /First floor to show/ }).selectOption({ index: 0 });
+  await form.getByRole("combobox", { name: /Starting floor/ }).selectOption({ index: 0 });
   await form.getByRole("combobox", { name: /View/ }).selectOption({ index: 0 });
   expect(await config()).toEqual({ type: "custom:exo-floor-planner-card" });
   expect(errors).toEqual([]);

@@ -13,7 +13,7 @@ test("an own 3D model is brought, placed, saved and used again", async ({ page }
   await editor.tool("Furniture");
   await expect(editor.button("Add a 3D model")).toBeVisible();
   await bring(page, armchair());
-  await expect(page.getByText(/Tap to put it down/)).toBeVisible();
+  await expect(page.getByText(/Tap to place it/)).toBeVisible();
   await editor.tap(3, 2);
   await expect(page.getByRole("heading", { name: "Reading chair" })).toBeVisible();
   // Metres from the file, and a shape with a seat and a back.

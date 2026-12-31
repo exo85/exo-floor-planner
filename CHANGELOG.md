@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.1
+
+**Clearer names everywhere.** More than 800 names and texts in the menus, windows and the furniture list say more naturally what they
+do, in English, Polish and Swedish. A few that moved the furthest: "What happened" is now **Activity**, "Where is…?" is **Search**,
+"Electrical installation" is **Electrics**, "Who may do what" is **Permissions**, "Earlier versions" is **Version history**, and
+"Furniture as buttons" is **Highlight tappable furniture**. Only the words change: your plans, cards and settings stay as they are, and
+the furniture search still knows the old names.
+
 ## 1.9.0
 
 **New: groups.** Select several pieces of furniture or devices in the editor and choose **Group** (or press Ctrl G). From then on, a

@@ -19,7 +19,7 @@ test("two buttons of the same device become one, with or without the period", as
   const inspector = page.getByRole("complementary", { name: "Properties" });
   const machine = button(page, /^Washing machine, /);
   await expect(button(page, /^Washing machine energy/)).toHaveCount(1);
-  await inspector.getByRole("button", { name: "Combine with “Energy”" }).click();
+  await inspector.getByRole("button", { name: "Merge with “Energy”" }).click();
   await expect(button(page, /^Washing machine energy/)).toHaveCount(0);
   await expect(machine).toHaveText(/^\s*23 kWh\s+this month\s*$/);
 
@@ -29,7 +29,7 @@ test("two buttons of the same device become one, with or without the period", as
   await expect(machine).toHaveText(/^\s*23 kWh\s*0 W\s*$/);
   // Whoever points at it can still read which time it is.
   await expect(machine).toHaveAttribute("title", /Energy: 23 kWh this month, Power: 0 W/);
-  await inspector.getByLabel("Word in front").first().fill("Used");
+  await inspector.getByLabel("Label").first().fill("Used");
   await expect(machine).toHaveText(/^\s*Used 23 kWh\s*0 W\s*$/);
 
   // It is one step back, and forward again.
@@ -68,9 +68,7 @@ test("a value can also move into the button of its device", async ({ page }) => 
   const errors = await editor.start("");
   await editor.tap(...(await at(page, ENERGY)));
   const inspector = page.getByRole("complementary", { name: "Properties" });
-  await inspector
-    .getByRole("button", { name: "Move into the button of “Washing machine”" })
-    .click();
+  await inspector.getByRole("button", { name: "Move into the “Washing machine” button" }).click();
   await expect(
     inspector.getByRole("heading", { name: "Washing machine", exact: true }),
   ).toBeVisible();
@@ -100,13 +98,13 @@ test("furniture tells whether its device is on, and what it needs right now", as
   await inspector.locator(".field", { hasText: "Linked device" }).locator(".chooser").click();
   await page.getByRole("searchbox").fill("washing");
   await page.locator("exo-floor-planner-entity-list .option", { hasText: MACHINE }).click();
-  await inspector.getByLabel("Show its state on the plan").check();
+  await inspector.getByLabel("Show status on the plan").check();
   const plate = button(page, /^Washing machine, Off/).filter({ hasText: "Off" });
   await expect(plate).toHaveText(/^\s*Off\s*$/);
   await inspector.getByRole("button", { name: "Add “Power”" }).click();
   await expect(plate).toHaveText(/^\s*Off\s*0 W\s*$/);
   // A tap on something with a plug opens its window, until somebody wants it to switch.
-  await expect(inspector.getByLabel("Tap on this piece")).toHaveValue("default");
+  await expect(inspector.getByLabel("When tapped")).toHaveValue("default");
 
   const saved = await editor.save();
   const { id } = piece;

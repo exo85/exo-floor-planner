@@ -19,8 +19,8 @@ const inside = (page: Page) =>
 
 async function outside(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Show in 3D" }).click();
-  await view(page).getByRole("button", { name: "What is shown" }).click();
-  await view(page).getByRole("button", { name: "From outside" }).click();
+  await view(page).getByRole("button", { name: "View options" }).click();
+  await view(page).getByRole("button", { name: "House exterior" }).click();
   await page.keyboard.press("Escape");
 }
 
@@ -56,11 +56,11 @@ test("solar modules for a roof in the editor", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start();
   await page.locator(".floors .floor", { hasText: "First floor" }).click();
-  await page.getByLabel("Shape").selectOption({ label: "Gable, with two sides" });
-  await page.getByLabel("On the side at the bottom").check();
+  await page.getByLabel("Roof type").selectOption({ label: "Gable (two slopes)" });
+  await page.getByLabel("Bottom side of the plan").check();
   await editor.save();
   expect((await savedPlan(page)).floors[1]!.roof!.solar).toEqual(["bottom"]);
-  await page.getByLabel("Shape").selectOption({ label: "Flat" });
+  await page.getByLabel("Roof type").selectOption({ label: "Flat" });
   await expect(page.getByLabel("On this roof")).toBeChecked();
   expect(errors).toEqual([]);
 });

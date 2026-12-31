@@ -36,16 +36,14 @@ test("one chooses for the home and for one piece how it stands out, and sees it 
   const editor = new Editor(page);
   const errors = await editor.start();
   const side = page.getByRole("complementary", { name: "Properties" });
-  const look = side.getByRole("combobox", { name: "How it stands out" });
+  const look = side.getByRole("combobox", { name: "Highlight style" });
   await expect(page.locator(".outline[data-mark]")).toHaveCount(2);
 
   await look.selectOption({ label: "Soft glow" });
   await expect(page.locator(".glow[data-mark]")).toHaveCount(2);
 
   await editor.tap(4.15, 2.35);
-  await expect(look.locator("option:checked")).toHaveText(
-    "As in the settings of the home: Soft glow",
-  );
+  await expect(look.locator("option:checked")).toHaveText("Same as home settings: Soft glow");
   await look.selectOption({ label: "Small dot" });
   await expect(page.locator(".dot[data-mark]")).toHaveCount(1);
   await expect(page.locator(".glow[data-mark]")).toHaveCount(1);
@@ -54,7 +52,7 @@ test("one chooses for the home and for one piece how it stands out, and sees it 
   const lamp = (): unknown => plan.floors[0]!.furniture.find((f) => f.type === "floor_lamp");
   expect(lamp()).toMatchObject({ mark: "dot", mark_color: null });
 
-  await look.selectOption({ label: "Not at all" });
+  await look.selectOption({ label: "No highlight" });
   await expect(page.locator("[data-mark]")).toHaveCount(1);
   plan = await editor.save();
   expect(lamp()).toMatchObject({ mark: "none" });

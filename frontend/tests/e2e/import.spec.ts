@@ -10,7 +10,7 @@ const count = (page: Page, name: string): Promise<string | null> =>
   page.locator("dl.counts div", { hasText: name }).locator("dd").textContent();
 
 async function accept(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Yes, it is right" }).click();
+  await page.getByRole("button", { name: "Yes, that's right" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("button", { name: "Use this plan" })).toBeEnabled();
 }
@@ -30,7 +30,7 @@ test("a DXF with two floors, from the start page to the saved plan", async ({ pa
   await page
     .getByLabel("Import a floor plan (PDF, DXF, picture or Sweet Home 3D)")
     .setInputFiles(sample("two-floors.dxf"));
-  await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
+  await expect(page.getByText("Your home is 9.3 × 8.9 m.")).toBeVisible();
   expect(await count(page, "Rooms")).toBe("9");
   expect(await count(page, "Windows")).toBe("9");
 
@@ -38,7 +38,7 @@ test("a DXF with two floors, from the start page to the saved plan", async ({ pa
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Please check the size first.")).toBeVisible();
   await accept(page);
-  await expect(page.getByText("Nothing looks doubtful.")).toBeVisible();
+  await expect(page.getByText("Everything looks good.")).toBeVisible();
   await page.getByRole("button", { name: "Use this plan" }).click();
 
   const editor = new Editor(page);
@@ -71,9 +71,9 @@ test("furniture comes along, and a guess can be swapped for the right piece", as
   await page
     .getByLabel("Import a floor plan (PDF, DXF, picture or Sweet Home 3D)")
     .setInputFiles(sample("furnished.dxf"));
-  await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
+  await expect(page.getByText("Your home is 9.3 × 8.9 m.")).toBeVisible();
   expect(await count(page, "Furniture")).toBe("21");
-  const wanted = page.getByLabel("Take over the furniture");
+  const wanted = page.getByLabel("Import furniture too");
   await wanted.uncheck();
   await expect(page.locator("dl.counts div", { hasText: "Furniture" })).toHaveCount(0);
   await wanted.check();
@@ -90,7 +90,7 @@ test("furniture comes along, and a guess can be swapped for the right piece", as
     .click();
   await expect(page.getByRole("heading", { name: "Low bookshelf" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByText("Nothing looks doubtful.")).toBeVisible();
+  await expect(page.getByText("Everything looks good.")).toBeVisible();
   await expect(guess).toHaveCount(0);
 
   await page.getByRole("button", { name: "Undo" }).click();
@@ -98,7 +98,7 @@ test("furniture comes along, and a guess can be swapped for the right piece", as
   expect(await count(page, "Furniture")).toBe("20");
   await page.getByRole("button", { name: "Undo" }).click();
   await page.getByRole("button", { name: "Yes", exact: true }).click();
-  await expect(page.getByText("Nothing looks doubtful.")).toBeVisible();
+  await expect(page.getByText("Everything looks good.")).toBeVisible();
   await page.getByRole("button", { name: "Use this plan" }).click();
 
   const editor = new Editor(page);
@@ -121,7 +121,7 @@ test("a page of a PDF becomes a new floor on top of the plan that is there", asy
   // No empty floor, and floors with something on them are not offered.
   await expect(page.getByText("It is added as a new floor.")).toBeVisible();
   await accept(page);
-  await page.getByLabel("Keep the drawing as a picture under the plan").check();
+  await page.getByLabel("Keep the drawing as a background").check();
   await page.getByRole("button", { name: "Use this plan" }).click();
   const plan = await editor.save();
   expect(plan.floors).toHaveLength(before.floors.length + 1);
@@ -152,7 +152,7 @@ test("doubtful places are listed and fixed one by one", async ({ page }) => {
   await expect(page.locator("exo-floor-planner-editor-canvas .mark")).toHaveCount(4);
 
   // The gap gets a door. Then the bedroom is a room of its own.
-  const gap = checks.filter({ hasText: "There is a gap in the wall." });
+  const gap = checks.filter({ hasText: "There's a gap in the wall." });
   await gap.getByRole("button", { name: "Door", exact: true }).click();
   await expect(gap).toHaveCount(0);
   await expect(page.locator("[data-room]", { hasText: "Bedroom" })).toHaveCount(1);
@@ -162,7 +162,7 @@ test("doubtful places are listed and fixed one by one", async ({ page }) => {
     .click();
   await checks
     .filter({ hasText: "This room has no name." })
-    .getByRole("button", { name: "No name needed" })
+    .getByRole("button", { name: "Leave unnamed" })
     .click();
 
   // Kitchen and living room: from the end of the short wall to the wall below.
@@ -170,7 +170,7 @@ test("doubtful places are listed and fixed one by one", async ({ page }) => {
   await expect(openRoom).toContainText("Kitchen, Living room");
   await page.waitForTimeout(400);
   await openRoom.getByRole("button", { name: "Divide this room" }).click();
-  await expect(page.getByText("Tap where the line between both rooms begins")).toBeVisible();
+  await expect(page.getByText("Tap where the dividing line should start")).toBeVisible();
   const state = await page.locator("exo-floor-planner-editor-canvas").evaluate((element) => {
     const { floor } = element as unknown as { floor: Floor };
     const ends = floor.walls.flatMap((w) => [w.a, w.b]);
@@ -201,7 +201,7 @@ test("finishing with open questions asks first, and stopping changes nothing", a
   await page.getByRole("button", { name: "Use this plan" }).click();
   await expect(page.getByText("Finish without checking everything?")).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Stop the import" }).click();
+  await page.getByRole("button", { name: "Cancel import" }).click();
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(editor.button("Saved")).toBeDisabled();
   await expect(page.getByRole("heading", { name: before.name })).toBeVisible();
@@ -214,7 +214,7 @@ test("the import as a second plan, and only one part of the sheet", async ({ pag
   await editor.tool("Import");
   await add(page, "two-floors.dxf");
   await page.getByLabel(/Drawing 1/).uncheck();
-  await expect(page.getByText("This home is 9.3 × 5.7 m.")).toBeVisible();
+  await expect(page.getByText("Your home is 9.3 × 5.7 m.")).toBeVisible();
   await page.getByRole("combobox", { name: /^Plan/ }).selectOption({ label: "A new plan" });
   await accept(page);
   await page.getByRole("button", { name: "Use this plan" }).click();
@@ -230,17 +230,17 @@ test("a marked area, other layers, and a measured size", async ({ page }) => {
   const errors = await editor.start("plan=none");
   await editor.tool("Import");
   await add(page, "no-scale.pdf");
-  await expect(page.getByText("This is only a guess.")).toBeVisible();
-  await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
+  await expect(page.getByText("only an estimate.")).toBeVisible();
+  await expect(page.getByText("Your home is 9.3 × 8.9 m.")).toBeVisible();
 
   // Without walls there is nothing to continue with.
   const walls = page.getByLabel("What is Filled, line 1.10 pt?");
-  await page.getByText("Layers of the drawing").click();
+  await page.getByText("Drawing layers").click();
   await walls.selectOption("Ignore");
   await expect(page.getByText("No walls were found.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await walls.selectOption("Walls");
-  await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
+  await expect(page.getByText("Your home is 9.3 × 8.9 m.")).toBeVisible();
 
   // Measure from one outer wall to the other, and say that it is longer.
   const wizard = page.locator("exo-floor-planner-import");
@@ -252,10 +252,10 @@ test("a marked area, other layers, and a measured size", async ({ page }) => {
   await page.mouse.click(home.x, home.y + home.height / 2);
   await page.waitForTimeout(340);
   await page.mouse.click(home.x + home.width, home.y + home.height / 2);
-  await page.getByLabel("Type the real distance").fill("18.6");
+  await page.getByLabel("Enter the real distance").fill("18.6");
   await page.keyboard.press("Enter");
-  await expect(page.getByText(/This home is 18\.[56]\d × 17\.[78]\d m\./)).toBeVisible();
-  await expect(page.getByText("You checked the size.")).toBeVisible();
+  await expect(page.getByText(/Your home is 18\.[56]\d × 17\.[78]\d m\./)).toBeVisible();
+  await expect(page.getByText("Size confirmed.")).toBeVisible();
 
   // Only the left half.
   await wizard.getByRole("button", { name: "Mark an area" }).click();
@@ -265,9 +265,9 @@ test("a marked area, other layers, and a measured size", async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(now.x + now.width * 0.5, now.y + now.height + 10, { steps: 4 });
   await page.mouse.up();
-  await expect(page.getByText("Only the area that you marked.")).toBeVisible();
+  await expect(page.getByText("Only the area you marked")).toBeVisible();
   await wizard.getByRole("button", { name: "Whole sheet" }).click();
-  await expect(page.getByText(/This home is 18\.[56]\d/)).toBeVisible();
+  await expect(page.getByText(/Your home is 18\.[56]\d/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -276,8 +276,8 @@ test("a drawing can also be only a picture, in the right size", async ({ page })
   await editor.start("plan=none");
   await editor.tool("Import");
   await add(page, "flat-cm.dxf");
-  await page.getByRole("button", { name: "Yes, it is right" }).click();
-  await page.getByRole("button", { name: "Only use it as a picture" }).click();
+  await page.getByRole("button", { name: "Yes, that's right" }).click();
+  await page.getByRole("button", { name: "Use only as a background" }).click();
   await expect(page.locator("exo-floor-planner-import")).toHaveCount(0);
   await expect(page.locator("image.picture")).toHaveCount(1);
   const [floor] = (await editor.save()).floors;
@@ -303,7 +303,7 @@ test("names from a file are shown as plain text", async ({ page }) => {
     buffer: Buffer.from(text.replace("Living room", evil).replaceAll("A-DOOR", `A-DOOR${evil}`)),
   });
   await expect(page.getByRole("heading", { name: `Import ${evil}.dxf` })).toBeVisible();
-  await page.getByText("Layers of the drawing").click();
+  await page.getByText("Drawing layers").click();
   await expect(page.getByText(`A-DOOR${evil}`)).toBeVisible();
   await accept(page);
   await page.getByRole("button", { name: "Use this plan" }).click();
@@ -322,9 +322,9 @@ test.describe("on a phone", () => {
     const errors = await editor.start("plan=none");
     await editor.tool("Import");
     await add(page, "flat.pdf");
-    await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeInViewport();
+    await expect(page.getByText("Your home is 9.3 × 8.9 m.")).toBeInViewport();
     await accept(page);
-    await expect(page.getByText("Nothing looks doubtful.")).toBeInViewport();
+    await expect(page.getByText("Everything looks good.")).toBeInViewport();
     await page.getByRole("button", { name: "Use this plan" }).click();
     expect(names((await editor.save()).floors[0]!)).toEqual(ALL);
     // Nothing is wider than the screen.

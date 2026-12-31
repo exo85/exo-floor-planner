@@ -65,8 +65,8 @@ const given = (page: Page): Promise<string[]> =>
   });
 
 for (const [code, words] of Object.entries({
-  pl: { edit: "Edytuj", options: "Opcje", in3d: "Pokaż w 3D", shown: "Co jest pokazane" },
-  sv: { edit: "Redigera", options: "Alternativ", in3d: "Visa i 3D", shown: "Vad som visas" },
+  pl: { edit: "Edytuj", options: "Opcje", in3d: "Pokaż w 3D", shown: "Opcje widoku" },
+  sv: { edit: "Redigera", options: "Alternativ", in3d: "Visa i 3D", shown: "Visningsalternativ" },
 })) {
   test(`nothing is left in English when Home Assistant speaks ${code}`, async ({ page }) => {
     test.slow();
@@ -188,7 +188,7 @@ test("the options have a choice of the language, which stays on this device", as
 test("the language can also be chosen in 3D", async ({ page }) => {
   const errors = await open(page, "language=sv");
   await page.getByRole("button", { name: "Visa i 3D" }).click();
-  await page.getByRole("button", { name: "Vad som visas" }).click();
+  await page.getByRole("button", { name: "Visningsalternativ" }).click();
   await page.getByRole("group", { name: "Språk" }).getByRole("button", { name: "Polski" }).click();
   await expect(
     page.getByRole("group", { name: "Język" }).getByRole("button", { name: "Polski" }),
@@ -208,7 +208,7 @@ test("long words fit on a phone, and nothing lies on top of the options", async 
   await open(page, "language=pl");
   await page.getByRole("button", { name: "Pokaż w 3D" }).click();
   await expect(page.locator("exo-floor-planner-players section").first()).toBeVisible();
-  await page.getByRole("button", { name: "Co jest pokazane" }).click();
+  await page.getByRole("button", { name: "Opcje widoku" }).click();
   const buttons = page.locator("exo-floor-planner-view-3d .choice button");
   await expect(buttons.first()).toBeVisible();
   const hidden = await buttons.evaluateAll((all) =>

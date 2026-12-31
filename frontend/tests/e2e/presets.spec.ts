@@ -56,13 +56,13 @@ test("a preset changes the look, and the usual one comes back", async ({ page })
   await expect(chip(page)).toHaveAccessibleName("Presets");
   await chip(page).click();
   await expect(row(page, "Normal day")).toBeVisible();
-  await expect(row(page, "Usual look")).toHaveAttribute("aria-pressed", "true");
+  await expect(row(page, "Normal view")).toHaveAttribute("aria-pressed", "true");
   await row(page, "Away").click();
   await expect(panel(page)).toHaveCount(0);
   await expect.poll(() => themeOf(page)).toBe("focus");
   await expect(chip(page)).toHaveAccessibleName("Presets: Away");
 
-  await choose(page, "Usual look");
+  await choose(page, "Normal view");
   await expect.poll(() => themeOf(page)).toBe("home");
   await expect(chip(page)).toHaveAccessibleName("Presets");
   expect(errors).toEqual([]);
@@ -126,7 +126,7 @@ test("the security view stays while somebody opens and closes windows", async ({
   await expect(window).toHaveCount(0);
   await expect(layer).toBeVisible();
 
-  await choose(page, "Usual look");
+  await choose(page, "Normal view");
   await expect(layer).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -144,7 +144,7 @@ test("devices and names can be left out, and 3D can come with it", async ({ page
   await page.getByRole("button", { name: "Show in 3D" }).click();
   await expect(view3d(page)).toBeVisible();
   // Another preset without a view: as before.
-  await choose(page, "Usual look");
+  await choose(page, "Normal view");
   await expect(view2d(page)).toBeVisible();
 });
 
@@ -159,11 +159,14 @@ test("a preset can bring its own light, and somebody can still change it", async
   expect(await light()).toBe("auto");
   await choose(page, "Away");
   await expect.poll(light).toBe("night");
-  await page.getByRole("button", { name: "What is shown" }).click();
-  await page.getByRole("group", { name: "Light" }).getByRole("button", { name: "Day" }).click();
+  await page.getByRole("button", { name: "View options" }).click();
+  await page
+    .getByRole("group", { name: "Time of day" })
+    .getByRole("button", { name: "Day" })
+    .click();
   await expect.poll(light).toBe("day");
   // Only for this preset. Nobody asked for daylight everywhere.
-  await choose(page, "Usual look");
+  await choose(page, "Normal view");
   await expect.poll(light).toBe("auto");
   await choose(page, "Away");
   await expect.poll(light).toBe("night");
@@ -172,7 +175,7 @@ test("a preset can bring its own light, and somebody can still change it", async
 test("a preset starts its scene, and a lock in it asks first", async ({ page }) => {
   await open(page);
   await chip(page).click();
-  await expect(row(page, "Night")).toContainText("Starts Good night");
+  await expect(row(page, "Night")).toContainText("Runs Good night");
   await row(page, "Night").click();
   const question = page.getByRole("dialog");
   await expect(question).toContainText("Front door lock");
@@ -263,7 +266,7 @@ test("a card can start with a preset, or hide them", async ({ page }) => {
   await configure(page, { preset: "away" });
   await expect(chip(page)).toHaveAccessibleName("Presets: Away");
   // For this card only.
-  await choose(page, "Usual look");
+  await choose(page, "Normal view");
   await expect(chip(page)).toHaveAccessibleName("Presets");
   const kept = await page.evaluate(
     () => JSON.parse(localStorage.getItem("exo-floor-planner")!) as Record<string, unknown>,
@@ -279,7 +282,7 @@ test.describe("in the editor", () => {
     const editor = new Editor(page);
     await editor.start();
     await page.getByRole("button", { name: "Options" }).click();
-    await page.getByRole("menuitem", { name: "Home: name, theme and alarm" }).click();
+    await page.getByRole("menuitem", { name: "Home settings" }).click();
     return editor;
   };
   const item = (page: Page, name: string): Locator =>
@@ -287,7 +290,7 @@ test.describe("in the editor", () => {
 
   test("ready-made presets, and an own one", async ({ page }) => {
     const editor = await home(page);
-    await editor.button("Add the ready-made ones").click();
+    await editor.button("Add suggested presets").click();
     // Only what is not there yet.
     await expect(page.locator("details.preset summary h4")).toHaveText([
       "Normal day",
@@ -304,11 +307,11 @@ test.describe("in the editor", () => {
     await expect(mine).toHaveCount(1);
     await mine.getByLabel("Name", { exact: true }).fill("Reading");
     await mine.getByLabel("Icon").selectOption("Star");
-    await mine.getByLabel("Theme").selectOption("Homely");
+    await mine.getByLabel("Theme").selectOption("Cosy");
     await mine.getByLabel("View").selectOption("3D");
-    await mine.getByLabel("On the plan").selectOption("Heat map: CO₂");
-    await mine.getByLabel("Buttons of devices").uncheck();
-    await mine.getByLabel("Appears by itself").selectOption("At a time of day");
+    await mine.getByLabel("Overlay").selectOption("Heat map: CO₂");
+    await mine.getByLabel("Device buttons").uncheck();
+    await mine.getByLabel("Switch on automatically").selectOption("At set times");
     await mine.getByLabel("From", { exact: true }).fill("19:30");
     await mine.getByLabel("Until", { exact: true }).fill("21:00");
     const saved = await editor.save();
@@ -338,7 +341,9 @@ test.describe("in the editor", () => {
     await picker.getByRole("button", { name: /Leave home/ }).click();
     await expect(away).toContainText("Leave home");
 
-    await away.getByLabel("Appears by itself").selectOption("When an entity has a state");
+    await away
+      .getByLabel("Switch on automatically")
+      .selectOption("When an entity has a certain state");
     await away.getByRole("button", { name: "Choose…" }).click();
     await picker.getByPlaceholder("Search devices").fill("house mode");
     await picker.getByRole("button", { name: /House mode/ }).click();

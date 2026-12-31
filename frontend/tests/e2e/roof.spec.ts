@@ -40,7 +40,7 @@ test("the weather above the plan opens the forecast, and rain falls in 3D", asyn
   await setState(page, "weather.home", "pouring");
   await show3d(page);
   await expect(page.locator(".weather .rain")).toHaveCount(1);
-  await page.getByRole("button", { name: "What is shown" }).click();
+  await page.getByRole("button", { name: "View options" }).click();
   await page
     .getByRole("group", { name: "Rain and snow" })
     .getByRole("button", { name: "Hide" })
@@ -82,14 +82,14 @@ test("a roof, the weather and the sunlight in the editor", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start();
   await page.locator(".floors .floor", { hasText: "First floor" }).click();
-  await page.getByLabel("Shape").selectOption("hip");
+  await page.getByLabel("Roof type").selectOption("hip");
   await expect(page.locator("exo-floor-planner-view-3d[preview]")).toBeVisible();
   // Nothing of what is below the roof has a button.
   await expect(page.locator("exo-floor-planner-view-3d [data-device]")).toHaveCount(0);
-  await page.getByLabel("How steep").fill("25");
-  await page.getByLabel("How steep").press("Enter");
-  await editor.button("Turn by 90°").click();
-  await page.getByLabel("Low walls below the roof, as in an attic").check();
+  await page.getByLabel("Roof pitch").fill("25");
+  await page.getByLabel("Roof pitch").press("Enter");
+  await editor.button("Rotate 90°").click();
+  await page.getByLabel("Low attic walls (knee walls)").check();
   await page.getByRole("combobox", { name: "Weather", exact: true }).first().selectOption("off");
   await page.getByLabel("Sunlight and shadows in 2D").uncheck();
   await editor.save();
@@ -116,7 +116,7 @@ test("a card without the weather", async ({ page }) => {
       show_weather: false,
     });
   });
-  await expect(page.getByRole("button", { name: "Where is…?", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Search", exact: true })).toBeVisible();
   await expect(chip(page)).toHaveCount(0);
 });
 
@@ -129,11 +129,11 @@ test("an attic without walls has its roof on the floor", async ({ page }) => {
       const { house } = view as unknown as { house: { roof?: { eaves: number } }[] };
       return house[house.length - 1]?.roof?.eaves;
     });
-  await page.getByLabel("Shape").selectOption("gable");
+  await page.getByLabel("Roof type").selectOption("gable");
   await expect.poll(top).toBeGreaterThan(2);
-  await page.getByLabel("Low walls below the roof").check();
-  await page.getByLabel("Height of these walls").fill("0");
-  await page.getByLabel("Height of these walls").press("Enter");
+  await page.getByLabel("Low attic walls (knee walls)").check();
+  await page.getByLabel("Knee wall height").fill("0");
+  await page.getByLabel("Knee wall height").press("Enter");
   await expect.poll(top).toBe(0);
   expect((await editor.save()).floors[2]!.roof!.eaves).toBe(0);
   expect(errors).toEqual([]);
@@ -144,8 +144,8 @@ test("a new floor where nothing is drawn can be only a roof", async ({ page }) =
   const errors = await editor.start();
   await editor.button("Add a floor").click();
   await page.getByRole("button", { name: /empty/i }).click();
-  await page.getByLabel("Shape").selectOption("gable");
-  await expect(page.getByText("the roof stands on the floor")).toBeVisible();
+  await page.getByLabel("Roof type").selectOption("gable");
+  await expect(page.getByText("the roof sits directly on the floor")).toBeVisible();
   const faces = (): Promise<number | undefined> =>
     page.locator("exo-floor-planner-view-3d[preview]").evaluate((view) => {
       const { house } = view as unknown as { house: { roof?: { faces: unknown[] } }[] };
@@ -160,7 +160,7 @@ test("a roof window follows the roof when it is moved to the other side", async 
   const errors = await editor.start();
   await page.locator(".floors .floor", { hasText: "Attic" }).click();
   await editor.tap(3.2, 2.2);
-  await expect(page.getByText(/It lies in the roof.*leans by 30°/s)).toBeVisible();
+  await expect(page.getByText(/It sits in the roof.*tilted by 30°/s)).toBeVisible();
   await expect(page.getByRole("button", { name: "Studio roof window", exact: true })).toBeVisible();
   const atticWindow = async () => {
     const plan = await editor.save();

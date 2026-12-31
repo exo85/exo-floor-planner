@@ -197,10 +197,10 @@ test("import a DXF as a new floor, keep the drawing, and save", async ({ page })
   await expect(page.getByText("The scale 1:50 is written on the page.")).toBeVisible();
   await page.getByRole("button", { name: "Cancel the import" }).click();
   await page.locator("#picture-file").setInputFiles(sample("flat-blocks.dxf"));
-  await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
-  await page.getByRole("button", { name: "Yes, it is right" }).click();
+  await expect(page.getByText("Your home is 9.3 × 8.9 m.")).toBeVisible();
+  await page.getByRole("button", { name: "Yes, that's right" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Keep the drawing as a picture under the plan").check();
+  await page.getByLabel("Keep the drawing as a background").check();
   await page.getByRole("button", { name: "Use this plan" }).click();
 
   // Uploaded with a login, and shown with a signed address.
@@ -245,7 +245,7 @@ test("an own 3D model is stored by Home Assistant, and comes back in 3D", async 
     mimeType: "model/gltf-binary",
     buffer: Buffer.from(armchair()),
   });
-  await expect(page.getByText(/Tap to put it down/)).toBeVisible();
+  await expect(page.getByText(/Tap to place it/)).toBeVisible();
   await page.locator("exo-floor-planner-editor-canvas").click();
   await expect(page.getByRole("heading", { name: "Reading chair" })).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -405,9 +405,9 @@ test("bins, post, plants and machines: a real calendar, a real timer and a real 
   await expect(tags.filter({ hasText: /(39|40) min/ })).toHaveCount(1);
   await expect(tags.filter({ hasText: "Current Event: today" })).toHaveCount(1);
   await expect(tags.filter({ hasText: "Needs water" })).toHaveCount(1);
-  await expect(tags.filter({ hasText: "Post" })).toHaveCount(1);
+  await expect(tags.filter({ hasText: "Mail" })).toHaveCount(1);
   await call("input_boolean", "turn_off", "input_boolean.demo_post");
-  await expect(tags.filter({ hasText: "Post" })).toHaveCount(0);
+  await expect(tags.filter({ hasText: "Mail" })).toHaveCount(0);
   await call("timer", "cancel", "timer.demo_dryer");
   await expect(tags.filter({ hasText: "min" })).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -444,7 +444,7 @@ test("the card is live: a lamp changes in both directions", async ({ page }) => 
     .and(page.getByRole("button", { name: /^Kitchen ceiling/ }));
   await expect(marker).toBeVisible();
   // On a small dashboard, the card of a player can lie on another device.
-  const small = page.getByRole("button", { name: "Only show the title" });
+  const small = page.getByRole("button", { name: "Show title only" });
   await expect(small).toHaveCount(1);
   await small.click();
   await expect(small).toHaveCount(0);
@@ -546,9 +546,9 @@ test("the form of the card works in the dashboard editor", async ({ page }) => {
   await page.waitForTimeout(500);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   const form = page.locator("exo-floor-planner-card-editor");
-  await form.getByRole("combobox", { name: /First floor to show/ }).selectOption("First floor");
+  await form.getByRole("combobox", { name: /Starting floor/ }).selectOption("First floor");
   await form.getByRole("button", { name: "Bathroom" }).click();
-  await form.getByLabel("Names of rooms").uncheck();
+  await form.getByLabel("Room names").uncheck();
   // The preview next to the form follows.
   const preview = page.locator("hui-card exo-floor-planner-card").last();
   await expect(preview.locator("[data-device]")).toHaveCount(3);
@@ -597,7 +597,7 @@ test("a backup is downloaded, and brings back the plan from before", async ({ pa
   await page.getByRole("button", { name: "Edit" }).click();
   const openDialog = async (): Promise<void> => {
     await page.locator("exo-floor-planner-editor").getByRole("button", { name: "Options" }).click();
-    await page.getByRole("menuitem", { name: "Backup of all plans" }).click();
+    await page.getByRole("menuitem", { name: "Back up all plans" }).click();
   };
   await openDialog();
   const started = page.waitForEvent("download");
@@ -723,7 +723,7 @@ test("the alarm: arm, a wrong code, disarm, and what the history knows about it"
     // Live times end at the millisecond. Nobody runs through three rooms in one.
     await page.waitForTimeout(20);
   }
-  await events.nth(0).getByRole("button", { name: "Show the way" }).click();
+  await events.nth(0).getByRole("button", { name: "Show route" }).click();
   await expect(panel.locator(".steps li")).toContainText([/Terrace/, /Hall/, /Front/]);
   await alarmService("alarm_disarm", { code: "1234" });
   for (const name of steps) await flip(name, false);
@@ -747,9 +747,9 @@ test("energy: from the settings of Home Assistant to moving cables on the plan",
   await chip.click();
   const panel = card.locator("exo-floor-planner-energy");
   await expect(panel.locator(".sources").first().locator("li")).toHaveText([
-    /Sun\s*gives\s*4\.2 kW/,
-    /Battery\s*is charging[\s\S]*1\.2 kW/,
-    /Grid\s*goes back\s*640 W/,
+    /Solar\s*producing\s*4\.2 kW/,
+    /Battery\s*charging[\s\S]*1\.2 kW/,
+    /Grid\s*exporting\s*640 W/,
   ]);
   const layer = card.locator("exo-floor-planner-energy-layer");
   await expect(layer.getByRole("button", { name: "Dishwasher, 1.15 kW" })).toBeVisible();
@@ -762,7 +762,7 @@ test("energy: from the settings of Home Assistant to moving cables on the plan",
   await call("switch", "turn_off", "switch.washing_machine");
 
   // From the statistics of Home Assistant.
-  await panel.getByRole("button", { name: "7 days" }).click();
+  await panel.getByRole("button", { name: "Last 7 days" }).click();
   await expect(panel.locator(".total")).toContainText(/\d+(\.\d)? kWh used/);
   // docker/setup.mjs invents 15.6 kWh for each day. Today is not over yet.
   const used = Number.parseFloat(await panel.locator(".total strong").innerText());
@@ -797,23 +797,23 @@ test("heat maps: sensors of the areas, and energy from the statistics", async ({
   await login(page, "/plan-demo/0");
   const card = page.locator("exo-floor-planner-card");
   const room = (name: string): Locator => card.locator("[data-room]", { hasText: name });
-  await card.getByRole("button", { name: "Heat map of the rooms" }).click();
+  await card.getByRole("button", { name: "Room heat map" }).click();
   const legend = card.locator("exo-floor-planner-heat-legend");
-  const kind = legend.getByRole("combobox", { name: "What the colours show" });
+  const kind = legend.getByRole("combobox", { name: "Heat map type" });
   await kind.selectOption({ label: "Temperature" });
   await expect(room("Garage")).toContainText("11.2 °C");
   await expect(room("Living room")).toContainText("21.4 °C");
   await kind.selectOption({ label: "CO₂" });
   await expect(room("Study")).toContainText("1,240 ppm");
-  await kind.selectOption({ label: "Power right now" });
+  await kind.selectOption({ label: "Current power" });
   await expect(room("Kitchen")).toContainText(/\d W|\d kW/);
 
-  await kind.selectOption({ label: "Energy for the size" });
+  await kind.selectOption({ label: "Energy per m²" });
   await expect(room("Kitchen")).toContainText(/\d+(\.\d)? kWh · \d+(\.\d)?×/);
   await legend.getByRole("button", { name: "Show all rooms" }).click();
   const list = card.locator("exo-floor-planner-heat");
   await expect(list.locator(".room").first()).toContainText(/kWh\/m²/);
-  await list.getByRole("button", { name: "30 days" }).click();
+  await list.getByRole("button", { name: "Last 30 days" }).click();
   await expect(list.locator(".room").first()).toContainText(/kWh\/m²/);
   expect(errors).toEqual([]);
 });
@@ -869,7 +869,7 @@ test("people: their room, who is noticed, and the history of Home Assistant", as
     await card.getByRole("button", { name: /^People and rooms: 1/ }).click();
     const layer = card.locator("exo-floor-planner-people-layer");
     await expect(layer.getByRole("img", { name: "Robin: Kitchen" })).toBeVisible();
-    await expect(layer.getByRole("img", { name: "Hall: Somebody is there" })).toBeVisible();
+    await expect(layer.getByRole("img", { name: "Hall: Someone is here" })).toBeVisible();
     const list = card.locator("exo-floor-planner-people");
     const hall = list.locator(".rooms > li", { hasText: "Hall" });
     await expect(hall.locator(".bar .on").first()).toBeAttached();
@@ -878,7 +878,7 @@ test("people: their room, who is noticed, and the history of Home Assistant", as
 
     await motion("off");
     await expect(hall).toContainText(/now|sec|min/);
-    await expect(layer.getByRole("img", { name: "Hall: Somebody is there" })).toHaveCount(0);
+    await expect(layer.getByRole("img", { name: "Hall: Someone is here" })).toHaveCount(0);
   } finally {
     await motion("off");
     await save(before);
@@ -959,7 +959,7 @@ test("the electrical installation: a breaker is live, and the server checks it",
 
     await login(page, "/plan-demo/0");
     const card = page.locator("exo-floor-planner-card");
-    await card.getByRole("button", { name: "Electrical installation", exact: true }).click();
+    await card.getByRole("button", { name: "Electrics", exact: true }).click();
     const breaker = card.locator("exo-floor-planner-wiring").getByTitle("Show F1 Test");
     await expect(breaker).toContainText("1 connected");
     await expect(breaker).toContainText("On");
@@ -986,8 +986,8 @@ test("the search shows a lamp, and Home Assistant keeps the favourites", async (
     ha.ws({ type: "frontend/get_user_data", key });
   try {
     await login(page, "/exo-floor-planner");
-    const open = page.getByRole("button", { name: "Where is…?", exact: true });
-    const search = page.getByRole("region", { name: "Where is…?" });
+    const open = page.getByRole("button", { name: "Search", exact: true });
+    const search = page.getByRole("region", { name: "Search" });
     await open.click();
     // Letters must stay in the field. Home Assistant opens its own search with "e" and others.
     await search.getByRole("textbox").click();
@@ -1034,9 +1034,9 @@ test("the history of Home Assistant tells what happened", async ({ page }) => {
       service: "lock",
       target: { entity_id: lock },
     });
-    const news = page.getByRole("region", { name: "What happened" });
+    const news = page.getByRole("region", { name: "Activity" });
     const day = news.getByRole("button", { name: "Last 24 hours" });
-    await page.getByRole("button", { name: "What happened", exact: true }).click();
+    await page.getByRole("button", { name: "Activity", exact: true }).click();
     // Home Assistant writes its history every few seconds.
     await expect(async () => {
       await day.click();
@@ -1044,7 +1044,7 @@ test("the history of Home Assistant tells what happened", async ({ page }) => {
         timeout: 1000,
       });
     }).toPass({ timeout: 30_000 });
-    await expect(news.getByText(/did not tell/)).toHaveCount(0);
+    await expect(news.getByText(/couldn't be loaded/)).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     ha.close();
@@ -1072,8 +1072,8 @@ test("a button gets an icon from the search of Home Assistant", async ({ page })
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     const inspector = page.getByRole("complementary", { name: "Properties" });
     await inspector.locator("summary", { hasText: "Text and icon" }).click();
-    await inspector.getByLabel("Own text in the button").fill("Two\nlines");
-    const search = inspector.locator("ha-icon-picker", { hasText: "Own icon" });
+    await inspector.getByLabel("Custom text").fill("Two\nlines");
+    const search = inspector.locator("ha-icon-picker", { hasText: "Custom icon" });
     await expect(search).toBeVisible();
     await search.click();
     await expect(page.locator("ha-icon-picker input").last()).toBeFocused();
@@ -1142,7 +1142,7 @@ test("a player that is only linked to furniture is shown, and opens its window",
     await play("paused", "Second film");
     await expect(panel).toContainText("Second film");
     await expect(panel.getByRole("button", { name: "Play", exact: true })).toBeVisible();
-    await panel.getByRole("button", { name: "More in Home Assistant" }).click();
+    await panel.getByRole("button", { name: "Open in Home Assistant" }).click();
     await expect(page.locator("ha-more-info-dialog")).toContainText("Test TV");
   } finally {
     await link("media_player.living_room");
@@ -1309,9 +1309,9 @@ test("somebody else sees less, and may only edit when an administrator allows it
     // The administrator chooses it in the editor.
     await login(page, "/exo-floor-planner");
     await page.getByRole("button", { name: "Edit" }).click();
-    await page.getByText("Who may do what").click();
-    const search = page.getByRole("group", { name: "Where is…?" });
-    await search.getByRole("combobox").selectOption({ label: "Only some people" });
+    await page.getByText("Permissions", { exact: true }).click();
+    const search = page.getByRole("group", { name: "Search" });
+    await search.getByRole("combobox").selectOption({ label: "Selected people" });
     await expect(search.getByRole("checkbox")).toHaveCount(1);
     await search.getByRole("checkbox", { name: "Guest" }).uncheck();
     await page.getByRole("button", { name: "Save" }).click();
@@ -1335,7 +1335,7 @@ test("somebody else sees less, and may only edit when an administrator allows it
     await expect(button(/Hall ceiling/i).first()).toBeVisible();
     await expect(button(/Kitchen/i)).toHaveCount(0);
     await expect(button(/Coffee/i)).toHaveCount(0);
-    await expect(button("Where is…?")).toHaveCount(0);
+    await expect(button("Search")).toHaveCount(0);
     await expect(button("Edit")).toHaveCount(0);
 
     // What is hidden does not even reach the browser.

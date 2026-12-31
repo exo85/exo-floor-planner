@@ -7,14 +7,14 @@ test("bins, post, plants and machines say what there is to do, in 2D and in 3D",
   page,
 }) => {
   const errors = await open(page);
-  for (const text of ["Paper: tomorrow", "Post", "Needs water", /4[12] min/]) {
+  for (const text of ["Paper: tomorrow", "Mail", "Needs water", /4[12] min/]) {
     await expect(tag(page, text)).toHaveCount(1);
   }
   // The other bin is only collected in 9 days.
   await expect(page.locator(".device.notes", { hasText: "Garden" })).toHaveCount(0);
 
   await setState(page, "input_boolean.demo_post", "off", {});
-  await expect(tag(page, "Post")).toHaveCount(0);
+  await expect(tag(page, "Mail")).toHaveCount(0);
   await setState(page, "sensor.living_room_plant", "40", {});
   await expect(tag(page, "Needs water")).toHaveCount(0);
   await setState(page, "sensor.washing_machine_ready", "finished", {});
@@ -50,12 +50,12 @@ test("one chooses in the editor what a bin tells", async ({ page }) => {
   await page.getByPlaceholder("Search devices").last().fill("garden waste");
   await page.getByRole("button", { name: /Garden waste/ }).click();
   const bin = page.getByRole("group", { name: "Bin 1" });
-  await bin.getByLabel("What is in it").fill("Garden");
-  await expect(bin).toContainText("Right now, there is nothing to tell.");
-  const days = bin.getByLabel("Show it so many days before");
+  await bin.getByLabel("Type of waste").fill("Garden");
+  await expect(bin).toContainText("Nothing to show right now.");
+  const days = bin.getByLabel("Remind me");
   await days.fill("10");
   await days.press("Enter");
-  await expect(bin).toContainText("Now on the plan: Garden: in 9 days");
+  await expect(bin).toContainText("Shown now: Garden: in 9 days");
   const plan = await editor.save();
   expect(plan.floors[0]!.furniture[0]!.chores).toEqual([
     { entity: "sensor.garden_waste", name: "Garden", color: null, limit: 10 },
@@ -65,9 +65,9 @@ test("one chooses in the editor what a bin tells", async ({ page }) => {
 
 test("what there is to do is also in the list of what needs attention", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "What happened" }).click();
+  await page.getByRole("button", { name: "Activity" }).click();
   const list = page.locator(".trouble");
-  for (const text of ["Paper: tomorrow", "Post", "Needs water"])
+  for (const text of ["Paper: tomorrow", "Mail", "Needs water"])
     await expect(list).toContainText(text);
   await expect(list).not.toContainText("min");
 });

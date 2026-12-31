@@ -204,7 +204,7 @@ Not tested, because there was no way to: a real old wall tablet, the app of Home
 - `data/alarm.ts` asks Home Assistant: the history for the past, the logbook for who pressed the button when nobody
   typed a code, and Alarmo for its panels and sensors (`alarmo/entities`, `alarmo/sensors`). No admin is needed.
 - Home Assistant writes its history every few seconds. Until then, the window adds what it saw itself.
-- "Show the way" looks at the sensors of the alarm from one minute before it until it was over, but not
+- "Show route" looks at the sensors of the alarm from one minute before it until it was over, but not
   before it was armed. The same sensor keeps its number.
 - Alarmo does not say so when a code is wrong. When nothing changed after a moment, the window asks if the code
   was right.
@@ -407,7 +407,7 @@ the shadow in 2D. Rain, snow and fog are pictures that CSS moves in front of the
 
 `core/roof.ts` covers the rooms without another floor above with rectangles that go through the whole house. Each has a roof
 of its own, and where two of them cross there is a valley. Without outer walls, a roof stands on the floor, and an attic
-where nothing is drawn has the shape of the floor below. `floorUnder` leaves out what would stick out of the roof. "From outside" is one of the `FLOOR_MODES` of the 3D view:
+where nothing is drawn has the shape of the floor below. `floorUnder` leaves out what would stick out of the roof. "House exterior" is one of the `FLOOR_MODES` of the 3D view:
 everything inside is hidden (`showsInside`), and it goes back to the rooms when somebody wants to see something in them, for
 example a pin or a heat map.
 
@@ -451,7 +451,7 @@ PolyForm Noncommercial License is not one of them. Installing from the link work
 
 - `core/find.ts` lists every room and device with its place. An entity is there once, also when a door and a button have it.
 - `view/find-view.ts` is the button and the ring, `find/` the window, which only loads when somebody opens it.
-- `news/` ("What happened") uses the same button and ring. `core/news.ts` turns the history of Home Assistant into news,
+- `news/` ("Activity") uses the same button and ring. `core/news.ts` turns the history of Home Assistant into news,
   `data/news.ts` asks for it. Nothing is stored: every opening asks again.
 - `data/favourites.ts` keeps the stars with `frontend/set_user_data`, so Home Assistant has them for each user. When that
   does not answer, the device remembers them.

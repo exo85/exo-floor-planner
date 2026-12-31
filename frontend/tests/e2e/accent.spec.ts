@@ -30,7 +30,7 @@ test("the options have an own accent colour, and this device remembers it", asyn
   const usual = await color(page, box, "border-top-color");
   await page.getByRole("button", { name: "Options" }).click();
   const field = page.getByRole("group", { name: "Accent colour" });
-  await field.getByRole("button", { name: "As in Home Assistant" }).click();
+  await field.getByRole("button", { name: "Same as Home Assistant" }).click();
   await field.getByRole("button", { name: "#8e24aa" }).click();
   await expect.poll(() => color(page, box, "border-top-color")).toBe("rgb(142, 36, 170)");
 
@@ -44,9 +44,9 @@ test("the options have an own accent colour, and this device remembers it", asyn
   await expect.poll(() => color(page, box, "border-top-color")).toBe("rgb(142, 36, 170)");
   // The modern look has it as well.
   await page.getByRole("button", { name: "Options" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Modern menus" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Modern style" }).click();
   expect(await color(page, "exo-floor-planner-editor", "--menu-chosen")).toBe("#8e24aa");
-  await page.getByRole("menuitemcheckbox", { name: "Modern menus" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Modern style" }).click();
   await field.getByRole("button", { name: "Reset" }).click();
   await expect.poll(() => color(page, box, "border-top-color")).toBe(usual);
   expect(errors).toEqual([]);

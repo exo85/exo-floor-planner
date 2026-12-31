@@ -20,7 +20,9 @@ const COUNTER = [9.95, 0.6] as const;
 test("the settings of a piece are in boxes, and only the first one is open", async ({ page }) => {
   const editor = await start(page);
   await editor.tap(...COUNTER);
-  await expect(side(page).getByRole("heading", { name: "Counter", exact: true })).toBeVisible();
+  await expect(
+    side(page).getByRole("heading", { name: "Kitchen counter", exact: true }),
+  ).toBeVisible();
   await expect(side(page).getByLabel("Width")).toBeVisible();
   for (const title of ["Colours", "Doors and drawers", "Door sensors", "Linked device"]) {
     await expect(head(page, title)).toBeVisible();
@@ -35,20 +37,20 @@ test("a box stays open for the next piece, and after a new start", async ({ page
   await editor.tap(...COUNTER);
   await head(page, "Colours").click();
   await expect(side(page).getByRole("group", { name: "Top" })).toBeVisible();
-  await head(page, "Size and place").click();
+  await head(page, "Size and position").click();
   await expect(side(page).getByLabel("Width")).toBeHidden();
   // Closed, it says the most important thing.
-  await expect(head(page, "Size and place")).toContainText("0.5 × 0.62 × 0.9 m");
+  await expect(head(page, "Size and position")).toContainText("0.5 × 0.62 × 0.9 m");
 
   await editor.tap(10.5, 0.6);
   await expect(side(page).getByRole("heading", { name: "Fridge" })).toBeVisible();
   await expect(box(page, "Colours")).toHaveAttribute("open");
-  await expect(box(page, "Size and place")).not.toHaveAttribute("open");
+  await expect(box(page, "Size and position")).not.toHaveAttribute("open");
 
   editor = await start(page);
   await editor.tap(...COUNTER);
   await expect(box(page, "Colours")).toHaveAttribute("open");
-  await expect(box(page, "Size and place")).not.toHaveAttribute("open");
+  await expect(box(page, "Size and position")).not.toHaveAttribute("open");
 });
 
 test("one button opens and closes all boxes, also with the keyboard", async ({ page }) => {
@@ -82,13 +84,13 @@ test("a box also stays open where the browser stores nothing", async ({ page }) 
 
 test("the home has its own boxes below the floor", async ({ page }) => {
   await start(page);
-  for (const title of ["Name and height", "House from outside", "Theme", "Alarm and warnings"]) {
+  for (const title of ["Name and height", "House exterior", "Theme", "Alarm and alerts"]) {
     await expect(head(page, title)).toBeVisible();
   }
   await expect(head(page, "Theme")).toContainText("Standard");
   await head(page, "People").click();
   await expect(
-    side(page).getByRole("button", { name: "Add a pet or somebody else" }),
+    side(page).getByRole("button", { name: "Add a pet or another person" }),
   ).toBeVisible();
 });
 

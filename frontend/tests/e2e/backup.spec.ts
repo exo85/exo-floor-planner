@@ -17,7 +17,7 @@ const zip = (buffer: Buffer): { name: string; mimeType: string; buffer: Buffer }
 });
 
 async function download(page: Page): Promise<Buffer> {
-  await menu(page, "Backup of all plans");
+  await menu(page, "Back up all plans");
   const started = page.waitForEvent("download");
   await dialog(page).getByRole("button", { name: "Download a backup" }).click();
   const file = await started;
@@ -44,26 +44,26 @@ test("a backup brings back an older plan, and the newer one stays as a version",
   await rename(page, "Changed house");
   expect((await editor.save()).name).toBe("Changed house");
 
-  await menu(page, "Backup of all plans");
+  await menu(page, "Back up all plans");
   await dialog(page).locator("input[type=file]").setInputFiles(zip(backup));
   await expect(dialog(page).getByRole("checkbox")).toBeChecked();
   await expect(dialog(page).getByText("3 floors")).toBeVisible();
   await expect(dialog(page).getByText("Replaces “Changed house”")).toBeVisible();
   await dialog(page).getByRole("button", { name: "Restore" }).click();
-  await expect(page.getByText("Restored plans: 1")).toBeVisible();
+  await expect(page.getByText("Plans restored: 1")).toBeVisible();
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Demo house");
   expect((await savedPlan(page)).name).toBe("Demo house");
 
   // What is the same as now is not chosen.
-  await menu(page, "Backup of all plans");
+  await menu(page, "Back up all plans");
   await dialog(page).locator("input[type=file]").setInputFiles(zip(backup));
-  await expect(dialog(page).getByText("The same as the plan you have now.")).toBeVisible();
+  await expect(dialog(page).getByText("Identical to your current plan.")).toBeVisible();
   await expect(dialog(page).getByRole("checkbox")).not.toBeChecked();
   await expect(dialog(page).getByRole("button", { name: "Restore" })).toBeDisabled();
   await dialog(page).getByRole("button", { name: "Hide" }).click();
 
-  await menu(page, "Earlier versions");
+  await menu(page, "Version history");
   await page.getByRole("button", { name: "#2" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Changed house");
   expect(errors).toEqual([]);
@@ -79,14 +79,14 @@ test("a new home gets everything back on its start page, also the pictures", asy
   await editor.drag(0, 0, 6, 4);
   await editor.tool("Import");
   await page.locator("#picture-file").setInputFiles(sample("scan.pdf"));
-  await page.getByRole("button", { name: "Use as a picture to trace" }).click();
+  await page.getByRole("button", { name: "Use as background drawing" }).click();
   await expect(page.locator("image.picture")).toHaveCount(1, { timeout: 10_000 });
   await page.locator("#model-file").setInputFiles({
     name: "Chair.glb",
     mimeType: "model/gltf-binary",
     buffer: Buffer.from(armchair()),
   });
-  await expect(page.getByText(/Tap to put it down/)).toBeVisible();
+  await expect(page.getByText(/Tap to place it/)).toBeVisible();
   await editor.tap(2, 2);
   const before = await editor.save();
   expect(before.floors[0]!.background.image_id).toBeTruthy();
@@ -96,7 +96,7 @@ test("a new home gets everything back on its start page, also the pictures", asy
   const other = await context.newPage();
   const errors = await open(other, "page=panel&plan=none");
   await other.locator("input[accept*=zip]").setInputFiles(zip(backup));
-  await expect(dialog(other).getByText("This plan is not here now.")).toBeVisible();
+  await expect(dialog(other).getByText("You don't have this plan now.")).toBeVisible();
   await expect(dialog(other).getByText("Missing background pictures")).toHaveCount(0);
   await dialog(other).getByRole("button", { name: "Restore" }).click();
   await expect(other.locator("exo-floor-planner-view-2d")).toBeVisible();
@@ -122,7 +122,7 @@ test("a wrong file changes nothing, and unsaved work is not lost", async ({ page
   const backup = await download(page);
   await rename(page, "Not saved yet");
 
-  await menu(page, "Backup of all plans");
+  await menu(page, "Back up all plans");
   const input = dialog(page).locator("input[type=file]");
   await input.setInputFiles(zip(Buffer.from("PK\x03\x04 something else")));
   await expect(dialog(page).getByRole("alert")).toContainText("not a backup, or it is damaged");

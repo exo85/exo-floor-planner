@@ -63,10 +63,10 @@ test("a screen shows a camera while somebody is at the door", async ({ page }) =
   await editor.tool("Furniture");
   await editor.button(/^TV on a cabinet/).click();
   await editor.tap(3, 2);
-  await editor.button("Sometimes show something else").click();
+  await editor.button("Add a condition").click();
   await page.getByPlaceholder("Search devices").last().fill("porch");
   await page.getByRole("button", { name: /Porch motion/ }).click();
-  const rule = page.getByRole("group", { name: "Something else, 1" });
+  const rule = page.getByRole("group", { name: "Condition 1" });
   await rule.getByRole("button", { name: "Garage camera", exact: true }).click();
   await page.getByPlaceholder("Search devices").last().fill("front door");
   await page.getByRole("button", { name: /Front door camera/ }).click();
@@ -74,11 +74,11 @@ test("a screen shows a camera while somebody is at the door", async ({ page }) =
 
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
-    editor.button("Choose a picture file").first().click(),
+    editor.button("Choose a picture").first().click(),
   ]);
   const picture = await page.screenshot({ clip: { x: 0, y: 0, width: 80, height: 45 } });
   await chooser.setFiles({ name: "holiday.png", mimeType: "image/png", buffer: picture });
-  await expect(page.getByText("Own picture", { exact: true })).toBeVisible();
+  await expect(page.getByText("Custom picture", { exact: true })).toBeVisible();
   const [piece] = (await editor.save()).floors[0]!.furniture;
   expect(piece!.screen).toEqual({
     shows: expect.stringMatching(/^[0-9a-f]{32}$/),

@@ -60,7 +60,7 @@ test("the plan shows what plays, and a tap opens the player", async ({ page }) =
     data: { source: "HDMI 1" },
   });
   await button(page, "Mute").click();
-  await expect(button(page, "Sound on")).toHaveAttribute("aria-pressed", "true");
+  await expect(button(page, "Unmute")).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
 });
 
@@ -95,14 +95,14 @@ test("only buttons that the player understands", async ({ page }) => {
   });
   await tv(page).click();
   await expect(panel(page)).toContainText("Demo films");
-  await button(page, "Louder").click();
+  await button(page, "Volume up").click();
   expect(await lastCall(page)).toMatchObject({ service: "volume_up" });
   await expect(panel(page).locator(".buttons button")).toHaveCount(2);
 
   await setState(page, TV, "unavailable");
   await expect(panel(page)).toContainText("Unavailable");
   await expect(panel(page).locator(".buttons button")).toHaveCount(0);
-  await button(page, "More in Home Assistant").click();
+  await button(page, "Open in Home Assistant").click();
   await expect(page.locator("dialog.more-info")).toContainText("Living room TV");
 });
 
@@ -265,7 +265,7 @@ test.describe("a card on the plan", () => {
       await expect
         .poll(async () => overlap((await film.boundingBox())!, (await music.boundingBox())!))
         .toBe(0);
-      await film.getByTitle("Open the player").click();
+      await film.getByTitle("Show player").click();
       await expect(panel(page)).toContainText("The last lighthouse");
       expect(errors).toEqual([]);
     });
@@ -317,7 +317,7 @@ test.describe("a card on the plan", () => {
 
   test("gets small with its button, also after a new start, and comes back", async ({ page }) => {
     await open(page);
-    await card(page, "Study speaker").getByRole("button", { name: "Only show the title" }).click();
+    await card(page, "Study speaker").getByRole("button", { name: "Show title only" }).click();
     await expect(card(page, "Study speaker")).toHaveCount(0);
     await expect(speaker(page).getByText("Paper boats")).toBeVisible();
     await expect(card(page, "Living room TV")).toBeVisible();
@@ -326,7 +326,7 @@ test.describe("a card on the plan", () => {
     await expect(card(page, "Living room TV")).toBeVisible();
     await expect(card(page, "Study speaker")).toHaveCount(0);
     await speaker(page).click();
-    const toggle = panel(page).getByRole("button", { name: "Show the player on the plan" });
+    const toggle = panel(page).getByRole("button", { name: "Show player on the plan" });
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");

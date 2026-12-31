@@ -24,7 +24,7 @@ test("in 3D one goes up and down there, like on stairs", async ({ page }) => {
   const errors = await open(page);
   await page.getByText("First floor", { exact: true }).click();
   await page.getByRole("button", { name: "Show in 3D" }).click();
-  await page.getByRole("button", { name: "Walk through the house" }).click();
+  await page.getByRole("button", { name: "Walk through" }).click();
   const put = () =>
     view(page).evaluate((v) =>
       (v as unknown as { put(w: object): void }).put({
@@ -55,7 +55,7 @@ test("a new ladder: the hole above it, and the hatch by hand", async ({ page }) 
   await page.locator(".floors .floor", { hasText: "First floor" }).click();
   await editor.tool("Select");
   await editor.tap(5.4, 5.8);
-  const hatch = page.getByLabel("The hatch is open");
+  const hatch = page.getByLabel("Hatch is open");
   await expect(hatch).toBeChecked();
   await hatch.uncheck();
   const { floors } = await editor.save();

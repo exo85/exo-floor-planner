@@ -35,10 +35,10 @@ test("people are in their rooms, and move with them", async ({ page }) => {
   await expect(ben).toBeVisible();
   // At school, so not in the house.
   await expect(layer(page).getByRole("img", { name: /^Mia/ })).toHaveCount(0);
-  await expect(panel(page)).toContainText("At: School");
+  await expect(panel(page)).toContainText("At School");
 
   // In the hall, a sensor notices somebody, and nobody knows who.
-  await expect(layer(page).getByRole("img", { name: "Hall: Somebody is there" })).toBeVisible();
+  await expect(layer(page).getByRole("img", { name: "Hall: Someone is here" })).toBeVisible();
   const areas = layer(page).locator("path[data-used]");
   await expect(areas).toHaveCount(3);
 
@@ -57,7 +57,7 @@ test("people are in their rooms, and move with them", async ({ page }) => {
   // Nobody guesses where somebody is.
   await setState(page, "sensor.ben_phone_area", "unavailable", {});
   await expect(inKitchen).toHaveCount(0);
-  await expect(panel(page)).toContainText("At home, room not known");
+  await expect(panel(page)).toContainText("Home, room unknown");
   await setState(page, "person.ben", "unavailable", {});
   await expect(panel(page).locator(".people li", { hasText: "Ben" })).toContainText(/unavailable/i);
   await expect(chip(page)).toContainText("1");
@@ -83,19 +83,19 @@ test("rooms show the last movement and the last 24 hours", async ({ page }) => {
   ]);
   await expect(room(page, "Kitchen")).toContainText("26 min. ago");
   await expect(room(page, "Kitchen").locator(".bar .on")).toHaveCount(7);
-  await expect(room(page, "Landing")).toContainText("Not in 24 hours");
+  await expect(room(page, "Landing")).toContainText("Nobody in 24 hours");
 
   await room(page, "Kitchen").getByRole("button").first().click();
   await expect(room(page, "Kitchen").locator(".visits li")).toHaveCount(7);
   await expect(room(page, "Kitchen").getByRole("button", { name: /Kitchen motion/ })).toBeVisible();
 
   await setState(page, "binary_sensor.kitchen_motion", "on", { device_class: "motion" });
-  await expect(room(page, "Kitchen")).toContainText("Somebody is there");
+  await expect(room(page, "Kitchen")).toContainText("Someone is here");
   await expect(room(page, "Kitchen").locator(".visits li").first()).toContainText("until now");
   await setState(page, "binary_sensor.kitchen_motion", "off", { device_class: "motion" });
   await expect(room(page, "Kitchen").locator(".line")).toContainText("now");
   await setState(page, "binary_sensor.kitchen_motion", "unavailable", { device_class: "motion" });
-  await expect(room(page, "Kitchen")).toContainText("No answer");
+  await expect(room(page, "Kitchen")).toContainText("Not responding");
   await expect(room(page, "Kitchen").locator(".bar .silent")).toHaveCount(1);
   expect(errors).toEqual([]);
 });
@@ -111,7 +111,7 @@ test("another floor says who is there, and a tap on a mark shows its room", asyn
   await expect(layer(page).getByRole("img", { name: "Anna: Bedroom" })).toBeVisible();
 
   await page.getByRole("tab", { name: /Ground floor/ }).click();
-  await layer(page).getByRole("img", { name: "Hall: Somebody is there" }).click({ force: true });
+  await layer(page).getByRole("img", { name: "Hall: Someone is here" }).click({ force: true });
   await expect(room(page, "Hall").getByRole("button").first()).toHaveAttribute(
     "aria-expanded",
     "true",
@@ -161,10 +161,10 @@ test("in the editor, people get a colour, a picture and a sensor", async ({ page
   await editor.start();
   const aside = page.locator("aside.inspector, aside").last();
   const anna = aside.getByRole("region", { name: "Anna" });
-  await expect(anna).toContainText("By itself: Anna phone area");
+  await expect(anna).toContainText("Automatic: Anna phone area");
   await anna.getByLabel("Picture").selectOption({ label: "Woman" });
   await aside.getByRole("region", { name: "Ben" }).getByLabel("Show on the plan").uncheck();
-  await aside.getByRole("button", { name: "Add a pet or somebody else" }).click();
+  await aside.getByRole("button", { name: "Add a pet or another person" }).click();
   await page.locator("exo-floor-planner-entity-list .option", { hasText: "Rocky" }).click();
   const rocky = aside.getByRole("region", { name: "Rocky" });
   await rocky.getByLabel("Picture").selectOption({ label: "Dog" });

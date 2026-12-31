@@ -1,9 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { calls, device, middleOf, onPlan, open, savedPlan, setState, silence } from "./helpers.ts";
 
-const search = (page: Page): Locator => page.getByRole("region", { name: "Where is…?" });
+const search = (page: Page): Locator => page.getByRole("region", { name: "Search" });
 const start = (page: Page): Promise<void> =>
-  page.getByRole("button", { name: "Where is…?", exact: true }).click();
+  page.getByRole("button", { name: "Search", exact: true }).click();
 const field = (page: Page): Locator => search(page).getByRole("textbox");
 const row = (page: Page, name: string): Locator =>
   search(page).getByRole("button", { name: `Show ${name} on the plan`, exact: true });
@@ -104,10 +104,10 @@ test("a swipe over a lamp without brightness moves the plan", async ({ page }) =
 test("favourites stay with the person, and are there at once", async ({ page }) => {
   await open(page);
   await start(page);
-  await expect(search(page).getByText("Tap a star")).toBeVisible();
+  await expect(search(page).getByText("Tap the star")).toBeVisible();
   await field(page).fill("kitchen ceil");
   await search(page).getByRole("button", { name: "Favourite: Kitchen ceiling" }).click();
-  await search(page).getByRole("button", { name: "Delete the words" }).click();
+  await search(page).getByRole("button", { name: "Clear search" }).click();
   await expect(search(page).getByRole("listitem").first()).toContainText("Kitchen ceiling");
   const kept = await page.evaluate(() => window.demo.home.userData);
   expect(kept).toEqual({ favourites: ["light.kitchen_ceiling"] });
@@ -115,14 +115,14 @@ test("favourites stay with the person, and are there at once", async ({ page }) 
   await search(page).getByRole("switch", { name: "Kitchen ceiling" }).click();
   await expect.poll(async () => (await calls(page)).length).toBe(1);
   await search(page).getByRole("button", { name: "Favourite: Kitchen ceiling" }).click();
-  await expect(search(page).getByText("Tap a star")).toBeVisible();
+  await expect(search(page).getByText("Tap the star")).toBeVisible();
 });
 
 test("words that fit nothing say so, and Escape closes the search", async ({ page }) => {
   await open(page);
   await start(page);
   await field(page).fill("submarine");
-  await expect(search(page).getByRole("status")).toHaveText("Nothing on the plan has these words.");
+  await expect(search(page).getByRole("status")).toHaveText("Nothing on the plan matches.");
   await field(page).press("Escape");
   await expect(field(page)).toHaveValue("");
   await field(page).press("Escape");

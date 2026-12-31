@@ -138,3 +138,19 @@ describe.each(["pl", "sv"])("the texts in %s", (code) => {
     expect(Object.values(own).filter((text) => wrong.test(text))).toEqual([]);
   });
 });
+
+/** Who knows a piece by the name of an earlier version still finds it. */
+it.each([
+  ["en", "own_kitchen", "parts"],
+  ["en", "folding_tent", "folding tent"],
+  ["en", "table_tennis", "table tennis"],
+  ["en", "waste_bins", "waste bins"],
+  ["pl", "natural_pool", "staw kąpielowy"],
+  ["pl", "toy_car", "autko"],
+  ["sv", "natural_pool", "baddamm"],
+  ["sv", "sun_shell", "solö"],
+])("%s: finds a piece by its earlier name", (code, type, words) => {
+  const own = read(`editor.${code}.json`) as Texts;
+  const text = `${own[`piece.${type}`]} ${own[`words.${type}`]}`.toLowerCase();
+  expect(words.split(" ").filter((word) => !text.includes(word))).toEqual([]);
+});

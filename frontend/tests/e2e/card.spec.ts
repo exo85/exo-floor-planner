@@ -72,7 +72,7 @@ test("broken entities are marked and never look like off", async ({ page }) => {
   await open(page);
   await expect(device(page, "Utility room light, Unavailable")).toHaveClass(/problem/);
   await page.evaluate(() => window.demo.home.remove("light.kitchen_ceiling"));
-  await expect(device(page, "light.kitchen_ceiling, Does not exist")).toHaveClass(/missing/);
+  await expect(device(page, "light.kitchen_ceiling, Not found")).toHaveClass(/missing/);
   await setState(page, "binary_sensor.kitchen_window", "unavailable");
   await expect(page.locator(".opening.window.problem")).toHaveCount(1);
 });
@@ -229,7 +229,7 @@ test("the wheel zooms where the mouse is, and a double click shows everything ag
 
 test("turning is remembered on this device, and names stay upright", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Turn the plan" }).click();
+  await page.getByRole("button", { name: "Rotate plan" }).click();
   await expect(page.locator("#world")).toHaveAttribute("transform", /matrix\((-?0) [1-9]/);
   await page.reload();
   await expect(page.locator("#world")).toHaveAttribute("transform", /matrix\((-?0) [1-9]/);
@@ -342,7 +342,7 @@ test("the demo page remembers what was drawn, until it is told to start over", a
   await page.goto("/");
   await page.getByRole("button", { name: "Draw your own" }).click();
   await page.getByRole("button", { name: "Start drawing" }).click();
-  await page.locator("summary", { hasText: "Name, direction and grid" }).click();
+  await page.locator("summary", { hasText: "Name, north and grid" }).click();
   await page.getByLabel("Name").nth(1).fill("My home");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
@@ -465,7 +465,7 @@ test("the card starts at the house, shows the whole garden on request, or hides 
     const [a, b] = [(await kitchen.boundingBox())!, (await hall.boundingBox())!];
     return Math.hypot(a.x - b.x, a.y - b.y);
   };
-  const all = card.getByRole("button", { name: "Show everything" });
+  const all = card.getByRole("button", { name: "Fit to screen" });
   const near = await size();
   await all.click();
   await expect.poll(size).toBeLessThan(near * 0.65);

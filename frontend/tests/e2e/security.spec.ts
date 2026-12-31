@@ -21,13 +21,13 @@ test("shows what cameras and motion sensors see, and what nobody sees", async ({
   const errors = await open(page);
   await expect(layer(page)).toHaveCount(0);
   await chip(page).click();
-  await expect(panel(page)).toContainText("How much of it is seen");
+  await expect(panel(page)).toContainText("Coverage");
   await expect(panel(page).locator(".place").first()).toContainText("Garage");
   await expect(panel(page).locator(".place", { hasText: "Study" })).toContainText("0 %");
   const areas = layer(page).locator("path.area");
   await expect(areas).toHaveCount(3);
   await expect(layer(page).locator("rect.blind")).toHaveCount(1);
-  await expect(line(page, "Hall motion")).toContainText("direction guessed");
+  await expect(line(page, "Hall motion")).toContainText("estimated direction");
 
   await tab(page, "Cameras").click();
   await expect(areas).toHaveCount(2);
@@ -39,7 +39,7 @@ test("shows what cameras and motion sensors see, and what nobody sees", async ({
   await expect(layer(page).locator(".mark.chosen")).toHaveCount(1);
 
   await setState(page, "camera.demo_camera", "unavailable", {});
-  await expect(line(page, "Garage camera")).toContainText("sees nothing");
+  await expect(line(page, "Garage camera")).toContainText("no coverage");
   await expect(areas).toHaveCount(1);
 
   await chip(page).click();
@@ -54,7 +54,7 @@ test("tells which doors and windows are open, on every floor", async ({ page }) 
   await tab(page, "Doors").click();
   await expect(line(page, "Kitchen window")).toContainText("Open");
   await expect(line(page, "Front door")).toContainText("Locked");
-  await expect(line(page, "Garage door")).toContainText("Seen by: Garage camera");
+  await expect(line(page, "Garage door")).toContainText("Covered by: Garage camera");
   // A blind does not tell whether the window behind it is open.
   await expect(panel(page)).not.toContainText("blind");
   await expect(page.getByRole("tab", { name: /Ground floor/ })).toContainText("1");
@@ -64,7 +64,7 @@ test("tells which doors and windows are open, on every floor", async ({ page }) 
     "Closed",
   );
   await setState(page, "lock.front_door_lock", "unlocked", {});
-  await expect(line(page, /Not locked/)).toHaveCount(1);
+  await expect(line(page, /Unlocked/)).toHaveCount(1);
 
   // A tap in the list also goes to another floor, and switches nothing.
   await line(page, "Bedroom window").click();
@@ -89,7 +89,7 @@ test("shows what sets off the alarm in each mode", async ({ page }) => {
 
   await tab(page, "Night").click();
   await expect(guarded).not.toHaveCount(all);
-  await expect(panel(page)).toContainText("Does not set off the alarm");
+  await expect(panel(page)).toContainText("Doesn't trigger the alarm");
 });
 
 test("shows the rooms without a smoke detector", async ({ page }) => {
@@ -153,7 +153,7 @@ test("open windows are only told when it matters", async ({ page }) => {
   // The kitchen window is open, and somebody is at home.
   await expect(warning(page)).toHaveCount(0);
   await away(page);
-  await expect(warning(page)).toContainText("Nobody is at home");
+  await expect(warning(page)).toContainText("Nobody is home");
   await expect(warning(page)).toContainText("Kitchen window");
   await setState(page, "person.anna", "home", HOLIDAY);
   await expect(warning(page)).toHaveCount(0);
@@ -221,11 +221,11 @@ test.describe("in the editor", () => {
     const plan = await savedPlan(page);
     const sensor = plan.floors[0]!.devices.find((d) => d.entity_id.endsWith("hall_motion"))!;
     await editor.tap(sensor.x, sensor.y);
-    await page.getByLabel("Show what it notices").check();
-    await expect(page.getByLabel("Angle of view")).toHaveValue("110");
+    await page.getByLabel("Show detection area").check();
+    await expect(page.getByLabel("Viewing angle")).toHaveValue("110");
     await page.getByRole("button", { name: "Options" }).click();
-    await page.getByRole("menuitem", { name: "Home: name, theme and alarm" }).click();
-    await page.getByLabel("Warn about open doors and windows").selectOption("Always");
+    await page.getByRole("menuitem", { name: "Home settings" }).click();
+    await page.getByLabel("Open door and window alerts").selectOption("Always");
     await editor.button("Save").click();
     await expect.poll(async () => (await savedPlan(page)).warn_open).toBe("always");
     const saved = await savedPlan(page);

@@ -27,7 +27,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **Pictures on screens**: in 3D, the TV shows what it plays, and the camera at the door when somebody rings.
 - **Household routines**: when bins go out, post in the letterbox, thirsty plants, and how long the washing machine still needs.
 - **Robot vacuum and car**: the robot drives through the room that it cleans, and the car is gone while it is away.
-- **Electrical installation**: which breaker feeds which sockets, lamps and devices, which switch turns on which lamp, and where the network sockets are.
+- **Electrics**: which breaker feeds which sockets, lamps and devices, which switch turns on which lamp, and where the network sockets are.
 - **Security**: what your cameras and motion sensors see, what two of them see, and the blind spots. Which doors and windows are open, what sets off the alarm in each mode, and which rooms have no smoke detector. Try out a camera on the plan before you buy it.
 - **Several values in one button**, also on furniture: that the washing machine is on, what it needs right now, and what it used this month.
 - **Day, night or automatic light**: the rooms can stay bright when it is dark outside.
@@ -140,9 +140,9 @@ show_alarm: true # the shield of the alarm, if your plan has one
 energy: button # the energy behind a button (standard), on the plan always, or hidden
 heatmap: button # heat maps behind a button (standard), hidden, or the one to start with: temperature, difference, humidity, co2, air, power or efficiency
 people: button # people in the rooms behind a button (standard), on the plan always, or hidden
-show_wiring: true # the button of the electrical installation, if your plan has one
-show_search: true # the button for "Where is…?"
-show_news: true # the button for "What happened"
+show_wiring: true # the button for the electrics, if your plan has one
+show_search: true # the search button
+show_news: true # the button for "Activity"
 show_weather: true # the weather with the temperature outside, if your Home Assistant has it
 show_security: true # the button for cameras, doors and windows, the alarm and smoke
 preset: button # the presets of your plan behind a button (standard), hidden, or the id of the one to start with
@@ -160,35 +160,35 @@ night_to: "06:30"
 
 Edit the card on your dashboard and tick **Kiosk mode**: only the plan is left, and after two minutes without a touch it goes back to the start. Two more choices appear:
 
-- **Fill the whole screen** covers the menu and the header of Home Assistant. Touch the plan to see the button **Leave full screen** for a few seconds. While you edit the dashboard, the card has its usual size.
-- **Darker at night** makes the plan darker while the sun is down, or between two times. The first touch only makes it bright. When the alarm goes off, or with smoke, gas or water, it is always bright. This is a dark layer over the plan: the light behind the screen of the tablet stays as it is.
+- **Full screen** covers the menu and the header of Home Assistant. Touch the plan to see the button **Exit full screen** for a few seconds. While you edit the dashboard, the card has its usual size.
+- **Dim at night** makes the plan darker while the sun is down, or between two times. The first touch only makes it bright. When the alarm goes off, or with smoke, gas or water, it is always bright. This is a dark layer over the plan: the light behind the screen of the tablet stays as it is.
 
 ## Two looks for the menus
 
 ![The devices of a room in the modern look, next to the plan](docs/images/menus.webp)
 
-The menus have a **classic** look with the colours of your Home Assistant, and a **modern** one. To switch, open **Options** in the editor and tap **Modern menus**, or use the eye button in 3D. Under **Accent colour**, you choose the colour of outlines and buttons. Every device remembers its own choice.
+The menus have a **classic** look with the colours of your Home Assistant, and a **modern** one. To switch, open **Options** in the editor and tap **Modern style**, or use the eye button in 3D. Under **Accent colour**, you choose the colour of outlines and buttons. Every device remembers its own choice.
 
 It speaks English, Polish and Swedish: the same language as your Home Assistant, or the one that you choose at **Language**, in the same places.
 
-In the modern look, a room has its devices in parts, with more to change: how warm the white of a lamp is, colours, the position of a blind and the modes of the heating. **Everything off** turns off the lights, fans and players of a room. Plugs, locks, doors, gates, the alarm and the heating stay as they are.
+In the modern look, a room has its devices in parts, with more to change: how warm the white of a lamp is, colours, the position of a blind and the modes of the heating. **Turn everything off** turns off the lights, fans and players of a room. Plugs, locks, doors, gates, the alarm and the heating stay as they are.
 
 ## Presets
 
 ![The list of presets next to the plan, with the security view chosen](docs/images/presets.webp)
 
-A preset is a look of your plan with a name. In the editor, tap an empty place next to the house, and open the box **Presets** under **Home**. **Add the ready-made ones** gives you Normal day, Night, Away, Holiday, Security and Energy. Change them as you like, or make your own.
+A preset is a look of your plan with a name. In the editor, tap an empty place next to the house, and open the box **Presets** under **Home**. **Add suggested presets** gives you Normal day, Night, Away, Holiday, Security and Energy. Change them as you like, or make your own.
 
 | A preset can            | For example                                                                                              |
 | ----------------------- | -------------------------------------------------------------------------------------------------------- |
 | Change the look         | Another theme, 2D or 3D, without the buttons of devices or the names of rooms                            |
-| Show one thing more     | A heat map, the energy, people, security, or the electrical installation                                 |
+| Show one thing more     | A heat map, the energy, people, security, or the electrics                                               |
 | Start a scene or script | “Good night” of Home Assistant. Scripts, and scenes with a lock, a gate or an alarm, ask first           |
 | Appear by itself        | By day, at night, at a time, when nobody is at home, when the alarm is on, or when an entity has a state |
 
-**A preset that appears by itself only changes the picture.** It never starts a scene or a script. For that, make an automation in Home Assistant. If you have a helper for the mode of your home, the plan can follow it: choose **When an entity has a state**.
+**A preset that appears by itself only changes the picture.** It never starts a scene or a script. For that, make an automation in Home Assistant. If you have a helper for the mode of your home, the plan can follow it: choose **When an entity has a certain state**.
 
-When you choose a preset yourself, this phone or tablet keeps it until you choose **Automatic** or **Usual look**.
+When you choose a preset yourself, this phone or tablet keeps it until you choose **Automatic** or **Normal view**.
 
 ## Your energy on the plan
 
@@ -197,13 +197,13 @@ If you have set up **Energy** in Home Assistant, every plan has a button with a 
 You enter nothing twice. Sun, grid, battery and devices come from the energy settings of Home Assistant. Four things make the picture better:
 
 - **Devices** are shown where their switch or sensor is on the plan. You can also choose a sensor as **Linked device** of a piece of furniture, for example of the wallbox. Otherwise a device is in the room of its area.
-- **You say where the power comes in.** Open the editor with nothing selected and look at **Where the power comes in**: place the main fuse box, where all cables start, and the connection from the street. Drag both to where they really are. With several fuse boxes, select one and make it the main one.
-- **Sun and battery find their furniture.** The inverter and the battery are in the furniture under **Utility and hall**, solar panels under **Garden**.
+- **You say where the power comes in.** Open the editor with nothing selected and open **Power supply**: place the main fuse box, where all cables start, and the connection from the street. Drag both to where they really are. With several fuse boxes, select one and make it the main one.
+- **Sun and battery find their furniture.** The inverter and the battery are in the furniture under **Utility room and hallway**, solar panels under **Garden**.
 - **For the power right now**, Home Assistant needs a sensor in watts. For the sun and for devices, it is often found by itself. For the grid and the battery, choose it in the energy settings of Home Assistant. Without a sensor, you see the average of the last minutes.
 
-A counter that you put on the plan as a device, for example the kilowatt hours of a socket, says which time its number is about. Select it in the editor and choose **What the number counts**: the meter reading, today, this week, this month, this quarter or this year.
+A counter that you put on the plan as a device, for example the kilowatt hours of a socket, says which time its number is about. Select it in the editor and choose **Time period**: the meter reading, today, this week, this month, this quarter or this year.
 
-For a dashboard that always shows the energy, set **Energy of the home** in the form of the card to **Always on the plan**. Gas and water are not shown yet.
+For a dashboard that always shows the energy, set **Home energy** in the form of the card to **Always on the plan**. Gas and water are not shown yet.
 
 ## Heat maps of your rooms
 
@@ -217,32 +217,32 @@ The button with three waves gives every room one colour, in 2D and in 3D. Below 
 | CO₂                     | Where it is time to open a window                                                           |
 | Air quality             | Fine dust and gases in the air, from good to bad                                            |
 | Power right now         | What the measured devices of each room use at this moment                                   |
-| Energy for the size     | Kilowatt hours for each square metre, compared with your average: today, in 7 or in 30 days |
+| Energy per m²           | Kilowatt hours for each square metre, compared with your average: today, in 7 or in 30 days |
 
-**Energy for the size** finds the rooms that use too much. The button with the list shows all rooms of all floors, sorted. Tap a room there to go to it, and to see the sensors that its value comes from.
+**Energy per m²** finds the rooms that use too much. The button with the list shows all rooms of all floors, sorted. Tap a room there to go to it, and to see the sensors that its value comes from.
 
-- **Sensors are found by themselves**: first the ones you placed in a room, then the ones of its area in Home Assistant. For power and energy, also the devices from your energy settings. If one is missing or wrong, tap the room in the editor and open **Sensors of this room**.
+- **Sensors are found by themselves**: first the ones you placed in a room, then the ones of its area in Home Assistant. For power and energy, also the devices from your energy settings. If one is missing or wrong, tap the room in the editor and open **Room sensors**.
 - **Hatched rooms** have no sensor, or it does not answer.
 - **Only measured devices count.** A room without a single power sensor is hatched, even if it has lamps that are on.
-- **Other colours**: without a selected room, open **Colours of the heat maps** in the editor to choose where the colours begin and end.
+- **Other colours**: without a selected room, open **Heat map colours** in the editor to choose where the colours begin and end.
 
-For a wall tablet that always shows one of them, choose it in the form of the card under **Heat map of the rooms**. Your devices then stay visible.
+For a wall tablet that always shows one of them, choose it in the form of the card under **Room heat map**. Your devices then stay visible.
 
 ## People in your rooms
 
 The button with a group of people shows who is where, in 2D and in 3D. The number tells how many are at home. Next to the plan, you see everybody, and all rooms with a sensor: when somebody was noticed last, and a bar for the last 24 hours.
 
-- **Rooms in use** need a sensor for motion, occupancy or presence. It is found by itself: on the plan, or in the area of the room. If it is the wrong one, tap the room in the editor and open **Sensors of this room**.
+- **Rooms in use** need a sensor for motion, occupancy or presence. It is found by itself: on the plan, or in the area of the room. If it is the wrong one, tap the room in the editor and open **Room sensors**.
 - **Who is in which room** needs a sensor whose state is the name of a room or an area, such as `Kitchen`. [Bermuda](https://github.com/agittins/bermuda) and [ESPresense](https://espresense.com) make such sensors from the Bluetooth of phones and watches. It is found by itself when it belongs to the same device as the tracker of the person. If not, choose it in the editor: without a selected room, open **People**.
-- **Without such a sensor**, a person is "At home, room not known". The plan never guesses.
+- **Without such a sensor**, a person is "Home, room unknown". The plan never guesses.
 - **Your own pictures**: also under **People**, choose an icon and a colour, hide somebody, or add a pet with a tracker.
 - **The last 24 hours** come from the history of Home Assistant. If you turned it off for a sensor, its room has no bar.
 
-For a wall tablet that always shows everybody, set **People in the rooms** in the form of the card to **Always on the plan**.
+For a wall tablet that always shows everybody, set **People in rooms** in the form of the card to **Always on the plan**.
 
 ## Televisions and speakers
 
-While a media player plays, a small card on the plan shows the cover, the title and the most important buttons. When there is no space for it, you see the title next to the button. Tap it to open its window: play and pause, next, position, volume, source, shuffle and repeat, as far as your player can do that. **More in Home Assistant** opens the usual dialog, for example to browse your music.
+While a media player plays, a small card on the plan shows the cover, the title and the most important buttons. When there is no space for it, you see the title next to the button. Tap it to open its window: play and pause, next, position, volume, source, shuffle and repeat, as far as your player can do that. **Open in Home Assistant** opens the usual dialog, for example to browse your music.
 
 There are two ways to put a player on the plan, and one is enough: place it from the list of **Devices**, or tap a television or speaker in the editor and choose the player as its **Linked device**.
 
@@ -261,23 +261,23 @@ there is nothing.
 
 ## The robot vacuum and the car
 
-- **Robot vacuum**: put a vacuum dock on the plan, link your robot to it, and open the box **The robot and its way**. While it
-  cleans, it drives through the room that its sensor names. The way is only an example, because Home Assistant does not say
+- **Robot vacuum**: put a vacuum dock on the plan, link your robot to it, and open the box **Robot and route**. While it
+  cleans, it drives through the room that its sensor names. The route is only an example, because Home Assistant does not say
   where exactly it is. Without a sensor for the room, it stays at its dock, and a tag says that it cleans.
 - **Robot mower**: link it to a mower station. It drives on the lawn where the station stands.
-- **Car, motorcycle, bicycle and others**: in the box **Is it at home?**, choose a tracker, a sensor or a helper. While it is
+- **Car, motorcycle, bicycle and others**: in the box **At home or away**, choose a tracker, a sensor or a helper. While it is
   away, it is gone in 3D and pale in 2D. A tag can say how full its battery is.
 
 ## Buttons that look the way you want
 
-Select a device in the editor. In the box **Text and icon**, you can write your own text in its button (press Enter for a new line), choose the size of the text and an icon of Home Assistant, and put everything below each other. In **Colours of the button**, there is a background and an outline for on and for off, a second colour for a gradient, and a slider for a see-through background. The values on furniture have the same choices.
+Select a device in the editor. In the box **Text and icon**, you can write your own text in its button (press Enter for a new line), choose the size of the text and an icon of Home Assistant, and put everything below each other. In **Button colours**, there is a background and an outline for on and for off, a second colour for a gradient, and a slider for a see-through background. The values on furniture have the same choices.
 
-To say exactly what stands where, tap **Decide about every line** in the same box. Every line then has its own icon, its own text, its own size, and the values that you tick for it, up to eight lines. A new line starts only where you add one. The arrows move a line up or down, and you can hide the large icon of the device.
+To say exactly what stands where, tap **Customise each line** in the same box. Every line then has its own icon, its own text, its own size, and the values that you tick for it, up to eight lines. A new line starts only where you add one. The arrows move a line up or down, and you can hide the large icon of the device.
 
 ## Find and switch quickly
 
-- **Where is…?** The button with the magnifier finds devices and rooms on all floors. Tap one, and the plan shows it with a ring around it. With the star, it becomes a favourite: those are there as soon as you open the search. Everybody has their own, and Home Assistant keeps them for all of your devices.
-- **What happened?** The button with the clock lists what doors, locks, the alarm, people and motion sensors did while you were away, or in the last 24 hours or 7 days. Tap a line, and the plan shows the place. Above the list are bins to put out, post, thirsty plants, weak batteries and devices that cannot be reached.
+- **Search.** The button with the magnifier finds devices and rooms on all floors. Tap one, and the plan shows it with a ring around it. With the star, it becomes a favourite: those are there as soon as you open the search. Everybody has their own, and Home Assistant keeps them for all of your devices.
+- **Activity.** The button with the clock lists what doors, locks, the alarm, people and motion sensors did while you were away, or in the last 24 hours or 7 days. Tap a line, and the plan shows the place. Above the list are bins to put out, post, thirsty plants, weak batteries and devices that cannot be reached.
 - **Swipe over a lamp** to make it brighter (to the right) or darker (to the left). This also works on a lamp of your furniture, in 2D and in 3D. It needs a light that can be dimmed.
 - **Two quick taps on a room** turn all of its lights off, or on when none was on. It is the same list of lights that you see when you tap the room once.
 
@@ -299,10 +299,10 @@ Walls and high furniture stop you. Doors always let you through, even when the r
 
 Not everybody in your home has to see everything. Administrators of Home Assistant choose it in the editor:
 
-- **Who can open and edit the plan:** tap an empty place, then open the box **Who may do what**. There you also choose who sees the buttons above the plan, such as the alarm or the energy.
-- **Who sees a room, an area outside, a floor or a device:** select it and open the box **Who sees it**. For everybody else, a room is an empty space without a name, and its devices are gone from the plan, the lists and the search. Select several rooms to change them together.
+- **Who can open and edit the plan:** tap an empty place, then open the box **Permissions**. There you also choose who sees the buttons above the plan, such as the alarm or the energy.
+- **Who sees a room, an area outside, a floor or a device:** select it and open the box **Visible to**. For everybody else, a room is an empty space without a name, and its devices are gone from the plan, the lists and the search. Select several rooms to change them together.
 
-Names that you typed somewhere else, such as a circuit breaker "Kitchen sockets", stay. Hide the button of the electrical installation if they should not be seen.
+Names that you typed somewhere else, such as a circuit breaker "Kitchen sockets", stay. Hide the electrics button if they should not be seen.
 
 Administrators and people who can edit the plan always see all of it. Only administrators can change who sees what.
 
@@ -312,22 +312,22 @@ Your Home Assistant checks this itself, so what is hidden is not in the plan tha
 
 ![The house from outside, with its roof, in 3D](docs/images/roof.webp)
 
-- **Sunlight in 2D:** the sun shines through your windows onto the floor, and the house throws a shadow into the garden. It is the same sun as in 3D. Set **North** in the editor under **Home**, so that it comes from the right side.
+- **Sunlight in 2D:** the sun shines through your windows onto the floor, and the house throws a shadow into the garden. It is the same sun as in 3D. Set **North direction** in the editor under **Home**, so that it comes from the right side.
 - **Weather:** clouds make the sun weaker. In 3D you see rain, snow and fog, and snow stays on the ground and on the roof. A small button shows the weather and the temperature; a tap opens the forecast of Home Assistant. This needs a weather entity. The first one is taken, or choose one in the editor under **Home**, in the box **Theme**.
 - **Windows glow at night** in the colour of the lamps behind them.
-- **Roofs:** in the editor, tap an empty place next to the house and open the box **Roof**. Choose flat, gable, hip or lean-to, for each floor. The roof follows your rooms, and is only there where no other floor is above. To see it in 3D, press the eye button and choose **From outside**. A tap on the house goes back in.
-- **An attic:** add a floor and choose a roof for it. Without walls, the roof stands on the floor, and a floor where nothing is drawn gets the shape of the one below. For low walls, tick **Low walls below the roof** and choose their height.
+- **Roofs:** in the editor, tap an empty place next to the house and open the box **Roof**. Choose flat, gable, hip or lean-to, for each floor. The roof follows your rooms, and is only there where no other floor is above. To see it in 3D, press the eye button and choose **House exterior**. A tap on the house goes back in.
+- **An attic:** add a floor and choose a roof for it. Without walls, the roof stands on the floor, and a floor where nothing is drawn gets the shape of the one below. For low walls, tick **Low attic walls (knee walls)** and choose their height.
 - **Solar modules:** in the box **Roof**, tick the sides that have them. As many as fit are put on the roof. They glow with what the sun gives right now, and the number floats above them. The panels, the carport and the terrace roof with solar modules from the furniture list do the same.
 
 ## Lamps and furniture as buttons
 
-A lamp on your plan can be the button for its own light. In the editor, tap the lamp and choose **Its light**: a light, or the smart plug that it hangs on. From then on, a tap on the lamp switches it, in 2D and in 3D, and it glows while it is on. Hold it for brightness and colour.
+A lamp on your plan can be the button for its own light. In the editor, tap the lamp and choose **Linked light**: a light, or the smart plug that it hangs on. From then on, a tap on the lamp switches it, in 2D and in 3D, and it glows while it is on. Hold it for brightness and colour.
 
-Such furniture is easy to miss. Select nothing in the editor and open **Furniture as buttons** to give it a coloured outline, a soft glow or a small dot. One piece alone can be different under **Make it stand out**.
+Such furniture is easy to miss. Select nothing in the editor and open **Highlight tappable furniture** to give it a coloured outline, a soft glow or a small dot. One piece alone can be different under **Highlight**.
 
 This works for all furniture. Choose the light or the switch as its **Linked device**, for example for a cabinet with a strip of light. If the light has an icon as well, **Hide the icon** takes it away from the plan.
 
-Is a room too dark or too bright on the plan? Select the light or the lamp in the editor and move **Brightness on the plan**. You see the result at once. This only changes the picture, not your lamp.
+Is a room too dark or too bright on the plan? Select the light or the lamp in the editor and move **Light effect strength**. You see the result at once. This only changes the picture, not your lamp.
 
 ## Your electrical installation
 
@@ -339,12 +339,12 @@ The button with a flash and a line shows what is behind your walls, in 2D and in
 
 To set it up, open the editor and choose the tool **Electrics**:
 
-1. Put a **fuse box** on the plan, from the furniture under **Utility and hall**.
+1. Put a **fuse box** on the plan, from the furniture under **Utility room and hallway**.
 2. Tap **Add a breaker** for every breaker in it, with its number, name and current.
 3. Choose **Socket**, **Switch** or something else, and tap the plan. It goes to the nearest wall.
-4. Choose a breaker and **Tap what hangs on it**. Devices that are already on the plan count too. For a light switch, choose it and **Tap what it turns on**.
+4. Choose a breaker and **Choose what is connected**. Devices that are already on the plan count too. For a light switch, choose it and **Choose what it controls**.
 
-If a breaker has a switch or a power sensor in Home Assistant, choose it as **Sensor or switch of this breaker**, and you see its state. The plan never switches a breaker.
+If a breaker has a switch or a power sensor in Home Assistant, choose it as **Breaker sensor or switch**, and you see its state. The plan never switches a breaker.
 
 > [!WARNING]
 > The cables are only drawn along the walls to show what belongs together. Nobody knows where the real ones are, so never drill by this plan. Before you work on something, check that it has no power, also when a breaker is off on the plan.
@@ -353,14 +353,14 @@ If a breaker has a switch or a power sensor in Home Assistant, choose it as **Se
 
 The button with a shield and a magnifying glass is there as soon as your plan has a camera, a motion sensor, a door sensor, a lock, an alarm or a smoke detector. It has four parts, in 2D and in 3D:
 
-- **Seen**: what every camera and motion sensor sees. Where two of them look has its own colour, and stripes mark the blind spots. Next to it is how much of every room is seen. Tap a camera, and only what it sees stays bright.
+- **Coverage**: what every camera and motion sensor sees. Where two of them look has its own colour, and stripes mark the blind spots. Next to it is how much of every room is seen. Tap a camera, and only what it sees stays bright.
 - **Doors**: every door and window that leads outside, on all floors: open, not locked, closed, or without a sensor, and which camera sees it.
 - **Alarm**: what sets off the alarm in each mode, for example at night, and what does not. Only Alarmo tells this. With another alarm, you see all sensors that it could use.
 - **Smoke**: all smoke, gas and water sensors, and the rooms without a smoke detector.
 
-**Try it before you buy it.** In the editor, choose **Devices** and open **Plan something you do not have yet**. Put a camera, a motion sensor, a smoke detector or a water sensor on the plan, and drag its handles to turn it. The normal plan does not show it. When you have bought it, select it, press **I have it now** and choose the device: the place and the direction stay.
+**Try it before you buy it.** In the editor, choose **Devices** and open **Plan a future device**. Put a camera, a motion sensor, a smoke detector or a water sensor on the plan, and drag its handles to turn it. The normal plan does not show it. When you have bought it, select it, press **I have it now** and choose the device: the place and the direction stay.
 
-Your own motion sensors get a direction too: select one in the editor and switch on **Show what it notices**. Until then, the plan guesses that it looks into the room.
+Your own motion sensors get a direction too: select one in the editor and switch on **Show detection area**. Until then, the plan guesses that it looks into the room.
 
 > [!NOTE]
 > This is a drawing, not a measurement. Furniture, sunlight and the height of a sensor are left out. Ask somebody who knows your home and the rules where you live before you rely on it.
@@ -379,7 +379,7 @@ In the editor, tap an empty place next to the house and choose your **Alarm syst
 
 - **Arm and disarm.** If your alarm wants a code, a keypad opens. The code goes to your Home Assistant and is not kept anywhere. Without a code, you are asked first.
 - **What is open.** Before you arm it, you see which doors and windows are open, and where they are. With Alarmo you can also arm it anyway.
-- **What happened.** Who armed and disarmed it, which window was in the way, and every alarm. **Show the way** puts numbers on the plan: what the sensors noticed, one after the other.
+- **Recent events.** Who armed and disarmed it, which window was in the way, and every alarm. **Show route** puts numbers on the plan: what the sensors noticed, one after the other.
 
 When the alarm goes off, the plan gets a red frame and shows which sensor it was. The zones of Alarmo are all there. An alarm that does not tell its sensors, like most others, uses the door, window and motion sensors on your plan.
 
@@ -387,7 +387,7 @@ The plan only shows what Home Assistant knows. Keep the siren and the messages o
 
 ## Keep a copy of your plans
 
-In the editor, open **Options** at the top and choose **Backup of all plans**. You get one file with all plans and their pictures. The same window brings them back, also in another Home Assistant: there you can open the file on the start page. You see what is in it and choose what you want, before anything changes. A plan that is replaced stays under **Earlier versions**.
+In the editor, open **Options** at the top and choose **Back up all plans**. You get one file with all plans and their pictures. The same window brings them back, also in another Home Assistant: there you can open the file on the start page. You see what is in it and choose what you want, before anything changes. A plan that is replaced stays under **Version history**.
 
 The backups of Home Assistant itself have your plans as well.
 

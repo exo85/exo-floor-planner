@@ -8,7 +8,7 @@ const pins = (page: Page): Locator => page.locator("[data-pin]");
 
 async function openAlarm(page: Page): Promise<void> {
   await shield(page).click();
-  await expect(panel(page).getByText("What happened")).toBeVisible();
+  await expect(panel(page).getByText("Recent events")).toBeVisible();
 }
 
 const configure = (page: Page, config: object): Promise<void> =>
@@ -34,7 +34,7 @@ test("an open window stops the arming, and one can arm anyway", async ({ page })
   await expect(shield(page)).toHaveAccessibleName("Alarm (code 1234): Disarmed");
   await openAlarm(page);
   const now = panel(page).locator(".open");
-  await expect(now).toContainText("Open right now");
+  await expect(now).toContainText("Currently open");
   await expect(now.getByRole("listitem")).toHaveText(["Kitchen window", "Bedroom window"]);
 
   await panel(page).getByRole("button", { name: "Arm: Away" }).click();
@@ -43,7 +43,7 @@ test("an open window stops the arming, and one can arm anyway", async ({ page })
   expect(await calls(page)).toEqual([]);
   await panel(page).getByRole("button", { name: "Arm: Away" }).click();
   await answer(page, "Arm");
-  await expect(now).toContainText("It could not be armed, because this is open:");
+  await expect(now).toContainText("It couldn't be armed because these are open:");
   await expect(panel(page).locator(".events li").first()).toContainText("Could not be armed");
 
   // Where are they? One is on another floor.
@@ -65,7 +65,7 @@ test("an open window stops the arming, and one can arm anyway", async ({ page })
     timeout: 12_000,
   });
   await expect(panel(page).locator("p.quiet")).toHaveText(
-    "Left out: Kitchen window, Bedroom window",
+    "Ignored: Kitchen window, Bedroom window",
   );
   expect(errors).toEqual([]);
 });
@@ -84,7 +84,7 @@ test("disarming needs the code, and a wrong one says so", async ({ page }) => {
   await panel(page).getByRole("button", { name: "Delete the last digit" }).click();
   await expect(code).toHaveValue("987");
   await panel(page).getByRole("button", { name: "OK" }).click();
-  await expect(panel(page).getByRole("alert")).toHaveText("Nothing changed. Was the code right?");
+  await expect(panel(page).getByRole("alert")).toHaveText("Nothing changed. Was the code correct?");
   await expect(shield(page)).toHaveAccessibleName("Alarm (code 1234): Armed: Night");
 
   // With a keyboard, too. Nothing asks again: who types a code has thought about it.
@@ -113,7 +113,7 @@ test("an alarm is hard to miss, on every floor", async ({ page }) => {
   await expect(chip).toContainText("Front door");
   await expect(page.locator(".plan-view.warns")).toHaveCount(0);
   await openAlarm(page);
-  await expect(panel(page).locator(".events li").first()).toContainText("Somebody is coming in");
+  await expect(panel(page).locator(".events li").first()).toContainText("Someone is coming in");
   await page.waitForTimeout(1200);
   const times = await page
     .locator("exo-floor-planner-countdown")
@@ -141,7 +141,7 @@ test("an alarm is hard to miss, on every floor", async ({ page }) => {
   await expect(pins(page)).toBeInViewport({ ratio: 1 });
 
   await openAlarm(page);
-  await expect(panel(page).locator(".events li").first()).toContainText("still going on");
+  await expect(panel(page).locator(".events li").first()).toContainText("still active");
   await panel(page).getByRole("button", { name: "Disarm now" }).click();
   await page.keyboard.type("1234");
   await page.keyboard.press("Enter");
@@ -163,8 +163,8 @@ test("while it goes on, one can follow the way, on any floor", async ({ page }) 
   const now = panel(page).getByRole("button", { name: "Disarm now" });
   await expect(now).toBeInViewport({ ratio: 1 });
   const night = panel(page).locator(".events li").first();
-  await expect(night).toContainText("still going on");
-  await night.getByRole("button", { name: "Show the way" }).click();
+  await expect(night).toContainText("still active");
+  await night.getByRole("button", { name: "Show route" }).click();
   await expect(pins(page)).toHaveText(["1"]);
 
   await setState(page, "binary_sensor.hall_motion", "on");
@@ -193,8 +193,8 @@ test("what happened that night: the way through the home, with numbers", async (
   await openAlarm(page);
   const night = panel(page).locator(".events li.alarm");
   await expect(night).toContainText("Alarm: Terrace door");
-  await expect(night).toContainText("over after 3 min · by Ben");
-  await night.getByRole("button", { name: "Show the way" }).click();
+  await expect(night).toContainText("ended after 3 min · by Ben");
+  await night.getByRole("button", { name: "Show route" }).click();
   const steps = night.locator(".steps button");
   await expect(steps).toHaveText([
     /1\s*Terrace door\s*Ground floor\s*2:41:07/,
@@ -217,7 +217,7 @@ test("what happened that night: the way through the home, with numbers", async (
   await expect(pins(page)).toHaveText(["3"]);
   await expect(pins(page)).toBeInViewport({ ratio: 1 });
   // The window stays open while one looks around.
-  await night.getByRole("button", { name: "Hide the way" }).click();
+  await night.getByRole("button", { name: "Hide route" }).click();
   await expect(pins(page)).toHaveCount(0);
   await panel(page).getByRole("button", { name: "Garage" }).click();
   await expect(panel(page).getByText("Armed: At home")).toBeVisible();
@@ -232,10 +232,7 @@ test("the way is also there in 3D, and then nothing moves any more", async ({ pa
   const view = page.locator("exo-floor-planner-view-3d");
   await expect(view.locator("canvas")).toBeVisible();
   await openAlarm(page);
-  await panel(page)
-    .locator(".events li.alarm")
-    .getByRole("button", { name: "Show the way" })
-    .click();
+  await panel(page).locator(".events li.alarm").getByRole("button", { name: "Show route" }).click();
   await expect(pins(page)).toHaveText(["1", "2", "4"]);
   await page.waitForTimeout(1500);
   await expect(pins(page).first()).toBeInViewport({ ratio: 1 });
@@ -265,7 +262,7 @@ test("the shield can be hidden, stays in kiosk mode, and shares its place with a
   await expect(shield(page)).toHaveCount(0);
   // The keypad in the hall opens the same window.
   await device(page, /^Alarm \(code 1234\)/).click();
-  await expect(panel(page).getByText("What happened")).toBeVisible();
+  await expect(panel(page).getByText("Recent events")).toBeVisible();
   expect(await calls(page)).toEqual([]);
 });
 
@@ -274,7 +271,7 @@ test("a window that does not answer is not closed", async ({ page }) => {
   await openAlarm(page);
   await setState(page, "binary_sensor.bedroom_window", "off");
   await setState(page, "binary_sensor.kitchen_window", "unavailable");
-  await expect(panel(page).getByText("No answer from: Kitchen window")).toBeVisible();
+  await expect(panel(page).getByText("Not responding: Kitchen window")).toBeVisible();
   await expect(panel(page).getByText("Everything is closed.")).toHaveCount(0);
   await setState(page, "binary_sensor.kitchen_window", "off");
   await expect(panel(page).getByText("Everything is closed.")).toBeVisible();

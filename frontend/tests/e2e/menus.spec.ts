@@ -25,7 +25,7 @@ test("the options switch the look of the menus, and this device remembers it", a
   const errors = await open(page, "page=panel");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const editor = page.locator("exo-floor-planner-editor");
-  const toggle = page.getByRole("menuitemcheckbox", { name: "Modern menus" });
+  const toggle = page.getByRole("menuitemcheckbox", { name: "Modern style" });
   await expect(editor).not.toHaveAttribute("modern");
 
   await page.getByRole("button", { name: "Options" }).click();
@@ -50,7 +50,7 @@ test("without a choice, everything looks as before", async ({ page }) => {
   await openRoom(page, "Living room");
   await expect(panel(page)).not.toHaveAttribute("modern");
   await expect(part(page, "Lights")).toHaveCount(0);
-  await expect(panel(page).getByRole("button", { name: /^Everything off/ })).toHaveCount(0);
+  await expect(panel(page).getByRole("button", { name: /^Turn everything off/ })).toHaveCount(0);
 });
 
 test("a modern room has its devices in parts, and says how warm it is", async ({ page }) => {
@@ -66,17 +66,17 @@ test("a modern room has its devices in parts, and says how warm it is", async ({
   await expect(part(page, "Media").locator('[data-entity="media_player.living_room"]')).toHaveCount(
     1,
   );
-  await expect(part(page, "Heating and air")).toBeVisible();
+  await expect(part(page, "Climate")).toBeVisible();
 
   await part(page, "Lights").getByRole("button", { name: "All lights off" }).click();
   expect(await lastCall(page)).toMatchObject({ domain: "light", service: "turn_off" });
   // Only the television is still on.
-  await panel(page).getByRole("button", { name: "Everything off (1)" }).click();
+  await panel(page).getByRole("button", { name: "Turn everything off (1)" }).click();
   expect(await lastCall(page)).toMatchObject({
     service: "turn_off",
     entity_id: ["media_player.living_room"],
   });
-  await expect(panel(page).getByRole("button", { name: /^Everything off/ })).toHaveCount(0);
+  await expect(panel(page).getByRole("button", { name: /^Turn everything off/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -88,7 +88,7 @@ test("everything off leaves plugs and locks alone", async ({ page }) => {
   await openRoom(page, "Hall");
   await expect(row(page, "lock.front_door_lock")).toBeVisible();
   await panel(page)
-    .getByRole("button", { name: /^Everything off/ })
+    .getByRole("button", { name: /^Turn everything off/ })
     .click();
   const { entity_id } = (await lastCall(page)) as { entity_id: string[] };
   expect(entity_id).toContain("light.hall_ceiling");
@@ -168,8 +168,8 @@ test("the look of the menus can be chosen in 3D, unless the card says it", async
   await open(page);
   await page.getByRole("button", { name: "Show in 3D" }).click();
   await expect(page.locator("exo-floor-planner-view-3d canvas")).toBeVisible();
-  await page.getByRole("button", { name: "What is shown" }).click();
-  const choice = page.getByRole("group", { name: "Menus" });
+  await page.getByRole("button", { name: "View options" }).click();
+  const choice = page.getByRole("group", { name: "Menu style" });
   await expect(choice.getByRole("button", { name: "Classic" })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -201,16 +201,16 @@ test("the modern furniture list folds, filters and has favourites", async ({ pag
   const list = page.locator("exo-floor-planner-catalog");
   const group = (name: string): Locator =>
     list.getByRole("button", { name: new RegExp(`^${name} \\d+$`) });
-  await expect(group("Living")).toHaveAttribute("aria-expanded", "true");
+  await expect(group("Living room")).toHaveAttribute("aria-expanded", "true");
   await expect(list.getByRole("button", { name: /^Sofa \d+ × \d+ cm/ })).toBeVisible();
-  await group("Living").click();
+  await group("Living room").click();
   await expect(list.getByRole("button", { name: /^Sofa \d+ × \d+ cm/ })).toHaveCount(0);
   await group("Kitchen").click();
   await list.getByRole("button", { name: "Favourite: Dishwasher" }).click();
   await list.getByRole("button", { name: "Favourites", exact: true }).click();
   await expect(list.locator(".tile")).toHaveCount(1);
-  await list.getByRole("button", { name: "Outside", exact: true }).click();
-  await expect(group("Living")).toHaveCount(0);
+  await list.getByRole("button", { name: "Outdoor", exact: true }).click();
+  await expect(group("Living room")).toHaveCount(0);
   await expect(group("Garden")).toBeVisible();
 
   await list.getByRole("button", { name: "All", exact: true }).click();

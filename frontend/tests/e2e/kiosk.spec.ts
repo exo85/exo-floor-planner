@@ -10,7 +10,7 @@ const configure = (page: Page, config: object): Promise<void> =>
   }, config);
 const night = (page: Page) => page.locator("ha-card .night");
 const frame = (page: Page) => page.locator("exo-floor-planner-card ha-card");
-const wayOut = (page: Page) => page.getByRole("button", { name: "Leave full screen" });
+const wayOut = (page: Page) => page.getByRole("button", { name: "Exit full screen" });
 const lamp = (page: Page) => page.getByRole("button", { name: /^Kitchen ceiling/ });
 const MINUTE = 61_000;
 

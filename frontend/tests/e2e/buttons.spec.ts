@@ -21,14 +21,14 @@ test("a button has own words with line breaks, their size, and an own icon", asy
   const errors = await editor.start("");
   await editor.tap(...(await at(page, MACHINE)));
   const small = await sizeOf(machine(page));
-  await inspector(page).getByLabel("Own text in the button").fill("Laundry\n<b>cellar</b>");
+  await inspector(page).getByLabel("Custom text").fill("Laundry\n<b>cellar</b>");
   await expect(machine(page).locator("u")).toHaveText(["Laundry", "<b>cellar</b>"]);
   const usual = await sizeOf(machine(page));
   expect(usual.width).toBeGreaterThan(small.width * 1.5);
 
-  await inspector(page).getByLabel("Size of the text").fill("200");
+  await inspector(page).getByLabel("Text size").fill("200");
   await expect.poll(async () => (await sizeOf(machine(page))).width).toBeGreaterThan(usual.width);
-  await inspector(page).getByRole("checkbox", { name: "Everything below each other" }).check();
+  await inspector(page).getByRole("checkbox", { name: "Stack everything vertically" }).check();
   const [first, second, icon] = await Promise.all([
     machine(page).locator("u").first().boundingBox(),
     machine(page).locator("u").last().boundingBox(),
@@ -37,7 +37,7 @@ test("a button has own words with line breaks, their size, and an own icon", asy
   expect(icon!.y + icon!.height).toBeLessThanOrEqual(first!.y + 1);
   expect(first!.y + first!.height).toBeLessThanOrEqual(second!.y + 1);
 
-  const name = inspector(page).getByLabel("Own icon");
+  const name = inspector(page).getByLabel("Custom icon");
   await name.fill("not an icon");
   await name.press("Tab");
   await expect(name).toHaveValue("");
@@ -59,7 +59,7 @@ test("more than four lines do not fit", async ({ page }) => {
   const editor = new Editor(page);
   await editor.start("");
   await editor.tap(...(await at(page, MACHINE)));
-  const text = inspector(page).getByLabel("Own text in the button");
+  const text = inspector(page).getByLabel("Custom text");
   await text.fill("1\n2\n3\n4\n5");
   await expect(text).toHaveValue("1\n2\n3\n4");
   await text.fill("");
@@ -82,15 +82,15 @@ test("the background can go from one colour to another, and be see-through", asy
       );
   };
   await expect(inspector(page).getByText("Choose a background first.")).toBeVisible();
-  await pick("Background when it is: Off", "#263238");
-  await pick("Second colour when it is: Off", "#ff7043");
+  await pick("Background when: Off", "#263238");
+  await pick("Second gradient colour when: Off", "#ff7043");
   await expect
     .poll(() => back(machine(page), "background-image"))
     .toBe("linear-gradient(rgb(38, 50, 56), rgb(255, 112, 67))");
-  await inspector(page).getByLabel("Direction of the gradient").selectOption("To the right");
+  await inspector(page).getByLabel("Gradient direction").selectOption("Right");
   await expect.poll(() => back(machine(page), "background-image")).toContain("90deg");
 
-  await inspector(page).getByLabel("See-through background").fill("70");
+  await inspector(page).getByLabel("Transparent background").fill("70");
   await expect.poll(() => back(machine(page), "opacity")).toBe("0.3");
   // Only the background, not what stands on it.
   await expect(machine(page)).toHaveCSS("opacity", "1");
@@ -121,9 +121,9 @@ test("without its background, there is no gradient either", async ({ page }) => 
       .evaluate((element, value) => {
         element.dispatchEvent(new CustomEvent("color-picked", { detail: { color: value } }));
       }, color);
-  await pick("Background when it is: Off", "#263238");
-  await pick("Second colour when it is: Off", "#ff7043");
-  await pick("Background when it is: Off", null);
+  await pick("Background when: Off", "#263238");
+  await pick("Second gradient colour when: Off", "#ff7043");
+  await pick("Background when: Off", null);
   await expect(machine(page)).not.toHaveClass(/styled/);
   const [saved] = (await editor.save()).floors;
   expect(saved!.devices.find((d) => d.entity_id === MACHINE)).toMatchObject({
@@ -142,10 +142,10 @@ test("what furniture tells has the same choices", async ({ page }) => {
   await editor.tap(piece.x, piece.y);
   const plate = page.locator(`[data-device="piece:${piece.id}"]`);
   await expect(plate).toBeVisible();
-  await inspector(page).getByLabel("Own text in the button").fill("Dishes");
+  await inspector(page).getByLabel("Custom text").fill("Dishes");
   await expect(plate.locator("u")).toHaveText("Dishes");
-  await inspector(page).getByLabel("Own icon").fill("mdi:star");
-  await inspector(page).getByLabel("Own icon").press("Tab");
+  await inspector(page).getByLabel("Custom icon").fill("mdi:star");
+  await inspector(page).getByLabel("Custom icon").press("Tab");
   await expect(plate.locator("ha-icon")).toBeVisible();
   await inspector(page)
     .locator("exo-floor-planner-color", { hasText: "Background" })
@@ -205,8 +205,8 @@ test("a button made of lines: breaks where one wants them, and an icon for each 
   const errors = await editor.start("");
   await editor.tap(...(await at(page, MACHINE)));
   const side = inspector(page);
-  await side.getByLabel("Own text in the button").fill("Laundry\ncellar");
-  await side.getByRole("button", { name: "Decide about every line" }).click();
+  await side.getByLabel("Custom text").fill("Laundry\ncellar");
+  await side.getByRole("button", { name: "Customise each line" }).click();
   const lines = machine(page).locator(".line");
   const texts = async (): Promise<string[]> =>
     (await lines.allInnerTexts()).map((text) => text.replace(/\s+/g, " ").trim());
@@ -215,10 +215,10 @@ test("a button made of lines: breaks where one wants them, and an icon for each 
   const before = await lines.count();
 
   const line = (number: number): Locator => side.getByRole("group", { name: `Line ${number}` });
-  await line(1).getByLabel("Text of this line").fill("<b>Now</b>");
-  await line(1).getByRole("checkbox", { name: "The state of the device" }).check();
-  await line(1).getByLabel("Icon of this line").fill("mdi:flash");
-  await line(1).getByLabel("Icon of this line").press("Tab");
+  await line(1).getByLabel("Line text", { exact: true }).fill("<b>Now</b>");
+  await line(1).getByRole("checkbox", { name: "Device status" }).check();
+  await line(1).getByLabel("Line icon").fill("mdi:flash");
+  await line(1).getByLabel("Line icon").press("Tab");
   // Text and state stand in one line, and do not break.
   await expect.poll(texts).toContain("<b>Now</b> Off");
   await expect(lines.first().locator('ha-icon[data-icon="mdi:flash"]')).toBeVisible();
@@ -228,11 +228,11 @@ test("a button made of lines: breaks where one wants them, and an icon for each 
   ]);
   expect(Math.abs(text!.y + text!.height / 2 - state!.y - state!.height / 2)).toBeLessThan(2);
 
-  await line(2).getByLabel("Icon of this line").fill("mdi:star");
-  await line(2).getByLabel("Icon of this line").press("Tab");
+  await line(2).getByLabel("Line icon").fill("mdi:star");
+  await line(2).getByLabel("Line icon").press("Tab");
   await expect(lines.nth(1).locator('ha-icon[data-icon="mdi:star"]')).toBeVisible();
   const small = await sizeOf(lines.nth(1).locator("span"));
-  await line(2).getByLabel("Size of this line").fill("200");
+  await line(2).getByLabel("Line text size").fill("200");
   await expect
     .poll(async () => (await sizeOf(lines.nth(1).locator("span"))).height)
     .toBeGreaterThan(small.height * 1.7);
@@ -243,7 +243,7 @@ test("a button made of lines: breaks where one wants them, and an icon for each 
   await expect(lines).toHaveCount(before + 1);
   await side.getByRole("button", { name: `Delete line ${before + 1}` }).click();
   await expect(lines).toHaveCount(before);
-  await side.getByRole("checkbox", { name: "Large icon of the device" }).uncheck();
+  await side.getByRole("checkbox", { name: "Large device icon" }).uncheck();
   await expect(machine(page).locator(".core")).toHaveCount(0);
 
   const saved = await editor.save();
@@ -271,15 +271,15 @@ test("another value goes straight into a line, and the old text comes back", asy
   const errors = await editor.start("");
   await editor.tap(...(await at(page, MACHINE)));
   const side = inspector(page);
-  await side.getByLabel("Own text in the button").fill("Laundry");
-  await side.getByRole("button", { name: "Decide about every line" }).click();
+  await side.getByLabel("Custom text").fill("Laundry");
+  await side.getByRole("button", { name: "Customise each line" }).click();
   const first = side.getByRole("group", { name: "Line 1" });
-  await first.getByRole("button", { name: "Add another value" }).click();
+  await first.getByRole("button", { name: "Add a value" }).click();
   await page.getByRole("searchbox", { name: /^Search/ }).fill("kitchen temp");
   await page.getByRole("button", { name: /sensor.kitchen_temperature/ }).click();
   await expect(machine(page).locator(".line").first()).toContainText(/Laundry\s*-?\d.*°C/);
 
-  await side.getByRole("button", { name: "Back to one text" }).click();
+  await side.getByRole("button", { name: "Go back to simple text" }).click();
   await expect(machine(page).locator(".line")).toHaveCount(0);
   await expect(machine(page).locator("u")).toHaveText(["Laundry"]);
   expect(errors).toEqual([]);

@@ -42,7 +42,7 @@ async function best3d(page) {
 }
 
 async function show3d(page) {
-  await page.getByRole("button", { name: /^Show (in 3D|it in 3D as well)$/ }).click();
+  await page.getByRole("button", { name: /^(Show in 3D|Show 3D preview)$/ }).click();
   return best3d(page);
 }
 
@@ -74,7 +74,7 @@ const only3d = (page, config = {}) =>
     config,
   );
 
-/** Goes closer than "Show everything" does. */
+/** Goes closer than "Fit to screen" does. */
 const closer = (view, factor) =>
   view.evaluate((v, by) => v.setCamera({ ...v.camera, distance: v.camera.distance * by }), factor);
 
@@ -181,7 +181,7 @@ const PICTURES = {
   async import() {
     const page = await open("page=panel&plan=none", [1280, 760]);
     await page.locator("input[type=file]").first().setInputFiles(sample);
-    await page.getByRole("button", { name: "Yes, it is right" }).click();
+    await page.getByRole("button", { name: "Yes, that's right" }).click();
     await page.getByRole("button", { name: "Continue" }).click();
     await page.waitForTimeout(900);
     await save(page, "import");
@@ -237,7 +237,7 @@ const PICTURES = {
   },
   async heat() {
     const page = await open("", [1180, 720]);
-    await page.getByRole("button", { name: "Heat map of the rooms" }).click();
+    await page.getByRole("button", { name: "Room heat map" }).click();
     const legend = page.locator("exo-floor-planner-heat-legend");
     await legend.locator("select").selectOption("temperature");
     await legend.getByRole("button", { name: "Show all rooms" }).click();
@@ -257,7 +257,7 @@ const PICTURES = {
     const page = await open("", [1180, 720]);
     await withoutCards(page);
     const view = await show3d(page);
-    await page.getByRole("button", { name: "Walk through the house" }).click();
+    await page.getByRole("button", { name: "Walk through" }).click();
     // In the kitchen, with the window behind the sink.
     await view.evaluate((v) => v.put({ at: [6.5, 3.5], azimuth: 330, polar: 86 }));
     await page.mouse.move(5, 5);
@@ -274,7 +274,7 @@ const PICTURES = {
   },
   async wiring() {
     const page = await open("", [1180, 720]);
-    await page.getByRole("button", { name: "Electrical installation" }).click();
+    await page.getByRole("button", { name: "Electrics" }).click();
     await page.locator("exo-floor-planner-wiring-layer .cable").first().waitFor();
     await page.mouse.click(5, 5);
     await page.waitForTimeout(700);
@@ -335,7 +335,7 @@ const PICTURES = {
     await page.locator(".alarm-chip button").first().click();
     const panel = page.locator("exo-floor-planner-alarm");
     const night = panel.locator(".events li.alarm");
-    await night.getByRole("button", { name: "Show the way" }).click();
+    await night.getByRole("button", { name: "Show route" }).click();
     await night.locator(".steps").waitFor();
     await night.evaluate((element) => {
       const { host } = element.getRootNode();

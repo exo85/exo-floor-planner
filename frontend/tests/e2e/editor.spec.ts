@@ -142,7 +142,7 @@ test("furniture snaps to the wall, turns, and is copied and deleted with keys", 
   await editor.button("Sofa").click();
   await editor.tap(0.6, 2);
   await editor.tool("Furniture");
-  await editor.button("Dining").click();
+  await editor.button("Dining room").click();
   await editor.button("Dining table").click();
   const p = await editor.at(3, 2);
   await page.mouse.move(p.x, p.y);
@@ -192,11 +192,11 @@ test("a room is divided by two taps that are not exact", async ({ page }) => {
   const errors = await editor.start("plan=none");
   await drawOpenRoom(editor);
   await editor.tap(2, 4);
-  await page.getByLabel("Name").first().fill("Living");
+  await page.getByLabel("Name").first().fill("Living room");
   await editor.button("Divide this room").click();
   // On the side of the short wall, above its end.
   await editor.tap(5.05, 2.1);
-  await expect(page.getByText("Now tap where it ends.")).toBeVisible();
+  await expect(page.getByText("Now tap where it should end.")).toBeVisible();
   const line = editor.canvas.locator(".overlay .scale-line");
   const at = await editor.at(5.04, 5);
   await page.mouse.move(at.x, at.y);
@@ -207,7 +207,7 @@ test("a room is divided by two taps that are not exact", async ({ page }) => {
   await page.getByLabel("Name").first().fill("Hall");
   const [floor] = (await editor.save()).floors;
   const size = (name: string): number => area(floor!.rooms.find((r) => r.name === name)!.points);
-  expect(size("Living")).toBeCloseTo(30, 5);
+  expect(size("Living room")).toBeCloseTo(30, 5);
   expect(size("Hall")).toBeCloseTo(24, 5);
   // Only the short wall is between them.
   expect(floor!.walls.filter((w) => w.a[0] === 5 && w.b[0] === 5)).toHaveLength(1);
@@ -221,14 +221,14 @@ test("a door flips, moves along the wall and gets its sensor", async ({ page }) 
   await editor.drag(0, 0, 5, 4);
   await editor.tool("Doors");
   await editor.tap(2, 4.1);
-  await page.getByRole("button", { name: "Other hinge side" }).click();
-  await page.getByText("Open/closed sensor").locator("..").getByRole("button").click();
+  await page.getByRole("button", { name: "Switch hinge side" }).click();
+  await page.getByText("Open/close sensor").locator("..").getByRole("button").click();
   // The cursor is in the search field already.
   await expect(page.getByPlaceholder("Search devices")).toBeFocused();
   await page.keyboard.type("front");
   await expect(page.getByPlaceholder("Search devices")).toHaveValue("front");
   await page.getByRole("button", { name: /Front door/ }).click();
-  await expect(page.getByText("Open/closed sensor").locator("..")).toContainText("Front door");
+  await expect(page.getByText("Open/close sensor").locator("..")).toContainText("Front door");
   await editor.tool("Select");
   await editor.drag(2, 4, 3.5, 4.02);
   const plan = await editor.save();
@@ -265,12 +265,12 @@ test("a window shows where its hinges are, and a sliding door where it slides", 
     [0.9, 0],
     [0.9, 1.2],
   ]);
-  await page.getByRole("button", { name: "Other hinge side" }).click();
+  await page.getByRole("button", { name: "Switch hinge side" }).click();
   expect(await drawn()).toEqual([
     [2.1, 0],
     [2.1, 1.2],
   ]);
-  await page.getByRole("button", { name: "Open to the other side" }).click();
+  await page.getByRole("button", { name: "Switch opening direction" }).click();
   expect(await drawn()).toEqual([
     [2.1, 0],
     [2.1, -1.2],
@@ -284,7 +284,7 @@ test("a window shows where its hinges are, and a sliding door where it slides", 
 
   await page.getByLabel("Type").selectOption("Sliding door");
   const [from, , to] = await drawn();
-  await page.getByRole("button", { name: "Other hinge side" }).click();
+  await page.getByRole("button", { name: "Switch hinge side" }).click();
   const [from2, , to2] = await drawn();
   expect(Math.sign(to![0]! - from![0]!)).toBe(-Math.sign(to2![0]! - from2![0]!));
   // The plan itself shows it for doors.
@@ -305,20 +305,20 @@ test("a window gets several wings, each with its own side, width and sensor", as
   await editor.tap(3, 0.1);
   await page.getByLabel("Width").fill("2.4");
   await page.getByLabel("Width").press("Enter");
-  await page.getByLabel("How many wings").selectOption("3");
-  const wing = (n: number) => page.getByRole("group", { name: `Wing ${n}` });
+  await page.getByLabel("Number of panels").selectOption("3");
+  const wing = (n: number) => page.getByRole("group", { name: `Panel ${n}` });
   await expect(wing(1).getByLabel("How it opens")).toHaveValue(/left|right/);
   await expect(wing(1).getByLabel("How it opens").locator("option:checked")).toHaveText(
-    "Hinge left",
+    "Hinged left",
   );
   await expect(wing(3).getByLabel("How it opens").locator("option:checked")).toHaveText(
-    "Hinge right",
+    "Hinged right",
   );
   await wing(2).getByLabel("How it opens").selectOption({ label: "Tilts" });
   await expect(editor.canvas.locator(".opens")).toHaveCount(3);
   await wing(2).getByLabel("Width").fill("1.2");
   await wing(2).getByLabel("Width").press("Enter");
-  await wing(3).getByText("Open/closed sensor").locator("..").getByRole("button").click();
+  await wing(3).getByText("Open/close sensor").locator("..").getByRole("button").click();
   await page.keyboard.type("front");
   await page.getByRole("button", { name: /Front door/ }).click();
   await expect(wing(3)).toContainText("Front door");
@@ -349,9 +349,9 @@ test("a sensor gets its own colours, and a room a wall colour", async ({ page })
   const floor = before.floors[0]!;
   const sensor = floor.devices.find((d) => d.entity_id === "sensor.garage_temperature")!;
   await editor.tap(sensor.x, sensor.y);
-  const colors = page.getByLabel("Colours for the value");
+  const colors = page.getByLabel("Value colours");
   await expect(colors).toHaveValue("usual");
-  await colors.selectOption("My own");
+  await colors.selectOption("Custom");
   // Starts with the usual ones.
   const rows = page.locator(".thresholds > div");
   await expect(rows).toHaveCount(4);
@@ -380,12 +380,12 @@ test("a switch has a background and an outline for on and for off, in 2D and in 
   const id = "switch.coffee_machine";
   const { x, y } = (await savedPlan(page)).floors[0]!.devices.find((d) => d.entity_id === id)!;
   await editor.tap(x, y);
-  await editor.color("Background when it is: On", "#2e9e4f");
-  await editor.color("Outline when it is: On", "#1e88e5");
-  await editor.color("Background when it is: Off", "#e53935");
+  await editor.color("Background when: On", "#2e9e4f");
+  await editor.color("Outline when: On", "#1e88e5");
+  await editor.color("Background when: Off", "#e53935");
   // All others of this kind can follow with one tap.
-  await editor.button(/^Use for all: Switches and sockets/).click();
-  await expect(editor.button(/^Use for all: Switches and sockets/)).toHaveCount(0);
+  await editor.button(/^Apply to all: Switches and plugs/).click();
+  await expect(editor.button(/^Apply to all: Switches and plugs/)).toHaveCount(0);
   const plan = await editor.save();
   const switches = plan.floors
     .flatMap((f) => f.devices)
@@ -426,7 +426,7 @@ test("a button that shows words or a number has a real background, with a text t
   const machine = place("switch.coffee_machine");
   await editor.tap(machine.x, machine.y);
   await page.getByLabel("Show as").selectOption("label");
-  await editor.color("Background when it is: On", "#fbc02d");
+  await editor.color("Background when: On", "#fbc02d");
   const sensor = place("sensor.garage_temperature");
   await editor.tap(sensor.x, sensor.y);
   // It is never on or off.
@@ -458,13 +458,13 @@ test("a counter says which time its number is about, and one can choose it", asy
   const id = "sensor.washing_machine_energy";
   const { x, y } = (await savedPlan(page)).floors[0]!.devices.find((d) => d.entity_id === id)!;
   await editor.tap(x, y);
-  const period = page.getByLabel("What the number counts");
+  const period = page.getByRole("combobox", { name: /^Time period/ });
   await expect(period).toHaveValue("month");
   const marker = page
     .locator("[data-device][title^='Washing machine energy']")
     .filter({ hasText: "kWh" });
   await expect(marker).toHaveText(/^\s*[\d.]+ kWh\s*this month\s*$/);
-  await period.selectOption("Meter reading, as the sensor shows it");
+  await period.selectOption("Total meter reading");
   await expect(marker).toHaveText(/^\s*123 kWh\s*meter\s*$/);
   // Without statistics, a dash is better than a wrong number.
   await page.evaluate(() => window.demo.home.energy.silent.add("sensor.washing_machine_energy"));
@@ -484,7 +484,7 @@ test("a counter says which time its number is about, and one can choose it", asy
     id,
   );
   await expect(period).toHaveCount(0);
-  await expect(page.getByText(/keeps no statistics of this sensor/)).toBeVisible();
+  await expect(page.getByText(/keeps no statistics for this sensor/)).toBeVisible();
   await page.evaluate(
     (sensor) => window.demo.home.set(sensor, "123", { state_class: "total_increasing" }),
     id,
@@ -507,7 +507,7 @@ test("one can place where the power comes in, and choose the main fuse box", asy
   const before = (await savedPlan(page)).floors[0]!;
   const first = before.furniture.find((f) => f.type === "fuse_box")!;
   // Somebody who looks for it at the breakers finds it there as well.
-  const heading = page.getByRole("heading", { name: "Where the power comes in" });
+  const heading = page.getByRole("heading", { name: "Power supply" });
   await editor.tool("Electrics");
   await expect(heading).toBeVisible();
   await page.keyboard.press("Escape");
@@ -519,18 +519,16 @@ test("one can place where the power comes in, and choose the main fuse box", asy
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await editor.button("Show the connection").click();
-  await expect(
-    page.getByRole("heading", { name: "Power connection from the street" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Street power connection" })).toBeVisible();
 
   // A second fuse box, which becomes the main one.
   await page.keyboard.press("Escape");
   await editor.button("Show the fuse box").click();
-  await expect(editor.button("Make this the main fuse box")).toHaveCount(0);
+  await expect(editor.button("Set as main fuse box")).toHaveCount(0);
   await page.keyboard.press("Control+c");
   await page.keyboard.press("Control+v");
-  await editor.button("Make this the main fuse box").click();
-  await expect(page.getByText("All cables start here")).toBeVisible();
+  await editor.button("Set as main fuse box").click();
+  await expect(page.getByText("This is the main fuse box")).toBeVisible();
   const saved = await editor.save();
   const boxes = saved.floors[0]!.furniture.filter((f) => f.type === "fuse_box");
   expect(boxes).toHaveLength(2);
@@ -567,15 +565,15 @@ test("a room gets a floor, a wall finish and any colour, and all rooms can follo
   await page.getByRole("radio", { name: "Herringbone" }).click();
   const color = page.getByRole("group", { name: "Floor colour" });
   await color.getByRole("button", { name: "Standard colour" }).click();
-  await color.getByLabel("Number").fill("A05");
-  await color.getByLabel("Number").press("Enter");
+  await color.getByLabel("Colour code").fill("A05");
+  await color.getByLabel("Colour code").press("Enter");
   await expect(color.getByRole("button", { name: "#aa0055" }).first()).toBeVisible();
   // One step to undo, however far somebody drags.
   await color.getByLabel("Brightness").focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
   await page.locator(".materials summary", { hasText: "Walls" }).click();
   await page.getByRole("radio", { name: "Metro tiles" }).click();
-  await editor.button("These walls in all rooms").click();
+  await editor.button("Use these walls in all rooms").click();
 
   const saved = (await editor.save()).floors[0]!;
   const room = saved.rooms.find((r) => r.id === garage.id)!;
@@ -632,7 +630,7 @@ test("what is selected can be deleted right on the plan, and brought back", asyn
 
   // With the keyboard, and several things at once.
   await page.keyboard.press("Control+a");
-  await expect(remove).toHaveAccessibleName(/^Delete: \d+ things$/);
+  await expect(remove).toHaveAccessibleName(/^Delete: \d+ items$/);
   await editor.tap(4.6, 3.7);
   await remove.focus();
   await page.keyboard.press("Enter");
@@ -666,7 +664,7 @@ test("a camera is turned with its handles, and gets a motion sensor", async ({ p
   await expect(direction).toHaveValue("45");
   // The second one is at the side of what it sees: 45 degrees further, so it points to the left.
   await editor.drag(3 - far, 0.4, 3 - 2, 0.4 + 2 * Math.tan((15 * Math.PI) / 180));
-  await expect(page.getByLabel("Angle of view")).toHaveValue("60");
+  await expect(page.getByLabel("Viewing angle")).toHaveValue("60");
   await page.locator(".field", { hasText: "Motion sensor" }).getByRole("button").first().click();
   await page.getByPlaceholder("Search devices").last().fill("porch");
   await page.getByRole("button", { name: /^Porch motion/ }).click();
@@ -677,7 +675,7 @@ test("a camera is turned with its handles, and gets a motion sensor", async ({ p
     range: 6,
     motion_entity: "binary_sensor.porch_motion",
   });
-  await page.getByLabel("Show where it looks").uncheck();
+  await page.getByLabel("Show camera view area").uncheck();
   await expect(editor.canvas.locator(".sights path")).toHaveCount(0);
   expect((await editor.save()).floors[0]!.devices[0]!.camera).toBeNull();
   expect(errors).toEqual([]);
@@ -723,13 +721,13 @@ test("an awning without a motor is opened and rolled up by hand", async ({ page 
   await page.getByPlaceholder("Search furniture").fill("marquise terrace");
   await editor.button("Awning").click();
   await editor.tap(3, 2);
-  const out = page.getByRole("slider", { name: "How far it is out" });
+  const out = page.getByRole("slider", { name: "How far it is extended" });
   await expect(out).toHaveValue("100");
-  await editor.button("Rolled up").click();
+  await editor.button("Retracted").click();
   await expect(out).toHaveValue("0");
   await out.fill("40");
   expect((await editor.save()).floors[0]!.furniture[0]).toMatchObject({ type: "awning", out: 40 });
-  await editor.button("Open").click();
+  await editor.button("Extended").click();
   expect((await editor.save()).floors[0]!.furniture[0]!.out).toBe(100);
   expect(errors).toEqual([]);
 });
@@ -745,7 +743,7 @@ test("a tap on an awning moves its motor", async ({ page }) => {
   await page.getByPlaceholder("Search devices").fill("living room");
   await page.getByRole("button", { name: /^Living room blind left/ }).click();
   // How far it is out, the motor says.
-  await expect(page.getByRole("slider", { name: "How far it is out" })).toHaveCount(0);
+  await expect(page.getByRole("slider", { name: "How far it is extended" })).toHaveCount(0);
   await editor.save();
   await editor.button("Close the editor").click();
   const id = "cover.living_room_blind_left";
@@ -790,8 +788,8 @@ test("a garden: lawn, terrace, a path and a corner that is dragged", async ({ pa
   await editor.tool("Room");
   await editor.drag(0, 0, 6, 4);
   await editor.tool("Garden");
-  await editor.button("Lawn around the house").click();
-  await expect(page.getByRole("heading", { name: "Area outside" })).toBeVisible();
+  await editor.button("Add a lawn around the house").click();
+  await expect(page.getByRole("heading", { name: "Outdoor area" })).toBeVisible();
   await page.waitForTimeout(500); // The view flies to the new size.
 
   await editor.tool("Garden");
@@ -849,7 +847,7 @@ test("furniture is found by other words, and gets two colours", async ({ page })
   await page.getByPlaceholder("Search furniture").fill("desk computer");
   await editor.button("Desk").click();
   await editor.tap(2.5, 2);
-  for (const name of ["Colour", "Second colour (wood)"]) {
+  for (const name of ["Colour", "Wood colour"]) {
     const field = page.getByRole("group", { name, exact: true });
     await field.getByRole("button", { name: "Standard colour" }).click();
     await field.getByRole("button", { name: "#35677a" }).click();
@@ -866,28 +864,28 @@ test("a counter gets drawers, and other colours for its top and its fronts", asy
   await editor.drag(0, 0, 5, 4);
   await editor.tool("Furniture");
   await page.getByPlaceholder("Search furniture").fill("counter");
-  await editor.button("Counter").click();
+  await editor.button("Kitchen counter").click();
   await editor.tap(2.5, 0.3);
 
   const doors = page.getByRole("group", { name: "Doors", exact: true });
   const drawers = page.getByRole("group", { name: "Drawers", exact: true });
-  const place = page.getByLabel("Place of the drawers");
+  const place = page.getByLabel("Drawer position");
   await expect(doors.locator("output")).toHaveText("3");
   await expect(drawers.locator("output")).toHaveText("0");
-  await expect(drawers.getByRole("button", { name: "Drawers: One less" })).toBeDisabled();
+  await expect(drawers.getByRole("button", { name: "Drawers: Decrease" })).toBeDisabled();
   await expect(place).toHaveCount(0);
-  await doors.getByRole("button", { name: "Doors: One less" }).click();
+  await doors.getByRole("button", { name: "Doors: Decrease" }).click();
   for (const count of ["1", "2", "3", "4"]) {
-    await drawers.getByRole("button", { name: "Drawers: One more" }).click();
+    await drawers.getByRole("button", { name: "Drawers: Increase" }).click();
     await expect(drawers.locator("output")).toHaveText(count);
   }
   await place.selectOption({ label: "Left of the doors" });
 
-  const colors = page.getByText("Colours of single parts");
+  const colors = page.getByText("Colours of individual parts");
   await colors.click();
   for (const name of ["Top", "Doors and drawers"]) {
     const field = page.getByRole("group", { name, exact: true });
-    await field.getByRole("button", { name: "As the piece" }).click();
+    await field.getByRole("button", { name: "Same as the item" }).click();
     await field.getByRole("button", { name: "#35677a" }).click();
   }
   const top = page.getByRole("group", { name: "Top", exact: true });
@@ -902,9 +900,9 @@ test("a counter gets drawers, and other colours for its top and its fronts", asy
   });
 
   await top.getByRole("button", { name: "Reset" }).click();
-  await editor.button("Usual number again").click();
+  await editor.button("Reset to default").click();
   await expect(doors.locator("output")).toHaveText("3");
-  await expect(editor.button("Usual number again")).toHaveCount(0);
+  await expect(editor.button("Reset to default")).toHaveCount(0);
   [counter] = (await editor.save()).floors[0]!.furniture;
   expect(counter).toMatchObject({
     doors: null,
@@ -926,17 +924,17 @@ test("the boards of a floor are turned, and the walls too, and other rooms can f
   await editor.drag(4, 0, 8, 4);
   await editor.tool("Select");
   await editor.tap(2, 2);
-  const floor = page.getByLabel("Floor texture turned by");
-  const wall = page.getByLabel("Wall texture turned by");
+  const floor = page.getByLabel("Floor texture rotation");
+  const wall = page.getByLabel("Wall texture rotation");
   await expect(floor).toHaveValue("0");
   // Paint has no direction.
   await expect(wall).toHaveCount(0);
-  const turn = editor.button("Turn by 45°");
+  const turn = editor.button("Rotate 45°");
   await turn.click();
   await expect(floor).toHaveValue("45");
   await turn.click();
   await expect(floor).toHaveValue("90");
-  await editor.button("This floor in all rooms").click();
+  await editor.button("Use this flooring in all rooms").click();
 
   await page.locator(".materials summary", { hasText: "Walls" }).click();
   await page.getByRole("radio", { name: "Brick" }).click();
@@ -1017,8 +1015,8 @@ test("the options say what is installed, and lead to the settings of the home", 
   const about = page.locator(".about");
   await expect(about).toContainText(`Exo Floor Planner ${version}`);
   await expect(about).toContainText("2026.12.4");
-  await expect(about.getByRole("button", { name: "Load again" })).toHaveCount(0);
-  await expect(about.getByRole("link", { name: "What is new" })).toHaveAttribute(
+  await expect(about.getByRole("button", { name: "Reload" })).toHaveCount(0);
+  await expect(about.getByRole("link", { name: "What's new" })).toHaveAttribute(
     "href",
     /CHANGELOG/,
   );
@@ -1032,10 +1030,10 @@ test("the options say what is installed, and lead to the settings of the home", 
   await choose("About");
   await expect(about).toContainText("Exo Floor Planner 99.0.0");
   await expect(about).toContainText(`this page is still from version ${version}`);
-  await expect(about.getByRole("button", { name: "Load again" })).toBeVisible();
+  await expect(about.getByRole("button", { name: "Reload" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await choose("Home: name, theme and alarm");
+  await choose("Home settings");
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeInViewport();
   await expect(page.getByRole("radio", { name: "Synthwave", exact: true })).toBeInViewport();
   expect(errors).toEqual([]);
@@ -1085,9 +1083,9 @@ test("a search word stays in the lists until it is deleted, or the editor is clo
   await rows.filter({ hasText: "Kitchen window" }).click();
   // The kitchen is not on this floor.
   await page.locator(".floors .floor", { hasText: "First floor" }).click();
-  await expect(editor.button("Put it in: Kitchen")).toHaveCount(0);
+  await expect(editor.button("Add to: Kitchen")).toHaveCount(0);
   await page.locator(".floors .floor", { hasText: "Ground floor" }).click();
-  await editor.button("Put it in: Kitchen").click();
+  await editor.button("Add to: Kitchen").click();
   await expect(page.getByRole("heading", { name: "Kitchen window" })).toBeVisible();
   await editor.tool("Devices");
   await expect(devices).toHaveValue("kitchen");
@@ -1105,7 +1103,7 @@ test("a search word stays in the lists until it is deleted, or the editor is clo
   await editor.tool("Devices");
   await expect(devices).toHaveValue("kitchen");
 
-  await page.getByRole("button", { name: "Delete the search word" }).click();
+  await page.getByRole("button", { name: "Clear search" }).click();
   await expect(devices).toHaveValue("");
   await expect(devices).toBeFocused();
   await expect(rows).toHaveCount(all);
@@ -1130,7 +1128,7 @@ test("the list of devices is filtered by area, by kind and by what is missing", 
   const errors = await editor.start();
   const rows = page.locator("exo-floor-planner-entity-list .option");
   const area = page.getByLabel("Area", { exact: true });
-  const kind = page.getByLabel("Kind of device");
+  const kind = page.getByLabel("Device type");
   const missing = page.getByRole("checkbox", { name: "Not on the plan yet" });
   await editor.tool("Devices");
   const all = await rows.count();
@@ -1144,13 +1142,13 @@ test("the list of devices is filtered by area, by kind and by what is missing", 
   // Both are on the plan already.
   await expect(missing).toHaveAccessibleName("Not on the plan yet (0)");
   await missing.check();
-  await expect(page.getByText("Nothing found.")).toBeVisible();
-  await kind.selectOption({ label: "Power and consumption (2)" });
+  await expect(page.getByText("No devices found.")).toBeVisible();
+  await kind.selectOption({ label: "Power and energy (2)" });
   await expect(rows).toHaveCount(2);
 
   // One less to do, and everything else is as it was.
   await rows.filter({ hasText: "Fridge energy" }).click();
-  await editor.button("Put it in: Kitchen").click();
+  await editor.button("Add to: Kitchen").click();
   await expect(page.getByRole("heading", { name: "Fridge energy" })).toBeVisible();
   await editor.tool("Devices");
   await expect(rows).toHaveCount(1);
@@ -1159,7 +1157,7 @@ test("the list of devices is filtered by area, by kind and by what is missing", 
 
   // Together with a word.
   await page.getByPlaceholder("Search devices").fill("fridge");
-  await expect(page.getByText("Nothing found.")).toBeVisible();
+  await expect(page.getByText("No devices found.")).toBeVisible();
   await page.getByRole("button", { name: "Show all" }).click();
   await expect(rows).toHaveCount(all);
   await expect(page.getByPlaceholder("Search devices")).toHaveValue("");
@@ -1189,14 +1187,14 @@ test("floor and walls are copied to the rooms one taps, also on another floor", 
   const kitchen = look(before, "Kitchen");
   await editor.tap(6.5, 2);
   await expect(page.getByLabel("Name").first()).toHaveValue("Kitchen");
-  await editor.button("Copy to other rooms").click();
+  await editor.button("Copy style to other rooms").click();
   await expect(page.getByText("Tap the rooms that should look like Kitchen.")).toBeVisible();
   // On the hall, and then only the floor of the garage. A car is in the way.
   await editor.tap(6.5, 5.6);
-  await page.getByLabel("Walls and their colour").uncheck();
+  await page.getByLabel("Walls and colour").uncheck();
   await editor.tap(12.9, 5.5);
   await page.locator(".floors .floor", { hasText: "First floor" }).click();
-  await page.getByLabel("Walls and their colour").check();
+  await page.getByLabel("Walls and colour").check();
   await editor.tap(2, 2);
   await page.keyboard.press("Escape");
   await expect(page.getByText("Tap the rooms that should look like Kitchen.")).toHaveCount(0);
@@ -1233,7 +1231,7 @@ test("several rooms are selected, and get the same floor and walls in one go", a
   await editor.button("Done").click();
   await expect(page.getByRole("heading", { name: "2 rooms" })).toBeVisible();
 
-  const floor = page.locator(".materials summary", { hasText: "Floor covering" });
+  const floor = page.locator(".materials summary", { hasText: "Flooring" });
   await expect(floor).toContainText("Different");
   await floor.click();
   await page.getByRole("radio", { name: "Dark wood" }).first().click();
@@ -1291,8 +1289,8 @@ test("the name of a room is dragged to where one wants it, and can go back", asy
   await expect(editor.button("Saved")).toBeVisible();
   const again = await middleOf(name);
   await page.mouse.click(again.x, again.y);
-  await editor.button("Back to the automatic place").click();
-  await expect(editor.button("Back to the automatic place")).toHaveCount(0);
+  await editor.button("Reset name position").click();
+  await expect(editor.button("Reset name position")).toHaveCount(0);
   expect(garage(await editor.save()).name_at).toBeNull();
   expect(errors).toEqual([]);
 });
@@ -1330,12 +1328,12 @@ test("stairs get their hole in the floor above, and a hole can also be drawn", a
   await page.getByPlaceholder("Search furniture").fill("spiral");
   await page.getByRole("button", { name: "Spiral stairs" }).click();
   await editor.tap(3, 3);
-  await editor.button("Hole for the stairs in: First floor").click();
-  await expect(page.getByText("There is a hole for the stairs now in: First floor")).toBeVisible();
-  await expect(page.getByText("There is a hole for these stairs in: First floor")).toBeVisible();
+  await editor.button("Add a stair opening in: First floor").click();
+  await expect(page.getByText("Stair opening added in: First floor")).toBeVisible();
+  await expect(page.getByText("These stairs have an opening in: First floor")).toBeVisible();
   // One tap brings the floor back, and the button too.
   await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
-  await editor.button("Hole for the stairs in: First floor").click();
+  await editor.button("Add a stair opening in: First floor").click();
 
   await page.locator(".floors .floor", { hasText: "First floor" }).click();
   await editor.tool("Room");
@@ -1346,12 +1344,12 @@ test("stairs get their hole in the floor above, and a hole can also be drawn", a
   await expect(holes.locator(".furniture > g")).toHaveCount(1);
   await editor.tool("Select");
   await editor.tap(3, 3);
-  await expect(page.getByRole("heading", { name: "Hole in the floor" })).toBeVisible();
-  await expect(page.getByText("One sees this floor through it: Ground floor.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Floor opening" })).toBeVisible();
+  await expect(page.getByText("You can see this floor through it: Ground floor")).toBeVisible();
 
   // Drawn by hand, then one corner is pulled further out.
   await editor.tool("Doors");
-  await page.getByRole("radio", { name: "Hole in the floor" }).click();
+  await page.getByRole("radio", { name: "Floor opening" }).click();
   await editor.drag(5, 1, 6, 2);
   await editor.drag(6, 2, 6.5, 2.5);
   const plan = await editor.save();
@@ -1370,7 +1368,7 @@ test("a piece goes to another floor and back, or stays as a copy", async ({ page
   const count = (plan: Plan): number[] =>
     plan.floors.map((f) => f.furniture.filter((i) => i.type === piece.type).length);
   await editor.tap(piece.x, piece.y);
-  await editor.button("To another floor").click();
+  await editor.button("Move or copy to another floor").click();
   const dialog = page.locator("exo-floor-planner-dialog");
   await dialog.getByRole("combobox").selectOption("Attic");
   await dialog.getByRole("button", { name: "Move", exact: true }).click();
@@ -1387,7 +1385,7 @@ test("a piece goes to another floor and back, or stays as a copy", async ({ page
 
   await page.getByRole("button", { name: "Undo" }).first().click();
   await editor.tap(piece.x, piece.y);
-  await editor.button("To another floor").click();
+  await editor.button("Move or copy to another floor").click();
   await dialog.getByRole("button", { name: "Copy", exact: true }).click();
   await expect(page.getByText("Copied to: First floor")).toBeVisible();
   plan = await editor.save();
@@ -1444,7 +1442,7 @@ test("a fence is drawn, gets a gate with a sensor, and goes around the garden", 
   await page.getByRole("radio", { name: "Lawn" }).click();
   await editor.drag(0.5, 1, 5, 6);
   await editor.tool("Garden");
-  await editor.button("Fence around the garden").click();
+  await editor.button("Add a fence around the garden").click();
   await editor.save();
   expect((await parts()).filter(([type]) => type === "fence")).toHaveLength(4);
   expect(errors).toEqual([]);
@@ -1484,7 +1482,7 @@ test.describe("pictures", () => {
     await editor.tool("Import");
     await add(page, "scan.pdf");
     await expect(page.getByText("This page is a scan or a photo")).toBeVisible();
-    await page.getByRole("button", { name: "Use as a picture to trace" }).click();
+    await page.getByRole("button", { name: "Use as background drawing" }).click();
     await expect(page.locator("image.picture")).toHaveCount(1, { timeout: 10_000 });
 
     // The house is 9.3 m wide. On the page, that is from 57 mm to 243 mm of 420 mm.
@@ -1496,7 +1494,7 @@ test.describe("pictures", () => {
     await page.mouse.click(ends.left, ends.y);
     await page.waitForTimeout(340);
     await page.mouse.click(ends.right, ends.y);
-    await page.getByLabel("Type the real distance").fill("9,3");
+    await page.getByLabel("Enter the real distance").fill("9,3");
     await page.keyboard.press("Enter");
 
     // Now the plan is as large as the real home: draw the outline over the picture.
@@ -1534,7 +1532,7 @@ test.describe("pictures", () => {
     await expect(page.getByText("That is not the right password.")).toBeVisible();
     await page.getByLabel("Password", { exact: true }).fill("open sesame");
     await page.keyboard.press("Enter");
-    await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
+    await expect(page.getByText("Your home is 9.3 × 8.9 m.")).toBeVisible();
   });
 
   test("files that can not be used get a clear message", async ({ page }) => {
@@ -1560,7 +1558,7 @@ test.describe("pictures", () => {
     await expect(page.getByText("Choose a PDF, DXF, PNG, JPEG or WebP file.")).toBeVisible();
     // Nothing is stuck: a good file still works.
     await add(page, "flat-mm.dxf");
-    await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
+    await expect(page.getByText("Your home is 9.3 × 8.9 m.")).toBeVisible();
   });
 });
 
@@ -1598,13 +1596,13 @@ test.describe("nothing gets lost", () => {
     await page.getByRole("button", { name: "Cancel" }).click();
     expect((await savedPlan(page)).name).toBe("Theirs 2");
     await editor.button("Save").click();
-    await page.getByRole("button", { name: "Keep mine" }).click();
+    await page.getByRole("button", { name: "Keep my version" }).click();
     await expect(editor.button("Saved")).toBeVisible();
     expect((await savedPlan(page)).name).toBe("Mine");
 
     // Their version can still be opened.
     await editor.button("Options").click();
-    await page.getByRole("menuitem", { name: "Earlier versions" }).click();
+    await page.getByRole("menuitem", { name: "Version history" }).click();
     await page.getByRole("button", { name: /^#3/ }).click();
     await expect(name).toHaveValue("Theirs 2");
     await page.keyboard.press("Escape");
@@ -1636,7 +1634,7 @@ test.describe("nothing gets lost", () => {
     await editor.start();
     await editor.button("Options").click();
     const download = page.waitForEvent("download");
-    await page.getByRole("menuitem", { name: "Export as a file" }).click();
+    await page.getByRole("menuitem", { name: "Export to file" }).click();
     const file = await download;
     expect(file.suggestedFilename()).toBe("exo-floor-planner-Demo-house.json");
     await page.locator("#plan-file").setInputFiles(await file.path());
@@ -1685,7 +1683,7 @@ test("several things are selected, moved and deleted together", async ({ page })
   ] as const) {
     await editor.tool("Furniture");
     // The group stays open for the next piece.
-    if (name === "Round table") await editor.button("Dining").click();
+    if (name === "Round table") await editor.button("Dining room").click();
     await editor.button(name).click();
     await editor.tap(x, y);
   }
@@ -1694,7 +1692,7 @@ test("several things are selected, moved and deleted together", async ({ page })
   await page.keyboard.down("Shift");
   await editor.tap(4, 2);
   await page.keyboard.up("Shift");
-  await expect(page.getByText("2 things selected")).toBeVisible();
+  await expect(page.getByText("2 items selected")).toBeVisible();
   await editor.drag(4, 2, 4.5, 2.5);
   let [floor] = (await editor.save()).floors;
   expect(floor!.furniture.map((f) => [f.x, f.y])).toEqual([
@@ -1708,7 +1706,7 @@ test("several things are selected, moved and deleted together", async ({ page })
   await page.keyboard.down("Shift");
   await editor.drag(1, 1, 5.5, 3.5);
   await page.keyboard.up("Shift");
-  await expect(page.getByText("2 things selected")).toBeVisible();
+  await expect(page.getByText("2 items selected")).toBeVisible();
   await page.keyboard.press("Delete");
   [floor] = (await editor.save()).floors;
   expect(floor!.furniture).toEqual([]);
@@ -1737,7 +1735,7 @@ test.describe("on a phone", () => {
     await expect(last).toBeInViewport();
     expect(await top()).toBe(before);
     // The cross of the word is next to the one that hides the panel, not under it.
-    await page.getByRole("button", { name: "Delete the search word" }).click();
+    await page.getByRole("button", { name: "Clear search" }).click();
     await expect(page.getByPlaceholder("Search devices")).toHaveValue("");
     await expect(panel).toBeVisible();
     expect(await top()).toBe(0);

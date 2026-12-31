@@ -1,7 +1,7 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import { Editor, open, setState } from "./helpers.ts";
 
-const chip = (page: Page): Locator => page.getByRole("button", { name: "Heat map of the rooms" });
+const chip = (page: Page): Locator => page.getByRole("button", { name: "Room heat map" });
 const legend = (page: Page): Locator => page.locator("exo-floor-planner-heat-legend");
 const list = (page: Page): Locator => page.locator("exo-floor-planner-heat");
 const name = (page: Page, room: string): Locator => page.locator("[data-room]", { hasText: room });
@@ -30,7 +30,7 @@ const roomIds = (page: Page): Promise<Record<string, string>> =>
     );
 
 const choose = (page: Page, kind: string): Promise<unknown> =>
-  legend(page).getByLabel("What the colours show").selectOption({ label: kind });
+  legend(page).getByLabel("Heat map type").selectOption({ label: kind });
 
 test("a heat map gives every room its colour and its value", async ({ page }) => {
   const errors = await open(page);
@@ -65,7 +65,7 @@ test("a heat map gives every room its colour and its value", async ({ page }) =>
     device_class: "temperature",
     unit_of_measurement: "°C",
   });
-  await expect(name(page, "Garage")).toContainText("not available");
+  await expect(name(page, "Garage")).toContainText("unavailable");
   await expect(tint(page, ids["Garage"]!)).toHaveAttribute("fill", "url(#no-value)");
 
   await legend(page).getByRole("button", { name: "Turn the heat map off" }).click();
@@ -87,9 +87,9 @@ test("all maps, and the last one is remembered", async ({ page }) => {
   await choose(page, "Air quality");
   await expect(name(page, "Kitchen")).toContainText("fair");
   await expect(name(page, "Living room")).toContainText("good");
-  await choose(page, "Power right now");
+  await choose(page, "Current power");
   await expect(name(page, "Kitchen")).toContainText("1.2 kW");
-  await choose(page, "Energy for the size");
+  await choose(page, "Energy per m²");
   await expect(name(page, "Garage")).toContainText("31 kWh · 2.2×");
 
   await chip(page).click();
@@ -102,14 +102,14 @@ test("all maps, and the last one is remembered", async ({ page }) => {
 test("the list has all floors, and shows where a value comes from", async ({ page }) => {
   const errors = await open(page);
   await chip(page).click();
-  await choose(page, "Energy for the size");
+  await choose(page, "Energy per m²");
   await legend(page).getByRole("button", { name: "Show all rooms" }).click();
   const rooms = list(page).locator(".room");
   await expect(rooms.first()).toHaveAccessibleName(/^Garage 31 kWh Ground floor · 2\.2× average/);
   await expect(rooms).toHaveCount(7);
-  await expect(list(page).getByRole("heading", { name: "Without a sensor" })).toBeVisible();
+  await expect(list(page).getByRole("heading", { name: "No sensor" })).toBeVisible();
 
-  await list(page).getByRole("button", { name: "30 days" }).click();
+  await list(page).getByRole("button", { name: "Last 30 days" }).click();
   await expect(rooms.first()).toHaveAccessibleName(/^Garage 118 kWh/);
 
   // The storage room is in the attic, so the plan goes there.
@@ -200,10 +200,10 @@ test("in the editor, one chooses the sensors of a room and the colours", async (
   const aside = page.locator("exo-floor-planner-editor aside");
   await editor.tap(2, 1);
   const humidity = aside.getByRole("combobox", { name: "Humidity", exact: true });
-  await expect(humidity.locator("option").first()).toHaveText(/^By itself: .+/);
-  await humidity.selectOption({ label: "Nothing, leave this room out" });
+  await expect(humidity.locator("option").first()).toHaveText(/^Automatic: .+/);
+  await humidity.selectOption({ label: "None, leave this room out" });
   await aside.getByRole("combobox", { name: "Temperature", exact: true }).selectOption({
-    label: "Choose the sensors",
+    label: "Choose sensors",
   });
   await aside.getByRole("button", { name: "Add a sensor" }).click();
   await page.getByPlaceholder("Search devices").fill("garage");
@@ -215,7 +215,7 @@ test("in the editor, one chooses the sensors of a room and the colours", async (
   await page.keyboard.press("Escape");
   await aside
     .getByRole("combobox", { name: "CO₂", exact: true })
-    .selectOption({ label: "Own numbers" });
+    .selectOption({ label: "Custom range" });
   await aside.getByRole("textbox", { name: /^To\b/ }).fill("1500");
   await aside.getByRole("textbox", { name: /^To\b/ }).press("Enter");
   const saved = await editor.save();
@@ -260,7 +260,7 @@ test("on a narrow card, the list does not cover the colours, or they the list", 
     await page.setViewportSize({ width, height });
     await open(page);
     const card = page.locator("exo-floor-planner-card");
-    await card.getByRole("button", { name: "Heat map of the rooms" }).click();
+    await card.getByRole("button", { name: "Room heat map" }).click();
     const legend = card.locator("exo-floor-planner-heat-legend");
     await legend.getByRole("button", { name: "Show all rooms" }).click();
     const list = card.locator("exo-floor-planner-heat");

@@ -12,14 +12,14 @@ test("a balcony: railing by itself, a door, posts, glass, and larger", async ({ 
   await expect(page.getByRole("radio", { name: "Balcony" })).toBeChecked();
   // Along the wall of the landing, which has a window there.
   await editor.drag(4, 8.5, 7.6, 9.6);
-  await expect(page.getByRole("heading", { name: "Area outside" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Outdoor area" })).toBeVisible();
   await expect(page.getByLabel("Name")).toHaveValue("Balcony");
   const railing = page.getByRole("combobox", { name: "Railing", exact: true });
   await expect(railing).toHaveValue("railing");
   await railing.selectOption("glass_railing");
-  await editor.button("Posts below it").click();
-  await expect(editor.button("Posts below it")).toHaveCount(0);
-  await editor.button("Set a balcony door").click();
+  await editor.button("Support posts").click();
+  await expect(editor.button("Support posts")).toHaveCount(0);
+  await editor.button("Add a balcony door").click();
   await expect(page.getByRole("heading", { name: "Sliding door" })).toBeVisible();
 
   const saved = (await editor.save()).floors;

@@ -31,7 +31,7 @@ async function goInside(page: Page): Promise<string[]> {
   const errors = await open(page);
   await button(page, "Show in 3D").click();
   await rests(page);
-  await button(page, "Walk through the house").click();
+  await button(page, "Walk through").click();
   await rests(page);
   return errors;
 }
@@ -72,7 +72,7 @@ test("one stands in the house, walks, turns and leaves again", async ({ page }) 
   await rests(page);
   expect((await camera(page)).distance).toBeGreaterThan(8);
   expect((await camera(page)).polar).toBeLessThan(70);
-  await expect(button(page, "Go ahead")).toHaveCount(0);
+  await expect(button(page, "Forward")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -91,7 +91,7 @@ test("a button walks as long as a finger is on it, and also with one key press",
   expect(await frames(page)).toBe(after);
 
   const at = await eye(page);
-  await button(page, "Go back").focus();
+  await button(page, "Back").focus();
   await page.keyboard.press("Enter");
   await rests(page);
   const [x, y] = await eye(page);
@@ -171,7 +171,7 @@ test("at night, one looks through the windows into the dark garden", async ({ pa
       return (scene.models[0]!.model as { lit: { visible: boolean } }).lit.visible;
     });
   await expect.poll(shines).toBe(true);
-  await button(page, "Walk through the house").click();
+  await button(page, "Walk through").click();
   await rests(page);
   expect(await shines()).toBe(false);
   await page.keyboard.press("Escape");
@@ -190,14 +190,14 @@ test("the stairs lead to the next floor and back", async ({ page }) => {
     const { x, y } = inside.floor.furniture.find((f) => f.type.includes("stairs"))!;
     inside.put({ ...inside.walker, at: [x, y] });
   });
-  await page.getByRole("button", { name: /^Go upstairs to/ }).click();
+  await page.getByRole("button", { name: /^Upstairs to/ }).click();
   await expect(page.getByRole("tab", { name: "First floor" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
   await rests(page);
   expect((await eye(page))[2]).toBeGreaterThan(3.5);
-  await page.getByRole("button", { name: /^Go downstairs to/ }).click();
+  await page.getByRole("button", { name: /^Downstairs to/ }).click();
   await rests(page);
   await expect(page.getByRole("tab", { name: "Ground floor" })).toHaveAttribute(
     "aria-selected",
@@ -215,7 +215,7 @@ test("on a phone, all buttons are on the screen and none is on top of another", 
   const page = await context.newPage();
   const errors = await goInside(page);
   const boxes = [];
-  for (const name of ["Turn left", "Go back", "Go ahead", "Turn right", "Stop walking"]) {
+  for (const name of ["Turn left", "Back", "Forward", "Turn right", "Stop walking"]) {
     boxes.push((await button(page, name).boundingBox())!);
   }
   for (const [i, a] of boxes.entries()) {
