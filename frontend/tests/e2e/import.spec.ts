@@ -28,7 +28,7 @@ const box = (floor: Floor): number[] => {
 test("a DXF with two floors, from the start page to the saved plan", async ({ page }) => {
   const errors = await open(page, "page=panel&plan=none");
   await page
-    .getByLabel("Import a floor plan (PDF, DXF or picture)")
+    .getByLabel("Import a floor plan (PDF, DXF, picture or Sweet Home 3D)")
     .setInputFiles(sample("two-floors.dxf"));
   await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
   expect(await count(page, "Rooms")).toBe("9");
@@ -69,7 +69,7 @@ test("a DXF with two floors, from the start page to the saved plan", async ({ pa
 test("furniture comes along, and a guess can be swapped for the right piece", async ({ page }) => {
   const errors = await open(page, "page=panel&plan=none");
   await page
-    .getByLabel("Import a floor plan (PDF, DXF or picture)")
+    .getByLabel("Import a floor plan (PDF, DXF, picture or Sweet Home 3D)")
     .setInputFiles(sample("furnished.dxf"));
   await expect(page.getByText("This home is 9.3 × 8.9 m.")).toBeVisible();
   expect(await count(page, "Furniture")).toBe("21");

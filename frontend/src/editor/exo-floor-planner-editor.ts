@@ -59,7 +59,7 @@ import { FENCES, GATES } from "../core/furniture/fences.ts";
 import type { Check } from "../core/import/review.ts";
 import { trialOf } from "../core/lamps.ts";
 import { isOpen, isStairs, openAbove, stairwell } from "../core/stairwell.ts";
-import { ImportError, MAX_FILE_MB, fileKind, type FileKind } from "../import/files.ts";
+import { ImportError, MAX_FILE_MB, fileKind, isSweetHome, type FileKind } from "../import/files.ts";
 import type { PdfFile } from "../import/pdf.ts";
 import { canvasToPicture, preparePicture, type PreparedPicture } from "../import/picture.ts";
 import { DrawingReader } from "../import/reader.ts";
@@ -141,6 +141,7 @@ type Dialog =
     }
   | { readonly kind: "versions"; readonly versions: readonly PlanVersion[] }
   | { readonly kind: "problems"; readonly problems: readonly PlanProblem[] }
+  | { readonly kind: "left"; readonly names: readonly string[] }
   | { readonly kind: "shortcuts" }
   | { readonly kind: "about"; readonly installed: string | null };
 
@@ -1033,7 +1034,32 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
+  /** Tells what an import could not take over. */
+  showLeft(names: readonly string[]): void {
+    if (names.length > 0) this.dialog = { kind: "left", names };
+  }
+
+  private async importHome(file: File): Promise<void> {
+    const { HomeError, openHome } = await import("../import/sweet-home.ts");
+    try {
+      const { plan, left } = await openHome(file, Object.values(this.hass?.areas ?? {}));
+      if (!(await this.mayLeave())) return;
+      const summary = await this.client.import(plan);
+      this.openPlan(summary.id);
+      this.say(t("import.done"));
+      this.showLeft(left);
+    } catch (error) {
+      this.say(
+        error instanceof HomeError
+          ? t(error.key)
+          : t("error.general", { message: toApiError(error).message }),
+        true,
+      );
+    }
+  }
+
   async importPlan(file: File): Promise<void> {
+    if (isSweetHome(file)) return this.importHome(file);
     if (await isBackup(file)) {
       this.dialog = { kind: "backup", file };
       return;
@@ -1184,7 +1210,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
     if (!file) return;
     event.preventDefault();
     if (isModelFile(file)) void this.addModel(file);
-    else if (/\.(json|zip)$/i.test(file.name)) void this.importPlan(file);
+    else if (/\.(json|zip|sh3[dx])$/i.test(file.name)) void this.importPlan(file);
     else void this.importFile(file);
   };
 
@@ -1672,7 +1698,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
         id="plan-file"
         type="file"
         hidden
-        accept="application/json,application/zip,.json,.zip"
+        accept="application/json,application/zip,.json,.zip,.sh3d,.sh3x"
         @change=${(event: Event) => {
           const input = event.target as HTMLInputElement;
           const file = input.files?.[0];
@@ -2330,6 +2356,19 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
                   .slice(0, 20)
                   .map((p) => html`<li><code>${p.path}</code> ${p.message}</li>`)}
               </ul>`,
+        );
+      case "left":
+        return frame(
+          t("sweet.left_title"),
+          html`<p>${t("sweet.left_text")}</p>
+            <ul class="problems">
+              ${dialog.names.slice(0, 20).map((name) => html`<li>${name}</li>`)}
+              ${
+                dialog.names.length > 20
+                  ? html`<li>${t("sweet.more", { count: dialog.names.length - 20 })}</li>`
+                  : nothing
+              }
+            </ul>`,
         );
       case "shortcuts":
         return frame(t("keys.title"), renderShortcuts());

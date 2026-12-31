@@ -7,6 +7,7 @@ import { statesChanged } from "../core/device-state.ts";
 import type { Floor, Plan } from "../core/types.ts";
 import { fireEvent } from "../data/actions.ts";
 import { isBackup } from "../data/backup.ts";
+import { isSweetHome } from "../import/files.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import type { Access } from "../data/plan-client.ts";
 import { hassFor, NO_LIMITS } from "../data/rights.ts";
@@ -34,6 +35,8 @@ export class ExoPanel extends LitElement {
   @state() private problem: string | null = null;
   /** Chosen on the start page. The editor reads it as soon as it is there. */
   @state() private fileToImport: File | null = null;
+  /** What an import could not take over. The editor tells it. */
+  @state() private left: readonly string[] = [];
   /** A backup that was chosen on the start page. */
   @state() private backup: File | null = null;
 
@@ -143,6 +146,7 @@ export class ExoPanel extends LitElement {
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
+    if (isSweetHome(file)) return this.importHome(file);
     await this.create(this.newPlan());
     if (!this.editing) return;
     this.fileToImport = file;
@@ -150,6 +154,11 @@ export class ExoPanel extends LitElement {
 
   protected override updated(): void {
     const editor = this.renderRoot.querySelector<ExoEditor>("exo-floor-planner-editor");
+    if (editor && this.left.length > 0) {
+      const { left } = this;
+      this.left = [];
+      void editor.updateComplete.then(() => editor.showLeft(left));
+    }
     if (!editor || !this.fileToImport) return;
     const file = this.fileToImport;
     this.fileToImport = null;
@@ -168,11 +177,24 @@ export class ExoPanel extends LitElement {
     }
   }
 
+  private async importHome(file: File): Promise<void> {
+    const { HomeError, openHome } = await import("../import/sweet-home.ts");
+    try {
+      const { plan, left } = await openHome(file, Object.values(this.hass?.areas ?? {}));
+      await this.create(plan);
+      if (this.editing) this.left = left;
+    } catch (error) {
+      if (!(error instanceof HomeError)) throw error;
+      this.problem = t(error.key);
+    }
+  }
+
   private async importFile(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
+    if (isSweetHome(file)) return this.importHome(file);
     if (await isBackup(file)) {
       await import("../editor/index.ts");
       this.backup = file;
@@ -374,7 +396,7 @@ export class ExoPanel extends LitElement {
         ${t("start.import_plan")}
         <input
           type="file"
-          accept="application/pdf,image/png,image/jpeg,image/webp,.pdf,.dxf,.dwg"
+          accept="application/pdf,image/png,image/jpeg,image/webp,.pdf,.dxf,.dwg,.sh3d,.sh3x"
           @change=${this.startWithFile}
         />
       </label>
@@ -382,7 +404,7 @@ export class ExoPanel extends LitElement {
         ${t("start.import")}
         <input
           type="file"
-          accept="application/json,application/zip,.json,.zip"
+          accept="application/json,application/zip,.json,.zip,.sh3d,.sh3x"
           @change=${this.importFile}
         />
       </label>

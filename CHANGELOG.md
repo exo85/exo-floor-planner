@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.7.0
+
+**New: import from Sweet Home 3D.** Did you draw your home there already? Choose the `.sh3d` file on the start page, or in the editor
+under **Options**, **Import a file as a new plan**. It becomes a new plan, and your other plans stay as they are. It takes over all
+floors with their walls (round ones as well), rooms, doors and windows with the side they open to, furniture with its size and
+colour, lamps, stairs with the hole above them, and the areas around the house. Rooms get linked to the areas of Home Assistant that
+have the same name.
+
+Furniture becomes the piece of ours that is most like it, so it looks different. What we have nothing for is listed after the
+import. Pictures, 3D models and the place of your house on the map are not taken over. The file does not leave your browser, only
+the finished plan goes to your Home Assistant. Files from before version 5.3 have to be saved again with a newer Sweet Home 3D.
+
+This was tested with invented homes that are written in the same format. If one of yours does not work, please report it.
+
 ## 1.6.0
 
 **New: Polish and Swedish.** Exo Floor Planner speaks the language of your Home Assistant: the plan, all windows, the editor, the

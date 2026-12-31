@@ -94,7 +94,7 @@ For a new version, do the same, and replace what is there. Your plans are stored
 ## Quick start
 
 1. Go to **Settings > Devices & services > Add integration** and choose **Exo Floor Planner**. There is nothing to fill in.
-2. Open **Exo Floor Planner** in the sidebar. Choose **Start drawing**, or **Import a floor plan** if you have a PDF, a DXF file or a picture.
+2. Open **Exo Floor Planner** in the sidebar. Choose **Start drawing**, or **Import a floor plan** if you have a PDF, a DXF file, a picture or a home from Sweet Home 3D.
 3. Draw your rooms, then add doors, windows, furniture and the garden. For an imported plan: check the size, look at the marked places, and press **Use this plan**.
 4. Choose **Devices** and place your lamps, sensors and other devices. Then press **Save**.
 5. Edit a dashboard, add the card **Exo Floor Planner**, and press **3D**.
@@ -112,6 +112,7 @@ Administrators, and the people they choose, can change a plan. Everybody who can
 | DXF (text)                 | Walls, doors, windows, rooms, names and furniture                                                |
 | PDF from a drawing program | The same                                                                                         |
 | Scan, photo, scanned PDF   | A picture with the right scale, to draw on top of it                                             |
+| Sweet Home 3D (`.sh3d`)    | A new plan with all floors, walls, rooms, doors, windows and most of the furniture               |
 | DWG, binary DXF            | Not possible. Save the drawing as a text DXF first, for example with the free ODA File Converter |
 
 ## Options of the card
@@ -414,7 +415,7 @@ The backups of Home Assistant itself have your plans as well.
 
 - Your plan is stored in your Home Assistant, and nowhere else.
 - Exo Floor Planner sends nothing to anybody: no account, no cloud, no statistics, no files from other servers.
-- PDF and DXF files are read in your browser. Only the plan that you save goes to your Home Assistant, or the picture if you choose to draw on top of one.
+- PDF, DXF and Sweet Home 3D files are read in your browser. Only the plan that you save goes to your Home Assistant, or the picture if you choose to draw on top of one.
 - Pictures of a plan can only be opened by people who are logged in, or with a link that Home Assistant signs and that ends after a while.
 
 ## Known limits

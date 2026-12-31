@@ -1,5 +1,8 @@
 /** Finds out what a file really is. Names can lie, the first bytes do not. */
 
+/** Only by its name: a backup is a zip file as well. */
+export const isSweetHome = (file: File): boolean => /\.sh3[dx]$/i.test(file.name);
+
 export type FileKind = "png" | "jpeg" | "webp" | "pdf" | "dxf" | "dwg" | "unknown";
 
 /** The same limits as on the server and in the plan for DXF. */

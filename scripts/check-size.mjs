@@ -19,8 +19,8 @@ const worker = `assets/${readdirSync(join(root, "assets")).find((f) => f.startsW
 
 const LIMITS = [
   { name: "Card with 2D view", file: entries.card, limit: 605 },
-  { name: "Sidebar page", file: entries.panel, limit: 740 },
-  { name: "Editor", file: chunk("editor"), limit: 1115, later: true },
+  { name: "Sidebar page", file: entries.panel, limit: 745 },
+  { name: "Editor", file: chunk("editor"), limit: 1122, later: true },
   { name: "3D view", file: chunk("view3d"), limit: 1315, later: true },
   { name: "Reader for own 3D models", file: chunk("gltf"), limit: 300, later: true },
   { name: "Alarm window", file: chunk("alarm"), limit: 616, later: true },
@@ -33,7 +33,7 @@ const LIMITS = [
   { name: "Search", file: chunk("find"), limit: 598, later: true },
   { name: "Media player", file: chunk("media"), limit: 610, later: true },
   { name: "Energy window", file: chunk("energy"), limit: 640, later: true },
-  { name: "PDF import", file: chunk("pdf"), limit: 1665, later: true },
+  { name: "PDF import", file: chunk("pdf"), limit: 1675, later: true },
   // Only the language that somebody uses gets loaded, on top of the others.
   { name: "Polish: editor", file: chunk("editor.pl"), limit: 100, later: true },
   { name: "Polish: views", file: chunk("view.pl"), limit: 25, later: true },
