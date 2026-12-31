@@ -69,7 +69,7 @@ describe("doors of furniture", () => {
 
   test.each(FURNITURE.map((f) => [f.type, f] as const))("%s opens to the front", (_name, f) => {
     for (const door of doorsOf(furnitureParts(f))) {
-      if (door.kind === "roll" || door.kind === "fold") continue;
+      if (["roll", "fold", "hatch"].includes(door.kind)) continue;
       const closed = doorMotion(door, f.d, 0);
       expect(closed([0.2, 0.3, 0.4])).toEqual([0.2, 0.3, 0.4].map((v) => expect.closeTo(v, 9)));
       // The drawers of an island can look the other way.

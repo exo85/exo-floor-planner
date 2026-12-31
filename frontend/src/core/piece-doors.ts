@@ -6,6 +6,7 @@ import { clothMotion, isCloth } from "./furniture/rolled.ts";
 import { furnitureParts } from "./furniture.ts";
 import { FRONTS, frontDoors } from "./furniture/fronts.ts";
 import type { Door, DoorKind, Part, Tone } from "./furniture/parts.ts";
+import { hatchMotion } from "./furniture/hatch.ts";
 import { hull } from "./geometry/polygon.ts";
 import { rotate } from "./geometry/vec.ts";
 import { leanOf } from "./leaning.ts";
@@ -154,6 +155,10 @@ function motionOf({ kind, parts }: PieceDoor, depth: number, open: number): (p: 
         return [x, back + dy * c - dz * s, door.z + dy * s + dz * c];
       };
     }
+    case "hatch": {
+      const move = hatchMotion(parts, open);
+      return ([x, y, z]) => [x, ...move(y, z)];
+    }
     case "drawer": {
       const way = drawerWay(depth) * open;
       return ([x, y, z]) => [x, y + way, z];
@@ -174,11 +179,12 @@ function motionOf({ kind, parts }: PieceDoor, depth: number, open: number): (p: 
   }
 }
 
-const cornersOf = ({ x, y, z, w, d, h, turn }: Part): Vertex[] =>
+const cornersOf = ({ x, y, z, w, d, h, turn, rise }: Part): Vertex[] =>
   [-1, 1].flatMap((i) =>
     [-1, 1].flatMap((j) => {
       const [dx, dy] = rotate([(i * w) / 2, (j * d) / 2], turn);
-      return [z, z + h].map((at): Vertex => [x + dx, y + dy, at]);
+      const low = j < 0 ? z + rise : z;
+      return [low, low + h].map((at): Vertex => [x + dx, y + dy, at]);
     }),
   );
 

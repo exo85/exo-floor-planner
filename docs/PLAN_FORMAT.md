@@ -237,7 +237,7 @@ ignore these.
 After the first `corner`, the units go on along the wall on the right. With two corners, the first units are along the wall
 on the left.
 
-`out` is how far an awning without a motor is out, 0 (rolled up) to 100, the default. With a motor, a switch or a helper in
+For an attic ladder without a sensor, 50 or more means that its hatch is open. `out` is how far an awning without a motor is out, 0 (rolled up) to 100, the default. With a motor, a switch or a helper in
 `door_entities`, that one knows better.
 
 `model` is for own 3D models, pieces of the type `own_model`. `null` is the default. It has the `id` of the file on the server,

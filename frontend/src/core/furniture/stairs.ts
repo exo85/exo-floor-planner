@@ -1,11 +1,16 @@
 /** Stairs: how many steps they have, on which side one can hold on, and where they turn. */
 import { USUAL_STAIRS, type Furniture, type StairsBuild } from "../types.ts";
+import { ATTIC_LADDER } from "./hatch.ts";
 import { box, mirror, place, rod, round, slope, times, type Part } from "./parts.ts";
 
 export const STAIR_TYPES = ["stairs", "stairs_corner", "stairs_u", "spiral_stairs"] as const;
 type StairType = (typeof STAIR_TYPES)[number];
-export const isStairs = <T extends Pick<Furniture, "type">>(f: T): boolean =>
+/** One can choose their steps and their railing. */
+export const hasStairsBuild = <T extends Pick<Furniture, "type">>(f: T): boolean =>
   (STAIR_TYPES as readonly string[]).includes(f.type);
+/** Everything on which one goes up to the next floor. */
+export const isStairs = <T extends Pick<Furniture, "type">>(f: T): boolean =>
+  hasStairsBuild(f) || f.type === ATTIC_LADDER;
 
 /** How high a railing is above a step, and how thick. */
 const RAIL = 0.9;

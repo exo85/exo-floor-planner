@@ -113,6 +113,8 @@ describe("mesh builder", () => {
     for (const t of all) expect(sameDirection(front(t), t.normal)).toBe(true);
     const top = all.filter((t) => t.normal[1]! > 0.1);
     expect(top).toHaveLength(2);
+    // Its underside looks the other way.
+    expect(all.filter((t) => t.normal[1]! < -0.1)).toHaveLength(2);
     expect(top[0]!.normal[2]).toBeCloseTo(1 / Math.hypot(1, 2), 5);
   });
 
@@ -130,4 +132,22 @@ describe("mesh builder", () => {
       expect(t.normal[1]).toBeGreaterThan(0.1);
     }
   });
+});
+
+test("what hangs high has an underside, and what stands on the floor needs none", () => {
+  const below = (part: ReturnType<typeof box>): Triangle[] => {
+    const builder = new MeshBuilder();
+    builder.part([1, 1], 30, part, "#ffffff");
+    return triangles(builder.build()).filter(({ normal }) => normal[1]! < -0.5);
+  };
+  for (const part of [
+    box(0, 0, 1.4, 1, 0.4, 0.3),
+    round(0, 0, 2, 0.4, 0.4, 0.2),
+    slope(0, 0, 1, 1, 1, 0.04, 1),
+  ]) {
+    const seen = below(part);
+    expect(seen.length).toBeGreaterThan(1);
+    for (const triangle of seen) expect(sameDirection(front(triangle), triangle.normal)).toBe(true);
+  }
+  expect(below(box(0, 0, 0.4, 1, 1, 0.3))).toEqual([]);
 });

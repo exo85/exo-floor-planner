@@ -23,7 +23,8 @@ import {
   type WiringPoint,
 } from "./types.ts";
 import { startUnits } from "./furniture/own-kitchen.ts";
-import { isStairs } from "./furniture/stairs.ts";
+import { ATTIC_LADDER } from "./furniture/hatch.ts";
+import { hasStairsBuild } from "./furniture/stairs.ts";
 import { edges, labelPoint, pointInPolygon, withoutRepeats } from "./geometry/polygon.ts";
 import {
   add,
@@ -564,7 +565,8 @@ export function addFurniture(
     y,
     w: size.w,
     d: size.d,
-    h: size.h,
+    // The hatch is in the ceiling.
+    h: type === ATTIC_LADDER ? floor.height : size.h,
     z: size.z,
     rotation,
     color: null,
@@ -596,7 +598,7 @@ export function swapPiece(floor: Floor, id: string, type: string): Floor {
     doors: null,
     drawers: null,
     drawers_at: null,
-    stairs: isStairs(next) ? piece.stairs : null,
+    stairs: hasStairsBuild(next) ? piece.stairs : null,
     units: startUnits(type),
     model: null,
     out: 100,

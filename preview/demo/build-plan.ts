@@ -22,7 +22,7 @@ import {
 } from "../../frontend/src/core/ops.ts";
 import { labelPoint } from "../../frontend/src/core/geometry/polygon.ts";
 import { newPreset } from "../../frontend/src/core/presets.ts";
-import { stairsFromBelow } from "../../frontend/src/core/stairwell.ts";
+import { openAbove, stairsFromBelow } from "../../frontend/src/core/stairwell.ts";
 import type {
   Chore,
   Device,
@@ -505,7 +505,12 @@ function firstFloor(empty: Floor): Floor {
     .put("double_bed", [1.4, 5.5], { color: "#c08a7a" })
     .put("sideboard", [3.35, 7.2])
     .put("stairs", [4.95, 7.7], { rotation: 90, d: 2.4 })
-    .put("plant", [7.5, 7.9])
+    .put("plant", [6.45, 7.95])
+    .put("attic_ladder", [7.3, 7], {
+      free: true,
+      h: empty.height,
+      door_entities: ["binary_sensor.attic_hatch"],
+    })
     .balcony(
       "Balcony",
       [
@@ -623,6 +628,8 @@ export function buildDemoPlan(): Plan {
     roof: { ...PLAIN_ROOF, pitch: 30, solar: ["bottom"] },
   }));
   const first = plan.floors[1]!;
+  const ladder = first.furniture.find((f) => f.type === "attic_ladder")!;
+  plan = openAbove(plan, first.id, ladder)!.plan;
   plan = addBalconyPosts(plan, first.id, first.grounds[0]!.id)!;
   // Only the garage has nothing above it.
   plan = updateFloor(plan, plan.floors[0]!.id, (f) => ({

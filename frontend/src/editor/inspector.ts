@@ -13,6 +13,7 @@ import { slopeOver } from "../core/roof-windows.ts";
 import { resizing } from "./own-models.ts";
 import { inProportion } from "../core/model-shape.ts";
 import { isCloth } from "../core/furniture/rolled.ts";
+import { hasStairsBuild } from "../core/furniture/stairs.ts";
 import { OWN_KITCHEN, START_KITCHEN } from "../core/furniture/own-kitchen.ts";
 import { LENGTH_SYSTEMS, gridSteps } from "../core/lengths.ts";
 import { kitchenFields, stairFields, stairsHint } from "./build-fields.ts";
@@ -1390,6 +1391,7 @@ function doorName(doors: readonly PieceDoor[], index: number): string {
   const { kind, parts } = doors[index]!;
   if (isCloth(kind)) return t("furniture.roll");
   if (kind === "vent") return t("furniture.vent");
+  if (kind === "hatch") return t("furniture.hatch");
   const what = kind === "drawer" ? "drawer" : kind === "lid" ? "lid" : "door";
   if (doors.length === 1) return t(`furniture.${what}`);
   if (doors.length > 2) return t(`furniture.${what}_number`, { number: index + 1 });
@@ -1430,7 +1432,7 @@ function renderBuild(
   f: Furniture,
   change: (patch: Partial<Furniture>) => void,
 ): TemplateResult | typeof nothing {
-  if (isStairs(f)) {
+  if (hasStairsBuild(f)) {
     return section("stairs", t("stairs.title"), stairFields(f, change), {
       icon: "stairs",
       hint: stairsHint(f),
@@ -1520,9 +1522,10 @@ function renderPieceDoors(
   // The cloth of an awning. Its motor also tells how far it is out.
   const rolls = isCloth(doors[0]!.kind);
   const vents = doors[0]!.kind === "vent";
+  const hatch = doors[0]!.kind === "hatch";
   const domains = rolls ? ["cover", "switch", "input_boolean"] : ["binary_sensor", "cover"];
   const content = html`<p class="help">
-      ${t(`furniture.${rolls ? "roll" : vents ? "vent" : "doors"}_help`)}
+      ${t(`furniture.${rolls ? "roll" : vents ? "vent" : hatch ? "hatch" : "doors"}_help`)}
     </p>
     ${(rolls ? doors.slice(0, 1) : doors).map((_, i) => {
       const sensor = f.door_entities[i] ?? null;
@@ -1563,14 +1566,28 @@ function renderPieceDoors(
             ${button(t("furniture.roll_out"), () => change({ out: 100 }))}
             ${button(t("furniture.roll_up"), () => change({ out: 0 }))}
           </div>`
-      : nothing;
+      : hatch && !f.door_entities[0]
+        ? checkField({
+            label: t("furniture.hatch_open"),
+            value: f.out >= 50,
+            change: (open) => change({ out: open ? 100 : 0 }),
+          })
+        : nothing;
   return section(
     "piece_doors",
-    t(rolls ? "furniture.awning" : vents ? "furniture.vent_title" : "furniture.doors"),
+    t(
+      rolls
+        ? "furniture.awning"
+        : vents
+          ? "furniture.vent_title"
+          : hatch
+            ? "furniture.hatch"
+            : "furniture.doors",
+    ),
     html`${byHand} ${content}`,
     {
       icon: rolls ? "awning" : "sensor",
-      open: rolls || vents,
+      open: rolls || vents || hatch,
       hint: f.door_entities.flatMap((id) => (id ? [entityName(hass, id)] : [])).join(", "),
     },
   );

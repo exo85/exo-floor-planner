@@ -26,7 +26,8 @@ import { DINING, KIDS, LIVING, SLEEPING, WORK } from "./furniture/rooms.ts";
 import { WATER } from "./furniture/water.ts";
 import { OWN_KITCHEN, OWN_KITCHENS, kitchenParts } from "./furniture/own-kitchen.ts";
 import { OWN_MODEL_TYPE, modelParts } from "./own-model.ts";
-import { isStairs, stairParts } from "./furniture/stairs.ts";
+import { ATTIC_LADDER, closedHatch } from "./furniture/hatch.ts";
+import { hasStairsBuild, stairParts } from "./furniture/stairs.ts";
 import { isCloth, rolledIn } from "./furniture/rolled.ts";
 import { withFront } from "./furniture/fronts.ts";
 import { withRoles } from "./furniture/roles.ts";
@@ -103,7 +104,7 @@ export function furnitureParts({
   const known = byType.get(type);
   if (!known) return [box(0, 0, 0, w, d, h, "main", 0.02)];
   const usual =
-    stairs && isStairs(known)
+    stairs && hasStairsBuild(known)
       ? stairParts({ type, w, d, h }, stairs)
       : units && type === OWN_KITCHEN
         ? kitchenParts(units, w, d, h)
@@ -115,6 +116,7 @@ export function furnitureParts({
   const all = withRoles(known, parts, [w, d, h]);
   // A motor says itself how far it is out. The cloth is moved to there when it is drawn.
   const isDrawnOut = out >= 100 || Boolean(door_entities[0]);
+  if (type === ATTIC_LADDER) return isDrawnOut || out >= 50 ? all : closedHatch(all, w, d, h);
   return isDrawnOut || !all.some((p) => p.door && isCloth(p.door.kind))
     ? all
     : rolledIn(all, out / 100);

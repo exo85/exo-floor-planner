@@ -31,6 +31,9 @@ function linear(color: string): readonly [number, number, number] {
   return rgb;
 }
 
+/** Below this height, in metres, nobody looks at things from below. */
+const SEEN_FROM_BELOW = 1.2;
+
 /**
  * Takes plan coordinates (`y` down the plan, `z` up) and writes three.js coordinates
  * (`y` up). This is the only place where they are exchanged.
@@ -161,6 +164,11 @@ export class MeshBuilder {
       return [at[0] + px, at[1] + py];
     };
     const turn = (p: Point): Point => rotate(p, part.turn + rotation);
+    // One looks into the roof of a tent, so that stays open.
+    const isTent = part.shape === "box" && part.taper !== 1;
+    if (part.shape !== "ball" && !isTent && z0 + part.rise >= SEEN_FROM_BELOW) {
+      this.underside(part, move, turn, z0, color, surface);
+    }
     if (part.shape === "box" && (part.rise > 0 || part.taper !== 1)) {
       this.roof(part, move, turn, z0, z1, color, surface);
     } else if (part.shape === "box") {
@@ -170,6 +178,31 @@ export class MeshBuilder {
       this.cylinder(part, move, turn, z0, z1, color, surface);
     } else {
       this.ball(part, move, turn, z0, z1, color, surface);
+    }
+  }
+
+  /** Somebody who walks through the house sees this of what hangs high. */
+  private underside(
+    { shape, outline, w, d, r, rise }: Part,
+    move: (p: Point) => Point,
+    turn: (p: Point) => Point,
+    z0: number,
+    color: string,
+    surface: Surface,
+  ): void {
+    const sides = Math.max(w, d) < 0.12 ? 6 : 20;
+    const edge =
+      shape === "cylinder"
+        ? Array.from({ length: sides }, (_, i): Point => {
+            const angle = (i / sides) * Math.PI * 2;
+            return [(Math.cos(angle) * w) / 2, (Math.sin(angle) * d) / 2];
+          })
+        : (outline ?? roundedBox(w, d, r));
+    const at = (p: Point): Vertex => [...move(p), z0 + (rise > 0 ? 0.5 - p[1] / d : 0) * rise];
+    const long = Math.hypot(rise / d, 1);
+    const normal: Vertex = [...turn([0, -rise / d / long]), -1 / long];
+    for (const [a, b, c] of triangulate(edge)) {
+      this.triangle(at(a), at(b), at(c), normal, color, z0, surface);
     }
   }
 

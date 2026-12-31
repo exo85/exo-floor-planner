@@ -41,7 +41,7 @@ export type Tone = (typeof TONES)[number];
 /**
  * How a door opens: around its left or right side, down like the one of an oven, up like a
  * lid (a `vent` only a little), out like a drawer, or to the side. The cloth of an awning rolls out,
- * or folds up like a fan.
+ * or folds up like a fan. A `hatch` in the ceiling comes down with its ladder.
  */
 export type DoorKind =
   | "left"
@@ -52,6 +52,7 @@ export type DoorKind =
   | "drawer"
   | "slide_left"
   | "slide_right"
+  | "hatch"
   | "roll"
   | "fold";
 

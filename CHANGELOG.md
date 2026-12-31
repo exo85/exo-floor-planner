@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.0
+
+**New: the attic ladder works like stairs.** Link the sensor or the motor of the attic hatch to the **Attic ladder** from the list of
+furniture. When the hatch is closed, you see only its lid in the ceiling. When it opens, the lid swings down and the ladder unfolds,
+in 2D and in 3D. No sensor? Then say with a tick whether the hatch is open. The button **Hole for the stairs** opens the floor above
+it, just as large as the hatch. When you walk through your house, you go up and down there like on stairs. A new attic ladder
+reaches the ceiling by itself.
+
+**Better:** when you walk through your house, lamps, wall cabinets and everything else above you have an underside. Before, you
+looked through them from below.
+
 ## 1.4.0
 
 **New: balconies.** On an upper floor, the tool **Garden** is now called **Balcony**. Draw the balcony along the outside of a wall.

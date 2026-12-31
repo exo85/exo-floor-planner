@@ -1,5 +1,6 @@
 /** Stairs need a hole in the floor above them. */
 import { isStairs } from "./furniture/stairs.ts";
+import { ATTIC_LADDER, hatchLength } from "./furniture/hatch.ts";
 import { sharedArea } from "./geometry/cut.ts";
 import { area } from "./geometry/polygon.ts";
 import { rotate, roundPoint } from "./geometry/vec.ts";
@@ -33,6 +34,11 @@ export function stairwell({ type, x, y, w, d, rotation, stairs }: Furniture): Po
             [r, b],
             [-r, b],
           ];
+  if (type === ATTIC_LADDER) {
+    // Only the hatch, not the way that the ladder needs below it.
+    const front = hatchLength(d) - b;
+    for (const i of [2, 3]) shape[i] = [shape[i]![0], front];
+  }
   const side = stairs?.turn === "left" ? -1 : 1;
   return shape.map(([px, py]): Point => {
     const [i, j] = rotate([px * side, py], rotation);

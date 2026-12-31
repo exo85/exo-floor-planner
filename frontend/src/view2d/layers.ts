@@ -1,4 +1,5 @@
 /** Draws a floor as SVG. One unit is one metre; the group around it does the scaling. */
+import { ATTIC_LADDER } from "../core/furniture/hatch.ts";
 import { isCloth } from "../core/furniture/rolled.ts";
 import { nothing, svg, type SVGTemplateResult, type TemplateResult } from "lit";
 import { mdiLock, mdiLockOpenVariant } from "@mdi/js";
@@ -18,7 +19,7 @@ import {
 } from "../core/floor-geometry.ts";
 import { roomKey } from "../core/energy.ts";
 import { isGate, isRun } from "../core/fences.ts";
-import { type Part, type Tone } from "../core/furniture.ts";
+import { furnitureParts, type Part, type Tone } from "../core/furniture.ts";
 import { robotMiddle, robotParts, travelKind } from "../core/travel.ts";
 import { sharedArea } from "../core/geometry/cut.ts";
 import { rectangle, signedArea } from "../core/geometry/polygon.ts";
@@ -340,11 +341,16 @@ function renderPart(part: Part, f: Furniture, paint: Paint, hangs: boolean): SVG
 
 const topOf = (p: Part): number => p.z + p.h + p.rise;
 
+/** An awning with a drive is drawn as far out as it is, and an attic hatch when it is open. */
+const paperParts = (f: Furniture): readonly Part[] =>
+  f.type === ATTIC_LADDER && f.door_entities.some(Boolean)
+    ? furnitureParts({ ...f, out: 0, door_entities: [] })
+    : stillParts(f, ["roll", "fold"]);
+
 export function renderPiece(
   f: Furniture,
   paint: Paint,
-  // The cloth of an awning with a drive is drawn as far out as it is.
-  shown: readonly Part[] = stillParts(f, ["roll", "fold"]),
+  shown: readonly Part[] = paperParts(f),
 ): SVGTemplateResult {
   const parts = [...shown].sort((a, b) => topOf(a) - topOf(b));
   // One looks through what hangs on the wall, to see the counter below it.
@@ -440,6 +446,12 @@ export function renderPieceDoors(
       if (open < 0.02 && !problem) return nothing;
       const [x, y, turn] = [piece.x, piece.y, piece.rotation].map(n);
       const place = `translate(${x} ${y}) rotate(${turn})`;
+      if (door.kind === "hatch" && !problem) {
+        const [lid, ...ladder] = door.parts;
+        const d = pathOf(doorOutline({ ...door, parts: [lid!] }, piece.d, open));
+        return svg`<path class="open" transform=${place} d=${d} />
+          ${open > 0.5 ? renderPiece(piece, paint, ladder) : nothing}`;
+      }
       const d = pathOf(doorOutline(door, piece.d, open));
       if (!isCloth(door.kind) || problem) {
         return svg`<path class=${problem ? "problem" : "open"} transform=${place} d=${d} />`;

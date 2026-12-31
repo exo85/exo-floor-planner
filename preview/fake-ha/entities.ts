@@ -289,6 +289,7 @@ export const AREAS: Readonly<
       light("studio_ceiling", "Studio ceiling", true, { color_temp_kelvin: 3500 }),
       light("studio_desk_lamp", "Studio desk lamp", false),
       contact("studio_roof_window", "Studio roof window", false, "window"),
+      contact("attic_hatch", "Attic hatch", false, "opening"),
       sensor("studio_temperature", "Studio temperature", "19.6", "°C", "temperature"),
       contact("attic_smoke", "Attic smoke", false, "smoke"),
     ],

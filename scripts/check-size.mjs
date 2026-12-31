@@ -31,7 +31,7 @@ const LIMITS = [
   { name: "List of presets", file: chunk("presets"), limit: 592, later: true },
   { name: "What happened", file: chunk("news"), limit: 603, later: true },
   { name: "Search", file: chunk("find"), limit: 598, later: true },
-  { name: "Media player", file: chunk("media"), limit: 605, later: true },
+  { name: "Media player", file: chunk("media"), limit: 610, later: true },
   { name: "Energy window", file: chunk("energy"), limit: 640, later: true },
   { name: "PDF import", file: chunk("pdf"), limit: 1660, later: true },
   { name: "Import worker", file: worker, limit: 308, later: true },

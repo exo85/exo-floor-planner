@@ -1,4 +1,5 @@
 /** More for kitchen, bath, utility room, work, hobbies, vehicles, and parts of the building. */
+import { atticLadder } from "./hatch.ts";
 import {
   noise,
   rod,
@@ -1528,26 +1529,7 @@ export const MORE_BUILDING: readonly FurnitureType[] = [
       ),
     );
   }),
-  building.free("attic_ladder", [0.75, 1.9, 2.6], (w, d, h) => [
-    ...[-1, 1].flatMap((i) => [
-      box(i * (w / 2 - 0.03), -d * 0.26, h - 0.08, 0.05, d * 0.48, 0.08, "wood", 0),
-      ...times(10, (k) =>
-        box(
-          i * w * 0.28,
-          d * (0.42 - k * 0.075),
-          (k * h * 0.95) / 10,
-          0.04,
-          0.09,
-          h * 0.1,
-          "wood",
-          0,
-        ),
-      ),
-    ]),
-    ...times(9, (k) =>
-      box(0, d * (0.38 - k * 0.075), h * (0.08 + k * 0.097), w * 0.54, 0.11, 0.025, "wood", 0),
-    ),
-  ]),
+  building.free("attic_ladder", [0.75, 1.9, 2.6], atticLadder),
   building.free(
     "skylight",
     [0.9, 1.2, 0.14],
