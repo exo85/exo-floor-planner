@@ -66,13 +66,14 @@ import { DrawingReader } from "../import/reader.ts";
 import { renderDrawing } from "../import/render-drawing.ts";
 import { choose, confirm } from "../ui/confirm.ts";
 import { readHardware } from "../view/hardware.ts";
+import { chooseAccent, chosenAccent } from "../ui/accent.ts";
 import { Menus, chooseMenus } from "../ui/menus.ts";
 import type { ExoEditorCanvas } from "./canvas.ts";
 import { readDraft, removeDraft, writeDraft } from "./drafts.ts";
 import { EditorState } from "./editor-state.ts";
 import { button, checkField, numberField, selectField } from "./fields.ts";
 import { piecePicture } from "./catalog.ts";
-import { groundKinds } from "./finish-fields.ts";
+import { ACCENTS, colorField, groundKinds } from "./finish-fields.ts";
 import { distanceForm } from "./forms.ts";
 import { entityIconPath, iconPath } from "../ui/icons.ts";
 import { PLANNED_KINDS, plannedId } from "../core/planned.ts";
@@ -1879,6 +1880,21 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
         >
           ${icon("menus")}<span>${t("menu.modern")}</span>
         </button>
+        <div class="accent">
+          ${colorField({
+            label: t("menu.accent"),
+            value: chosenAccent(),
+            standard: "#009ac7",
+            standardPaint: "var(--primary-color, #009ac7)",
+            standardLabel: t("menu.accent_usual"),
+            palette: ACCENTS,
+            used: [],
+            change: (color) => {
+              chooseAccent(color);
+              this.requestUpdate();
+            },
+          })}
+        </div>
         <label class="pick">
           ${icon("language")}<span>${text("language.title")}</span>
           <select

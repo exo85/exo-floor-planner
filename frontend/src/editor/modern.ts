@@ -6,6 +6,7 @@ export const modernEditor = css`
   ${modernColors}
   :host([modern]) {
     --text-primary-color: var(--ph-on-accent);
+    --ph-own-on-accent: var(--ph-on-accent);
     scrollbar-color: var(--menu-edge) transparent;
   }
   :host([modern]) h1 {

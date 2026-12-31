@@ -93,11 +93,8 @@ export const sectionStyles = css`
   }
   .section {
     margin: 0 0 8px;
-    border: 1px solid var(--ph-line);
+    border: 1px solid var(--ph-accent);
     border-radius: 14px;
-  }
-  .section[open] {
-    border-color: var(--ph-accent);
     box-shadow: inset 0 0 0 0.5px var(--ph-accent);
   }
   .section > summary {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.2
+
+**New: your own accent colour.** Outlines, chosen buttons and links in the menus have the main colour of your Home Assistant, which
+is often blue. In the editor, open **Options** and choose another one under **Accent colour**. It is for the classic and the modern
+menus, and every device remembers its own choice. A very bright colour gets a little darker on a bright background (and a dark one
+brighter at night), so that you can still see it. When your plan has a theme with its own colours, the plan keeps them.
+
+**Better:** in the classic menus, the sections at the side keep their coloured outline when you close them.
+
 ## 1.8.1
 
 **New: a button to duplicate on the plan.** Select a piece of furniture in the editor, and next to the red button that deletes it is

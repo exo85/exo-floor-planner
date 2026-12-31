@@ -66,6 +66,8 @@ export interface DeviceSettings {
   readonly walls?: WallMode;
   /** The look of the menus beside the plan. */
   readonly menus?: MenuLook;
+  /** Without one, it is the main colour of Home Assistant. */
+  readonly accent?: string | null;
   /** Without one, it is the language of Home Assistant. */
   readonly language?: Language | null;
   readonly floors?: "one" | "stacked" | "apart" | "outside";

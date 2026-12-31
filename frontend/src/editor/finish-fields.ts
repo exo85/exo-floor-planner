@@ -69,6 +69,9 @@ export const SIGNALS = [
   "#1f2328",
 ] as const;
 
+/** For the outlines and buttons of the menus: colours that one can see on white and on black. */
+export const ACCENTS = SIGNALS.filter((color) => color !== "#ffffff" && color !== "#1f2328");
+
 /** Two halves, for things that have different colours. */
 const MIXED = "linear-gradient(135deg, #f2f2f0 50%, #8b9098 50%)";
 

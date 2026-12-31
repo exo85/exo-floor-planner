@@ -89,16 +89,16 @@ export const modernColors = css`
     --ph-text: #131c31 !important;
     --ph-text-2: #55617a !important;
     --ph-line: #dde4ee !important;
-    --ph-accent: #0a7490 !important;
-    --ph-on-accent: #ffffff !important;
+    --ph-accent: var(--ph-menu-accent, #0a7490) !important;
+    --ph-on-accent: var(--ph-on-menu-accent, #ffffff) !important;
     --ph-on: #ffb547 !important;
     --ph-error: #c62f35 !important;
     --menu-button: #eef3f9;
     --menu-edge: #d3dce9;
     --menu-track: #d7deea;
-    --menu-slider: #12a5c8;
-    --menu-chosen: #0a7490;
-    --menu-on-chosen: #ffffff;
+    --menu-slider: var(--ph-menu-accent, #12a5c8);
+    --menu-chosen: var(--ph-menu-accent, #0a7490);
+    --menu-on-chosen: var(--ph-on-menu-accent, #ffffff);
     --menu-glow: rgba(255, 170, 50, 0.45);
   }
   :host([modern][dark]) {
@@ -106,16 +106,16 @@ export const modernColors = css`
     --ph-text: #f1f5fc !important;
     --ph-text-2: #97a5bd !important;
     --ph-line: #223049 !important;
-    --ph-accent: #46d9f7 !important;
-    --ph-on-accent: #06202b !important;
+    --ph-accent: var(--ph-menu-accent, #46d9f7) !important;
+    --ph-on-accent: var(--ph-on-menu-accent, #06202b) !important;
     --ph-error: #ff8a84 !important;
     color-scheme: dark;
     --menu-button: #15293a;
     --menu-edge: #26415a;
     --menu-track: #333c4d;
-    --menu-slider: #3bdcfb;
-    --menu-chosen: #3bdcfb;
-    --menu-on-chosen: #06202b;
+    --menu-slider: var(--ph-menu-accent, #3bdcfb);
+    --menu-chosen: var(--ph-menu-accent, #3bdcfb);
+    --menu-on-chosen: var(--ph-on-menu-accent, #06202b);
     --menu-glow: rgba(255, 181, 71, 0.5);
   }
 `;

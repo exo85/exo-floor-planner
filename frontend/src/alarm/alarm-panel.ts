@@ -947,7 +947,7 @@ export class ExoAlarmPanel extends LitElement {
         border: none;
         border-radius: 24px;
         background: var(--ph-accent);
-        color: var(--text-primary-color, #fff);
+        color: var(--ph-own-on-accent, var(--text-primary-color, #fff));
         font-weight: 500;
       }
       .main.danger {
@@ -1026,7 +1026,7 @@ export class ExoAlarmPanel extends LitElement {
       .pad .ok {
         border-color: var(--ph-accent);
         background: var(--ph-accent);
-        color: var(--text-primary-color, #fff);
+        color: var(--ph-own-on-accent, var(--text-primary-color, #fff));
         font-size: 16px;
         font-weight: 500;
       }

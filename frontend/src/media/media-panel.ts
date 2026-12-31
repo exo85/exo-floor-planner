@@ -528,7 +528,7 @@ export class ExoMediaPanel extends LitElement {
         height: 56px;
         margin: 0 6px;
         background: var(--ph-accent);
-        color: var(--text-primary-color, #fff);
+        color: var(--ph-own-on-accent, var(--text-primary-color, #fff));
       }
       .big svg {
         width: 30px;

@@ -1107,6 +1107,8 @@
   "menus.classic": "Klasyczny",
   "menus.modern": "Nowoczesny",
   "menu.modern": "Nowoczesne menu",
+  "menu.accent": "Kolor akcentu",
+  "menu.accent_usual": "Jak w Home Assistant",
   "tool.ground": "Ogród",
   "tool.balcony": "Balkon",
   "balcony.title": "Balustrada, drzwi i słupy",

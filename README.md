@@ -166,7 +166,7 @@ Edit the card on your dashboard and tick **Kiosk mode**: only the plan is left, 
 
 ![The devices of a room in the modern look, next to the plan](docs/images/menus.webp)
 
-The menus have a **classic** look with the colours of your Home Assistant, and a **modern** one. To switch, open **Options** in the editor and tap **Modern menus**, or use the eye button in 3D. Every device remembers its own choice.
+The menus have a **classic** look with the colours of your Home Assistant, and a **modern** one. To switch, open **Options** in the editor and tap **Modern menus**, or use the eye button in 3D. Under **Accent colour**, you choose the colour of outlines and buttons. Every device remembers its own choice.
 
 It speaks English, Polish and Swedish: the same language as your Home Assistant, or the one that you choose at **Language**, in the same places.
 

@@ -1105,6 +1105,8 @@
   "menus.classic": "Klassiska",
   "menus.modern": "Moderna",
   "menu.modern": "Moderna menyer",
+  "menu.accent": "Accentfärg",
+  "menu.accent_usual": "Som i Home Assistant",
   "tool.ground": "Trädgård",
   "tool.balcony": "Balkong",
   "balcony.title": "Räcke, dörr och stolpar",

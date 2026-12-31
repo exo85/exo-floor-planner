@@ -69,15 +69,34 @@ export function toneColor(tone: Tone, color: string | null, wood: string | null)
   return TONE_COLORS[tone];
 }
 
-/** White or nearly black, whatever one can read better on this colour. */
-export function readableOn(color: string): string {
+/** How much light a colour gives, 0 to 1. */
+function lightOf(color: string): number {
   const [r, g, b] = parseHex(color).map((v) => {
     const c = v / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** From 1 for the same colour to 21 for black on white. */
+export function contrast(a: string, b: string): number {
+  const [one, two] = [lightOf(a), lightOf(b)];
+  return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
+}
+
+/** The same colour, but darker or lighter when one could hardly see its lines on this ground. */
+export function standOut(color: string, ground: string): string {
+  const change = lightOf(ground) > 0.24 ? darken : lighten;
+  let seen = color;
+  for (let t = 0.05; contrast(seen, ground) < 3 && t < 1; t += 0.05) seen = change(color, t);
+  return seen;
+}
+
+/** White or nearly black, whatever one can read better on this colour. */
+export function readableOn(color: string): string {
   // Close to where white and black have the same contrast. A little later, because white letters
   // look better on a strong blue.
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.24 ? "#1a1a1a" : "#ffffff";
+  return lightOf(color) > 0.24 ? "#1a1a1a" : "#ffffff";
 }
 
 /** Hue 0 to 360, saturation and lightness 0 to 100. */

@@ -369,7 +369,7 @@ export const fieldStyles = css`
   .button.main {
     border-color: transparent;
     background: var(--ph-accent);
-    color: var(--text-primary-color, #fff);
+    color: var(--ph-own-on-accent, var(--text-primary-color, #fff));
   }
   @media (hover: hover) {
     .button.main:hover:not([disabled]) {

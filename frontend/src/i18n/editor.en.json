@@ -1277,6 +1277,8 @@
   "menus.classic": "Classic",
   "menus.modern": "Modern",
   "menu.modern": "Modern menus",
+  "menu.accent": "Accent colour",
+  "menu.accent_usual": "As in Home Assistant",
   "tool.ground": "Garden",
   "tool.balcony": "Balcony",
   "balcony.title": "Railing, door and posts",

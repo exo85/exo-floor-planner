@@ -112,6 +112,9 @@ export const stageVars = ({ stage, top, parts }: Paint): Record<string, string> 
         "--ph-glass": parts.glass,
         "--ph-accent": stage.accent,
         "--ph-on-accent": stage.onAccent,
+        // The theme of the plan wins from the choice of this device.
+        "--ph-own-accent": stage.accent,
+        "--ph-own-on-accent": stage.onAccent,
         // Home Assistant's name for text on top of the accent.
         "--text-primary-color": stage.onAccent,
         "--ph-chosen": stage.accent,

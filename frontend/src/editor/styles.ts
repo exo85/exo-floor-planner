@@ -365,8 +365,12 @@ const layout = css`
     z-index: 10;
     display: flex;
     flex-direction: column;
+    box-sizing: border-box;
     width: max-content;
+    max-height: calc(100vh - 124px);
+    max-height: calc(100dvh - 124px);
     padding: 8px 0;
+    overflow-y: auto;
     border-radius: 16px;
     background: var(--ph-surface);
     box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
@@ -403,6 +407,11 @@ const layout = css`
   }
   .menu .pick > span {
     flex: 1;
+  }
+  .menu .accent {
+    width: 0;
+    min-width: calc(100% - 32px);
+    margin: 4px 16px 8px;
   }
   .menu select {
     height: 36px;

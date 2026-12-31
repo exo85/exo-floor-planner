@@ -16,6 +16,7 @@ import { menusChanged } from "../ui/menus.ts";
 import { t } from "../i18n/index.ts";
 import { icon } from "../ui/icons.ts";
 import { Speech } from "../ui/speech.ts";
+import { showAccent } from "../ui/accent.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import { stageVars, type ExoPlanView } from "../view/plan-view.ts";
 import { switchStyles } from "../view/styles.ts";
@@ -170,6 +171,7 @@ export class ExoCard extends LitElement {
   }
 
   protected override willUpdate(_changed: PropertyValues): void {
+    showAccent(this.shown?.themes?.darkMode ?? false);
     this.planner.configure(this.shown?.connection, this.config?.plan);
     if (this.takenFor !== this.access) {
       this.takenFor = this.access;
@@ -550,7 +552,7 @@ export class ExoCard extends LitElement {
         border: none;
         border-radius: 22px;
         background: var(--ph-accent);
-        color: var(--text-primary-color, #fff);
+        color: var(--ph-own-on-accent, var(--text-primary-color, #fff));
         font: inherit;
         font-weight: 500;
         cursor: pointer;

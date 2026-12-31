@@ -7,7 +7,7 @@ export const planColors = css`
     --ph-text: var(--primary-text-color, #212121);
     --ph-text-2: var(--secondary-text-color, #727272);
     --ph-line: var(--divider-color, rgba(0, 0, 0, 0.12));
-    --ph-accent: var(--primary-color, #009ac7);
+    --ph-accent: var(--ph-own-accent, var(--primary-color, #009ac7));
     --ph-warn: var(--warning-color, #ffa600);
     --ph-error: var(--error-color, #db4437);
     --ph-wall: #4a525e;

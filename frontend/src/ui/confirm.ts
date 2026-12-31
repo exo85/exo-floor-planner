@@ -34,13 +34,13 @@ const STYLE = `
     border: none;
     border-radius: 22px;
     background: none;
-    color: var(--primary-color, #009ac7);
+    color: var(--ph-own-accent, var(--primary-color, #009ac7));
     font: inherit;
     font-weight: 500;
     cursor: pointer;
   }
-  button:focus-visible { outline: 2px solid var(--primary-color, #009ac7); outline-offset: 2px; }
-  button.main { background: var(--primary-color, #009ac7); color: var(--text-primary-color, #fff); }
+  button:focus-visible { outline: 2px solid var(--ph-own-accent, var(--primary-color, #009ac7)); outline-offset: 2px; }
+  button.main { background: var(--ph-own-accent, var(--primary-color, #009ac7)); color: var(--ph-own-on-accent, var(--text-primary-color, #fff)); }
   button.danger { background: var(--error-color, #db4437); color: #fff; }
 `;
 

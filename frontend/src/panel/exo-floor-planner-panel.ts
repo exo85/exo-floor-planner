@@ -18,6 +18,7 @@ import { t } from "../i18n/editor.ts";
 import { t as text } from "../i18n/index.ts";
 import { Speech } from "../ui/speech.ts";
 import { icon, iconPath } from "../ui/icons.ts";
+import { showAccent } from "../ui/accent.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import type { ExoPlanView } from "../view/plan-view.ts";
 import { switchStyles } from "../view/styles.ts";
@@ -105,6 +106,7 @@ export class ExoPanel extends LitElement {
   }
 
   protected override willUpdate(_changed: PropertyValues): void {
+    showAccent(this.shown?.themes?.darkMode ?? false);
     this.planner.configure(this.shown?.connection, this.planId);
     if (this.takenFor !== this.access) {
       this.takenFor = this.access;
@@ -496,7 +498,7 @@ export class ExoPanel extends LitElement {
         border: none;
         border-radius: 22px;
         background: var(--ph-accent);
-        color: var(--text-primary-color, #fff);
+        color: var(--ph-own-on-accent, var(--text-primary-color, #fff));
         font: inherit;
         font-size: 14px;
         font-weight: 500;
