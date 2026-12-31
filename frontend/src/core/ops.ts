@@ -45,6 +45,7 @@ import { followValues } from "./button-look.ts";
 import { closeGaps, isRun } from "./fences.ts";
 import { furnitureType } from "./furniture.ts";
 import { idMaker } from "./ids.ts";
+import { renewGroups } from "./groups.ts";
 import { nameAfter } from "./labels.ts";
 import { plannedKind, type PlannedKind } from "./planned.ts";
 import { newCamera, MOTION_DEFAULTS } from "./sights.ts";
@@ -850,6 +851,7 @@ export function pasteItems(
     ? renew("wiring", "e", clip.wiring, wired)
     : new Map(clip.wiring.map(({ id }) => [id, id]));
   if (!wired) refs.push(...clip.wiring.map(({ id }): ItemRef => ({ kind: "wiring", id })));
+  const groups = renewGroups(floor, [...clip.furniture, ...clip.devices]);
   const placed = <T extends { x: number; y: number }>(item: T): T => {
     const [x, y] = move([item.x, item.y]);
     return { ...item, x, y };
@@ -892,11 +894,13 @@ export function pasteItems(
     ],
     furniture: [
       ...floor.furniture,
-      ...clip.furniture.map((f) => placed({ ...f, id: furniture.get(f.id)! })),
+      ...clip.furniture.map((f) =>
+        placed({ ...f, id: furniture.get(f.id)!, group: groups(f.group) }),
+      ),
     ],
     devices: [
       ...floor.devices,
-      ...clip.devices.map((d) => placed({ ...d, id: devices.get(d.id)! })),
+      ...clip.devices.map((d) => placed({ ...d, id: devices.get(d.id)!, group: groups(d.group) })),
     ],
     wiring: [
       ...floor.wiring,

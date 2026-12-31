@@ -53,7 +53,10 @@ const isPlain = (style: ButtonStyle): boolean =>
     (name) => style[name] === PLAIN_BUTTON[name],
   );
 
-const withStyle = (now: ButtonStyle | null, patch: Partial<ButtonStyle>): ButtonStyle | null => {
+export const withStyle = (
+  now: ButtonStyle | null,
+  patch: Partial<ButtonStyle>,
+): ButtonStyle | null => {
   const next = { ...(now ?? PLAIN_BUTTON), ...patch };
   return isPlain(next) ? null : next;
 };

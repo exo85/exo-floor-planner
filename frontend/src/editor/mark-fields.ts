@@ -12,13 +12,14 @@ const AUTOMATIC = "linear-gradient(90deg, var(--ph-accent, #03a9f4) 50%, #ffc107
 
 const markColor = (
   plan: Plan,
-  value: string | null,
+  value: string | null | undefined,
   label: string,
   change: (color: string | null) => void,
 ): TemplateResult =>
   colorField({
     label: t("mark.color"),
-    value,
+    value: value ?? null,
+    mixed: value === undefined,
     standard: "#03a9f4",
     standardPaint: AUTOMATIC,
     standardLabel: label,
@@ -49,6 +50,29 @@ export function homeMarkFields(
     icon: "mark",
     hint: t(`mark.${plan.piece_mark}`),
   });
+}
+
+/** For several pieces. Undefined is what is different. */
+export function sharedMarkFields(
+  plan: Plan,
+  now: { readonly look: PieceMark | null | undefined; readonly color: string | null | undefined },
+  change: (patch: Partial<Furniture>) => void,
+): TemplateResult {
+  const content = html`${selectField<PieceMark | "">({
+    label: t("mark.look"),
+    value: now.look === undefined ? null : (now.look ?? ""),
+    options: [
+      { value: "", label: t("mark.as_home", { look: t(`mark.${plan.piece_mark}`) }) },
+      ...looks(),
+    ],
+    change: (mark) => change({ mark: mark || null }),
+  })}
+  ${
+    now.look === "none"
+      ? nothing
+      : markColor(plan, now.color, t("mark.home_color"), (mark_color) => change({ mark_color }))
+  }`;
+  return section("mark", t("mark.piece"), content, { icon: "mark" });
 }
 
 export function pieceMarkFields(

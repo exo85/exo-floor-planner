@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 32
+SCHEMA_VERSION: Final = 33
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -704,6 +704,7 @@ _furniture = _object(
         "plate_colors": _optional(_some(BUTTON_COLORS, _color), {}),
         "mark": _optional(_or_none(_one_of(PIECE_MARKS)), None),
         "mark_color": _optional(_or_none(_color), None),
+        "group": _optional(_or_none(_id), None),
         "seen_by": _seen_by,
     }
 )
@@ -746,6 +747,7 @@ _device = _object(
         "light": _light,
         "style": _style,
         "camera": _optional(_or_none(_camera), None),
+        "group": _optional(_or_none(_id), None),
         "seen_by": _seen_by,
     }
 )
@@ -1012,6 +1014,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     30: lambda plan: plan,
     # 32 marks furniture that is a button.
     31: lambda plan: plan,
+    # 33 has groups of furniture and devices.
+    32: lambda plan: plan,
 }
 
 

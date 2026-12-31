@@ -84,6 +84,8 @@ import {
   deleteSelection,
   duplicateLabel,
   duplicateSelection,
+  groupSelection,
+  ungroupSelection,
   flipHinge,
   flipSwing,
   pieceName,
@@ -113,7 +115,7 @@ import {
 } from "./tools/place-tools.ts";
 import { LookTool, SelectRoomsTool } from "./tools/room-tools.ts";
 import { aboutStyles, installedVersion, renderAbout } from "./about.ts";
-import { SelectTool } from "./tools/select-tool.ts";
+import { SelectMoreTool, SelectTool } from "./tools/select-tool.ts";
 import { WiringLinkTool, WiringTool, type LinkTarget } from "./tools/wiring-tools.ts";
 import { renderWiringPanel, type WiringHost } from "./wiring-panel.ts";
 import { TOOLS, touchOnly, type Tool, type ToolHost, type ToolId } from "./tools/tool.ts";
@@ -453,6 +455,10 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
 
   done(): void {
     const { toolId } = this;
+    if (this.choosesMore) {
+      this.keepSelection(new SelectTool(this));
+      return;
+    }
     // The list stays open, so the next piece is one tap away.
     this.useTool(toolId === "wiring" ? this.wiringTool(null) : new SelectTool(this), toolId);
   }
@@ -794,6 +800,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
         },
         v: () => this.paste(),
         d: () => duplicateSelection(state),
+        g: () => (event.shiftKey ? ungroupSelection(state) : groupSelection(state)),
       };
       const action = actions[key];
       action?.();
@@ -1517,6 +1524,21 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
     return this.tool instanceof SelectRoomsTool;
   }
 
+  selectMore(): void {
+    this.keepSelection(new SelectMoreTool(this));
+  }
+
+  get choosesMore(): boolean {
+    return this.tool instanceof SelectMoreTool;
+  }
+
+  /** The old tool takes its selection along. */
+  private keepSelection(tool: Tool): void {
+    const { selection } = this.state;
+    this.useTool(tool, "select");
+    this.state.select(selection);
+  }
+
   mergeSelectedRooms(): void {
     const { state } = this;
     const merged = mergeRooms(
@@ -2009,7 +2031,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
     const { state, tool, toolId, compact } = this;
     if (tool instanceof LookTool) return this.renderCopyLook(tool);
     if (toolId === "wiring") return renderWiringPanel(this);
-    const selected = state.selection.length > 0 ? renderInspector(this) : null;
+    const selected = state.selection.length > 0 || this.choosesMore ? renderInspector(this) : null;
     switch (toolId) {
       case "opening":
         return html`${this.renderOpeningTypes()} ${selected ?? nothing}`;
@@ -2431,6 +2453,8 @@ function renderShortcuts(): TemplateResult {
     ["Ctrl Z / Ctrl Y", "keys.undo"],
     ["Ctrl C / X / V", "keys.copy"],
     ["Ctrl D", "keys.duplicate"],
+    ["Ctrl G", "keys.group"],
+    ["Ctrl Shift G", "keys.ungroup"],
     ["Del", "keys.delete"],
     ["Ctrl A", "keys.all"],
     ["T", "keys.turn"],

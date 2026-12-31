@@ -1,3 +1,4 @@
+import { groupOf, isMovable, middleOf, turnItems, withGroups } from "../../core/groups.ts";
 import { inProportion } from "../../core/model-shape.ts";
 import { resizing } from "../own-models.ts";
 import { nothing, svg } from "lit";
@@ -5,7 +6,7 @@ import { shiftWall, snapMove, wallNormal, wallRun } from "../../core/arrange.ts"
 import { endsOf, fenceEnds, isRun, moveJoint, moveRun } from "../../core/fences.ts";
 import { floorGeometry, type OpeningGeometry } from "../../core/floor-geometry.ts";
 import { hitTest, itemsInside, outlineOf, toLocal } from "../../core/hit-test.ts";
-import { edges } from "../../core/geometry/polygon.ts";
+import { boundsOf, edges } from "../../core/geometry/polygon.ts";
 import {
   add,
   distance,
@@ -62,6 +63,8 @@ type Grip =
   /** Where a camera looks, and one side of what it sees. */
   | { readonly kind: "aim" | "aim-side"; readonly at: Point }
   | { readonly kind: "turn"; readonly at: Point }
+  /** Turns several things around their middle. */
+  | { readonly kind: "turn-all"; readonly at: Point; readonly from: Point }
   | { readonly kind: "size"; readonly at: Point }
   | { readonly kind: "fence-end"; readonly at: Point; readonly end: number }
   | { readonly kind: "opening-end"; readonly at: Point; readonly end: "from" | "to" };
@@ -94,6 +97,8 @@ export class SelectTool implements Tool {
   protected readonly host: ToolHost;
   /** Only sockets, switches and devices. The house around them stays as it is. */
   protected readonly wiring: boolean = false;
+  /** How far several things were turned since the handle was taken, in degrees. */
+  private turned = 0;
   /** Whether the room of the name under the pointer was selected before this press. */
   private nameWasSelected = false;
   /** Set by the last drawing, because handles have a size in pixels. */
@@ -112,7 +117,10 @@ export class SelectTool implements Tool {
     const { selection } = this.host.state;
     const touch = touchOnly();
     if (selection.length === 0) return t(touch ? "hint.select_touch" : "hint.select");
-    if (selection.length > 1) return t("hint.selected_many", { count: selection.length });
+    if (selection.length > 1) {
+      const isGroup = this.isOneGroup(selection);
+      return t(isGroup ? "hint.group" : "hint.selected_many", { count: selection.length });
+    }
     if (selection[0]!.kind === "wall") {
       return t(touch ? "hint.selected_wall_touch" : "hint.selected_wall");
     }
@@ -122,9 +130,41 @@ export class SelectTool implements Tool {
   // ---------------------------------------------------------------------------------------
   // Handles
 
+  private isOneGroup(selection: readonly ItemRef[]): boolean {
+    const { floor } = this.host.state;
+    const group = groupOf(floor, selection[0]!);
+    return group !== null && selection.every((ref) => groupOf(floor, ref) === group);
+  }
+
+  /** Below everything that is selected. While it turns, the handle goes around with it. */
+  private gripForAll(): Grip[] {
+    const { committedFloor, selection } = this.host.state;
+    if (selection.length < 2 || !selection.every(isMovable)) return [];
+    // A button of a device is as large on the screen as before when somebody zooms.
+    const button = 20 / this.zoom;
+    const box = boundsOf(
+      selection.flatMap((ref) =>
+        outlineOf(committedFloor, ref).flatMap(([x, y]): Point[] =>
+          ref.kind === "device"
+            ? [
+                [x, y - button],
+                [x, y + button],
+              ]
+            : [[x, y]],
+        ),
+      ),
+    );
+    const center = middleOf(committedFloor, selection);
+    if (!box || !center) return [];
+    const around = (p: Point): Point => add(center, rotate(sub(p, center), this.turned));
+    const x = (box.minX + box.maxX) / 2;
+    const from = around([x, box.maxY]);
+    return [{ kind: "turn-all", at: around([x, box.maxY + TURN_GAP / this.zoom]), from }];
+  }
+
   private grips(floor: Floor): Grip[] {
     const { single } = this.host.state;
-    if (!single) return [];
+    if (!single) return this.gripForAll();
     switch (single.kind) {
       case "room": {
         const room = findItem(floor, { kind: "room", id: single.id });
@@ -235,14 +275,22 @@ export class SelectTool implements Tool {
     const ref = this.hit(p, this.nameWasSelected && !p.more);
     if (!ref) {
       if (!p.more) state.select([]);
-    } else if (p.more) state.toggle(ref);
-    else state.select([ref]);
+      return;
+    }
+    // What belongs together is selected together, unless a double tap took out a single one.
+    if (!p.more && state.single && sameRef(state.single, ref)) return;
+    const refs = withGroups(state.floor, [ref]);
+    if (!p.more) state.select(refs);
+    else if (refs.every((r) => state.isSelected(r))) {
+      state.select(state.selection.filter((r) => !refs.some((other) => sameRef(r, other))));
+    } else state.select(withGroups(state.floor, [...state.selection, ref]));
   }
 
-  /** A double tap on a wall adds a corner there. */
+  /** A double tap on a wall adds a corner there. In a group, it selects only this one thing. */
   doubleTap(p: Pointer): boolean {
     const { state } = this.host;
     const ref = this.hit(p);
+    if (ref && groupOf(state.floor, ref)) state.select([ref]);
     if (ref?.kind !== "wall") return ref !== null;
     state.commitFloor(splitWall(state.committedFloor, ref.id, p.at));
     return true;
@@ -270,7 +318,7 @@ export class SelectTool implements Tool {
     // On a touch screen this goes for everything.
     const small = !["room", "wall", "ground", "hole"].includes(ref.kind);
     if (!selected && (p.touch || !small)) return false;
-    if (!selected) state.select([ref]);
+    if (!selected) state.select(withGroups(state.floor, [ref]));
     this.active = { kind: "items", start: p.at, base };
     return true;
   }
@@ -318,11 +366,10 @@ export class SelectTool implements Tool {
     this.drag(p);
     this.active = null;
     this.guides = [];
+    this.turned = 0;
     if (drag?.kind === "box") {
-      state.select([
-        ...state.selection,
-        ...itemsInside(state.floor, drag.start, drag.end, this.wiring),
-      ]);
+      const inside = itemsInside(state.floor, drag.start, drag.end, this.wiring);
+      state.select(withGroups(state.floor, [...state.selection, ...inside]));
     } else if (drag) {
       state.commitFloor(tidyAreas(normalizeFloor(state.floor)));
     }
@@ -331,6 +378,7 @@ export class SelectTool implements Tool {
   cancelDrag(): void {
     this.active = null;
     this.guides = [];
+    this.turned = 0;
     this.host.state.preview(null);
   }
 
@@ -527,6 +575,15 @@ export class SelectTool implements Tool {
         const rotation = normalizeDegrees(Math.round(raw / step) * step);
         return updateItem(base, { kind: "furniture", id: f.id }, { rotation });
       }
+      case "turn-all": {
+        const center = middleOf(base, state.selection);
+        if (!center) return base;
+        const angle = ([x, y]: Point): number => (Math.atan2(y, x) * 180) / Math.PI;
+        const raw = angle(sub(p.at, center)) - angle(sub(grip.at, center));
+        const step = p.alt === state.snapping ? 1 : 15;
+        this.turned = normalizeDegrees(Math.round(raw / step) * step);
+        return turnItems(base, state.selection, this.turned);
+      }
       case "size": {
         const f = single && findItem(base, { kind: "furniture", id: single.id });
         if (!f) return base;
@@ -573,8 +630,8 @@ export class SelectTool implements Tool {
           : nothing
       }
       ${this.grips(floor).map((grip) =>
-        grip.kind === "turn" || grip.kind === "aim"
-          ? svg`${line(screen, this.gripFrom(floor), grip.at, "stem")}${handle(screen, grip.at, "turn", 8)}`
+        grip.kind === "turn" || grip.kind === "aim" || grip.kind === "turn-all"
+          ? svg`${line(screen, grip.kind === "turn-all" ? grip.from : this.gripFrom(floor), grip.at, "stem")}${handle(screen, grip.at, "turn", 8)}`
           : handle(
               screen,
               grip.at,
@@ -656,4 +713,32 @@ function straightCorners(points: readonly Point[]): Point[] {
     const b = sub(points[(i + 1) % points.length]!, p);
     return Math.abs(a[0] * b[1] - a[1] * b[0]) > 1e-4;
   });
+}
+
+/** Every tap adds a thing, or takes it out again. Like holding Shift, but also for fingers. */
+export class SelectMoreTool extends SelectTool {
+  override get hint(): string {
+    return t("hint.select_more", { count: this.host.state.selection.length });
+  }
+
+  override tap(p: Pointer): void {
+    super.tap({ ...p, more: true });
+  }
+
+  /** Only what can be in a group. Rooms, walls and names are too easy to touch by mistake. */
+  protected override hit(p: Pointer): ItemRef | null {
+    const ref = super.hit(p, true);
+    return ref && isMovable(ref) ? ref : null;
+  }
+
+  /** Two things one after the other. The view does not jump. */
+  override doubleTap(p: Pointer): boolean {
+    this.tap(p);
+    return true;
+  }
+
+  /** Only what is selected already moves. A mouse would replace the selection otherwise. */
+  override down(p: Pointer): boolean {
+    return super.down({ ...p, touch: true });
+  }
 }

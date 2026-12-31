@@ -462,6 +462,9 @@ export class ExoEditorCanvas extends ExoView2d {
           0 0 0 2px var(--ph-surface),
           0 2px 8px rgba(0, 0, 0, 0.4);
       }
+      .beside.duplicate {
+        color: var(--ph-own-on-accent, #fff);
+      }
       .beside.delete::before {
         background: var(--ph-error);
       }

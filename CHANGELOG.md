@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.9.0
+
+**New: groups.** Select several pieces of furniture or devices in the editor and choose **Group** (or press Ctrl G). From then on, a
+tap on one of them selects all, and they move, turn and get duplicated together: a table with its chairs, a desk with its lamp. Tap
+one of them twice to select and change only that one. **Ungroup** separates them again.
+
+**New: turn several things on the plan.** With several pieces or devices selected, there is a round handle below them. Pull it, and
+they turn around their common middle. The button **Turn by 90°** and the key T do the same in one step.
+
+**New: change several things at once.** The side now shows the settings that all selected things have: size, height, colours, front,
+light and look of the button. Where they are different, it says **Mixed** or **Different**, and nothing changes until you choose something.
+
+**New: select several things with a finger.** On a phone or tablet, select one and tap **Select more**. Every further tap adds
+something, or takes it out again. With a mouse, holding Shift still does the same.
+
 ## 1.8.2
 
 **New: your own accent colour.** Outlines, chosen buttons and links in the menus have the main colour of your Home Assistant, which

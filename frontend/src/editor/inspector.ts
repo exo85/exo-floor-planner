@@ -62,6 +62,14 @@ import {
   type ItemTypes,
 } from "../core/ops.ts";
 import { roomKey, type EnergySetup } from "../core/energy.ts";
+import {
+  canGroup,
+  groupItems,
+  groupOf,
+  isMovable,
+  turnItems,
+  ungroupItems,
+} from "../core/groups.ts";
 import { isFence, isGate, isRun, sameLook, wholeFence } from "../core/fences.ts";
 import { floorAbove, isOpen, isStairs, stairwell } from "../core/stairwell.ts";
 import { canTurn, floorFinish, wallFinish } from "../core/surfaces.ts";
@@ -73,11 +81,9 @@ import { pasteWired } from "../core/wiring.ts";
 import { asSeen, canHaveWings, mirrored, ownWings, resizeWing, setWings } from "../core/wings.ts";
 import {
   OPEN_WARNINGS,
-  ACTIONS,
   COUNT_PERIODS,
   DAYTIMES,
   DEVICE_DISPLAYS,
-  LIGHT_RANGE,
   DRAWER_PLACES,
   MOST_DOORS,
   OPENING_TYPES,
@@ -86,11 +92,9 @@ import {
   type Wing,
   type WingKind,
   THEMES,
-  type ActionType,
   type CountPeriod,
   type Device,
   type DeviceCamera,
-  type DeviceAction,
   type Furniture,
   type Ground,
   type Hole,
@@ -141,7 +145,9 @@ import { choreSection } from "./chore-fields.ts";
 import { travelSection } from "./travel-fields.ts";
 import { screenSection } from "./screen-fields.ts";
 import { floorSeenSection, rightsSection, seenSection } from "./rights-fields.ts";
+import { sharedFields } from "./shared-fields.ts";
 import { panelHead, section } from "./section.ts";
+import { actionField, lightField } from "./light-fields.ts";
 import type { Look } from "./tools/room-tools.ts";
 import { renderMainBox, renderSupply } from "./supply-fields.ts";
 import { deviceBreaker } from "./wiring-panel.ts";
@@ -181,6 +187,9 @@ export interface InspectorHost {
   openAbove(piece: Furniture): void;
   /** The next taps add rooms to the selection. */
   selectRooms(): void;
+  /** The next taps add anything to the selection, or take it out. */
+  selectMore(): void;
+  readonly choosesMore: boolean;
   readonly choosesRooms: boolean;
   /** Back to the normal tool. */
   done(): void;
@@ -266,11 +275,16 @@ export function duplicateSelection(state: EditorState): void {
 export function renderInspector(host: InspectorHost): TemplateResult {
   const { state } = host;
   const { selection, floor, single } = state;
+  if (host.choosesMore) {
+    // Short, because on a phone it covers what one wants to tap.
+    return html`<h2>${t("select.more")}</h2>
+      <p class="help" role="status">${t("select.count", { count: selection.length })}</p>
+      <div class="buttons">${button(t("editor.done"), () => host.done(), { look: "main" })}</div>`;
+  }
   if (selection.length === 0) return renderFloorSettings(host);
   if (!single) {
     if (selection.every((r) => r.kind === "room")) return renderRooms(host);
-    return html`<h2>${t("item.many", { count: selection.length })}</h2>
-      ${renderItemButtons(host, true)}`;
+    return renderMany(host);
   }
   switch (single.kind) {
     case "room": {
@@ -307,12 +321,63 @@ export function renderInspector(host: InspectorHost): TemplateResult {
   }
 }
 
+/** Several things. What they have in common can be changed for all of them at once. */
+function renderMany(host: InspectorHost): TemplateResult {
+  const { state, hass } = host;
+  const { selection, floor } = state;
+  const isGroup = groupOf(floor, selection[0]!) !== null && !canGroup(floor, selection);
+  const count = selection.length;
+  return html`${panelHead(t(isGroup ? "group.title" : "item.many", { count }))}
+    <div class="buttons">
+      ${
+        canGroup(floor, selection)
+          ? button(t("group.make"), () => groupSelection(state), { icon: "group", look: "main" })
+          : nothing
+      }
+      ${
+        selection.some((ref) => groupOf(floor, ref) !== null)
+          ? button(t("group.open"), () => ungroupSelection(state), { icon: "ungroup" })
+          : nothing
+      }
+      ${
+        selection.every(isMovable)
+          ? button(t("furniture.turn"), () => turnSelection(state, 90), { icon: "turn" })
+          : nothing
+      }
+    </div>
+    ${isGroup ? html`<p class="help">${t("group.help")}</p>` : nothing}
+    ${
+      selection.every(isMovable)
+        ? html`<p class="help">${t("shared.help")}</p>
+            ${sharedFields(state, hass)}`
+        : nothing
+    }
+    ${renderItemButtons(host, true)}`;
+}
+
+export function groupSelection(state: EditorState): void {
+  const { committedFloor, selection } = state;
+  if (canGroup(committedFloor, selection)) state.commitFloor(groupItems(committedFloor, selection));
+}
+
+export function ungroupSelection(state: EditorState): void {
+  const { committedFloor, selection } = state;
+  if (selection.some((ref) => groupOf(committedFloor, ref) !== null)) {
+    state.commitFloor(ungroupItems(committedFloor, selection));
+  }
+}
+
 export const renderItemButtons = (host: InspectorHost, canCopy: boolean): TemplateResult => {
   const { state } = host;
   // A door can not go anywhere without its wall.
   const canGo = state.plan.floors.length > 1 && state.selection.some((r) => r.kind !== "opening");
   return html`${seenSection(host, state.selection)}
     <div class="buttons">
+      ${
+        state.selection.every(isMovable)
+          ? button(t("select.more"), () => host.selectMore(), { icon: "plus" })
+          : nothing
+      }
       ${
         canCopy
           ? button(t("item.duplicate"), () => duplicateSelection(state), { icon: "copy" })
@@ -1365,6 +1430,11 @@ function flip(state: EditorState, change: (o: Opening) => Partial<Opening>): voi
 /** Calm ones, because walls are large. */
 
 export function turnSelection(state: EditorState, by: number): void {
+  if (state.selection.length > 1) {
+    const movable = state.selection.filter(isMovable);
+    if (movable.length > 0) state.commitFloor(turnItems(state.committedFloor, movable, by));
+    return;
+  }
   let floor = state.committedFloor;
   for (const { kind, id } of state.selection) {
     if (kind !== "furniture") continue;
@@ -1624,42 +1694,6 @@ function renderRun(host: InspectorHost, f: Furniture): TemplateResult {
       }
     </div>`;
 }
-
-/** In the middle of the slider is the usual light, on the left nearly none, on the right a lot. */
-const [LEAST, MOST] = LIGHT_RANGE;
-const toSlider = (light: number): number =>
-  light <= 100 ? ((light - LEAST) / (100 - LEAST)) * 50 : 50 + ((light - 100) / (MOST - 100)) * 50;
-const fromSlider = (at: number): number => {
-  const light =
-    at <= 50 ? LEAST + (at / 50) * (100 - LEAST) : 100 + ((at - 50) / 50) * (MOST - 100);
-  return Math.round(light / 5) * 5;
-};
-
-/** How bright a light is drawn. */
-const lightField = (
-  light: number | null,
-  change: (light: number | null) => void,
-): TemplateResult => {
-  const value = light ?? 100;
-  return html`${rangeField({
-      label: t("light.brightness"),
-      value: toSlider(value),
-      min: 0,
-      max: 100,
-      step: 1,
-      shown: t("light.value", { value }),
-      change: (at) => {
-        const next = fromSlider(at);
-        change(next === 100 ? null : next);
-      },
-    })}
-    <p class="help">${t("light.help")}</p>
-    ${
-      value === 100
-        ? nothing
-        : html`<div class="buttons">${button(t("light.usual"), () => change(null))}</div>`
-    }`;
-};
 
 /** Its device. Whatever one can switch, the piece itself is the button for it. */
 function renderPieceLink(
@@ -2343,49 +2377,6 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
     )}
     ${renderItemButtons(host, false)}
   `;
-}
-
-const actionField = (
-  label: string,
-  now: DeviceAction | null,
-  change: (action: DeviceAction | null) => void,
-): TemplateResult =>
-  html`${selectField<ActionType | "default">({
-    label,
-    value: now?.action ?? "default",
-    options: [
-      { value: "default", label: t("action.default") },
-      ...ACTIONS.map((value) => ({ value, label: t(`action.${value}`) })),
-    ],
-    change: (action) => change(action === "default" ? null : { action }),
-  })}
-  ${now ? renderActionDetails(now, change) : nothing}`;
-
-function renderActionDetails(
-  now: DeviceAction,
-  change: (action: DeviceAction) => void,
-): TemplateResult | typeof nothing {
-  if (now.action === "navigate") {
-    return textField({
-      label: t("action.page"),
-      value: now.navigation_path ?? "",
-      placeholder: "/lovelace/0",
-      change: (navigation_path) => change({ ...now, navigation_path }),
-    });
-  }
-  if (now.action === "perform-action") {
-    // Only complete names are stored. The server refuses others.
-    return textField({
-      label: t("action.name"),
-      value: now.perform_action ?? "",
-      placeholder: "light.turn_on",
-      change: (text) => {
-        const name = text.trim();
-        if (/^[a-z0-9_]+\.[a-z0-9_]+$/.test(name)) change({ ...now, perform_action: name });
-      },
-    });
-  }
-  return nothing;
 }
 
 export const inspectorStyles = css`

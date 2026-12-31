@@ -44,13 +44,14 @@ const forAll = (old: Plan): Plan["floors"] =>
       tilt: 0,
       mark: null,
       mark_color: null,
+      group: null,
       model: null,
       screen: null,
       chores: [],
       travel: null,
       out: 100,
     })),
-    devices: f.devices.map((d) => ({ ...d, ...all })),
+    devices: f.devices.map((d) => ({ ...d, ...all, group: null })),
   }));
 /** Before version 22, there were no roofs, and nobody chose the weather. */
 const NO_WEATHER = { weather: "auto", sunlight: true, lengths: "auto" };
@@ -59,8 +60,15 @@ const noSolar = (floors: Plan["floors"]): Plan["floors"] =>
   noChores(floors).map((f) => ({ ...f, roof: f.roof && { ...f.roof, solar: [] } }));
 /** What the current version has. Before version 32, no furniture stood out as a button. */
 const NOW = { schema: SCHEMA_VERSION, piece_mark: "none", piece_mark_color: null };
-const noMarks = (floors: Plan["floors"]): Plan["floors"] =>
+/** Before version 33, nothing belonged together. */
+const noGroups = (floors: Plan["floors"]): Plan["floors"] =>
   floors.map((f) => ({
+    ...f,
+    furniture: f.furniture.map((p) => ({ ...p, group: null })),
+    devices: f.devices.map((d) => ({ ...d, group: null })),
+  }));
+const noMarks = (floors: Plan["floors"]): Plan["floors"] =>
+  noGroups(floors).map((f) => ({
     ...f,
     furniture: f.furniture.map((p) => ({ ...p, mark: null, mark_color: null })),
   }));
@@ -621,6 +629,12 @@ describe("parsePlan", () => {
   test("a plan of version 31 stays as it is: no furniture is marked", () => {
     const old = files("valid").find(([name]) => name === "version-31.json")![1] as Plan;
     const plan = { ...old, ...NOW, floors: noMarks(old.floors) };
+    expect(parsePlan(old)).toEqual({ ok: true, plan });
+  });
+
+  test("a plan of version 32 stays as it is: nothing belongs together", () => {
+    const old = files("valid").find(([name]) => name === "version-32.json")![1] as Plan;
+    const plan = { ...old, schema: SCHEMA_VERSION, floors: noGroups(old.floors) };
     expect(parsePlan(old)).toEqual({ ok: true, plan });
   });
 

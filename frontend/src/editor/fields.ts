@@ -21,7 +21,8 @@ const show = (value: number, digits: number): string => String(+value.toFixed(di
 
 export function numberField(options: {
   label: string;
-  value: number;
+  /** `null`: several things with different values. */
+  value: number | null;
   unit?: string;
   min?: number;
   max?: number;
@@ -32,7 +33,7 @@ export function numberField(options: {
   // Lengths are in metres or centimetres, and one reads and types them in feet and inches.
   const metre = unit === "m" ? 1 : unit === "cm" ? 0.01 : null;
   const feet = metre !== null && currentUnit() === "ft";
-  const shown = feet ? lengthText(value * metre, "ft") : show(value, digits);
+  const shown = value === null ? "" : feet ? lengthText(value * metre, "ft") : show(value, digits);
   const read = (text: string): number | null => {
     if (metre === null) return parseNumber(text);
     // Without a unit, a thin thing is so many inches, and a long one so many feet.
@@ -56,6 +57,7 @@ export function numberField(options: {
         type="text"
         inputmode=${feet ? "text" : "decimal"}
         autocomplete="off"
+        placeholder=${value === null ? t("field.mixed") : ""}
         .value=${live(shown)}
         @change=${apply}
         @focus=${(event: Event) => (event.target as HTMLInputElement).select()}
@@ -69,11 +71,13 @@ export function numberField(options: {
 export const countField = (options: {
   label: string;
   value: number;
+  /** Several things with different numbers. The next one starts from `value`. */
+  mixed?: boolean;
   min?: number;
   max: number;
   change: (value: number) => void;
 }): TemplateResult => {
-  const { label, value, min = 0, max, change } = options;
+  const { label, value, mixed = false, min = 0, max, change } = options;
   const step = (by: number, text: string, disabled: boolean): TemplateResult =>
     html`<button
       type="button"
@@ -89,7 +93,7 @@ export const countField = (options: {
     <span>${label}</span>
     <div>
       ${step(-1, t("field.less"), value <= min)}
-      <output>${value}</output>
+      <output>${mixed ? "…" : value}</output>
       ${step(1, t("field.more"), value >= max)}
     </div>
   </div>`;
@@ -115,7 +119,8 @@ export const textField = (options: {
 
 export const selectField = <T extends string>(options: {
   label: string;
-  value: T;
+  /** `null`: several things with different values. */
+  value: T | null;
   options: readonly { readonly value: T; readonly label: string }[];
   change: (value: T) => void;
 }): TemplateResult =>
@@ -124,6 +129,11 @@ export const selectField = <T extends string>(options: {
     <select
       @change=${(event: Event) => options.change((event.target as HTMLSelectElement).value as T)}
     >
+      ${
+        options.value === null
+          ? html`<option value="" disabled .selected=${live(true)}>${t("rooms.different")}</option>`
+          : nothing
+      }
       ${options.options.map(({ value, label }) => {
         // Not the value of the list: other options may come only after it.
         const chosen = live(value === options.value);

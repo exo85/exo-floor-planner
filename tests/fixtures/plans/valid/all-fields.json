@@ -1,5 +1,5 @@
 {
-  "schema": 32,
+  "schema": 33,
   "piece_mark": "outline",
   "piece_mark_color": "#22aa66",
   "name": "Home",
@@ -192,6 +192,7 @@
             "color_on": "#224466",
             "outline_off": "#abcdef"
           },
+          "group": "k1",
           "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"],
           "stairs": null,
           "units": null,
@@ -250,6 +251,7 @@
           "values": [],
           "style": null,
           "plate_colors": {},
+          "group": null,
           "seen_by": null,
           "id": "f2",
           "type": "stairs_corner",
@@ -290,6 +292,7 @@
           "values": [],
           "style": null,
           "plate_colors": {},
+          "group": null,
           "seen_by": null,
           "id": "f3",
           "type": "own_kitchen",
@@ -336,6 +339,7 @@
           "values": [],
           "style": null,
           "plate_colors": {},
+          "group": null,
           "seen_by": null,
           "id": "f4",
           "type": "own_model",
@@ -397,6 +401,7 @@
           "values": [],
           "style": null,
           "plate_colors": {},
+          "group": null,
           "seen_by": null,
           "id": "f5",
           "type": "awning",
@@ -432,6 +437,7 @@
           "values": [],
           "style": null,
           "plate_colors": {},
+          "group": null,
           "seen_by": null,
           "id": "roof-window",
           "type": "roof_window",
@@ -510,6 +516,7 @@
             ],
             "show_icon": false
           },
+          "group": "k1",
           "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"]
         },
         {
@@ -542,6 +549,7 @@
           "show_period": false,
           "values": [],
           "style": null,
+          "group": null,
           "seen_by": null
         },
         {
@@ -570,6 +578,7 @@
           "show_period": true,
           "values": [],
           "style": null,
+          "group": null,
           "seen_by": []
         }
       ],
