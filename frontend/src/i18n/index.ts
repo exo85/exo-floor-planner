@@ -1,8 +1,7 @@
 import en from "./en.json" with { type: "json" };
+import { textOf } from "./language.ts";
 
 export type TextKey = keyof typeof en;
-
-const texts: Record<string, string> = en;
 
 /** Replaces `{name}` with a value. The result is plain text, never HTML. */
 export function fill(text: string, values?: Record<string, string | number>): string {
@@ -14,4 +13,4 @@ export function fill(text: string, values?: Record<string, string | number>): st
 
 /** Returns the text for a key. */
 export const t = (key: TextKey, values?: Record<string, string | number>): string =>
-  fill(texts[key] ?? key, values);
+  fill(textOf("base", key, en), values);

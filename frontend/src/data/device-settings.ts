@@ -3,6 +3,7 @@ import type { HeatKind } from "../core/heat.ts";
 import type { WallMode } from "../core/cutaway.ts";
 import type { Daytime } from "../core/types.ts";
 import type { ViewKind } from "../core/view-choice.ts";
+import type { Language } from "../i18n/language.ts";
 import type { MenuLook } from "../ui/menus.ts";
 
 const KEY = "exo-floor-planner";
@@ -64,6 +65,8 @@ export interface DeviceSettings {
   readonly walls?: WallMode;
   /** The look of the menus beside the plan. */
   readonly menus?: MenuLook;
+  /** Without one, it is the language of Home Assistant. */
+  readonly language?: Language | null;
   readonly floors?: "one" | "stacked" | "apart" | "outside";
   /** Rain, snow and fog in 3D. */
   readonly weather?: boolean;

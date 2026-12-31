@@ -51,6 +51,8 @@ import {
 import { loadUsers, type HomeUser } from "../data/users.ts";
 import { keepRights } from "../core/rights.ts";
 import { t, type EditorTextKey } from "../i18n/editor.ts";
+import { t as text } from "../i18n/index.ts";
+import { chooseLanguage, chosenLanguage, languageChoices } from "../i18n/language.ts";
 import { fenceAround, gateFor, insertGate, isGate, isRun } from "../core/fences.ts";
 import type { FurnitureType } from "../core/furniture.ts";
 import { FENCES, GATES } from "../core/furniture/fences.ts";
@@ -1848,6 +1850,23 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
         >
           ${icon("menus")}<span>${t("menu.modern")}</span>
         </button>
+        <label class="pick">
+          ${icon("language")}<span>${text("language.title")}</span>
+          <select
+            @change=${({ target }: Event) => {
+              const { value } = target as HTMLSelectElement;
+              const found = languageChoices().find(([name]) => name === value);
+              void chooseLanguage(found?.[0] ?? null);
+            }}
+          >
+            ${[["", text("language.auto")] as const, ...languageChoices()].map(
+              ([value, name]) =>
+                html`<option value=${value} ?selected=${value === (chosenLanguage() ?? "")}>
+                  ${name}
+                </option>`,
+            )}
+          </select>
+        </label>
         <hr />
         ${entry("versions", "menu.versions", () => void this.showVersions())}
         ${

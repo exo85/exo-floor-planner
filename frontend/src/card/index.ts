@@ -19,7 +19,9 @@ if (define("exo-floor-planner-card", ExoCard)) {
   window.customCards.push({
     type: "exo-floor-planner-card",
     name: t("card.name"),
-    description: t("card.description"),
+    get description() {
+      return t("card.description");
+    },
     preview: true,
     documentationURL: "https://github.com/exo85/exo-floor-planner",
   });

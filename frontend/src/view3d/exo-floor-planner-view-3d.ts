@@ -74,6 +74,7 @@ import { weatherEntity } from "../core/weather.ts";
 import { fireEvent } from "../data/actions.ts";
 import { readSettings, writeSettings } from "../data/device-settings.ts";
 import { t } from "../i18n/index.ts";
+import { chooseLanguage, chosenLanguage, languageChoices } from "../i18n/language.ts";
 import { ICONS, iconPath } from "../ui/icons.ts";
 import { MENU_LOOKS, chooseMenus, fixedMenus, menuLook } from "../ui/menus.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
@@ -1131,6 +1132,12 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
                       },
                     )
               }
+              ${choice(
+                t("language.title"),
+                [["auto", t("language.auto")] as const, ...languageChoices()],
+                chosenLanguage() ?? "auto",
+                (name) => void chooseLanguage(name === "auto" ? null : name),
+              )}
             </div>`
           : nothing
       }
@@ -1238,12 +1245,18 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
         flex-direction: column;
         align-items: flex-end;
         gap: 8px;
+        /* The cards of the players lie on the plan, and not on this. */
+        z-index: 2;
+        max-width: calc(100% - 16px);
+        /* Below the buttons at the top. */
+        max-height: calc(100% - 72px);
         cursor: default;
       }
       .controls button {
         position: static;
       }
       .controls .icon-button {
+        flex: none;
         order: 2;
         background: var(--ph-surface);
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
@@ -1309,7 +1322,11 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
         background: linear-gradient(#0f1626, #26314a 60%);
       }
       .options {
+        box-sizing: border-box;
+        max-width: 100%;
+        min-height: 0;
         padding: 12px;
+        overflow: auto;
         border-radius: 16px;
         background: var(--ph-surface);
         box-shadow: 0 2px 16px rgba(0, 0, 0, 0.3);
@@ -1325,6 +1342,7 @@ export class ExoView3d extends ExoPlanView implements OrbitHost {
       }
       .choice > div {
         display: flex;
+        flex-wrap: wrap;
         gap: 4px;
       }
       .choice button {

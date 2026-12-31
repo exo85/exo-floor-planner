@@ -184,5 +184,7 @@
   "room.lights_now_on": "{name}: lights on",
   "room.lights_now_off": "{name}: lights off",
   "people.open": "People and rooms",
-  "people.home": "{count} at home"
+  "people.home": "{count} at home",
+  "language.title": "Language",
+  "language.auto": "Automatic"
 }

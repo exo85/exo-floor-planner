@@ -1,0 +1,22 @@
+{
+  "title": "Exo Floor Planner",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Dodaj Exo Floor Planner",
+        "description": "Exo Floor Planner dodaje do paska bocznego stronę, na której rysujesz swój dom, oraz kartę, która pokazuje go na pulpitach. Wszystko zostaje w Twoim Home Assistant."
+      }
+    }
+  },
+  "exceptions": {
+    "frontend_missing": {
+      "message": "Brakuje plików interfejsu Exo Floor Planner. Zainstaluj go ponownie z wydania albo uruchom \"npm ci && npm run build\", jeśli używasz kodu źródłowego."
+    }
+  },
+  "issues": {
+    "files_in_wrong_place": {
+      "title": "Pliki Exo Floor Planner są w niewłaściwym folderze",
+      "description": "Wersja {found} Exo Floor Planner znajduje się w folderze `{wrong}`. Home Assistant używa tylko `{right}`, więc nadal działa wersja {running}.\n\n1. Przenieś te pliki i foldery z `{wrong}` do `{right}` i zastąp to, co tam jest: {names}\n2. Uruchom ponownie Home Assistant.\n\nPrzenieś je wszystkie razem. Twoje plany są zapisane w innym miejscu i zostają bez zmian."
+    }
+  }
+}

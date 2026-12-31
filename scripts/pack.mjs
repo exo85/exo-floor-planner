@@ -53,6 +53,8 @@ const needed = [
   "manifest.json",
   "__init__.py",
   "translations/en.json",
+  "translations/pl.json",
+  "translations/sv.json",
   "brand/icon.png",
   "brand/logo.png",
   "brand/dark_logo.png",

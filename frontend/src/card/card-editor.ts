@@ -13,6 +13,7 @@ import type { HomeAssistant } from "../data/hass.ts";
 import { PlanController } from "../data/plan-controller.ts";
 import { checkField, fieldStyles, selectField } from "../editor/fields.ts";
 import { t } from "../i18n/editor.ts";
+export { editorTexts } from "../i18n/editor.ts";
 import { define } from "../ui/define.ts";
 import { MENU_LOOKS, type MenuLook } from "../ui/menus.ts";
 import { planColors } from "../ui/theme.ts";

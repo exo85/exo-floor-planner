@@ -15,6 +15,7 @@ import { PlanController } from "../data/plan-controller.ts";
 import { menusChanged } from "../ui/menus.ts";
 import { t } from "../i18n/index.ts";
 import { icon } from "../ui/icons.ts";
+import { Speech } from "../ui/speech.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import { stageVars, type ExoPlanView } from "../view/plan-view.ts";
 import { switchStyles } from "../view/styles.ts";
@@ -48,6 +49,7 @@ export class ExoCard extends LitElement {
   private takenFor?: Access;
   private readonly planner = new PlanController(this);
   private readonly switch = new ViewSwitch(this);
+  private readonly speech = new Speech(this, () => this.take());
   /** The plan with only the chosen rooms. Kept, so that it is the same object every time. */
   private cropped: { of: Plan; key: string; plan: Plan } | null = null;
   private readonly dimmer = new Dimmer(this, () => ({
@@ -59,7 +61,8 @@ export class ExoCard extends LitElement {
 
   /** The form in the dashboard. Only loaded when somebody opens it. */
   static async getConfigElement(): Promise<HTMLElement> {
-    await import("./card-editor.ts");
+    const { editorTexts } = await import("./card-editor.ts");
+    await editorTexts();
     return document.createElement("exo-floor-planner-card-editor");
   }
 
@@ -110,7 +113,9 @@ export class ExoCard extends LitElement {
   }
 
   private take(): void {
-    const hass = hassFor(this.all, this.access);
+    const hass = this.speech.follow(hassFor(this.all, this.access));
+    // Until the texts of another language are there, everything stays as it is.
+    if (this.all && !hass) return;
     this.latest = hass;
     this.switch.follow(hass);
     const { shown, floor, plan, roomId } = this;

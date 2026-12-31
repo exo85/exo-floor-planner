@@ -116,8 +116,9 @@ const layout = css`
     -webkit-tap-highlight-color: transparent;
   }
   .compact .tools button {
-    flex: 1 0 50px;
+    flex: 1 0 auto;
     min-width: 50px;
+    padding: 0 4px;
   }
   .tools svg {
     width: 24px;
@@ -376,7 +377,8 @@ const layout = css`
     border: none;
     border-top: 1px solid var(--ph-line);
   }
-  .menu button {
+  .menu button,
+  .menu .pick {
     display: flex;
     align-items: center;
     gap: 14px;
@@ -395,6 +397,21 @@ const layout = css`
     height: 24px;
     fill: currentColor;
     color: var(--ph-text-2);
+  }
+  .menu .pick {
+    cursor: default;
+  }
+  .menu .pick > span {
+    flex: 1;
+  }
+  .menu select {
+    height: 36px;
+    padding: 0 8px;
+    border: 1px solid var(--ph-line);
+    border-radius: 10px;
+    background: var(--ph-surface);
+    color: inherit;
+    font: inherit;
   }
   .menu .danger svg {
     color: inherit;

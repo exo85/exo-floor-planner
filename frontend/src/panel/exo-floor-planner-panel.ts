@@ -15,6 +15,7 @@ import { PlanController } from "../data/plan-controller.ts";
 import type { ExoEditor } from "../editor/exo-floor-planner-editor.ts";
 import { t } from "../i18n/editor.ts";
 import { t as text } from "../i18n/index.ts";
+import { Speech } from "../ui/speech.ts";
 import { icon, iconPath } from "../ui/icons.ts";
 import { iconButtons, planColors } from "../ui/theme.ts";
 import type { ExoPlanView } from "../view/plan-view.ts";
@@ -42,6 +43,7 @@ export class ExoPanel extends LitElement {
   private takenFor?: Access;
   private readonly planner = new PlanController(this);
   private readonly switch = new ViewSwitch(this);
+  private readonly speech = new Speech(this, () => this.take());
 
   get hass(): HomeAssistant | undefined {
     return this.all;
@@ -53,7 +55,9 @@ export class ExoPanel extends LitElement {
   }
 
   private take(): void {
-    const hass = hassFor(this.all, this.access);
+    const hass = this.speech.follow(hassFor(this.all, this.access));
+    // Until the texts of another language are there, everything stays as it is.
+    if (this.all && !hass) return;
     this.latest = hass;
     this.switch.follow(hass);
     const { shown, floor, plan } = this;

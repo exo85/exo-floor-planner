@@ -1,0 +1,22 @@
+{
+  "title": "Exo Floor Planner",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Lägg till Exo Floor Planner",
+        "description": "Exo Floor Planner lägger till en sida i sidofältet där du ritar ditt hem, och ett kort som visar det på dina kontrollpaneler. Allt stannar i din Home Assistant."
+      }
+    }
+  },
+  "exceptions": {
+    "frontend_missing": {
+      "message": "Gränssnittsfilerna för Exo Floor Planner saknas. Installera det igen från en utgåva, eller kör \"npm ci && npm run build\" om du använder källkoden."
+    }
+  },
+  "issues": {
+    "files_in_wrong_place": {
+      "title": "Filer från Exo Floor Planner ligger i fel mapp",
+      "description": "Version {found} av Exo Floor Planner ligger i mappen `{wrong}`. Home Assistant använder bara `{right}`, så version {running} körs fortfarande.\n\n1. Flytta de här filerna och mapparna från `{wrong}` till `{right}` och ersätt det som finns där: {names}\n2. Starta om Home Assistant.\n\nFlytta alla tillsammans. Dina planer sparas på ett annat ställe och förblir som de är."
+    }
+  }
+}

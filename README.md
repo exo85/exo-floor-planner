@@ -167,6 +167,8 @@ Edit the card on your dashboard and tick **Kiosk mode**: only the plan is left, 
 
 The menus have a **classic** look with the colours of your Home Assistant, and a **modern** one. To switch, open **Options** in the editor and tap **Modern menus**, or use the eye button in 3D. Every device remembers its own choice.
 
+It speaks English, Polish and Swedish: the same language as your Home Assistant, or the one that you choose at **Language**, in the same places.
+
 In the modern look, a room has its devices in parts, with more to change: how warm the white of a lamp is, colours, the position of a blind and the modes of the heating. **Everything off** turns off the lights, fans and players of a room. Plugs, locks, doors, gates, the alarm and the heating stay as they are.
 
 ## Presets

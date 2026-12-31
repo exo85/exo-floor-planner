@@ -37,7 +37,7 @@ export class FakeHome {
   hass: HomeAssistant;
   onChange: (hass: HomeAssistant) => void = () => undefined;
 
-  constructor(options: { dark: boolean; admin: boolean; energy?: boolean }) {
+  constructor(options: { dark: boolean; admin: boolean; energy?: boolean; language?: string }) {
     const states: Record<string, EntityState> = {};
     const entities: Record<string, EntityRegistryEntry> = {};
     const areas: Record<string, AreaRegistryEntry> = {};
@@ -108,7 +108,7 @@ export class FakeHome {
       ),
       user,
       config: { version: "2026.12.4" },
-      language: "en",
+      language: options.language ?? "en",
       themes: { darkMode: options.dark },
       connected: true,
       connection: {

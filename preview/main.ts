@@ -6,6 +6,7 @@
  *   ?plan=none    no plan yet
  *   ?page=panel   the sidebar page with the editor, instead of the card
  *   ?energy=none  a Home Assistant without energy settings
+ *   ?language=pl  a Home Assistant in another language
  */
 import "./fake-ha/ha-elements.ts";
 import "../frontend/src/card/index.ts";
@@ -110,6 +111,7 @@ if (withBar) {
     dark,
     admin: params.get("user") !== "visitor",
     energy: params.get("energy") !== "none",
+    language: params.get("language") ?? "en",
   });
   if (params.get("plan") !== "none") home.backend.add(buildDemoPlan());
   show(params.get("page") === "panel" ? "panel" : "card");

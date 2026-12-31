@@ -27,6 +27,9 @@ Read `docs/PLAN.md` for milestones and decisions, `docs/PLAN_FORMAT.md` for the 
 - Every schema change needs a migration on both sides (`schema.py`, `core/schema.ts`) and a test.
 - All visible text is in `frontend/src/i18n/en.json` (card and views), `editor.en.json`, `alarm.en.json`,
   `energy.en.json`, `heat.en.json`, `people.en.json`, `wiring.en.json`, `security.en.json`, `media.en.json`, `presets.en.json`, `find.en.json` and `news.en.json` (only loaded when needed) or `translations/en.json` (Python).
+  Every text is also in Polish and Swedish: `editor.pl.json` and `view.pl.json` (all others, by file), the same for `sv`, and
+  `translations/pl.json`, `sv.json`. A test fails when one is missing. No plural forms: "Rooms: {count}" works everywhere.
+  Never call `t()` while a file loads, because the language is not known then.
 - **The repo is public.** Everybody can read what is pushed, at once and also when it is deleted later. Look for
   personal data before every push, not after it.
 

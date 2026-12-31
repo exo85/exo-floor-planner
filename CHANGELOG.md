@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.0
+
+**New: Polish and Swedish.** Exo Floor Planner speaks the language of your Home Assistant: the plan, all windows, the editor, the
+names of all furniture and the settings of the card. If you want another one, open **Options** in the editor and choose it at
+**Language**, or use the eye button in 3D. There is English, Polski and Svenska, and **Automatic** follows Home Assistant. Every
+device remembers its own choice, and nothing that you did not save yet gets lost. In the list of furniture, you can search with
+words of your language and with English ones.
+
+The names of your rooms and devices stay as you wrote them. States such as "On" come from Home Assistant, in its language. Did you
+find a word that nobody says like that? Please report it as a problem: **Options**, **About**, **Report a problem**.
+
+**Better:** on a phone, the options in 3D always fit on the screen, and the player of your music does not cover them any more.
+
 ## 1.5.0
 
 **New: the attic ladder works like stairs.** Link the sensor or the motor of the attic hatch to the **Attic ladder** from the list of
