@@ -1073,9 +1073,9 @@ test("a button gets an icon from the search of Home Assistant", async ({ page })
     const inspector = page.getByRole("complementary", { name: "Properties" });
     await inspector.locator("summary", { hasText: "Text and icon" }).click();
     await inspector.getByLabel("Own text in the button").fill("Two\nlines");
-    const search = inspector.locator("ha-selector", { hasText: "Own icon" });
-    await expect(search.locator("ha-icon-picker")).toBeVisible();
-    await search.locator("ha-icon-picker").click();
+    const search = inspector.locator("ha-icon-picker", { hasText: "Own icon" });
+    await expect(search).toBeVisible();
+    await search.click();
     await expect(page.locator("ha-icon-picker input").last()).toBeFocused();
     await page.keyboard.type("water-boiler");
     await page.getByText("mdi:water-boiler", { exact: true }).first().click();

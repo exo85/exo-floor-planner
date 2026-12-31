@@ -34,8 +34,15 @@ export function section(
     const now = (event.target as HTMLDetailsElement).open;
     if (now !== isOpen(id, open)) remember(id, now);
   };
+  // The event above comes a moment later. Until then, a new state would close the box again.
+  const pressed = (event: Event): void => {
+    event.preventDefault();
+    const box = (event.currentTarget as HTMLElement).parentElement as HTMLDetailsElement;
+    box.open = !box.open;
+    remember(id, box.open);
+  };
   return html`<details class="section" ?open=${live(isOpen(id, open))} @toggle=${toggled}>
-    <summary>
+    <summary @click=${pressed}>
       ${icon(picture)}
       <div>
         <h3>${title}</h3>

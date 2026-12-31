@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.1
+
+**Fixed:** in Home Assistant 2027.1 (beta), the fields for icons gave no suggestions while typing. Now they have the search of
+Home Assistant again. It also works in 2026.12 as before.
+
+**Fixed:** a section in the menu on the right could close by itself, when a device changed in the same moment as you opened it.
+
 ## 1.7.0
 
 **New: import from Sweet Home 3D.** Did you draw your home there already? Choose the `.sh3d` file on the start page, or in the editor

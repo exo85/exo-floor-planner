@@ -59,9 +59,11 @@ const withStyle = (now: ButtonStyle | null, patch: Partial<ButtonStyle>): Button
 };
 
 const ICON_NAME = /^[a-z][a-z0-9-]{0,40}:[a-z0-9_-]{1,80}$/;
-const ICON_SELECTOR = { icon: {} };
 
-/** With the search of Home Assistant. Where it is missing, one can write the name. */
+/**
+ * With the search of Home Assistant. Where it is missing, one can write the name. Not with its
+ * `ha-selector`: from 2027.1 on, that one is not loaded on every page.
+ */
 function iconField(
   hass: HomeAssistant,
   value: string | null,
@@ -74,11 +76,10 @@ function iconField(
     if ((icon || null) !== value) change(icon || null);
     return true;
   };
-  if (customElements.get("ha-selector")) {
+  if (customElements.get("ha-icon-picker")) {
     return html`<div class="field">
-      <ha-selector
+      <ha-icon-picker
         .hass=${hass}
-        .selector=${ICON_SELECTOR}
         .label=${label}
         .value=${value ?? ""}
         .required=${false}
@@ -86,7 +87,7 @@ function iconField(
           event.stopPropagation();
           take(event.detail.value);
         }}
-      ></ha-selector>
+      ></ha-icon-picker>
     </div>`;
   }
   return html`<label class="field">

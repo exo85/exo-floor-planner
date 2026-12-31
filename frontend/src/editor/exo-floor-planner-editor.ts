@@ -758,7 +758,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
     if (this.dialog || this.source) return;
     if (target !== document.body && !path.includes(this)) return;
     // The fields of Home Assistant know what to do with their keys. Here, Backspace would delete the device.
-    if (path.some((node) => (node as Element).localName === "ha-selector")) return;
+    if (path.some((node) => (node as Element).localName === "ha-icon-picker")) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName ?? "");
     const command = event.ctrlKey || event.metaKey;
     if (typing && !(command && event.key.toLowerCase() === "s")) {

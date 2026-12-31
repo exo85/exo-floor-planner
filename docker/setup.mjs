@@ -176,7 +176,6 @@ async function setUpEnergy() {
     await ha.ws({
       type: "recorder/import_statistics",
       metadata: {
-        has_mean: false,
         mean_type: 0,
         unit_class: "energy",
         has_sum: true,

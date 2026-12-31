@@ -175,7 +175,7 @@ test("keys in the icon search of Home Assistant are not shortcuts of the editor"
   await editor.start("");
   // Like the real one: a button that opens a search, and tells what was chosen.
   await page.evaluate(() => {
-    class Selector extends HTMLElement {
+    class IconPicker extends HTMLElement {
       connectedCallback(): void {
         const button = document.createElement("div");
         button.tabIndex = 0;
@@ -183,10 +183,10 @@ test("keys in the icon search of Home Assistant are not shortcuts of the editor"
         this.attachShadow({ mode: "open" }).append(button);
       }
     }
-    customElements.define("ha-selector", Selector);
+    customElements.define("ha-icon-picker", IconPicker);
   });
   await editor.tap(...(await at(page, MACHINE)));
-  const search = inspector(page).locator("ha-selector").getByText("Icon search");
+  const search = inspector(page).locator("ha-icon-picker").getByText("Icon search");
   await search.focus();
   for (const key of ["r", "w", "Backspace", "Delete", "Escape"]) await page.keyboard.press(key);
   await expect(search).toBeVisible();
@@ -283,4 +283,26 @@ test("another value goes straight into a line, and the old text comes back", asy
   await expect(machine(page).locator(".line")).toHaveCount(0);
   await expect(machine(page).locator("u")).toHaveText(["Laundry"]);
   expect(errors).toEqual([]);
+});
+
+test("a section stays open when something else changes in the same moment", async ({ page }) => {
+  const editor = new Editor(page);
+  await editor.start("");
+  await editor.tap(...(await at(page, MACHINE)));
+  const summary = inspector(page).locator("summary", { hasText: "Text and icon" });
+  const isOpen = (): Promise<boolean> =>
+    summary.evaluate((s) => (s.parentElement as HTMLDetailsElement).open);
+  const before = await isOpen();
+  // The browser tells only later that it opened. A state of Home Assistant can come before that.
+  await summary.evaluate(async (s) => {
+    (s as HTMLElement).click();
+    const host = (s.getRootNode() as ShadowRoot).host as HTMLElement & {
+      requestUpdate(): void;
+      updateComplete: Promise<unknown>;
+    };
+    host.requestUpdate();
+    await host.updateComplete;
+  });
+  await page.waitForTimeout(100);
+  expect(await isOpen()).toBe(!before);
 });
