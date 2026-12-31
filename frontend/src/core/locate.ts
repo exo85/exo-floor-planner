@@ -2,6 +2,7 @@
 import { floorGeometry } from "./floor-geometry.ts";
 import { labelPoint } from "./geometry/polygon.ts";
 import { sensorDoors } from "./piece-doors.ts";
+import { contactPlaces, contactsOf } from "./wings.ts";
 import type { Floor, Plan, Point } from "./types.ts";
 
 export interface Spot {
@@ -16,10 +17,13 @@ function onFloor(floor: Floor, entityId: string): Spot | null {
   const device = floor.devices.find((d) => d.entity_id === entityId);
   if (device) return spot([device.x, device.y], device.z);
   const { openings } = floorGeometry(floor);
-  const g = openings.find(({ opening: o }) =>
-    [o.contact_entity, o.cover_entity, o.lock_entity].includes(entityId),
-  );
-  if (g) return spot(g.center, g.opening.sill + g.opening.height / 2);
+  for (const g of openings) {
+    const z = g.opening.sill + g.opening.height / 2;
+    const contact = contactPlaces(g).find((c) => c.entity === entityId);
+    if (contact) return spot(contact.at, z);
+    if ([g.opening.cover_entity, g.opening.lock_entity].includes(entityId))
+      return spot(g.center, z);
+  }
   const door = sensorDoors(floor).find((d) => d.sensor === entityId);
   if (door) return spot(door.center, door.z);
   const camera = floor.devices.find((d) => d.camera?.motion_entity === entityId);
@@ -49,7 +53,7 @@ export const placedEntities = (plan: Plan): string[] => [
   ...new Set(
     plan.floors.flatMap((floor) => [
       ...floor.devices.flatMap((d) => [d.entity_id, d.camera?.motion_entity ?? []].flat()),
-      ...floor.openings.flatMap((o) => o.contact_entity ?? []),
+      ...floor.openings.flatMap(contactsOf),
       ...sensorDoors(floor).map((d) => d.sensor),
     ]),
   ),

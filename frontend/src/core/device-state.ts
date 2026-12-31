@@ -6,6 +6,7 @@ import { isCloth } from "./furniture/rolled.ts";
 import type { EntityState } from "./entity-state.ts";
 import { plannedKind } from "./planned.ts";
 import { sensorDoors, type SensorDoor } from "./piece-doors.ts";
+import { contactsOf, ownWings } from "./wings.ts";
 import {
   travelEntities,
   type ActionType,
@@ -147,6 +148,8 @@ export function lightState(state: EntityState | undefined): LightState {
 export interface OpeningState {
   /** 0 closed, 1 open, null when nothing tells us. */
   readonly open: number | null;
+  /** The same for each wing, when it has several. */
+  readonly wings: readonly (number | null)[];
   /** How much a blind lets through: 0 down, 1 up, null without a blind. */
   readonly shade: number | null;
   readonly locked: boolean | null;
@@ -190,7 +193,13 @@ export const coverIsDoor = (opening: Opening): boolean =>
   opening.type === "garage_door" || opening.type === "sliding_door";
 
 /** A door as on a paper plan: nothing is known about it. */
-const ON_PAPER: OpeningState = { open: null, shade: null, locked: null, problem: null };
+const ON_PAPER: OpeningState = {
+  open: null,
+  wings: [],
+  shade: null,
+  locked: null,
+  problem: null,
+};
 
 /** Without states (null), everything looks as on a paper plan. */
 export function openingState(opening: Opening, states: States | null): OpeningState {
@@ -200,7 +209,12 @@ export function openingState(opening: Opening, states: States | null): OpeningSt
   const cover = cover_entity ? states[cover_entity] : undefined;
   const lock = lock_entity ? states[lock_entity] : undefined;
 
-  let open = contact_entity ? contactOpen(contact) : null;
+  const whole = contact_entity ? contactOpen(contact) : null;
+  const wings = ownWings(opening).map(({ kind, contact_entity: own }) =>
+    own ? contactOpen(states[own]) : kind === "fixed" ? null : whole,
+  );
+  const known = [whole, ...wings].filter((o) => o !== null);
+  let open = known.length > 0 ? Math.max(...known) : null;
   let shade: number | null = null;
   if (cover_entity) {
     const position = coverPosition(cover);
@@ -208,16 +222,27 @@ export function openingState(opening: Opening, states: States | null): OpeningSt
     else shade = position;
   }
   const used: [string | null, EntityState | undefined][] = [
-    [contact_entity, contact],
+    ...contactsOf(opening).map((id): [string, EntityState | undefined] => [id, states[id]]),
     [cover_entity, cover],
     [lock_entity, lock],
   ];
   return {
     open,
+    wings,
     shade,
     locked: lock && !problemOf(lock) ? lock.state === "locked" : null,
     problem: used.reduce<Problem | null>((p, [id, s]) => p ?? (id ? problemOf(s) : null), null),
   };
+}
+
+/** How far each wing is open, for one wing or for several. Null: nothing tells us. */
+export const wingsOpen = ({ open, wings }: OpeningState): readonly (number | null)[] =>
+  wings.length > 0 ? wings : [open];
+
+/** The sensor to show for a door or window: of what is open, or else the first one. */
+export function openContact(opening: Opening, states: States): string | null {
+  const all = contactsOf(opening);
+  return all.find((id) => (contactOpen(states[id]) ?? 0) > 0.02) ?? all[0] ?? null;
 }
 
 /** Lamps shine through holes, and through doors that a sensor reports as open. */
@@ -364,7 +389,7 @@ export function entitiesOf(floor: Floor): ReadonlySet<string> {
     }
     for (const d of sensorDoors(floor)) found.add(d.sensor);
     for (const o of floor.openings) {
-      for (const id of [o.contact_entity, o.cover_entity, o.lock_entity]) if (id) found.add(id);
+      for (const id of [...contactsOf(o), o.cover_entity, o.lock_entity]) if (id) found.add(id);
     }
     ids = found;
     floorEntities.set(floor, ids);

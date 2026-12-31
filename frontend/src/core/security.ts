@@ -19,6 +19,7 @@ import { along } from "./geometry/vec.ts";
 import { plannedKind } from "./planned.ts";
 import { type Seer } from "./sights.ts";
 import type { Device, Floor, Opening, Plan, Point } from "./types.ts";
+import { contactsOf } from "./wings.ts";
 
 const classOf = (entityId: string, states: States): string =>
   domainOf(entityId) === "binary_sensor"
@@ -61,7 +62,7 @@ export function wayState(opening: Opening, states: States): WayState {
   // A blind in front of a window does not tell whether the window is open.
   const { open, locked } = openingState(opening, states);
   const tells = [
-    opening.contact_entity,
+    ...contactsOf(opening),
     coverIsDoor(opening) ? opening.cover_entity : null,
     opening.lock_entity,
   ].filter((id) => id !== null);
@@ -124,7 +125,7 @@ export const hasSecurity = (plan: Plan, states: States): boolean =>
   plan.alarm_entity !== null ||
   plan.floors.some(
     (floor) =>
-      floor.openings.some((o) => o.contact_entity !== null || o.lock_entity !== null) ||
+      floor.openings.some((o) => contactsOf(o).length > 0 || o.lock_entity !== null) ||
       floor.devices.some((d) => seerOf(d.entity_id, states) !== null) ||
       detectorsOf(floor, states).length > 0,
   );

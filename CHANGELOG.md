@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+**New: windows and doors with several wings.** Select a window or a door, and choose in the box **Wings** how many it has, up to
+six. Each one has its hinge left or right, tilts, or is fixed, and has its own width and its own sensor. So you see which wing is
+open, in 2D and in 3D. Double doors and terrace doors with a fixed part next to them work the same way. On the plan, the wings
+count from the left or from the top. Your windows and doors stay as they are until you add a wing.
+
 ## 1.1.0
 
 **New: walk through your house.** In 3D, press the button with the walking person. You then stand in a room at eye level, with a

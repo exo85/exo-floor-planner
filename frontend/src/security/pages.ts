@@ -18,7 +18,7 @@ import {
   mdiWindowOpenVariant,
 } from "@mdi/js";
 import type { AlarmMode } from "../core/alarm.ts";
-import { coverIsDoor, problemOf } from "../core/device-state.ts";
+import { coverIsDoor, openContact, problemOf } from "../core/device-state.ts";
 import { floorGeometry } from "../core/floor-geometry.ts";
 import { locate, placedEntities } from "../core/locate.ts";
 import {
@@ -222,7 +222,7 @@ export function doorsPage(hass: HomeAssistant, plan: Plan): Page {
       .map((way): Entry => {
         const { opening, roomName, state, watchedBy } = way;
         const sensor =
-          opening.contact_entity ??
+          openContact(opening, hass.states) ??
           opening.lock_entity ??
           (coverIsDoor(opening) ? opening.cover_entity : null);
         const kind = word(`opening.${opening.type}`);

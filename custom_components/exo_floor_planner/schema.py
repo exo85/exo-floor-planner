@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 29
+SCHEMA_VERSION: Final = 30
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -471,6 +471,14 @@ _wall = _object(
     }
 )
 
+_wing = _object(
+    {
+        "kind": _required(_one_of(("left", "right", "tilt", "fixed"))),
+        "share": _optional(_number(0.05, 20), 1),
+        "contact_entity": _optional(_or_none(_entity_id), None),
+    }
+)
+
 _opening = _object(
     {
         "id": _required(_id),
@@ -482,6 +490,7 @@ _opening = _object(
         "sill": _optional(_number(0, 100), 0),
         "hinge": _optional(_one_of(("left", "right")), "left"),
         "swing": _optional(_one_of(("in", "out")), "in"),
+        "wings": _optional(_list(_wing, 6), []),
         "contact_entity": _optional(_or_none(_entity_id), None),
         "cover_entity": _optional(_or_none(_entity_id), None),
         "lock_entity": _optional(_or_none(_entity_id), None),
@@ -991,6 +1000,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     27: lambda plan: plan,
     # 29 has acoustic panels for walls.
     28: lambda plan: plan,
+    # 30 knows windows and doors with several wings.
+    29: lambda plan: plan,
 }
 
 

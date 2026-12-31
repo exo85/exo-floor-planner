@@ -1,5 +1,5 @@
 {
-  "schema": 29,
+  "schema": 30,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -98,6 +98,11 @@
           "sill": 0,
           "hinge": "right",
           "swing": "out",
+          "wings": [
+            { "kind": "left", "share": 1, "contact_entity": "binary_sensor.left_wing" },
+            { "kind": "fixed", "share": 2.5, "contact_entity": null },
+            { "kind": "tilt", "share": 1, "contact_entity": null }
+          ],
           "contact_entity": "binary_sensor.door",
           "cover_entity": null,
           "lock_entity": "lock.door",

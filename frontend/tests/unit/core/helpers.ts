@@ -44,6 +44,7 @@ export const door = (id: string, wall_id: string, offset: number, width = 0.9): 
   sill: 0,
   hinge: "left",
   swing: "in",
+  wings: [],
   contact_entity: null,
   cover_entity: null,
   lock_entity: null,

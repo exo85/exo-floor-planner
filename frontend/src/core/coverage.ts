@@ -1,4 +1,5 @@
 /** For the security window: who sees what, which ways lead inside, and what the alarm watches. */
+import { contactPlaces } from "./wings.ts";
 import { boundsOf, pointInPolygon } from "./geometry/polygon.ts";
 import { isActive, problemOf, type States } from "./device-state.ts";
 import { groundAt, roomAt, type FloorGeometry, type RoomGeometry } from "./floor-geometry.ts";
@@ -210,10 +211,16 @@ export function alarmPlaces(
 ): readonly AlarmPlace[] {
   const { floor, openings } = geometry;
   const doors = openings.flatMap((g): AlarmPlace[] => {
-    const { contact_entity: id, sill, height } = g.opening;
-    if (!id || !guarded.has(id)) return [];
-    const { center: at, opening } = g;
-    return [{ entityId: id, at, z: sill + height / 2, openingId: opening.id, roomId: null }];
+    const { id: openingId, sill, height } = g.opening;
+    return contactPlaces(g)
+      .filter(({ entity }) => guarded.has(entity))
+      .map(({ entity, at }) => ({
+        entityId: entity,
+        at,
+        z: sill + height / 2,
+        openingId,
+        roomId: null,
+      }));
   });
   const known = new Set(doors.map((d) => d.entityId));
   const devices = floor.devices.flatMap((d): AlarmPlace[] => {

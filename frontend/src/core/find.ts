@@ -1,6 +1,7 @@
 /** Where everything is, for "Where is…?". */
 import { floorGeometry, placeAt } from "./floor-geometry.ts";
 import { sensorDoors } from "./piece-doors.ts";
+import { contactPlaces } from "./wings.ts";
 import { plannedKind } from "./planned.ts";
 import { shownDevices } from "./plates.ts";
 import { travelEntities, type Floor, type Plan, type Point } from "./types.ts";
@@ -61,11 +62,13 @@ function* onFloor(floor: Floor): Generator<PlaceInHome> {
       yield* device(entity, [f.x, f.y], f.z + f.h);
     }
   }
-  for (const { opening, center } of geometry.openings) {
+  for (const g of geometry.openings) {
+    const { opening, center } = g;
     const z = opening.sill + opening.height / 2;
-    for (const entity of [opening.cover_entity, opening.lock_entity, opening.contact_entity]) {
+    for (const entity of [opening.cover_entity, opening.lock_entity]) {
       yield* device(entity, center, z);
     }
+    for (const { entity, at } of contactPlaces(g)) yield* device(entity, at, z);
   }
   for (const { sensor, center, z } of sensorDoors(floor)) yield* device(sensor, center, z);
 }

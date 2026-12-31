@@ -8,6 +8,7 @@
  *
  * After this, every room edge that has a wall has exactly one, with the same two ends.
  */
+import { mirrored } from "./wings.ts";
 import type { Floor, Opening, Point, Room, Wall } from "./types.ts";
 import {
   cross,
@@ -222,8 +223,8 @@ export function normalizeFloor(floor: Floor): Floor {
 const sameDirection = (p: Wall, q: Wall): boolean => dot(sub(p.b, p.a), sub(q.b, q.a)) >= 0;
 
 /** The same opening, described for a wall that runs in the other direction. */
-export const turnOpening = (o: Opening): Pick<Opening, "hinge" | "swing"> => ({
-  hinge: o.hinge === "left" ? "right" : "left",
+export const turnOpening = (o: Opening): Pick<Opening, "hinge" | "swing" | "wings"> => ({
+  ...mirrored(o),
   swing: o.swing === "in" ? "out" : "in",
 });
 

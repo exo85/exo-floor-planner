@@ -36,7 +36,7 @@ const forAll = (old: Plan): Plan["floors"] =>
     rooms: f.rooms.map((r) => ({ ...r, ...all })),
     // The first versions had none.
     ...(f.grounds && { grounds: f.grounds.map((g) => ({ ...g, ...all })) }),
-    openings: f.openings.map((o) => ({ ...o, ...all })),
+    openings: f.openings.map((o) => ({ ...o, ...all, wings: [] })),
     furniture: f.furniture.map((piece) => ({
       ...piece,
       ...all,
@@ -54,9 +54,15 @@ const NO_WEATHER = { weather: "auto", sunlight: true, lengths: "auto" };
 /** Before version 26, no roof had solar modules. */
 const noSolar = (floors: Plan["floors"]): Plan["floors"] =>
   noChores(floors).map((f) => ({ ...f, roof: f.roof && { ...f.roof, solar: [] } }));
+/** Before version 30, every door and window had one wing. */
+const noWings = (floors: Plan["floors"]): Plan["floors"] =>
+  floors.map((f) => ({ ...f, openings: f.openings.map((o) => ({ ...o, wings: [] })) }));
 /** Before version 28, nobody knew where a robot or a car is. */
 const noTravel = (floors: Plan["floors"]): Plan["floors"] =>
-  floors.map((f) => ({ ...f, furniture: f.furniture.map((p) => ({ ...p, travel: null })) }));
+  noWings(floors).map((f) => ({
+    ...f,
+    furniture: f.furniture.map((p) => ({ ...p, travel: null })),
+  }));
 /** Before version 27, no furniture told about the work at home. */
 const noChores = (floors: Plan["floors"]): Plan["floors"] =>
   noTravel(floors).map((f) => ({
@@ -587,9 +593,10 @@ describe("parsePlan", () => {
     });
   });
 
-  test("a plan of version 28 only gets a new number", () => {
-    const old = files("valid").find(([name]) => name === "version-28.json")![1] as Plan;
-    expect(parsePlan(old)).toEqual({ ok: true, plan: { ...old, schema: SCHEMA_VERSION } });
+  test.each([28, 29])("a plan of version %d stays as it is: all windows have one wing", (n) => {
+    const old = files("valid").find(([name]) => name === `version-${n}.json`)![1] as Plan;
+    const plan = { ...old, schema: SCHEMA_VERSION, floors: noWings(old.floors) };
+    expect(parsePlan(old)).toEqual({ ok: true, plan });
   });
 
   test("what is wrong in an old plan is found, and nothing breaks before that", () => {

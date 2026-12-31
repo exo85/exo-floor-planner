@@ -2,6 +2,7 @@
  * Walking through the house in 3D: where somebody can stand and go, and what they see from
  * there. Walls and tall furniture stop them, and doors let them through, open or not.
  */
+import { wingShapes } from "./wings.ts";
 import type { Camera } from "./camera.ts";
 import { isGate } from "./fences.ts";
 import { lightBlockers, type FloorGeometry } from "./floor-geometry.ts";
@@ -66,6 +67,7 @@ function wayOf(geometry: FloorGeometry): Way {
   const walls = geometry.walls.flatMap((wall): Block[] => {
     const gaps = geometry.openings
       .filter((o) => o.wall.wall.id === wall.wall.id && canPass(o.opening))
+      .flatMap((o) => wingShapes(o).filter(({ kind }) => kind === "left" || kind === "right"))
       .sort((p, q) => p.from - q.from);
     const blocks: Block[] = [];
     const block = (from: number, to: number): void => {

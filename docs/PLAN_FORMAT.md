@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                                           | If missing            |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `29`.                                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `30`.                                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                                          | **required**          |
@@ -190,9 +190,15 @@ version comes back, the server keeps the ones of now.
 | `sill`            | Height of the lower edge above the floor                                | `0`           |
 | `hinge`           | `left` is the side of the wall's end `a`                                | `"left"`      |
 | `swing`           | Look from `a` to `b`: `in` opens to the right, `out` to the left        | `"in"`        |
+| `wings`           | For doors and windows with several parts, see below                     | `[]`          |
 | `contact_entity`  | Sensor that knows whether it is open                                    | `null`        |
 | `cover_entity`    | For a garage door or sliding door: the door itself. For others: a blind | `null`        |
 | `lock_entity`     |                                                                         | `null`        |
+
+`wings` lists up to six parts that stand side by side, from the wall's end `a` to `b`. Each has a `kind`: `left` or `right`
+(where it is hinged, like `hinge`), `tilt`, or `fixed`. `share` is how wide it is compared to the others (`1` if missing), and
+`contact_entity` its own sensor. A wing without one follows the `contact_entity` of the opening. With an empty list, the opening is
+one wing with `hinge`. Only `door` and `window` use this list.
 
 ## Furniture
 
@@ -401,6 +407,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `27`    | `chores` for furniture                                                                                                                                                               |
 | `28`    | `travel` for furniture                                                                                                                                                               |
 | `29`    | The finish `acoustic` for walls                                                                                                                                                      |
+| `30`    | `wings` for openings                                                                                                                                                                 |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

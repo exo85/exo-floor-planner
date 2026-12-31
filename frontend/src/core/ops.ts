@@ -179,6 +179,7 @@ export function addFloor(
         rooms: source.rooms.map((r) => ({ ...r, area_id: null, sensors: {} })),
         openings: source.openings.map((o) => ({
           ...o,
+          wings: o.wings.map((w) => ({ ...w, contact_entity: null })),
           contact_entity: null,
           cover_entity: null,
           lock_entity: null,
@@ -536,6 +537,7 @@ export function addOpening(
     ...OPENING_DEFAULTS[type],
     hinge: "left",
     swing: "in",
+    wings: [],
     contact_entity: null,
     cover_entity: null,
     lock_entity: null,

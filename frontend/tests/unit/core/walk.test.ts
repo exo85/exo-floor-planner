@@ -209,3 +209,12 @@ describe("walking through the house", () => {
     expect(walk(geometry, { ...at(2, 3.7), azimuth: 0 }, 1.5, 0).at[1]).toBeLessThan(2.4);
   });
 });
+
+test("one goes through the wings that open, and not through a part that is fixed", () => {
+  const wing = (kind: "left" | "right" | "fixed") => ({ kind, share: 1, contact_entity: null });
+  const wide = { ...door("d", "m", 2, 3), wings: [wing("left"), wing("right"), wing("fixed")] };
+  const g = home({}, [wide]);
+  // The wall runs from y = 0 to y = 4, and the door from 0.5 to 3.5.
+  for (const y of [1, 1.5, 2]) expect(walk(g, at(3, y), 2, 0).at[0]).toBeGreaterThan(4.5);
+  expect(walk(g, at(3, 3), 2, 0).at[0]).toBeLessThan(4);
+});

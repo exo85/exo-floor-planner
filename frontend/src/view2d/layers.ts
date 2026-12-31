@@ -5,6 +5,7 @@ import { mdiLock, mdiLockOpenVariant } from "@mdi/js";
 import { darken, lighten, luminance, mixRgb, parseHex, toHex } from "../core/colors.ts";
 import {
   openingState,
+  wingsOpen,
   pieceDoorState,
   type OpeningState,
   type States,
@@ -21,6 +22,8 @@ import { type Part, type Tone } from "../core/furniture.ts";
 import { robotMiddle, robotParts, travelKind } from "../core/travel.ts";
 import { sharedArea } from "../core/geometry/cut.ts";
 import { rectangle, signedArea } from "../core/geometry/polygon.ts";
+import { wallSlice } from "../core/geometry/walls.ts";
+import { wingShapes, type WingShape } from "../core/wings.ts";
 import { add, along, cross, distance, scale, sub } from "../core/geometry/vec.ts";
 import { fades, type Lamp } from "../core/lamps.ts";
 import type { PieceGlow } from "../core/piece-buttons.ts";
@@ -29,7 +32,7 @@ import type { Sight } from "../core/sights.ts";
 import type { Daylight } from "../core/sun.ts";
 import { cellColor, wrapped, type Finish } from "../core/surfaces.ts";
 import { pieceColor, type Paint } from "../core/themes.ts";
-import type { Furniture, Point, WallMaterial } from "../core/types.ts";
+import type { Furniture, Point, WallMaterial, WingKind } from "../core/types.ts";
 import type { QuarterTurn } from "../core/view.ts";
 import type { RoomTints } from "../view/plan-view.ts";
 
@@ -538,6 +541,8 @@ export function renderOpenings(
 }
 
 function renderOpening(g: OpeningGeometry, state: OpeningState): SVGTemplateResult {
+  const wings = wingShapes(g);
+  if (wings.length > 1) return renderWings(g, wings, state);
   const open = state.open !== null && state.open > 0.02;
   const classes = ["opening", g.opening.type, open ? "open" : "", state.problem ? "problem" : ""];
   return svg`<g class=${classes.filter(Boolean).join(" ")}>
@@ -560,6 +565,29 @@ function symbol(g: OpeningGeometry, state: OpeningState): SVGTemplateResult | ty
     case "opening":
       return nothing;
   }
+}
+
+/** Every wing for itself, so that one sees which one is open. */
+function renderWings(
+  g: OpeningGeometry,
+  wings: readonly WingShape[],
+  state: OpeningState,
+): SVGTemplateResult {
+  const { type } = g.opening;
+  const now = wingsOpen(state);
+  const parts = wings.map((wing, i) => {
+    const part = { ...g, ...wing, outline: wallSlice(g.wall, wing.from, wing.to) };
+    const open = now[i] ?? null;
+    const isOpen = open !== null && open > 0.02;
+    return svg`<g class="opening ${type}${isOpen ? " open" : ""}">
+      ${type === "door" && wing.kind !== "fixed" ? renderDoor(part, open) : renderWindow(part, open, wing.kind)}
+    </g>`;
+  });
+  return svg`<g class="wings ${type}${state.problem ? " problem" : ""}">
+    ${parts}
+    ${state.shade === null ? nothing : renderBlind(g, state.shade)}
+    ${state.problem ? svg`<path class="problem-outline" d=${pathOf(g.outline)} />` : nothing}
+  </g>`;
 }
 
 /** Without a sensor a door is drawn open, like on a paper plan. */
@@ -587,13 +615,23 @@ function strip(g: OpeningGeometry, from: number, to: number, side: number, thick
   ]);
 }
 
-function renderWindow(g: OpeningGeometry, open: number | null): SVGTemplateResult {
+function renderWindow(
+  g: OpeningGeometry,
+  open: number | null,
+  kind: WingKind = g.opening.hinge,
+): SVGTemplateResult {
   const { thickness } = g.wall.wall;
-  const sash = open ? doorLeafEnd(g, open * 0.4) : null;
+  // Seen from above, a tilted window only leans a little into the room.
+  const lean = scale(g.swing, 0.2 * (open ?? 0));
+  const sash = !open
+    ? null
+    : kind === "tilt"
+      ? line(add(g.hinge, lean), add(g.latch, lean))
+      : line(g.hinge, doorLeafEnd(g, open * 0.4));
   return svg`
     <path class="frame" d=${strip(g, g.from, g.to, 0, thickness)} />
     <path class="pane" d=${strip(g, g.from, g.to, 0, Math.max(0.05, thickness * 0.28))} />
-    ${sash ? svg`<path class="leaf" d=${line(g.hinge, sash)} />` : nothing}`;
+    ${sash ? svg`<path class="leaf" d=${sash} />` : nothing}`;
 }
 
 function renderSlidingDoor(g: OpeningGeometry, open: number): SVGTemplateResult {

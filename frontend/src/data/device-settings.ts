@@ -45,6 +45,7 @@ export const SECTIONS = [
   "theme",
   "value",
   "values",
+  "wings",
   "seen",
   "seen_floor",
   "rights",

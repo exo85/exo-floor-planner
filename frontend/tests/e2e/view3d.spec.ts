@@ -40,12 +40,12 @@ async function rests(page: Page): Promise<number> {
 /** Inside of the scene: how far a door is open. */
 const doorOpen = (page: Page, contact: string): Promise<number> =>
   view(page).evaluate((v, id) => {
-    type Moving = { open: number; g: { opening: { contact_entity: string | null } } };
+    type Moving = { open: number[]; g: { opening: { contact_entity: string | null } } };
     const { scene } = v as unknown as {
       scene: { models: { model: { moving: Moving[] } }[] };
     };
     const all = scene.models.flatMap((m) => m.model.moving);
-    return all.find((m) => m.g.opening.contact_entity === id)?.open ?? -1;
+    return all.find((m) => m.g.opening.contact_entity === id)?.open[0] ?? -1;
   }, contact);
 
 test("the door of the fridge opens in 3D, then everything is still again", async ({ page }) => {

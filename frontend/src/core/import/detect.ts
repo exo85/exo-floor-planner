@@ -403,6 +403,7 @@ function toFloor(
         width: roundMm(o.to - o.from),
         hinge: hinge === "low" ? "left" : "right",
         swing: swing === 1 ? "in" : "out",
+        wings: [],
         contact_entity: null,
         cover_entity: null,
         lock_entity: null,

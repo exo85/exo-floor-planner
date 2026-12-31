@@ -198,6 +198,7 @@ def _entities_of(item: Json) -> set[str]:
         screen["shows"],
         *(entity for r in screen["rules"] for entity in (r["entity"], r["shows"])),
         *(item.get(link) for link in _LINKS),
+        *(wing["contact_entity"] for wing in item.get("wings", ())),
         *item.get("door_entities", ()),
         *(value["entity"] for value in item.get("values", ())),
         *(chore["entity"] for chore in item.get("chores", ())),
@@ -256,6 +257,8 @@ def _forget(plan: Json, hidden: set[str], buttons: set[str]) -> None:
             point["controls"] = visible(point["controls"])
         for opening in floor["openings"]:
             without(opening, *_LINKS)
+            for wing in opening["wings"]:
+                without(wing, "contact_entity")
         for room in floor["rooms"]:
             room["sensors"] = {k: visible(v) for k, v in room["sensors"].items()}
         for piece in floor["furniture"]:

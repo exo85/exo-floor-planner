@@ -260,13 +260,15 @@ export function lightBlockers(
 }
 
 /** The end of a door leaf that is open by `fraction` (0 closed, 1 fully open). */
-export function doorLeafEnd(g: OpeningGeometry, fraction: number): Point {
-  const width = g.to - g.from;
-  const closed = scale(g.wall.direction, g.opening.hinge === "left" ? 1 : -1);
+export function doorLeafEnd(
+  { hinge, latch, swing }: Pick<OpeningGeometry, "hinge" | "latch" | "swing">,
+  fraction: number,
+): Point {
+  const closed = sub(latch, hinge);
   const angle = (fraction * Math.PI) / 2;
   return add(
-    g.hinge,
-    add(scale(closed, Math.cos(angle) * width), scale(g.swing, Math.sin(angle) * width)),
+    hinge,
+    add(scale(closed, Math.cos(angle)), scale(swing, Math.sin(angle) * Math.hypot(...closed))),
   );
 }
 

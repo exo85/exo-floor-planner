@@ -295,6 +295,53 @@ test("a window shows where its hinges are, and a sliding door where it slides", 
   expect(errors).toEqual([]);
 });
 
+test("a window gets several wings, each with its own side, width and sensor", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start("plan=none");
+  await editor.tool("Room");
+  await editor.drag(0, 0, 6, 4);
+  await editor.tool("Doors");
+  await page.getByRole("radio", { name: "Window" }).click();
+  await editor.tap(3, 0.1);
+  await page.getByLabel("Width").fill("2.4");
+  await page.getByLabel("Width").press("Enter");
+  await page.getByLabel("How many wings").selectOption("3");
+  const wing = (n: number) => page.getByRole("group", { name: `Wing ${n}` });
+  await expect(wing(1).getByLabel("How it opens")).toHaveValue(/left|right/);
+  await expect(wing(1).getByLabel("How it opens").locator("option:checked")).toHaveText(
+    "Hinge left",
+  );
+  await expect(wing(3).getByLabel("How it opens").locator("option:checked")).toHaveText(
+    "Hinge right",
+  );
+  await wing(2).getByLabel("How it opens").selectOption({ label: "Tilts" });
+  await expect(editor.canvas.locator(".opens")).toHaveCount(3);
+  await wing(2).getByLabel("Width").fill("1.2");
+  await wing(2).getByLabel("Width").press("Enter");
+  await wing(3).getByText("Open/closed sensor").locator("..").getByRole("button").click();
+  await page.keyboard.type("front");
+  await page.getByRole("button", { name: /Front door/ }).click();
+  await expect(wing(3)).toContainText("Front door");
+
+  const floor = (await editor.save()).floors[0]!;
+  const [window] = floor.openings;
+  const wall = floor.walls.find((w) => w.id === window!.wall_id)!;
+  const wings = wall.b[0] > wall.a[0] ? window!.wings : [...window!.wings].reverse();
+  expect(wings.map((w) => w.contact_entity)).toEqual([null, null, "binary_sensor.front_door"]);
+  const all = wings.reduce((sum, w) => sum + w.share, 0);
+  expect(wings.map((w) => Math.round((w.share / all) * 240) / 100)).toEqual([0.6, 1.2, 0.6]);
+
+  // Outside of the editor, only the wing with the open sensor is drawn open.
+  await editor.button("Close the editor").click();
+  const drawn = page.locator(".wings .opening");
+  await setState(page, "binary_sensor.front_door", "off");
+  await expect(drawn).toHaveCount(3);
+  await expect(page.locator(".wings .opening.open")).toHaveCount(0);
+  await setState(page, "binary_sensor.front_door", "on");
+  await expect(page.locator(".wings .opening.open")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test("a sensor gets its own colours, and a room a wall colour", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start("");

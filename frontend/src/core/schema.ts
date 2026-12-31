@@ -22,6 +22,8 @@ import {
   MOST_CHORES,
   MOST_SCREEN_RULES,
   MOST_VALUES,
+  MOST_WINGS,
+  WING_KINDS,
   EMPTY_BACKGROUND,
   FLOOR_MATERIALS,
   HEAT_SCALES,
@@ -287,6 +289,12 @@ const wall = object({
   turn: optional(turn, 0),
 });
 
+const wing = object({
+  kind: required(oneOf(WING_KINDS)),
+  share: optional(number(0.05, 20), 1),
+  contact_entity: optional(orNull(entityId), null),
+});
+
 const opening = object({
   id: required(id),
   wall_id: required(id),
@@ -297,6 +305,7 @@ const opening = object({
   sill: optional(number(0, 100), 0),
   hinge: optional(oneOf(["left", "right"]), "left"),
   swing: optional(oneOf(["in", "out"]), "in"),
+  wings: optional(list(wing, MOST_WINGS), []),
   contact_entity: optional(orNull(entityId), null),
   cover_entity: optional(orNull(entityId), null),
   lock_entity: optional(orNull(entityId), null),
@@ -750,6 +759,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   27: (plan) => plan,
   // 29 has acoustic panels for walls.
   28: (plan) => plan,
+  // 30 knows windows and doors with several wings.
+  29: (plan) => plan,
 };
 
 export function migrate(

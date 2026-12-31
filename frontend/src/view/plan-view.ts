@@ -4,7 +4,14 @@ import type { DirectiveResult } from "lit/directive.js";
 import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { deviceState, domainOf, openingState, pieceDoorState } from "../core/device-state.ts";
+import {
+  deviceState,
+  domainOf,
+  openContact,
+  openingState,
+  pieceDoorState,
+  type States,
+} from "../core/device-state.ts";
 import { brightnessOf, canDim, dimCall, swipedTo } from "../core/dimming.ts";
 import {
   floorGeometry,
@@ -910,7 +917,7 @@ export abstract class ExoPlanView extends LitElement {
     if (lock) return lock;
     const near: { entity: string; gap: number }[] = [];
     for (const g of this.openings) {
-      const entity = mainEntity(g);
+      const entity = mainEntity(g, this.hass?.states ?? null);
       const at = entity && this.screenOf(g.center, g.opening.sill + g.opening.height / 2);
       if (!at) continue;
       const gap = distance(at, point);
@@ -1103,7 +1110,7 @@ export abstract class ExoPlanView extends LitElement {
       if (found) this.act(found, "tap");
     } else if (opening) {
       const found = this.geometry?.openings.find((o) => o.opening.id === opening);
-      if (found) this.showSensor(mainEntity(found));
+      if (found) this.showSensor(mainEntity(found, this.hass?.states ?? null));
     } else if (pieceDoor) {
       const doors = this.floor ? sensorDoors(this.floor) : [];
       this.showSensor(doors.find((d) => d.id === pieceDoor)?.sensor ?? null);
@@ -1159,7 +1166,7 @@ export abstract class ExoPlanView extends LitElement {
         : nothing
     }
     ${repeat(
-      this.editing ? [] : this.openings.filter((g) => mainEntity(g)),
+      this.editing ? [] : this.openings.filter((g) => mainEntity(g, this.hass?.states ?? null)),
       (g) => g.opening.id,
       (g) => this.renderOpeningButton(g),
     )}
@@ -1295,6 +1302,6 @@ function leadOf([x, y]: Point, { x: left, y: top, w, h }: Box): string {
 }
 
 /** The entity that opens when a door or window is tapped. */
-function mainEntity({ opening }: OpeningGeometry): string | null {
-  return opening.cover_entity ?? opening.lock_entity ?? opening.contact_entity;
+function mainEntity({ opening }: OpeningGeometry, states: States | null): string | null {
+  return opening.cover_entity ?? opening.lock_entity ?? openContact(opening, states ?? {});
 }

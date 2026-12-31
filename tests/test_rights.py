@@ -230,6 +230,28 @@ def test_a_car_does_not_tell_about_hidden_things() -> None:
     assert "device_tracker.car" in access["hidden_entities"]
 
 
+def test_wings_do_not_tell_about_hidden_things() -> None:
+    """A window with several wings has a sensor for each of them."""
+    plan = small()
+    window = part(plan, "openings", "inner")
+    window["type"] = "window"
+    window["wings"] = [
+        {"kind": "left", "contact_entity": "binary_sensor.left_wing"},
+        {"kind": "fixed"},
+        {"kind": "right", "contact_entity": "binary_sensor.right_wing"},
+    ]
+    window["seen_by"] = [ANNA]
+    plan = parse_plan(plan)
+    got, access = seen(plan)
+    assert {"binary_sensor.left_wing", "binary_sensor.right_wing"} <= set(
+        access["hidden_entities"]
+    )
+    wings = part(got, "openings", "inner")["wings"]
+    assert [w["kind"] for w in wings] == ["left", "fixed", "right"]
+    assert [w["contact_entity"] for w in wings] == [None, None, None]
+    assert "_wing" not in json.dumps(got)
+
+
 def test_a_device_for_some_people() -> None:
     """For all others it is not there, wherever it is used."""
     plan = small()

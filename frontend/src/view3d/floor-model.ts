@@ -21,6 +21,7 @@ import { outsideFences, type OutsideFence, type WallLook } from "../core/cutaway
 import {
   domainOf,
   openingState,
+  wingsOpen,
   pieceDoorState,
   type OpeningState,
   type Rgb,
@@ -52,6 +53,7 @@ import {
 } from "../core/geometry/vec.ts";
 import type { WallGeometry } from "../core/geometry/walls.ts";
 import { lampsOf, type Lamp } from "../core/lamps.ts";
+import { wingShapes, type WingShape } from "../core/wings.ts";
 import { glowsOf, pieceButtons, type PieceGlow } from "../core/piece-buttons.ts";
 import { SLAB } from "../core/ops.ts";
 import {
@@ -131,13 +133,14 @@ interface MovingPiece {
 
 interface Moving {
   readonly g: OpeningGeometry;
+  readonly wings: readonly WingShape[];
   readonly wall: number;
   /** A door between rooms, or to a closet that is too small to be a room. */
   readonly inside: boolean;
   state: OpeningState;
-  /** How far it is open now, and how far it should be. The same for the blind. */
-  open: number;
-  openTo: number;
+  /** How far each wing is open now, and how far it should be. The same for the blind. */
+  open: readonly number[];
+  openTo: readonly number[];
   shade: number;
   shadeTo: number;
 }
@@ -252,11 +255,12 @@ export class FloorModel {
       });
     this.moving = geometry.openings.map((g): Moving => ({
       g,
+      wings: wingShapes(g),
       wall: index.get(g.wall.wall.id)!,
       inside: g.inside || leadsToCloset(g),
       state: openingState(g.opening, null),
-      open: 0,
-      openTo: 0,
+      open: wingShapes(g).map(() => 0),
+      openTo: wingShapes(g).map(() => 0),
       shade: 1,
       shadeTo: 1,
     }));
@@ -772,10 +776,11 @@ export class FloorModel {
     let doors = !this.statesKnown;
     for (const m of this.moving) {
       const state = openingState(m.g.opening, states);
-      const { open, shade, problem } = m.state;
+      const { open, wings, shade, problem } = m.state;
       if (
         this.statesKnown &&
         open === state.open &&
+        wings.join() === state.wings.join() &&
         shade === state.shade &&
         problem === state.problem
       ) {
@@ -783,7 +788,9 @@ export class FloorModel {
       }
       m.state = state;
       // Without a sensor: inner doors stand open as on a paper plan, the front door is closed.
-      m.openTo = state.open ?? (m.g.opening.type === "door" && m.g.inside ? 1 : 0);
+      const usual = m.g.opening.type === "door" && m.g.inside ? 1 : 0;
+      const now = wingsOpen(state);
+      m.openTo = m.wings.map(({ kind }, i) => (kind === "fixed" ? 0 : (now[i] ?? usual)));
       m.shadeTo = state.shade ?? 1;
       if (!this.statesKnown) {
         m.open = m.openTo;
@@ -1130,7 +1137,7 @@ export class FloorModel {
       return next;
     };
     for (const m of this.moving) {
-      m.open = go(m.open, m.openTo);
+      m.open = m.open.map((open, i) => go(open, m.openTo[i]!));
       m.shade = go(m.shade, m.shadeTo);
     }
     for (const p of this.pieces) p.open = go(p.open, p.openTo);
@@ -1416,12 +1423,88 @@ function addFrame(solids: MeshBuilder, g: OpeningGeometry, wall: number, colors:
   put([g.to - bar, g.to], [sill, top]);
   put([g.from + bar, g.to - bar], [top - bar, top]);
   if (type === "window") put([g.from + bar, g.to - bar], [sill, sill + bar]);
+  // Two leaves of a door meet without a post. Next to a part that is fixed, there is one.
+  const wings = wingShapes(g);
+  wings.slice(1).forEach(({ kind, from }, i) => {
+    if (type !== "window" && kind !== "fixed" && wings[i]!.kind !== "fixed") return;
+    put([from - bar / 2, from + bar / 2], [sill, top - bar]);
+  });
+}
+
+/** How far a window that is tilted leans into the room, in radians. */
+const TILT = 0.2;
+
+/** Glass with a frame around it, in the wall or turned around its hinge. */
+function addSash(
+  solid: MeshBuilder,
+  glass: MeshBuilder,
+  [a, b]: readonly [Point, Point],
+  [bottom, top]: readonly [number, number],
+  colors: { readonly frame: string; readonly glass: string },
+  surface: Surface,
+): void {
+  const along = scale(sub(b, a), Math.min(0.5, 0.05 / Math.max(distance(a, b), 0.05)));
+  glass.strip(a, b, 0.02, bottom, top, colors.glass, surface);
+  solid.strip(a, b, 0.05, bottom, bottom + 0.05, colors.frame, surface);
+  solid.strip(a, b, 0.05, top - 0.05, top, colors.frame, surface);
+  solid.strip(a, add(a, along), 0.05, bottom, top, colors.frame, surface);
+  solid.strip(sub(b, along), b, 0.05, bottom, top, colors.frame, surface);
+}
+
+/** One of several wings side by side, each with its own colour when it is open. */
+function addWing(
+  solid: MeshBuilder,
+  glass: MeshBuilder,
+  m: Moving,
+  index: number,
+  colors: PartColors,
+): void {
+  const { g, wall, state } = m;
+  const wing = m.wings[index]!;
+  const { type, sill, height } = g.opening;
+  const isDoor = type === "door";
+  const surface: Surface = { wall, lit: 0.9 };
+  const known = wingsOpen(state)[index] ?? null;
+  const open = m.open[index]!;
+  const frame = state.problem
+    ? colors.problem
+    : known !== null && known > 0.02
+      ? colors.open
+      : colors.frame;
+  const [bottom, top] = [isDoor ? 0.012 : sill + 0.055, sill + height - 0.045];
+  if (isDoor && wing.kind !== "fixed") {
+    const own = m.inside ? colors.innerDoor : colors.outerDoor;
+    const end = doorLeafEnd(wing, known === null ? open : open * 0.85);
+    solid.strip(wing.hinge, end, 0.045, bottom, top, frame === colors.frame ? own : frame, surface);
+    return;
+  }
+  const sash = (end: Point): void =>
+    addSash(
+      solid,
+      glass,
+      [wing.hinge, end],
+      [bottom, top],
+      { frame, glass: colors.glass },
+      surface,
+    );
+  if (wing.kind !== "tilt") {
+    sash(doorLeafEnd(wing, open * 0.4));
+    return;
+  }
+  const [out, up] = [Math.sin(open * TILT), Math.cos(open * TILT)];
+  const lean = ([x, y, z]: Vertex): Vertex => {
+    const high = z - bottom;
+    return [x + wing.swing[0] * high * out, y + wing.swing[1] * high * out, bottom + high * up];
+  };
+  solid.moved(lean, () => glass.moved(lean, () => sash(wing.latch)));
 }
 
 /** Doors, sashes and blinds at the place where they are right now. */
 function addMoving(solid: MeshBuilder, glass: MeshBuilder, m: Moving, colors: PartColors): void {
-  const { g, wall, state, open, shade } = m;
+  const { g, wall, state, shade } = m;
+  const open = m.open[0]!;
   const { type, sill, height } = g.opening;
+  const hasWings = m.wings.length > 1;
   const surface: Surface = { wall, lit: 0.9 };
   const top = sill + height - 0.045;
   const { thickness } = g.wall.wall;
@@ -1430,7 +1513,8 @@ function addMoving(solid: MeshBuilder, glass: MeshBuilder, m: Moving, colors: Pa
     state.problem ? colors.problem : isOpen ? colors.open : color;
   const width = g.to - g.from;
 
-  switch (type) {
+  if (hasWings) m.wings.forEach((_, i) => addWing(solid, glass, m, i, colors));
+  switch (hasWings ? "opening" : type) {
     case "door": {
       const end = doorLeafEnd(g, state.open === null ? open : open * 0.85);
       const color = paint(m.inside ? colors.innerDoor : colors.outerDoor);

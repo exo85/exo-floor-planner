@@ -26,7 +26,7 @@ import { furnitureParts, rolesOf } from "../core/furniture.ts";
 import { FRONTS } from "../core/furniture/fronts.ts";
 import { changeFront, doorsOf, frontOf, type PieceDoor } from "../core/piece-doors.ts";
 import { area, pointInPolygon } from "../core/geometry/polygon.ts";
-import { middle, normalizeDegrees } from "../core/geometry/vec.ts";
+import { middle, normalizeDegrees, roundMm } from "../core/geometry/vec.ts";
 import { isEmptyFloor, lineUp, moveFloor } from "../core/import/place.ts";
 import { entitiesOnPlan } from "../core/locate.ts";
 import { plannedKind, type PlannedKind } from "../core/planned.ts";
@@ -58,6 +58,7 @@ import { paintOf } from "../core/themes.ts";
 import { THRESHOLD_COLORS, sortThresholds, usualThresholds } from "../core/thresholds.ts";
 import { normalizeFloor, wallLength } from "../core/topology.ts";
 import { pasteWired } from "../core/wiring.ts";
+import { asSeen, canHaveWings, mirrored, ownWings, resizeWing, setWings } from "../core/wings.ts";
 import {
   OPEN_WARNINGS,
   ACTIONS,
@@ -68,6 +69,10 @@ import {
   DRAWER_PLACES,
   MOST_DOORS,
   OPENING_TYPES,
+  MOST_WINGS,
+  WING_KINDS,
+  type Wing,
+  type WingKind,
   THEMES,
   type ActionType,
   type CountPeriod,
@@ -1121,7 +1126,7 @@ function renderOpening(host: InspectorHost, o: Opening): TemplateResult {
       options: OPENING_TYPES.map((value) => ({ value, label: t(`type.${value}`) })),
       change: (type) => {
         const { height, sill } = OPENING_DEFAULTS[type];
-        change({ type, height, sill });
+        change({ type, height, sill, ...(canHaveWings({ type }) ? {} : { wings: [] }) });
       },
     })}
     <div class="row">
@@ -1167,7 +1172,67 @@ function renderOpening(host: InspectorHost, o: Opening): TemplateResult {
             }
           </div>`
     }`;
-  const links = html`${link("contact_entity", t("door.contact"), isContact)}
+  const wings = ownWings(o);
+  const shapes = wings.map((w) => w.share / wings.reduce((sum, { share }) => sum + share, 0));
+  const line = state.floor.walls.find((w) => w.id === o.wall_id);
+  const { sides, order } = asSeen(line ?? { a: [0, 0], b: [1, 0] }, wings.length);
+  const kindName = (kind: WingKind): string =>
+    t(`wing.${kind === "left" || kind === "right" ? sides[kind] : kind}`);
+  const setWing = (index: number, patch: Partial<Wing>): void =>
+    change({ wings: wings.map((w, i) => (i === index ? { ...w, ...patch } : w)) });
+  const parts = html`${selectField({
+    label: t("wing.count"),
+    value: String(Math.max(1, wings.length)),
+    options: Array.from({ length: MOST_WINGS }, (_, i) => ({
+      value: String(i + 1),
+      label: String(i + 1),
+    })),
+    change: (count) => change({ wings: setWings(o, Number(count)) }),
+  })}
+  ${order.map((i, place) => {
+    const wing = wings[i]!;
+    const name = t("wing.name", { number: place + 1 });
+    return html`<fieldset class="wing">
+      <legend>${name}</legend>
+      <div class="row">
+        ${selectField({
+          label: t("wing.kind"),
+          value: wing.kind,
+          options: WING_KINDS.map((value) => ({ value, label: kindName(value) })),
+          change: (kind) => setWing(i, { kind }),
+        })}
+        ${numberField({
+          label: t("door.width"),
+          value: roundMm(o.width * shapes[i]!),
+          min: 0.1,
+          max: 50,
+          change: (width) => change({ wings: resizeWing(o, i, width) }),
+        })}
+      </div>
+      ${
+        wing.kind === "fixed"
+          ? nothing
+          : linkField({
+              label: t("door.contact"),
+              value: wing.contact_entity ? entityName(hass, wing.contact_entity) : null,
+              placeholder: t("field.choose"),
+              clearLabel: t("field.clear", {
+                name: wing.contact_entity ? entityName(hass, wing.contact_entity) : "",
+              }),
+              clear: () => setWing(i, { contact_entity: null }),
+              choose: () => {
+                const title = `${name}: ${t("door.contact")}`;
+                void host.pickEntity({ title, area, filter: isContact }).then((entity) => {
+                  if (entity) setWing(i, { contact_entity: entity });
+                  return entity;
+                });
+              },
+            })
+      }
+    </fieldset>`;
+  })}
+  ${wings.length > 0 ? html`<p class="help">${t("wing.help")}</p>` : nothing}`;
+  const links = html`${link("contact_entity", t(wings.length > 0 ? "wing.contact_all" : "door.contact"), isContact)}
   ${link(
     "cover_entity",
     t(isDrive ? "door.cover" : "door.blind"),
@@ -1181,6 +1246,15 @@ function renderOpening(host: InspectorHost, o: Opening): TemplateResult {
       open: true,
       hint: sizeText(o.width, o.height),
     })}
+    ${
+      canHaveWings(o)
+        ? section("wings", t("wing.title"), parts, {
+            icon: "flipHinge",
+            open: wings.length > 0,
+            hint: wings.length > 0 ? order.map((i) => kindName(wings[i]!.kind)).join(", ") : "1",
+          })
+        : nothing
+    }
     ${
       o.type === "opening"
         ? nothing
@@ -1208,7 +1282,7 @@ function roomAreaNear({ state }: InspectorHost, o: Opening): string | null {
 }
 
 export function flipHinge(state: EditorState): void {
-  flip(state, (o) => ({ hinge: o.hinge === "left" ? "right" : "left" }));
+  flip(state, mirrored);
 }
 
 export function flipSwing(state: EditorState): void {
@@ -2233,6 +2307,14 @@ export const inspectorStyles = css`
     margin: 16px 0 8px;
     font-size: 14px;
     font-weight: 500;
+  }
+  fieldset.wing {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 8px 12px 12px;
+    border: 1px solid var(--ph-line);
+    border-radius: 10px;
   }
   .help {
     margin: 0 0 12px;

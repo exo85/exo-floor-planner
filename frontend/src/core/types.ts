@@ -6,7 +6,7 @@
 import type { LengthSystem } from "./lengths.ts";
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 29;
+export const SCHEMA_VERSION = 30;
 
 export type Point = readonly [x: number, y: number];
 
@@ -212,6 +212,19 @@ export interface Wall {
  * opening. Looking from `a` to `b`: `hinge: "left"` is the side of `a`, and `swing: "in"`
  * opens towards the right hand side.
  */
+/** `left` and `right`: where it is hinged, seen like the hinge of the opening. */
+export const WING_KINDS = ["left", "right", "tilt", "fixed"] as const;
+export type WingKind = (typeof WING_KINDS)[number];
+export const MOST_WINGS = 6;
+
+/** One part of a door or a window that opens on its own, or a part that does not open. */
+export interface Wing {
+  readonly kind: WingKind;
+  /** How wide it is compared to the others. */
+  readonly share: number;
+  readonly contact_entity: string | null;
+}
+
 export interface Opening {
   readonly id: string;
   readonly wall_id: string;
@@ -222,6 +235,8 @@ export interface Opening {
   readonly sill: number;
   readonly hinge: "left" | "right";
   readonly swing: "in" | "out";
+  /** From the end `a` of the wall to `b`. Empty: one wing, with `hinge`. */
+  readonly wings: readonly Wing[];
   readonly contact_entity: string | null;
   readonly cover_entity: string | null;
   readonly lock_entity: string | null;

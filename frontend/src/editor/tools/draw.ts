@@ -1,5 +1,6 @@
 /** Small pieces that several tools draw on top of the plan. */
-import { svg, type SVGTemplateResult } from "lit";
+import { wingShapes } from "../../core/wings.ts";
+import { nothing, svg, type SVGTemplateResult } from "lit";
 import type { OpeningGeometry } from "../../core/floor-geometry.ts";
 import { along, cross, distance, middle, sub, unit } from "../../core/geometry/vec.ts";
 import type { SnapGuide } from "../../core/snap.ts";
@@ -51,6 +52,21 @@ const WIDEST_SASH = 1.5;
  * shows it for doors. A sliding door gets an arrow.
  */
 export function opensTo(screen: Screen, g: OpeningGeometry): SVGTemplateResult {
+  const wings = wingShapes(g);
+  if (wings.length > 1) {
+    return svg`${wings.map((w) => {
+      if (w.kind === "fixed") return nothing;
+      if (w.kind !== "tilt")
+        return opensTo(screen, { ...g, ...w, opening: { ...g.opening, wings: [] } });
+      // It leans into the room: two lines that meet there.
+      const center = middle(w.hinge, w.latch);
+      const reach = Math.min((w.to - w.from) * 0.4, 0.35);
+      const [a, tip, b] = [w.hinge, along(center, w.swing, reach), w.latch].map((p) =>
+        screen.to(p).join(" "),
+      );
+      return svg`<g class="opens tilt"><path d="M${a}L${tip}L${b}" /></g>`;
+    })}`;
+  }
   const { hinge, latch, swing, opening } = g;
   const closed = unit(sub(latch, hinge));
   const width = g.to - g.from;
