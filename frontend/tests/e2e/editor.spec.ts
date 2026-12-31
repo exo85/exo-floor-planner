@@ -624,11 +624,11 @@ test("what is selected can be deleted right on the plan, and brought back", asyn
   const from = await editor.at(18.8, 0.4);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(from.x + 60, from.y + 10, { steps: 4 });
+  await page.mouse.move(from.x + 10, from.y + 60, { steps: 4 });
   await expect(remove).toHaveCount(0);
   await page.mouse.up();
   const end = (await remove.boundingBox())!;
-  expect(end.x - start.x).toBeGreaterThan(40);
+  expect(end.y - start.y).toBeGreaterThan(40);
 
   // With the keyboard, and several things at once.
   await page.keyboard.press("Control+a");
@@ -1825,7 +1825,7 @@ test.describe("on a phone", () => {
       const [a, b] = [await lamp(), await middleOf(remove)];
       return Math.hypot(a.x - b.x, a.y - b.y);
     };
-    await expect.poll(gap).toBeLessThan(70);
+    await expect.poll(gap).toBeLessThan(110);
     await remove.tap();
     await expect(remove).toHaveCount(0);
     await page.getByRole("button", { name: "Undo" }).last().tap();

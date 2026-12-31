@@ -81,6 +81,7 @@ import type { ImportChoice, ImportSource } from "./import-wizard.ts";
 import {
   deleteLabel,
   deleteSelection,
+  duplicateLabel,
   duplicateSelection,
   flipHinge,
   flipSwing,
@@ -1578,7 +1579,9 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
             .marks=${this.review?.marks ?? []}
             .dark=${this.dark}
             .deleteLabel=${state.selection.length > 0 ? deleteLabel(this) : ""}
+            .duplicateLabel=${duplicateLabel(this)}
             @delete-selected=${this.deleteSelected}
+            @duplicate-selected=${() => duplicateSelection(state)}
           ></exo-floor-planner-editor-canvas>
           ${
             this.preview === "on"

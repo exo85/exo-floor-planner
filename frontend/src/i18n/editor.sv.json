@@ -1518,6 +1518,7 @@
   "piece.garden_gate": "Trädgårdsgrind i staket",
   "piece.driveway_gate": "Uppfartsgrind",
   "piece.sliding_gate": "Skjutgrind",
+  "editor.duplicate_name": "Duplicera: {name}",
   "editor.delete_name": "Ta bort: {name}",
   "editor.deleted": "Borttaget: {name}",
   "item.count": "{count} saker",

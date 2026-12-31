@@ -33,7 +33,7 @@ export function pieceMarks(
 }
 
 type Spot = readonly [x: number, y: number, z: number];
-const ROUND = 12;
+const ROUND = 32;
 
 /** The outermost points of a part, relative to the piece. */
 function edgeOf(part: Part): Spot[] {

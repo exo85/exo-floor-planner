@@ -1974,6 +1974,7 @@
   "words.driveway_gate": "double fence entrance car",
   "piece.sliding_gate": "Sliding gate",
   "words.sliding_gate": "driveway fence entrance car",
+  "editor.duplicate_name": "Duplicate: {name}",
   "editor.delete_name": "Delete: {name}",
   "editor.deleted": "Deleted: {name}",
   "item.count": "{count} things",

@@ -1520,6 +1520,7 @@
   "piece.garden_gate": "Furtka ogrodowa",
   "piece.driveway_gate": "Brama wjazdowa",
   "piece.sliding_gate": "Brama przesuwna",
+  "editor.duplicate_name": "Duplikuj: {name}",
   "editor.delete_name": "Usuń: {name}",
   "editor.deleted": "Usunięto: {name}",
   "item.count": "Rzeczy: {count}",

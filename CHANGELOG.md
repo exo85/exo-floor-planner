@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.1
+
+**New: a button to duplicate on the plan.** Select a piece of furniture in the editor, and next to the red button that deletes it is
+one that duplicates it. The copy keeps its size, colours and settings, stands half a metre beside the first one and is selected, so
+that you can move it right away. It is also there for devices, rooms, walls, areas outside and several things at once. The button at
+the side and Ctrl D still do the same.
+
+**Better:** the coloured outline around round lamps is really round, also when you look at them from close.
+
 ## 1.8.0
 
 **New: furniture that is a button stands out.** A lamp or another piece that switches something when you tap it looked like all

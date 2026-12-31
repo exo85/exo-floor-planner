@@ -17,7 +17,7 @@ import { svgTransform, toPlan, toScreen } from "../core/view.ts";
 import { pathOf } from "../view2d/layers.ts";
 import { markStyles, wiringMark } from "../wiring/marks.ts";
 import { ExoView2d } from "../view2d/exo-floor-planner-view-2d.ts";
-import { buttonPlace } from "./button-place.ts";
+import { buttonPlaces } from "./button-place.ts";
 import type { EditorState } from "./editor-state.ts";
 import { icon } from "./icons.ts";
 import type { LoadedPicture } from "./pictures.ts";
@@ -31,7 +31,7 @@ export interface Mark {
 }
 
 /** Large enough for a finger. */
-const DELETE_SIZE = 44;
+const BUTTON_SIZE = 44;
 const DEVICE_SIZE = 40;
 /** The help above the plan, and the floors below it. */
 const BARS = { top: 52, bottom: 64 } as const;
@@ -39,6 +39,7 @@ const BARS = { top: 52, bottom: 64 } as const;
 /**
  * The 2D view with handles, a grid and the picture to trace.
  * @fires delete-selected when somebody uses the button next to what is selected
+ * @fires duplicate-selected when somebody uses the one beside it
  */
 export class ExoEditorCanvas extends ExoView2d {
   @property({ attribute: false }) editor!: EditorState;
@@ -50,6 +51,8 @@ export class ExoEditorCanvas extends ExoView2d {
   @property({ attribute: false }) focusOn: Bounds | null = null;
   /** Says what the delete button on the plan deletes. */
   @property({ attribute: false }) deleteLabel = "";
+  /** Empty when nobody can duplicate what is selected. */
+  @property({ attribute: false }) duplicateLabel = "";
   /** Numbered places to look at, for the review of an import. */
   /** Shows sockets and switches, and marks what is on this breaker or switch. */
   @property({ attribute: false }) wiring: { readonly target: LinkTarget | null } | null = null;
@@ -279,7 +282,7 @@ export class ExoEditorCanvas extends ExoView2d {
           <circle r="13" /><text text-anchor="middle" dominant-baseline="central">${i + 1}</text>
         </g>`;
         })}</svg
-      >${this.renderDelete()}`;
+      >${this.renderButtons()}`;
   }
 
   /** Breakers have a colour and a number. Devices keep their button and get a small sign. */
@@ -326,8 +329,8 @@ export class ExoEditorCanvas extends ExoView2d {
     })}`;
   }
 
-  /** A button next to what is selected, so that nobody has to look for it at the side. */
-  private renderDelete(): TemplateResult | typeof nothing {
+  /** Buttons next to what is selected, so that nobody has to look for them at the side. */
+  private renderButtons(): TemplateResult | typeof nothing {
     const { editor, view, size } = this;
     if (!this.tool.rests || editor.selection.length === 0) return nothing;
     const boxes = editor.selection.flatMap((ref) => {
@@ -349,20 +352,29 @@ export class ExoEditorCanvas extends ExoView2d {
       maxX: size.width - 4,
       maxY: size.height - BARS.bottom,
     };
-    const at = box && buttonPlace(box, area, DELETE_SIZE / 2);
-    if (!at) return nothing;
+    if (!box) return nothing;
+    // After a copy, both move to the right with it. So a second tap never deletes anything.
+    const buttons = [
+      { look: "duplicate", label: this.duplicateLabel, picture: "copy" },
+      { look: "delete", label: this.deleteLabel, picture: "delete" },
+    ] as const;
+    const shown = buttons.filter((b) => b.label);
+    const places = buttonPlaces(box, area, BUTTON_SIZE / 2, shown.length);
     const stop = (event: Event): void => event.stopPropagation();
-    return html`<button
-      type="button"
-      class="delete"
-      title=${this.deleteLabel}
-      aria-label=${this.deleteLabel}
-      style=${styleMap({ left: `${at[0]}px`, top: `${at[1]}px` })}
-      @pointerdown=${stop}
-      @click=${() => this.dispatchEvent(new CustomEvent("delete-selected"))}
-    >
-      ${icon("delete")}
-    </button>`;
+    return html`${places.map(([x, y], i) => {
+      const { look, label, picture } = shown[i]!;
+      return html`<button
+        type="button"
+        class=${`beside ${look}`}
+        title=${label}
+        aria-label=${label}
+        style=${styleMap({ left: `${x}px`, top: `${y}px` })}
+        @pointerdown=${stop}
+        @click=${() => this.dispatchEvent(new CustomEvent(`${look}-selected`))}
+      >
+        ${icon(picture)}
+      </button>`;
+    })}`;
   }
 
   override render(): TemplateResult | typeof nothing {
@@ -426,7 +438,7 @@ export class ExoEditorCanvas extends ExoView2d {
         outline-offset: 2px;
       }
 
-      .delete {
+      .beside {
         position: absolute;
         display: grid;
         place-items: center;
@@ -440,22 +452,25 @@ export class ExoEditorCanvas extends ExoView2d {
         cursor: pointer;
         -webkit-tap-highlight-color: transparent;
       }
-      .delete::before {
+      .beside::before {
         content: "";
         position: absolute;
         inset: 4px;
         border-radius: 50%;
-        background: var(--ph-error);
+        background: var(--ph-accent);
         box-shadow:
           0 0 0 2px var(--ph-surface),
           0 2px 8px rgba(0, 0, 0, 0.4);
       }
-      .delete:focus-visible {
+      .beside.delete::before {
+        background: var(--ph-error);
+      }
+      .beside:focus-visible {
         outline: 2px solid var(--ph-accent);
         outline-offset: 2px;
         border-radius: 50%;
       }
-      .delete svg {
+      .beside svg {
         position: relative;
         width: 20px;
         height: 20px;

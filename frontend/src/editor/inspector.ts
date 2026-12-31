@@ -249,6 +249,12 @@ export function selectionName({ state, hass }: InspectorHost): string {
 export const deleteLabel = (host: InspectorHost): string =>
   t("editor.delete_name", { name: selectionName(host) });
 
+/** Empty for what cannot be anywhere else, such as a door without its wall. */
+export const duplicateLabel = (host: InspectorHost): string =>
+  copyItems(host.state.committedFloor, host.state.selection)
+    ? t("editor.duplicate_name", { name: selectionName(host) })
+    : "";
+
 export function duplicateSelection(state: EditorState): void {
   const clip = copyItems(state.committedFloor, state.selection);
   if (!clip) return;
