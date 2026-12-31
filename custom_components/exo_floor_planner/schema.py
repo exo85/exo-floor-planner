@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 30
+SCHEMA_VERSION: Final = 31
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -678,6 +678,7 @@ _furniture = _object(
         "h": _required(_number(0.001, 100)),
         "z": _optional(_number(0, 100), 0),
         "rotation": _optional(_number(-360, 360), 0),
+        "tilt": _optional(_number(0, 85), 0),
         "color": _optional(_or_none(_color), None),
         "wood_color": _optional(_or_none(_color), None),
         "part_colors": _optional(_some(PART_ROLES, _color), {}),
@@ -1002,6 +1003,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     28: lambda plan: plan,
     # 30 knows windows and doors with several wings.
     29: lambda plan: plan,
+    # 31 has windows in roofs.
+    30: lambda plan: plan,
 }
 
 

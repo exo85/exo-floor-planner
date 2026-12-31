@@ -3,6 +3,7 @@
  * An outline with corners is covered with rectangles that go through the whole house. Each has a
  * roof of its own, and where two of them cross, one sees a valley as on a real house.
  */
+import { isRoofWindow } from "./leaning.ts";
 import type { Point3 } from "./camera.ts";
 import { wallSides } from "./cutaway.ts";
 import type { FloorGeometry } from "./floor-geometry.ts";
@@ -258,6 +259,8 @@ function roofHeight(faces: readonly RoofFace[], at: Point): number | null {
  */
 export function floorUnder(floor: Floor, faces: readonly RoofFace[]): Floor {
   const sticksOut = (f: Furniture): boolean => {
+    // It lies in the roof.
+    if (isRoofWindow(f)) return false;
     const middle = roofHeight(faces, [f.x, f.y]);
     if (middle === null || f.z >= middle) return false;
     return [

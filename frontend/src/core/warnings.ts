@@ -1,4 +1,5 @@
 /** What somebody should know now, wherever they look at the plan: danger, and open windows. */
+import { isRoofWindow, roofOpening } from "./leaning.ts";
 import { alarmOf } from "./alarm.ts";
 import { domainOf, isActive, openContact, problemOf, type States } from "./device-state.ts";
 import { floorGeometry } from "./floor-geometry.ts";
@@ -91,6 +92,12 @@ export function openWays(plan: Plan, states: States, why: WhyClose): OpenWay[] {
       const state = wayState(opening, states);
       if (state === "open") add(openContact(opening, states) ?? opening.cover_entity, true);
       else if (state === "unlocked") add(opening.lock_entity, false);
+    }
+    for (const f of floor.furniture) {
+      const [sensor] = f.door_entities;
+      if (sensor && isRoofWindow(f) && wayState(roofOpening(f), states) === "open") {
+        add(sensor, true);
+      }
     }
     for (const { entity_id: id } of floor.devices) {
       const state = states[id];

@@ -197,7 +197,7 @@ export class PlanScene {
           this.ownModels.get(id),
         );
       model.group.position.set(0, floor.z, 0);
-      model.setRoof(floor.roof?.faces ?? null, floor.roof?.color ?? null);
+      model.setRoof(floor.roof?.faces ?? null, floor.roof?.color ?? null, !floor.fromOutside);
       model.setFromOutside(floor.fromOutside ?? false);
       model.setCeiling(floor.ceiling ?? null);
       model.setSnow(this.snow);

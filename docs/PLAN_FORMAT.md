@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field          | Meaning                                                                                                                                           | If missing            |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`       | Version of this format. Now `30`.                                                                                                                 | **required**          |
+| `schema`       | Version of this format. Now `31`.                                                                                                                 | **required**          |
 | `name`         | Name of the home                                                                                                                                  | `"Home"`              |
 | `north`        | Direction of north, clockwise from the top of the plan                                                                                            | `0`                   |
 | `floors`       | List of floors, from the bottom to the top, at least one                                                                                          | **required**          |
@@ -205,7 +205,8 @@ one wing with `hinge`. Only `door` and `window` use this list.
 `id`, `type`, `x`, `y` (the middle), `w` (width), `d` (depth) and `h` (height of the piece itself) are **required**.
 `z` is how high its lower edge is above the floor, for what hangs on a wall. If it is missing, the piece stands on the floor.
 `rotation` is clockwise. With `rotation: 0` the back of a sofa is at the top of the plan and its front looks
-down. `color` changes the main colour, and `wood_color` the parts of wood. `entity` links the piece to a device,
+down. `tilt` is only for `roof_window` and `roof_dome`: how much the front is lower than the back, in degrees, 0 to 85. When the
+floor has a roof, the editor sets `z`, `rotation` and `tilt` of these, so that they lie in it. `color` changes the main colour, and `wood_color` the parts of wood. `entity` links the piece to a device,
 for example a TV. If a tap can switch this device, such as a light, the piece is a button for it.
 
 `part_colors` gives single parts their own colour: `{"top": "#4a4f55", "front": "#7f9a8b"}`. The parts are `top`,
@@ -408,6 +409,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `28`    | `travel` for furniture                                                                                                                                                               |
 | `29`    | The finish `acoustic` for walls                                                                                                                                                      |
 | `30`    | `wings` for openings                                                                                                                                                                 |
+| `31`    | `tilt` for furniture                                                                                                                                                                 |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

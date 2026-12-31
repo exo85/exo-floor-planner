@@ -10,10 +10,10 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 
 - **Live**: lamps shine in their colour and stop at walls. Doors, windows and blinds move with their sensors, and so do the doors of a fridge, a wardrobe or a mailbox. Day and night follow the sun.
 - **One plan**: change a wall once, and both views have it.
-- **Inside and outside**: 853 pieces of furniture, 100 of them lamps, textures for floors and walls, awnings that open and roll up, and a garden with terrace, pool, paths, driveway, and fences with gates.
+- **Inside and outside**: 855 pieces of furniture, 100 of them lamps, textures for floors and walls, awnings that open and roll up, and a garden with terrace, pool, paths, driveway, and fences with gates.
 - **Walk through it**: stand in your rooms at eye level, go through the doors, up the stairs and out into the garden, and switch the lamps on the way.
 - **More than one floor**: stairs have a real hole in the floor above, and furniture can move from one floor to another.
-- **As it is built**: windows and doors with up to six wings that turn, tilt or are fixed, each with its own sensor, stairs with your number of steps and your railing, and a kitchen from single units, also around corners. In metres, or in feet and inches.
+- **As it is built**: windows and doors with up to six wings that turn, tilt or are fixed, each with its own sensor, roof windows that lie in the slope, stairs with your number of steps and your railing, and a kitchen from single units, also around corners. In metres, or in feet and inches.
 - **Your own 3D models**: drop a `.glb` file on the plan, and it stands there in 2D and 3D.
 - **Your look**: own colours for walls and floors, for the background and the outline of every button, on or off, and for the top, the sides, the fronts and the handles of furniture. Textures can be turned, and cabinets have as many doors and drawers as yours. 14 themes, from a neon sign to a blueprint or an evening at home, and another one for the night.
 - **Import a PDF or DXF plan**: walls, doors, windows, rooms, names and much of the furniture are found for you. You check them before anything is saved.

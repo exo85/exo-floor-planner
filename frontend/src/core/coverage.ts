@@ -1,4 +1,5 @@
 /** For the security window: who sees what, which ways lead inside, and what the alarm watches. */
+import { isRoofWindow, roofOpening } from "./leaning.ts";
 import { contactPlaces } from "./wings.ts";
 import { boundsOf, pointInPolygon } from "./geometry/polygon.ts";
 import { isActive, problemOf, type States } from "./device-state.ts";
@@ -163,8 +164,8 @@ export const waysIn = (
   geometry: FloorGeometry,
   states: States,
   watchers: readonly Watcher[],
-): WayIn[] =>
-  geometry.openings.flatMap((g): WayIn[] => {
+): WayIn[] => [
+  ...geometry.openings.flatMap((g): WayIn[] => {
     const room = roomBehind(geometry, g);
     if (!room) return [];
     const sides = sidesOf(g);
@@ -181,7 +182,20 @@ export const waysIn = (
         ),
       },
     ];
-  });
+  }),
+  ...geometry.floor.furniture.filter(isRoofWindow).map((f): WayIn => {
+    const at: Point = [f.x, f.y];
+    const opening = roofOpening(f);
+    return {
+      opening,
+      at,
+      z: f.z + f.h,
+      roomName: roomAt(geometry, at)?.room.name ?? "",
+      state: wayState(opening, states),
+      watchedBy: watchers.filter((w) => !w.blind && pointInPolygon(at, w.area)),
+    };
+  }),
+];
 
 // ---------------------------------------------------------------------------------------
 // Smoke

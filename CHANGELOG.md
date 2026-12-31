@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.0
+
+**New: windows in the roof.** You find **Roof window** and **Skylight dome** in the list of furniture. Place one on the floor
+that has the roof. It lies in the slope by itself: the roof decides its height, its direction and how much it leans, also when
+you move it to the other side or change the roof later. The roof gets a real hole, so you see the sky when you walk through the
+attic.
+
+Link its sensor or its motor, and it opens on the plan. It counts like any other window: in the list of open doors and windows,
+and in the warning when it rains. Solar modules leave room for it.
+
+**Better:** when you walk through an attic, the roof above you is light like a ceiling, and not dark brown.
+
 ## 1.2.0
 
 **New: windows and doors with several wings.** Select a window or a door, and choose in the box **Wings** how many it has, up to

@@ -471,6 +471,7 @@ const furniture = object({
   h: required(number(0.001, 100)),
   z: optional(number(0, 100), 0),
   rotation: optional(number(-360, 360), 0),
+  tilt: optional(number(0, 85), 0),
   color: optional(orNull(color), null),
   wood_color: optional(orNull(color), null),
   part_colors: optional(some(PART_ROLES, color), {}),
@@ -761,6 +762,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   28: (plan) => plan,
   // 30 knows windows and doors with several wings.
   29: (plan) => plan,
+  // 31 has windows in roofs.
+  30: (plan) => plan,
 };
 
 export function migrate(

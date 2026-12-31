@@ -70,6 +70,36 @@ const arms = (w: number, d: number, high: number, low: number, tone: Tone = "met
     ),
   );
 
+/** A window for a roof. It lies flat here: the roof leans it. */
+const roofWindow =
+  (dome: boolean): MakeParts =>
+  (w, d, h) => {
+    const [bar, sash] = [0.06, 0.07];
+    const ring = (z: number, high: number, inset: number, size: number, tone: Tone): Part[] => {
+      const [a, b] = [w - inset * 2, d - inset * 2];
+      return [
+        box(0, -b / 2 + size / 2, z, a, size, high, tone, 0),
+        box(0, b / 2 - size / 2, z, a, size, high, tone, 0),
+        box(-a / 2 + size / 2, 0, z, size, b - size * 2, high, tone, 0),
+        box(a / 2 - size / 2, 0, z, size, b - size * 2, high, tone, 0),
+      ];
+    };
+    const [a, b] = [w - bar * 2, d - bar * 2];
+    return [
+      ...ring(0, h - 0.02, 0, bar, dome ? "white" : "dark"),
+      ...opens(
+        "vent",
+        [
+          ...ring(h - 0.06, 0.06, bar, sash, "main"),
+          dome
+            ? { ...box(0, 0, h - 0.03, a - sash, b - sash, 0.13, "glass", 0.04), taper: 0.75 }
+            : box(0, 0, h - 0.035, a - sash * 2, b - sash * 2, 0.015, "glass", 0),
+        ],
+        null,
+      ),
+    ];
+  };
+
 const posts = (w: number, d: number, h: number, size: number, tone: Tone = "wood"): Part[] =>
   four((i, j) => box((i * (w - size)) / 2, (j * (d - size)) / 2, 0, size, size, h, tone, 0));
 
@@ -172,6 +202,9 @@ const glassRoof = (w: number, d: number, z: number, rise: number): Part[] => [
 ];
 
 export const ROOFS: readonly FurnitureType[] = [
+  // Windows in the roof itself.
+  roofs.free("roof_window", [0.78, 0.98, 0.26], roofWindow(false), 2.3),
+  roofs.free("roof_dome", [1, 1, 0.32], roofWindow(true), 2.3),
   // Awnings: on the wall, and rolled out by hand or by a drive.
   roofs.wall(
     "awning",

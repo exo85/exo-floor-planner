@@ -125,8 +125,13 @@ test("a page of a PDF becomes a new floor on top of the plan that is there", asy
   await page.getByRole("button", { name: "Use this plan" }).click();
   const plan = await editor.save();
   expect(plan.floors).toHaveLength(before.floors.length + 1);
+  // Windows in the roof follow it, and it is another one below a new floor.
+  const still = (floor: Floor) => ({
+    ...floor,
+    furniture: floor.furniture.filter((f) => f.type !== "roof_window"),
+  });
   for (const floor of before.floors) {
-    expect(plan.floors.find((f) => f.id === floor.id)).toEqual(floor);
+    expect(still(plan.floors.find((f) => f.id === floor.id)!)).toEqual(still(floor));
   }
   const added = plan.floors.find((f) => !before.floors.some((b) => b.id === f.id))!;
   expect(added.name).toBe("First floor");

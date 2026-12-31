@@ -154,3 +154,27 @@ test("a new floor where nothing is drawn can be only a roof", async ({ page }) =
   await expect.poll(faces).toBeGreaterThan(10);
   expect(errors).toEqual([]);
 });
+
+test("a roof window follows the roof when it is moved to the other side", async ({ page }) => {
+  const editor = new Editor(page);
+  const errors = await editor.start();
+  await page.locator(".floors .floor", { hasText: "Attic" }).click();
+  await editor.tap(3.2, 2.2);
+  await expect(page.getByText(/It lies in the roof.*leans by 30°/s)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Studio roof window", exact: true })).toBeVisible();
+  const atticWindow = async () => {
+    const plan = await editor.save();
+    return plan.floors[2]!.furniture.find((f) => f.type === "roof_window")!;
+  };
+  // A change, so that there is something to save.
+  await page.getByLabel("Width").fill("1.2");
+  await page.getByLabel("Width").press("Enter");
+  const before = await atticWindow();
+  expect(Math.abs(before.rotation)).toBeCloseTo(180);
+  await editor.drag(3.2, 2.2, 3.2, 6.1);
+  const after = await atticWindow();
+  expect(after.rotation).toBeCloseTo(0);
+  expect(after.tilt).toBeCloseTo(30, 1);
+  expect(after.y).toBeGreaterThan(5.5);
+  expect(errors).toEqual([]);
+});

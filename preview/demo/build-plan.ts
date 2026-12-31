@@ -3,6 +3,7 @@
  * Used by the demo page, the test Home Assistant, the tests and the screenshots.
  */
 import { wireDemo } from "./wire.ts";
+import { layRoofWindows } from "../../frontend/src/core/roof-windows.ts";
 import { PLAIN_ROOF } from "../../frontend/src/core/roof.ts";
 import { snapFurnitureToWall, nearestWall } from "../../frontend/src/core/snap.ts";
 import {
@@ -556,6 +557,8 @@ function attic(empty: Floor): Floor {
     .put("bookshelf", [8.6, 8.1], { w: 2.4 })
     .put("sideboard", [9.4, 5.1])
     .put("network_rack", [10.7, 5.6])
+    .put("roof_window", [3.2, 2.2], { door_entities: ["binary_sensor.studio_roof_window"] })
+    .put("roof_window", [8.9, 2.2])
     .device("light.studio_ceiling", [3.2, 3.6])
     .device("light.studio_desk_lamp", [0.65, 1.5], { z: 1.1 })
     .device("sensor.studio_temperature", [4.8, 2])
@@ -605,7 +608,7 @@ export function buildDemoPlan(): Plan {
     roof: { ...PLAIN_ROOF, style: "flat", overhang: 0.2, color: "#6b7076" },
   }));
   return wireDemo({
-    ...plan,
+    ...layRoofWindows(plan),
     north: 20,
     alarm_entity: "alarm_control_panel.alarmo",
     presets: PRESETS,

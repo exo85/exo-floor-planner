@@ -6,7 +6,7 @@
 import type { LengthSystem } from "./lengths.ts";
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 30;
+export const SCHEMA_VERSION = 31;
 
 export type Point = readonly [x: number, y: number];
 
@@ -269,6 +269,8 @@ export interface Furniture {
   readonly h: number;
   readonly z: number;
   readonly rotation: number;
+  /** How much its front is lower than its back, in degrees. Only for windows in a roof. */
+  readonly tilt: number;
   readonly color: string | null;
   /** For what is made of wood, such as the top of a table. */
   readonly wood_color: string | null;
@@ -508,6 +510,7 @@ export const USUAL_LOOK = {
   units: null,
   model: null,
   out: 100,
+  tilt: 0,
 } as const satisfies Partial<Furniture>;
 
 /** A piece that is not linked to anything. */

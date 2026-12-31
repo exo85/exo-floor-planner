@@ -1,4 +1,6 @@
 /** Solar modules: where they are on roofs and furniture, and how much they give. */
+import { sharedArea } from "./geometry/cut.ts";
+import { isRoofWindow, outlineOf } from "./leaning.ts";
 import type { Point3 } from "./camera.ts";
 import { floorGeometry } from "./floor-geometry.ts";
 import { furnitureParts } from "./furniture.ts";
@@ -190,7 +192,11 @@ export function roofPanesOf(floor: Floor, { above, below }: Neighbours): readonl
   if (before && before.above === above && before.below === below) return before.panes;
   const geometryOf = (f: Floor | undefined) => (f ? floorGeometry(f) : null);
   const faces = roofFaces(floorGeometry(floor), roof, geometryOf(above), geometryOf(below));
-  const panes = roofPanes(faces, roof.solar);
+  const windows = floor.furniture.filter(isRoofWindow).map(outlineOf);
+  const panes = roofPanes(faces, roof.solar).filter(({ corners }) => {
+    const pane = corners.map(([x, y]): Point => [x, y]);
+    return !windows.some((w) => sharedArea(pane, w) > 0.001);
+  });
   known.set(floor, { above, below, panes });
   return panes;
 }

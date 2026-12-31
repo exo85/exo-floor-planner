@@ -1,4 +1,6 @@
 /** The properties of what is selected, or of the floor when nothing is. */
+import { isRoofWindow } from "../core/leaning.ts";
+import { slopeOver } from "../core/roof-windows.ts";
 import { resizing } from "./own-models.ts";
 import { inProportion } from "../core/model-shape.ts";
 import { isCloth } from "../core/furniture/rolled.ts";
@@ -1338,6 +1340,7 @@ function doorName(doors: readonly PieceDoor[], index: number): string {
   }
   const { kind, parts } = doors[index]!;
   if (isCloth(kind)) return t("furniture.roll");
+  if (kind === "vent") return t("furniture.vent");
   const what = kind === "drawer" ? "drawer" : kind === "lid" ? "lid" : "door";
   if (doors.length === 1) return t(`furniture.${what}`);
   if (doors.length > 2) return t(`furniture.${what}_number`, { number: index + 1 });
@@ -1467,9 +1470,10 @@ function renderPieceDoors(
   };
   // The cloth of an awning. Its motor also tells how far it is out.
   const rolls = isCloth(doors[0]!.kind);
+  const vents = doors[0]!.kind === "vent";
   const domains = rolls ? ["cover", "switch", "input_boolean"] : ["binary_sensor", "cover"];
   const content = html`<p class="help">
-      ${t(rolls ? "furniture.roll_help" : "furniture.doors_help")}
+      ${t(`furniture.${rolls ? "roll" : vents ? "vent" : "doors"}_help`)}
     </p>
     ${(rolls ? doors.slice(0, 1) : doors).map((_, i) => {
       const sensor = f.door_entities[i] ?? null;
@@ -1513,11 +1517,11 @@ function renderPieceDoors(
       : nothing;
   return section(
     "piece_doors",
-    t(rolls ? "furniture.awning" : "furniture.doors"),
+    t(rolls ? "furniture.awning" : vents ? "furniture.vent_title" : "furniture.doors"),
     html`${byHand} ${content}`,
     {
       icon: rolls ? "awning" : "sensor",
-      open: rolls,
+      open: rolls || vents,
       hint: f.door_entities.flatMap((id) => (id ? [entityName(hass, id)] : [])).join(", "),
     },
   );
@@ -1701,6 +1705,30 @@ function renderPlateLook(
 
 const NO_COLORS = { color_on: null, color_off: null, outline_on: null, outline_off: null } as const;
 
+/** What the roof does with its window. */
+function renderInRoof(
+  state: EditorState,
+  f: Furniture,
+  change: (patch: Partial<Furniture>) => void,
+): TemplateResult {
+  if (slopeOver(state.plan, f, state.floorId)) {
+    const length = f.d / Math.cos((f.tilt * Math.PI) / 180);
+    return html`<p class="help">
+      ${t("furniture.in_roof", { tilt: Math.round(f.tilt), length: metres(length) })}
+    </p>`;
+  }
+  return html`<p class="help">${t("furniture.no_roof")}</p>
+    ${numberField({
+      label: t("furniture.tilt"),
+      value: f.tilt,
+      unit: "°",
+      digits: 0,
+      min: 0,
+      max: 85,
+      change: (tilt) => change({ tilt }),
+    })}`;
+}
+
 function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
   const { state } = host;
   const change = (patch: Partial<Furniture>): void => set(host, "furniture", f.id, patch);
@@ -1710,6 +1738,9 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
   const parts = renderPartColors(f, state.plan, change);
   const resize = (patch: Partial<Pick<Furniture, "w" | "d" | "h">>): void =>
     change(f.model && resizing.keepsShape ? inProportion(f, patch) : patch);
+  // The roof turns it, except when it is flat.
+  const isInRoof =
+    isRoofWindow(f) && f.tilt > 0 && slopeOver(state.plan, f, state.floorId) !== null;
   const size = html`<div class="row three">
       ${numberField({
         label: t(isRun(f) ? "fence.length" : "furniture.width"),
@@ -1744,26 +1775,35 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
           })
         : nothing
     }
-    <div class="row">
-      ${numberField({
-        label: t("device.z"),
-        value: f.z,
-        min: 0,
-        max: 20,
-        change: (z) => change({ z }),
-      })}
-      ${numberField({
-        label: t("furniture.rotation"),
-        value: f.rotation,
-        unit: "°",
-        digits: 0,
-        min: -360,
-        max: 360,
-        change: (rotation) => change({ rotation: normalizeDegrees(rotation) }),
-      })}
-    </div>
+    ${isRoofWindow(f) ? renderInRoof(state, f, change) : nothing}
+    ${
+      isInRoof
+        ? nothing
+        : html`<div class="row">
+            ${numberField({
+              label: t("device.z"),
+              value: f.z,
+              min: 0,
+              max: 20,
+              change: (z) => change({ z }),
+            })}
+            ${numberField({
+              label: t("furniture.rotation"),
+              value: f.rotation,
+              unit: "°",
+              digits: 0,
+              min: -360,
+              max: 360,
+              change: (rotation) => change({ rotation: normalizeDegrees(rotation) }),
+            })}
+          </div>`
+    }
     <div class="buttons">
-      ${button(t("furniture.turn"), () => turnSelection(state, 90), { icon: "turn" })}
+      ${
+        isInRoof
+          ? nothing
+          : button(t("furniture.turn"), () => turnSelection(state, 90), { icon: "turn" })
+      }
       ${button(t("furniture.swap"), () => host.swapPiece(f.id), { icon: "furniture" })}
     </div>`;
   const colors = html`${

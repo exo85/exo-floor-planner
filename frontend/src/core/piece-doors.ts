@@ -8,6 +8,7 @@ import { FRONTS, frontDoors } from "./furniture/fronts.ts";
 import type { Door, DoorKind, Part, Tone } from "./furniture/parts.ts";
 import { hull } from "./geometry/polygon.ts";
 import { rotate } from "./geometry/vec.ts";
+import { leanOf } from "./leaning.ts";
 import type { Floor, Furniture, Point } from "./types.ts";
 
 export type Vertex = readonly [x: number, y: number, z: number];
@@ -145,8 +146,9 @@ function motionOf({ kind, parts }: PieceDoor, depth: number, open: number): (p: 
         return [x, front + dy * c + dz * s, door.z - dy * s + dz * c];
       };
     }
-    case "lid": {
-      const [c, s] = turn(72);
+    case "lid":
+    case "vent": {
+      const [c, s] = turn(kind === "lid" ? 72 : 35);
       return ([x, y, z]) => {
         const [dy, dz] = [y - back, z - door.z];
         return [x, back + dy * c - dz * s, door.z + dy * s + dz * c];
@@ -235,6 +237,8 @@ export function sensorDoors(floor: Floor): readonly SensorDoor[] {
         if (!sensor) return [];
         const part = door.parts[0]!;
         const [x, y] = rotate([part.x, part.y], piece.rotation);
+        const center: Point = [piece.x + x, piece.y + y];
+        const lean = leanOf(piece) ?? ((p: Vertex) => p);
         return [
           {
             id: `${piece.id}-${index}`,
@@ -242,8 +246,8 @@ export function sensorDoors(floor: Floor): readonly SensorDoor[] {
             index,
             door,
             sensor,
-            center: [piece.x + x, piece.y + y],
-            z: piece.z + part.z + part.h / 2,
+            center,
+            z: lean([...center, piece.z + part.z + part.h / 2])[2],
           },
         ];
       });

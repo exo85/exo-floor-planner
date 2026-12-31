@@ -46,6 +46,7 @@ import {
 import { boundsOf, hull, pointInPolygon, type Bounds } from "../core/geometry/polygon.ts";
 import { powerText } from "../core/energy.ts";
 import { eavesOf, floorUnder, roofFaces } from "../core/roof.ts";
+import { cutRoofWindows } from "../core/roof-windows.ts";
 import {
   neighboursOf,
   solarPart,
@@ -1352,7 +1353,9 @@ function roofOf(geometry: FloorGeometry, { above, below }: Neighbours): OwnRoof 
   if (known && known.above === above && known.below === below) return known.roof;
   const { roof } = geometry.floor;
   const near = (f: Floor | undefined) => (f ? floorGeometry(f) : null);
-  const faces = roof ? roofFaces(geometry, roof, near(above), near(below)) : [];
+  const faces = roof
+    ? cutRoofWindows(roofFaces(geometry, roof, near(above), near(below)), geometry.floor)
+    : [];
   const shown =
     roof && faces.length > 0
       ? {

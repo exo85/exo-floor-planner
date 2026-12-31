@@ -1,5 +1,5 @@
 {
-  "schema": 30,
+  "schema": 31,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -99,9 +99,21 @@
           "hinge": "right",
           "swing": "out",
           "wings": [
-            { "kind": "left", "share": 1, "contact_entity": "binary_sensor.left_wing" },
-            { "kind": "fixed", "share": 2.5, "contact_entity": null },
-            { "kind": "tilt", "share": 1, "contact_entity": null }
+            {
+              "kind": "left",
+              "share": 1,
+              "contact_entity": "binary_sensor.left_wing"
+            },
+            {
+              "kind": "fixed",
+              "share": 2.5,
+              "contact_entity": null
+            },
+            {
+              "kind": "tilt",
+              "share": 1,
+              "contact_entity": null
+            }
           ],
           "contact_entity": "binary_sensor.door",
           "cover_entity": null,
@@ -130,6 +142,7 @@
           "h": 0.8,
           "z": 0.35,
           "rotation": 90,
+          "tilt": 0,
           "color": "#336699",
           "entity": "switch.sofa",
           "light": 40,
@@ -180,8 +193,15 @@
           "units": null,
           "model": null,
           "chores": [
-            { "entity": "sensor.paper_bin", "name": "Paper", "color": "#3366aa", "limit": 2 },
-            { "entity": "calendar.waste" }
+            {
+              "entity": "sensor.paper_bin",
+              "name": "Paper",
+              "color": "#3366aa",
+              "limit": 2
+            },
+            {
+              "entity": "calendar.waste"
+            }
           ],
           "travel": {
             "place": "device_tracker.car",
@@ -210,6 +230,7 @@
           "y": 1,
           "z": 0,
           "rotation": 0,
+          "tilt": 0,
           "color": null,
           "entity": null,
           "light": null,
@@ -249,6 +270,7 @@
           "y": 1,
           "z": 0,
           "rotation": 0,
+          "tilt": 0,
           "color": null,
           "entity": null,
           "light": null,
@@ -294,6 +316,7 @@
           "y": 1,
           "z": 0,
           "rotation": 0,
+          "tilt": 0,
           "color": "#8a5a3c",
           "entity": null,
           "light": null,
@@ -354,6 +377,7 @@
           "y": 1,
           "z": 2.1,
           "rotation": 0,
+          "tilt": 0,
           "color": null,
           "entity": null,
           "light": null,
@@ -381,6 +405,41 @@
           "chores": [],
           "travel": null,
           "out": 35,
+          "screen": null
+        },
+        {
+          "x": 3,
+          "y": 2,
+          "z": 3.1,
+          "rotation": 0,
+          "tilt": 35,
+          "color": null,
+          "entity": null,
+          "light": null,
+          "wood_color": null,
+          "door_entities": ["binary_sensor.roof_window"],
+          "part_colors": {},
+          "doors": null,
+          "drawers": null,
+          "drawers_at": null,
+          "tap_action": null,
+          "show_state": false,
+          "show_period": true,
+          "values": [],
+          "style": null,
+          "plate_colors": {},
+          "seen_by": null,
+          "id": "roof-window",
+          "type": "roof_window",
+          "w": 0.78,
+          "d": 0.98,
+          "h": 0.26,
+          "stairs": null,
+          "units": null,
+          "model": null,
+          "chores": [],
+          "travel": null,
+          "out": 100,
           "screen": null
         }
       ],

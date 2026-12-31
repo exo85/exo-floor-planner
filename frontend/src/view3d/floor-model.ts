@@ -1,4 +1,5 @@
 /** One floor in 3D, built from the same geometry as the 2D plan. */
+import { leanOf } from "../core/leaning.ts";
 import { isCloth } from "../core/furniture/rolled.ts";
 import {
   BufferAttribute,
@@ -190,7 +191,7 @@ export class FloorModel {
   private readonly lit: Mesh;
   private readonly litMaterial: Material;
   private litRooms = new Map<RoomGeometry, Rgb>();
-  private roof: { faces: readonly RoofFace[]; mesh: Mesh } | null = null;
+  private roof: { faces: readonly RoofFace[]; fromBelow: boolean; mesh: Mesh } | null = null;
   private readonly sights: Mesh;
   /** What the cameras see, as it was drawn. */
   private seen = "";
@@ -568,6 +569,8 @@ export class FloorModel {
     });
     for (const f of floor.furniture) {
       if (f.model) continue;
+      // Lines do not lean.
+      if (f.tilt) continue;
       const wall = this.fenceNumber(f);
       for (const part of stayingParts(f)) {
         lines.part([f.x, f.y], f.rotation, raised(part, f.z), thin, wall);
@@ -633,10 +636,14 @@ export class FloorModel {
       if (f.model) continue;
       const wall = this.fenceNumber(f);
       const solid = wall >= 0 ? fences : solids;
+      const lean = leanOf(f);
       for (const part of stayingParts(f)) {
         const target = part.tone === "glass" ? glass : part.clear ? sheer : solid;
         const color = this.colorOf(part, f);
-        target.part([f.x, f.y], f.rotation, raised(part, f.z), color, { wall });
+        const draw = (): void =>
+          target.part([f.x, f.y], f.rotation, raised(part, f.z), color, { wall });
+        if (lean) target.moved(lean, draw);
+        else draw();
       }
     }
     if (!fences.isEmpty) this.addWallMesh(fences, null);
@@ -933,8 +940,7 @@ export class FloorModel {
     }
     if (!holes || this.ceiling) return;
     const { floor, rooms } = this.geometry;
-    // A little darker than a white wall, or one would not see where it ends.
-    const color = darken(this.paint.wall("paint", null).base, 0.07);
+    const color = this.ceilingColor;
     const builder = new MeshBuilder();
     const cuts = holes.map((h) => h.points);
     for (const { inner } of rooms) {
@@ -951,9 +957,14 @@ export class FloorModel {
     this.ceiling = { holes, mesh };
   }
 
-  /** The roof above this floor, or none. */
-  setRoof(faces: readonly RoofFace[] | null, color: string | null): void {
-    if (this.roof?.faces === faces) return;
+  /** A little darker than a white wall, or one would not see where it ends. */
+  private get ceilingColor(): string {
+    return darken(this.paint.wall("paint", null).base, 0.07);
+  }
+
+  /** The roof above this floor, or none. `fromBelow`: somebody stands in the attic. */
+  setRoof(faces: readonly RoofFace[] | null, color: string | null, fromBelow = false): void {
+    if (this.roof?.faces === faces && this.roof?.fromBelow === fromBelow) return;
     this.roof?.mesh.geometry.dispose();
     this.roof?.mesh.removeFromParent();
     this.roof = null;
@@ -965,6 +976,10 @@ export class FloorModel {
     const roof = new MeshBuilder();
     for (const { points, normal, tone, row } of faces) {
       const [a, b, c, d = c] = points as [Vertex, Vertex, Vertex, Vertex?];
+      if (fromBelow && normal[2] < -0.05) {
+        roof.quad(a, b, c, d, normal as Vertex, this.ceilingColor, { lit: 0.8 });
+        continue;
+      }
       const shade =
         tone === "wall"
           ? wall
@@ -977,7 +992,7 @@ export class FloorModel {
     }
     const material = (this.tiles ??= roofMaterial(this.uniforms, paint));
     const mesh = this.add(roof.build(), material, true);
-    this.roof = { faces, mesh };
+    this.roof = { faces, mesh, fromBelow };
   }
   private tiles: Material | null = null;
 
@@ -1022,11 +1037,12 @@ export class FloorModel {
     }
     // From the plan to the piece, along with its door, and back.
     const motion = doorMotion(door, piece.d, open);
+    const lean = leanOf(piece) ?? ((p: Vertex) => p);
     const move = ([x, y, z]: Vertex): Vertex => {
       const [px, py] = rotate([x - piece.x, y - piece.y], -piece.rotation);
       const [mx, my, mz] = motion([px, py, z - piece.z]);
       const [qx, qy] = rotate([mx, my], piece.rotation);
-      return [piece.x + qx, piece.y + qy, mz + piece.z];
+      return lean([piece.x + qx, piece.y + qy, mz + piece.z]);
     };
     // That an awning is out is nothing special.
     const isOpen = openTo > 0.02 && !isCloth(door.kind);

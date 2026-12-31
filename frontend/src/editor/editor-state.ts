@@ -7,6 +7,7 @@ import {
   type Clipboard,
   type ItemRef,
 } from "../core/ops.ts";
+import { layRoofWindows } from "../core/roof-windows.ts";
 import type { Floor, Plan } from "../core/types.ts";
 
 interface Snapshot {
@@ -100,7 +101,9 @@ export class EditorState {
 
   /** Shows a change while something is dragged. Nothing is saved until `commitFloor`. */
   preview(floor: Floor | null): void {
-    this.draft = floor;
+    // Windows in a roof stay in it while they, or the walls below it, are dragged.
+    const plan = floor && layRoofWindows(updateFloor(this.current, this.floorId, () => floor));
+    this.draft = (plan && findFloor(plan, this.floorId)) || null;
     this.notify();
   }
 
@@ -117,10 +120,11 @@ export class EditorState {
    * each other are one step.
    */
   commit(
-    plan: Plan,
+    changed: Plan,
     options: { select?: readonly ItemRef[]; merge?: string; floorId?: string } = {},
   ): void {
     this.draft = null;
+    const plan = changed === this.current ? changed : layRoofWindows(changed);
     const { merge, select, floorId } = options;
     if (plan !== this.current) {
       const now = Date.now();

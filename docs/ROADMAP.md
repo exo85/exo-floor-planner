@@ -7,7 +7,6 @@ What Exo Floor Planner can do now is in the [README](../README.md), and what cha
 
 One at a time, each in its own release:
 
-- Roof windows
 - Balconies
 - More languages, Polish and Swedish first
 
