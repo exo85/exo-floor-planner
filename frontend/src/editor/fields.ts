@@ -231,7 +231,20 @@ export const button = (
     ${options.icon ? icon(options.icon) : nothing}<span>${label}</span>
   </button>`;
 
+/** Place and size of something locked can be read, but not changed. */
+export const unlessLocked = (locked: boolean, content: TemplateResult): TemplateResult =>
+  html`<fieldset class="lockable" ?disabled=${locked}>${content}</fieldset>`;
+
 export const fieldStyles = css`
+  .lockable {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+  .lockable:disabled {
+    opacity: 0.55;
+  }
   .field {
     display: block;
     margin: 0 0 12px;

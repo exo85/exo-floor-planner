@@ -498,6 +498,7 @@ const furniture = object({
   mark: optional(orNull(oneOf(PIECE_MARKS)), null),
   mark_color: optional(orNull(color), null),
   group: optional(orNull(id), null),
+  locked: optional(yesOrNo, false),
   seen_by: seenBy,
 });
 
@@ -532,6 +533,7 @@ const device = object({
   style,
   camera: optional(orNull(camera), null),
   group: optional(orNull(id), null),
+  locked: optional(yesOrNo, false),
   seen_by: seenBy,
 });
 
@@ -775,6 +777,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   31: (plan) => plan,
   // 33 has groups of furniture and devices.
   32: (plan) => plan,
+  // 34 has locked furniture and devices.
+  33: (plan) => plan,
 };
 
 export function migrate(

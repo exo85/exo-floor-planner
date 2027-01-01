@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.0
+
+**New: lock furniture and devices.** Select something in the editor and tap the lock next to it, press K, or choose **Lock** at the
+side. From then on, nobody moves, turns, resizes or deletes it by accident, also not together with other things. All other settings
+can still be changed, and the button of a lamp works as before. Tap the lock again to unlock it. A group or a fence is locked as
+one. Somebody who moves a whole room still takes everything in it along, and a copy of something locked is not locked.
+
 ## 1.10.1
 
 **Fixed: numbers that you type in the editor are saved now.** While you typed, for example, the direction or the viewing angle of a

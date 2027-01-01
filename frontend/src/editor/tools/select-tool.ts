@@ -1,4 +1,5 @@
 import { groupOf, isMovable, middleOf, turnItems, withGroups } from "../../core/groups.ts";
+import { freeOf, isLocked } from "../../core/locks.ts";
 import { inProportion } from "../../core/model-shape.ts";
 import { resizing } from "../own-models.ts";
 import { nothing, svg } from "lit";
@@ -121,6 +122,7 @@ export class SelectTool implements Tool {
       const isGroup = this.isOneGroup(selection);
       return t(isGroup ? "hint.group" : "hint.selected_many", { count: selection.length });
     }
+    if (isLocked(this.host.state.floor, selection[0]!)) return t("hint.locked");
     if (selection[0]!.kind === "wall") {
       return t(touch ? "hint.selected_wall_touch" : "hint.selected_wall");
     }
@@ -138,7 +140,8 @@ export class SelectTool implements Tool {
 
   /** Below everything that is selected. While it turns, the handle goes around with it. */
   private gripForAll(): Grip[] {
-    const { committedFloor, selection } = this.host.state;
+    const { committedFloor } = this.host.state;
+    const selection = freeOf(committedFloor, this.host.state.selection);
     if (selection.length < 2 || !selection.every(isMovable)) return [];
     // A button of a device is as large on the screen as before when somebody zooms.
     const button = 20 / this.zoom;
@@ -165,6 +168,7 @@ export class SelectTool implements Tool {
   private grips(floor: Floor): Grip[] {
     const { single } = this.host.state;
     if (!single) return this.gripForAll();
+    if (isLocked(floor, single)) return [];
     switch (single.kind) {
       case "room": {
         const room = findItem(floor, { kind: "room", id: single.id });
@@ -317,6 +321,7 @@ export class SelectTool implements Tool {
     // Large things have to be selected first, so that moving the plan does not move a room.
     // On a touch screen this goes for everything.
     const small = !["room", "wall", "ground", "hole"].includes(ref.kind);
+    if (isLocked(base, ref)) return false;
     if (!selected && (p.touch || !small)) return false;
     if (!selected) state.select(withGroups(state.floor, [ref]));
     this.active = { kind: "items", start: p.at, base };
@@ -397,7 +402,8 @@ export class SelectTool implements Tool {
 
   private moveSelection(base: Floor, p: Pointer, by: Point): Floor {
     const { state } = this.host;
-    const { single, selection } = state;
+    const { single } = state;
+    const selection = freeOf(base, state.selection);
     if (single) {
       switch (single.kind) {
         case "wall":
@@ -576,13 +582,14 @@ export class SelectTool implements Tool {
         return updateItem(base, { kind: "furniture", id: f.id }, { rotation });
       }
       case "turn-all": {
-        const center = middleOf(base, state.selection);
+        const selection = freeOf(base, state.selection);
+        const center = middleOf(base, selection);
         if (!center) return base;
         const angle = ([x, y]: Point): number => (Math.atan2(y, x) * 180) / Math.PI;
         const raw = angle(sub(p.at, center)) - angle(sub(grip.at, center));
         const step = p.alt === state.snapping ? 1 : 15;
         this.turned = normalizeDegrees(Math.round(raw / step) * step);
-        return turnItems(base, state.selection, this.turned);
+        return turnItems(base, selection, this.turned);
       }
       case "size": {
         const f = single && findItem(base, { kind: "furniture", id: single.id });

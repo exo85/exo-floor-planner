@@ -71,6 +71,7 @@ import { Menus, chooseMenus } from "../ui/menus.ts";
 import type { ExoEditorCanvas } from "./canvas.ts";
 import { readDraft, removeDraft, writeDraft } from "./drafts.ts";
 import { EditorState } from "./editor-state.ts";
+import { freeOf } from "../core/locks.ts";
 import { button, checkField, numberField, selectField } from "./fields.ts";
 import { piecePicture } from "./catalog.ts";
 import { ACCENTS, colorField, groundKinds } from "./finish-fields.ts";
@@ -84,6 +85,9 @@ import {
   deleteSelection,
   duplicateLabel,
   duplicateSelection,
+  lockLabel,
+  lockOf,
+  toggleLock,
   groupSelection,
   ungroupSelection,
   flipHinge,
@@ -821,7 +825,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
         c: () => this.copy(),
         x: () => {
           this.copy();
-          deleteSelection(state);
+          this.removeSelected();
         },
         v: () => this.paste(),
         d: () => duplicateSelection(state),
@@ -858,9 +862,13 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
         return true;
       case "delete":
       case "backspace":
-        deleteSelection(state);
+        this.removeSelected();
+        return true;
+      case "k":
+        toggleLock(state);
         return true;
       case "t":
+        if (this.saysLocked()) return true;
         turnSelection(state, event.shiftKey ? -90 : 90);
         return true;
       case "x":
@@ -889,9 +897,10 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
 
   private nudge(direction: Point, step: number): void {
     const { state } = this;
-    if (state.selection.length === 0) return;
+    if (state.selection.length === 0 || this.saysLocked()) return;
     const by: Point = [direction[0] * step, direction[1] * step];
-    const moved = moveItems(state.committedFloor, state.selection, by);
+    const free = freeOf(state.committedFloor, state.selection);
+    const moved = moveItems(state.committedFloor, free, by);
     state.commitFloor(normalizeFloor(moved), { merge: "nudge" });
   }
 
@@ -949,10 +958,26 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
   private readonly deleteSelected = (): void => {
     const { state } = this;
     const name = selectionName(this);
-    deleteSelection(state);
-    this.say(t("editor.deleted", { name }), false, state.plan);
+    this.removeSelected();
+    if (state.selection.length === 0) this.say(t("editor.deleted", { name }), false, state.plan);
     this.canvas?.focusPlan();
   };
+
+  /** All that is not locked. */
+  removeSelected(): void {
+    const { state } = this;
+    if (this.saysLocked()) return;
+    deleteSelection(state);
+    const count = state.selection.length;
+    if (count > 0) this.say(t("editor.locked_stay", { count }), false, state.plan);
+  }
+
+  /** So that nobody wonders why nothing happens. */
+  private saysLocked(): boolean {
+    const locked = lockOf(this.state) === true;
+    if (locked) this.say(t("editor.is_locked"));
+    return locked;
+  }
 
   /** Returns whether everything is saved now. */
   async save(): Promise<boolean> {
@@ -1630,6 +1655,9 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
             .dark=${this.dark}
             .deleteLabel=${state.selection.length > 0 ? deleteLabel(this) : ""}
             .duplicateLabel=${duplicateLabel(this)}
+            .lockLabel=${lockLabel(this)}
+            .locked=${lockOf(state) === true}
+            @locking-selected=${() => toggleLock(state)}
             @delete-selected=${this.deleteSelected}
             @duplicate-selected=${() => duplicateSelection(state)}
           ></exo-floor-planner-editor-canvas>
@@ -2482,6 +2510,7 @@ function renderShortcuts(): TemplateResult {
     ["Ctrl D", "keys.duplicate"],
     ["Ctrl G", "keys.group"],
     ["Ctrl Shift G", "keys.ungroup"],
+    ["K", "keys.lock"],
     ["Del", "keys.delete"],
     ["Ctrl A", "keys.all"],
     ["T", "keys.turn"],

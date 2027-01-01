@@ -4,6 +4,7 @@ import { hasTwoStates, domainOf } from "../core/device-state.ts";
 import { toneColor } from "../core/colors.ts";
 import { isRun } from "../core/fences.ts";
 import { furnitureParts, rolesOf } from "../core/furniture.ts";
+import { freeOf } from "../core/locks.ts";
 import { inProportion } from "../core/model-shape.ts";
 import { changeFront, frontOf } from "../core/piece-doors.ts";
 import { givesLight, pieceButtons } from "../core/piece-buttons.ts";
@@ -25,7 +26,7 @@ import { twoStates } from "../data/names.ts";
 import { t } from "../i18n/editor.ts";
 import { withStyle } from "./button-fields.ts";
 import type { EditorState } from "./editor-state.ts";
-import { countField, numberField, rangeField, selectField } from "./fields.ts";
+import { countField, numberField, rangeField, selectField, unlessLocked } from "./fields.ts";
 import { colorField, SIGNALS, usedColors } from "./finish-fields.ts";
 import { actionField, lightField } from "./light-fields.ts";
 import { sharedMarkFields } from "./mark-fields.ts";
@@ -126,6 +127,7 @@ function furnitureFields(
           f.model && resizing.keepsShape ? inProportion(f, { [side]: value }) : { [side]: value },
         ),
     });
+  const someLocked = freeOf(state.floor, state.selection).length < state.selection.length;
   // A fence goes from one post to the next one.
   const size = html`${
       pieces.some(isRun)
@@ -152,7 +154,7 @@ function furnitureFields(
       }
     </div>`;
   const colors = colorFields(state, pieces, change);
-  return html`${section("size", t("furniture.size"), size, { icon: "ruler", open: true })}
+  return html`${section("size", t("furniture.size"), unlessLocked(someLocked, size), { icon: "ruler", open: true })}
   ${colors ? section("colors", t("furniture.colors"), colors, { icon: "palette" }) : nothing}
   ${frontFields(pieces, change)} ${buttonPieceFields(state, pieces, change)}`;
 }

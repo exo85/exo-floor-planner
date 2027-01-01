@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field              | Meaning                                                                                                                                           | If missing            |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`           | Version of this format. Now `33`.                                                                                                                 | **required**          |
+| `schema`           | Version of this format. Now `34`.                                                                                                                 | **required**          |
 | `name`             | Name of the home                                                                                                                                  | `"Home"`              |
 | `north`            | Direction of north, clockwise from the top of the plan                                                                                            | `0`                   |
 | `floors`           | List of floors, from the bottom to the top, at least one                                                                                          | **required**          |
@@ -216,6 +216,9 @@ for example a TV. If a tap can switch this device, such as a light, the piece is
 
 `group` is a short id, or `null`. Furniture and devices of a floor with the same `group` belong together: in the editor, they are
 selected, moved, turned and copied as one. One that is alone in its group counts as in none.
+
+`locked` of furniture and devices: in the editor, it cannot be moved, resized, turned or deleted until somebody unlocks it. The rest
+of its group, or of its fence, is then locked as well. It changes nothing outside of the editor.
 
 `part_colors` gives single parts their own colour: `{"top": "#4a4f55", "front": "#7f9a8b"}`. The parts are `top`,
 `body`, `front` (doors and drawers), `handle`, `legs` and `cushion`. What is missing has the colours above.
@@ -420,6 +423,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `31`    | `tilt` for furniture                                                                                                                                                                 |
 | `32`    | `piece_mark`, `piece_mark_color`; `mark` and `mark_color` for furniture                                                                                                              |
 | `33`    | `group` for furniture and devices                                                                                                                                                    |
+| `34`    | `locked` for furniture and devices                                                                                                                                                   |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

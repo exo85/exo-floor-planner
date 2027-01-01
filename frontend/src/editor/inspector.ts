@@ -70,6 +70,7 @@ import {
   turnItems,
   ungroupItems,
 } from "../core/groups.ts";
+import { freeOf, setLocked } from "../core/locks.ts";
 import { isFence, isGate, isRun, sameLook, wholeFence } from "../core/fences.ts";
 import { floorAbove, isOpen, isStairs, stairwell } from "../core/stairwell.ts";
 import { canTurn, floorFinish, wallFinish } from "../core/surfaces.ts";
@@ -133,6 +134,7 @@ import {
   checkField,
   linkField,
   numberField,
+  unlessLocked,
   rangeField,
   selectField,
   textField,
@@ -160,6 +162,8 @@ export interface InspectorHost {
   readonly users: readonly HomeUser[] | null;
   /** Changes a socket, a switch or a lamp. */
   setWiring(id: string, patch: Partial<WiringPoint>): void;
+  /** Deletes what is selected and not locked. */
+  removeSelected(): void;
   /** Opens a list of entities. Returns null when nothing was chosen. */
   pickEntity(options: {
     title: string;
@@ -216,9 +220,31 @@ function set<K extends ItemKind>(
   });
 }
 
+/** What is locked stays, and stays selected. */
 export function deleteSelection(state: EditorState): void {
-  if (state.selection.length === 0) return;
-  state.commitFloor(deleteItems(state.committedFloor, state.selection), { select: [] });
+  const { committedFloor, selection } = state;
+  const free = freeOf(committedFloor, selection);
+  if (free.length === 0) return;
+  const select = selection.filter((ref) => !free.includes(ref));
+  state.commitFloor(deleteItems(committedFloor, free), { select });
+}
+
+/** Whether all of it is locked. Null for walls and rooms, which nobody can lock. */
+export function lockOf({ committedFloor, selection }: EditorState): boolean | null {
+  if (selection.length === 0 || !selection.every(isMovable)) return null;
+  return freeOf(committedFloor, selection).length === 0;
+}
+
+export function toggleLock(state: EditorState): void {
+  const locked = lockOf(state);
+  if (locked === null) return;
+  state.commitFloor(setLocked(state.committedFloor, state.selection, !locked));
+}
+
+export function lockLabel(host: InspectorHost): string {
+  const locked = lockOf(host.state);
+  if (locked === null) return "";
+  return t(locked ? "editor.unlock_name" : "editor.lock_name", { name: selectionName(host) });
 }
 
 /** What is selected, in words. */
@@ -341,7 +367,10 @@ function renderMany(host: InspectorHost): TemplateResult {
       }
       ${
         selection.every(isMovable)
-          ? button(t("furniture.turn"), () => turnSelection(state, 90), { icon: "turn" })
+          ? button(t("furniture.turn"), () => turnSelection(state, 90), {
+              icon: "turn",
+              disabled: lockOf(state) === true,
+            })
           : nothing
       }
     </div>
@@ -371,8 +400,17 @@ export const renderItemButtons = (host: InspectorHost, canCopy: boolean): Templa
   const { state } = host;
   // A door can not go anywhere without its wall.
   const canGo = state.plan.floors.length > 1 && state.selection.some((r) => r.kind !== "opening");
+  const locked = lockOf(state);
   return html`${seenSection(host, state.selection)}
+    ${locked ? html`<p class="help">${t("item.locked_help")}</p>` : nothing}
     <div class="buttons">
+      ${
+        locked === null
+          ? nothing
+          : button(t(locked ? "item.unlock" : "item.lock"), () => toggleLock(state), {
+              icon: locked ? "unlock" : "lock",
+            })
+      }
       ${
         state.selection.every(isMovable)
           ? button(t("select.more"), () => host.selectMore(), { icon: "plus" })
@@ -384,7 +422,11 @@ export const renderItemButtons = (host: InspectorHost, canCopy: boolean): Templa
           : nothing
       }
       ${canGo ? button(t("item.to_floor"), () => host.sendToFloor(), { icon: "floors" }) : nothing}
-      ${button(t("item.delete"), () => deleteSelection(state), { icon: "delete", look: "danger" })}
+      ${button(t("item.delete"), () => host.removeSelected(), {
+        icon: "delete",
+        look: "danger",
+        disabled: locked === true,
+      })}
     </div>`;
 };
 
@@ -1430,13 +1472,14 @@ function flip(state: EditorState, change: (o: Opening) => Partial<Opening>): voi
 /** Calm ones, because walls are large. */
 
 export function turnSelection(state: EditorState, by: number): void {
+  const selection = freeOf(state.committedFloor, state.selection);
   if (state.selection.length > 1) {
-    const movable = state.selection.filter(isMovable);
+    const movable = selection.filter(isMovable);
     if (movable.length > 0) state.commitFloor(turnItems(state.committedFloor, movable, by));
     return;
   }
   let floor = state.committedFloor;
-  for (const { kind, id } of state.selection) {
+  for (const { kind, id } of selection) {
     if (kind !== "furniture") continue;
     const f = findItem(floor, { kind, id });
     if (f) floor = updateItem(floor, { kind, id }, { rotation: normalizeDegrees(f.rotation + by) });
@@ -1952,7 +1995,7 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
     ${renderStairwell(host, f)} ${isRun(f) ? renderRun(host, f) : nothing}
     ${isLampPiece(f.type) ? renderPieceLink(host, f, change) : nothing}
     ${isLampPiece(f.type) ? renderMark(state, f, change) : nothing}
-    ${section("size", t("furniture.size"), size, {
+    ${section("size", t("furniture.size"), unlessLocked(lockOf(state) === true, size), {
       icon: "ruler",
       open: true,
       hint: sizeText(f.w, f.d, f.h),
@@ -2269,7 +2312,7 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
     value: entityName(hass, d.entity_id),
     placeholder: "",
     clearLabel: t("item.delete"),
-    clear: () => deleteSelection(host.state),
+    clear: () => host.removeSelected(),
     choose: () => {
       void host
         .pickEntity({ title: t("device.entity"), area: null, filter: () => true })

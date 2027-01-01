@@ -6,7 +6,7 @@
 import type { LengthSystem } from "./lengths.ts";
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 33;
+export const SCHEMA_VERSION = 34;
 
 export type Point = readonly [x: number, y: number];
 
@@ -320,6 +320,8 @@ export interface Furniture {
   readonly mark_color: string | null;
   /** The same for everything that belongs together, see `core/groups.ts`. */
   readonly group: string | null;
+  /** In the editor, it stays where it is, see `core/locks.ts`. */
+  readonly locked: boolean;
   readonly seen_by: SeenBy;
 }
 
@@ -525,6 +527,7 @@ export const USUAL_LOOK = {
 /** A piece that is not linked to anything. */
 export const NO_LINKS = {
   group: null,
+  locked: false,
   entity: null,
   screen: null,
   chores: [],
@@ -596,8 +599,9 @@ export interface Device {
   readonly style: ButtonStyle | null;
   /** Null for everything that is not a camera, and for a camera without a direction. */
   readonly camera: DeviceCamera | null;
-  /** See `group` of furniture. */
+  /** See `group` and `locked` of furniture. */
   readonly group: string | null;
+  readonly locked: boolean;
   readonly seen_by: SeenBy;
 }
 
@@ -620,6 +624,7 @@ export const USUAL_BUTTON = {
   seen_by: null,
   camera: null,
   group: null,
+  locked: false,
 } as const satisfies Partial<Device>;
 
 /** An opening in the floor, for example above the stairs. One sees the floor below. */

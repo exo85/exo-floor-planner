@@ -36,6 +36,14 @@ const DEVICE_SIZE = 40;
 /** The help above the plan, and the floors below it. */
 const BARS = { top: 52, bottom: 64 } as const;
 
+/** On the plan, next to what is selected. */
+interface BesideButton {
+  readonly look: "duplicate" | "locking" | "delete";
+  readonly label: string;
+  readonly picture: Parameters<typeof icon>[0];
+  readonly disabled?: boolean;
+}
+
 /**
  * The 2D view with handles, a grid and the picture to trace.
  * @fires delete-selected when somebody uses the button next to what is selected
@@ -53,6 +61,9 @@ export class ExoEditorCanvas extends ExoView2d {
   @property({ attribute: false }) deleteLabel = "";
   /** Empty when nobody can duplicate what is selected. */
   @property({ attribute: false }) duplicateLabel = "";
+  /** Empty for what cannot be locked. `locked`: all of it is, and the button unlocks it. */
+  @property({ attribute: false }) lockLabel = "";
+  @property({ attribute: false }) locked = false;
   /** Numbered places to look at, for the review of an import. */
   /** Shows sockets and switches, and marks what is on this breaker or switch. */
   @property({ attribute: false }) wiring: { readonly target: LinkTarget | null } | null = null;
@@ -354,20 +365,24 @@ export class ExoEditorCanvas extends ExoView2d {
     };
     if (!box) return nothing;
     // After a copy, both move to the right with it. So a second tap never deletes anything.
-    const buttons = [
+    const buttons: readonly BesideButton[] = [
       { look: "duplicate", label: this.duplicateLabel, picture: "copy" },
-      { look: "delete", label: this.deleteLabel, picture: "delete" },
-    ] as const;
+      // A closed lock: it is locked.
+      { look: "locking", label: this.lockLabel, picture: this.locked ? "lock" : "unlock" },
+      // It stays there when it only says why it does nothing, so that the others do not jump.
+      { look: "delete", label: this.deleteLabel, picture: "delete", disabled: this.locked },
+    ];
     const shown = buttons.filter((b) => b.label);
     const places = buttonPlaces(box, area, BUTTON_SIZE / 2, shown.length);
     const stop = (event: Event): void => event.stopPropagation();
     return html`${places.map(([x, y], i) => {
-      const { look, label, picture } = shown[i]!;
+      const { look, label, picture, disabled } = shown[i]!;
       return html`<button
         type="button"
         class=${`beside ${look}`}
         title=${label}
         aria-label=${label}
+        aria-disabled=${disabled ? "true" : nothing}
         style=${styleMap({ left: `${x}px`, top: `${y}px` })}
         @pointerdown=${stop}
         @click=${() => this.dispatchEvent(new CustomEvent(`${look}-selected`))}
@@ -462,7 +477,12 @@ export class ExoEditorCanvas extends ExoView2d {
           0 0 0 2px var(--ph-surface),
           0 2px 8px rgba(0, 0, 0, 0.4);
       }
-      .beside.duplicate {
+      .beside[aria-disabled="true"] {
+        cursor: default;
+        opacity: 0.45;
+      }
+      .beside.duplicate,
+      .beside.locking {
         color: var(--ph-own-on-accent, #fff);
       }
       .beside.delete::before {

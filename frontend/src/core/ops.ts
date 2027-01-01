@@ -852,6 +852,8 @@ export function pasteItems(
     : new Map(clip.wiring.map(({ id }) => [id, id]));
   if (!wired) refs.push(...clip.wiring.map(({ id }): ItemRef => ({ kind: "wiring", id })));
   const groups = renewGroups(floor, [...clip.furniture, ...clip.devices]);
+  // Somebody wants to put a copy somewhere.
+  const free = wired ? { locked: false } : {};
   const placed = <T extends { x: number; y: number }>(item: T): T => {
     const [x, y] = move([item.x, item.y]);
     return { ...item, x, y };
@@ -895,12 +897,14 @@ export function pasteItems(
     furniture: [
       ...floor.furniture,
       ...clip.furniture.map((f) =>
-        placed({ ...f, id: furniture.get(f.id)!, group: groups(f.group) }),
+        placed({ ...f, ...free, id: furniture.get(f.id)!, group: groups(f.group) }),
       ),
     ],
     devices: [
       ...floor.devices,
-      ...clip.devices.map((d) => placed({ ...d, id: devices.get(d.id)!, group: groups(d.group) })),
+      ...clip.devices.map((d) =>
+        placed({ ...d, ...free, id: devices.get(d.id)!, group: groups(d.group) }),
+      ),
     ],
     wiring: [
       ...floor.wiring,
