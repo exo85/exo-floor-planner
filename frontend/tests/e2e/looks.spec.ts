@@ -16,11 +16,11 @@ test("the fridge gets a red outline while it is off, in 2D and in 3D", async ({ 
   const editor = new Editor(page);
   const errors = await editor.start();
   await editor.tap(...FRIDGE);
-  const box = await openSection(page, "Look by condition");
-  await box.getByRole("button", { name: "Add a look condition" }).click();
+  const box = await openSection(page, "Conditional formatting");
+  await box.getByRole("button", { name: "Add rule" }).click();
   // It measures, so the first idea is: below 1.
-  await expect(box.getByLabel("Comparison")).toHaveValue("below");
-  await expect(box.getByLabel("State or number")).toHaveValue("1");
+  await expect(box.getByRole("combobox", { name: "Condition" })).toHaveValue("below");
+  await expect(box.getByLabel("Value")).toHaveValue("1");
   const plan = await editor.save();
   expect(plan.floors[0]!.furniture.find((f) => f.type === "fridge")!.looks).toEqual([
     {
@@ -82,14 +82,14 @@ test("a condition about another device changes the background of a button", asyn
   const plan = await savedPlan(page);
   const device = plan.floors[0]!.devices.find((d) => d.entity_id === "switch.coffee_machine")!;
   await editor.tap(device.x, device.y);
-  const box = await openSection(page, "Look by condition");
-  await box.getByRole("button", { name: "Add a look condition" }).click();
-  await box.getByLabel("Comparison").selectOption({ label: "is not" });
-  await box.getByLabel("State or number").selectOption("unavailable");
+  const box = await openSection(page, "Conditional formatting");
+  await box.getByRole("button", { name: "Add rule" }).click();
+  await box.getByRole("combobox", { name: "Condition" }).selectOption({ label: "is not" });
+  await box.getByLabel("Value").selectOption("unavailable");
   const marker = page.locator(`[data-device="${device.id}"]`).first();
   await expect(marker).toHaveClass(/outlined/);
   await expect(marker).not.toHaveClass(/tinted/);
-  await box.getByLabel("Outline of the button").selectOption({ label: "Hide" });
+  await box.getByLabel("Button outline").selectOption({ label: "Hide" });
   await expect(marker).not.toHaveClass(/outlined/);
   expect(errors).toEqual([]);
 });

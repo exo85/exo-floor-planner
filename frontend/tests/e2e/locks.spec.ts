@@ -72,7 +72,7 @@ test("of several things, only the locked ones stay", async ({ page }) => {
 
   await page.keyboard.press("Delete");
   await expect(heading(editor, "Chair")).toBeVisible();
-  await expect(page.getByText("Deleted. Locked items that stay: 1")).toBeVisible();
+  await expect(page.getByText("Deleted everything except locked items (1).")).toBeVisible();
   const left = (await editor.save()).floors[0]!.furniture;
   expect(left).toHaveLength(after.length - 1);
   expect(near(left, CHAIR).locked).toBe(true);

@@ -157,9 +157,9 @@ export function lookSection(host: LookHost, thing: Thing): TemplateResult {
         ? button(t("looks.add"), () => void add(), { icon: "plus" })
         : nothing
     }
-    ${looks.length > 1 ? html`<p class="help">${t("screen.order")}</p>` : nothing}`;
+    ${looks.length > 1 ? html`<p class="help">${t("looks.order")}</p>` : nothing}`;
   return section("looks", t("looks.title"), content, {
     icon: "looks",
-    hint: looks.length > 0 ? t("screen.rules", { count: looks.length }) : null,
+    hint: looks.length > 0 ? t("looks.rules", { count: looks.length }) : null,
   });
 }

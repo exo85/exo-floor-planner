@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.1
+
+**Clearer names.** **Look by condition** is now called **Conditional formatting**, and its settings have simpler names: **Add rule**,
+**Condition**, **Value**, **Button outline**. Your rules stay as they are.
+
 ## 1.12.0
 
 **New: looks that depend on conditions.** A button or a piece of furniture can change while something is true: a red outline around

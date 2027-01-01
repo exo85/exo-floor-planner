@@ -30,6 +30,8 @@ Read `docs/PLAN.md` for milestones and decisions, `docs/PLAN_FORMAT.md` for the 
   Every text is also in Polish and Swedish: `editor.pl.json` and `view.pl.json` (all others, by file), the same for `sv`, and
   `translations/pl.json`, `sv.json`. A test fails when one is missing. No plural forms: "Rooms: {count}" works everywhere.
   Never call `t()` while a file loads, because the language is not known then.
+- Names and texts are what people would say, in all languages. Use the usual word that other programs have ("Conditional
+  formatting", "Add rule"), not a description of how it works ("Look by condition"). Read each new text aloud before it ships.
 - **The repo is public.** Everybody can read what is pushed, at once and also when it is deleted later. Look for
   personal data before every push, not after it.
 

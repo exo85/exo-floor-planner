@@ -326,7 +326,7 @@ A lamp on your plan can be the button for its own light. In the editor, tap the 
 
 Such furniture is easy to miss. Select nothing in the editor and open **Highlight tappable furniture** to give it a coloured outline, a soft glow or a small dot. You also choose how thick it is. One piece alone can be different under **Highlight**.
 
-Furniture and buttons can also warn you. Under **Look by condition**, choose when the look changes: for example a red outline around the fridge when it is off or uses less than 1 W, or an orange background when a room gets too warm. A condition can be about any device, and the first one that is true counts.
+Furniture and buttons can also warn you. With **Conditional formatting**, you choose when the look changes: for example a red outline around the fridge when it is off or uses less than 1 W, or an orange background when a room gets too warm. A rule can use any device. If several rules match, the first one is used.
 
 This works for all furniture. Choose the light or the switch as its **Linked device**, for example for a cabinet with a strip of light. If the light has an icon as well, **Hide the icon** takes it away from the plan.
 
