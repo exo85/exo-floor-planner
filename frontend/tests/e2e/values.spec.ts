@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { calls, Editor, open, savedPlan, setState, silence } from "./helpers.ts";
+import { calls, Editor, onPlainDay, open, savedPlan, setState, silence } from "./helpers.ts";
 
 const MACHINE = "switch.washing_machine";
 const ENERGY = "sensor.washing_machine_energy";
@@ -13,6 +13,7 @@ const at = async (page: Page, entity: string): Promise<[number, number]> => {
 };
 
 test("two buttons of the same device become one, with or without the period", async ({ page }) => {
+  await onPlainDay(page);
   const editor = new Editor(page);
   const errors = await editor.start("");
   await editor.tap(...(await at(page, MACHINE)));
@@ -79,6 +80,7 @@ test("a value can also move into the button of its device", async ({ page }) => 
 });
 
 test("a counter can hide its period", async ({ page }) => {
+  await onPlainDay(page);
   const editor = new Editor(page);
   await editor.start("");
   await editor.tap(...(await at(page, ENERGY)));

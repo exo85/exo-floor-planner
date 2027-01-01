@@ -4,10 +4,11 @@ import { FURNITURE } from "../../src/core/furniture.ts";
 import { area } from "../../src/core/geometry/polygon.ts";
 import type { Device, Floor, Plan, Room } from "../../src/core/types.ts";
 import {
-  Editor,
   device,
+  Editor,
   lookOf,
   middleOf,
+  onPlainDay,
   onPlan,
   open,
   sample,
@@ -453,6 +454,7 @@ test("a button that shows words or a number has a real background, with a text t
 });
 
 test("a counter says which time its number is about, and one can choose it", async ({ page }) => {
+  await onPlainDay(page);
   const editor = new Editor(page);
   const errors = await editor.start("");
   const id = "sensor.washing_machine_energy";

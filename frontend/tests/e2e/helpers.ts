@@ -90,6 +90,10 @@ export async function onPlan(page: Page, x: number, y: number): Promise<[number,
   return [box.x + sx, box.y + sy];
 }
 
+/** A day on which today, this week, this month, this quarter and this year begin at other times. */
+export const onPlainDay = (page: Page): Promise<void> =>
+  page.clock.install({ time: new Date("2026-05-21T12:00:00") });
+
 /** The plan as the server has it. */
 export const savedPlan = (page: Page): Promise<Plan> =>
   page.evaluate(async () => {
