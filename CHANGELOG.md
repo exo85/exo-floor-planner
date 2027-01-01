@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.0
+
+**New: select what is underneath.** A light strip under a cabinet, or a lamp on a table: tap the same spot again in the editor, and
+the next thing there is selected. The panel at the side also lists **Overlapping items** by name.
+
+**Fixed: dragging moves what you selected.** When you have selected something small under something larger, only the small one moves.
+The cabinet above it stays where it is.
+
 ## 1.12.1
 
 **Clearer names.** **Look by condition** is now called **Conditional formatting**, and its settings have simpler names: **Add rule**,

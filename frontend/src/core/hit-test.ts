@@ -1,5 +1,5 @@
 /** Finds what is under a finger or the mouse in the editor. */
-import type { Floor, Furniture, Point } from "./types.ts";
+import type { Device, Floor, Furniture, Point } from "./types.ts";
 import { isRun } from "./fences.ts";
 import { floorGeometry, groundAt, roomAt } from "./floor-geometry.ts";
 import { pointInPolygon, rectangle } from "./geometry/polygon.ts";
@@ -11,6 +11,88 @@ export function toLocal(f: Pick<Furniture, "x" | "y" | "rotation">, p: Point): P
   return rotate(sub(p, [f.x, f.y]), -f.rotation);
 }
 
+/** Devices, doors, windows and furniture at a point, the highest one first. */
+export function itemsAt(floor: Floor, at: Point, tolerance: number, deviceRadius = 0): ItemRef[] {
+  const devices = floor.devices
+    .map((d, i) => ({ id: d.id, i, gap: distance([d.x, d.y], at) }))
+    .filter((d) => d.gap <= Math.max(tolerance, deviceRadius))
+    .sort((p, q) => p.gap - q.gap || q.i - p.i);
+
+  const openings = floorGeometry(floor).openings.filter(
+    (g) =>
+      distanceToSegment(at, g.hinge, g.latch) <= Math.max(g.wall.wall.thickness / 2, tolerance),
+  );
+
+  // Small things get a little more room, but not so much that they hide others.
+  const more = Math.min(tolerance / 2, 0.1);
+  const pieces = byHeight(floor).filter((f) => {
+    const [x, y] = toLocal(f, at);
+    return Math.abs(x) <= f.w / 2 + more && Math.abs(y) <= f.d / 2 + more;
+  });
+  return [
+    ...devices.map((d): ItemRef => ({ kind: "device", id: d.id })),
+    ...openings.map((g): ItemRef => ({ kind: "opening", id: g.opening.id })),
+    ...pieces.map((f): ItemRef => ({ kind: "furniture", id: f.id })),
+  ];
+}
+
+/** High pieces are drawn on top of low ones. */
+const byHeight = (floor: Floor): Furniture[] =>
+  floor.furniture
+    .map((f, i) => ({ f, i }))
+    .sort((p, q) => q.f.z + q.f.h - (p.f.z + p.f.h) || q.i - p.i)
+    .map(({ f }) => f);
+
+/** Pieces that stand side by side touch each other, but do not overlap. */
+const TOUCH = 0.005;
+
+/** Whether two rectangles cover the same place: on no side is there a line between them. */
+function coverSamePlace(a: Furniture, b: Furniture): boolean {
+  const corners = [a, b].map((f) => rectangle([f.x, f.y], f.w, f.d, f.rotation));
+  return [a.rotation, a.rotation + 90, b.rotation, b.rotation + 90].every((degrees) => {
+    const [p, q] = corners.map((all) => all.map((c) => rotate(c, -degrees)[0]));
+    return Math.max(...p!) - TOUCH > Math.min(...q!) && Math.max(...q!) - TOUCH > Math.min(...p!);
+  });
+}
+
+/** Devices and furniture that lie under or on something, the highest one first. */
+export function overlapping(floor: Floor, { kind, id }: ItemRef): ItemRef[] {
+  const isOn = (d: Device, f: Furniture): boolean => {
+    const [x, y] = toLocal(f, [d.x, d.y]);
+    return Math.abs(x) <= f.w / 2 && Math.abs(y) <= f.d / 2;
+  };
+  if (kind === "device") {
+    const device = floor.devices.find((d) => d.id === id);
+    return byHeight(floor)
+      .filter((f) => device && isOn(device, f))
+      .map((f) => ({ kind: "furniture", id: f.id }));
+  }
+  const piece = kind === "furniture" ? floor.furniture.find((f) => f.id === id) : undefined;
+  if (!piece) return [];
+  return [
+    ...floor.devices
+      .filter((d) => isOn(d, piece))
+      .map((d): ItemRef => ({ kind: "device", id: d.id })),
+    ...byHeight(floor)
+      .filter((f) => f !== piece && coverSamePlace(piece, f))
+      .map((f): ItemRef => ({ kind: "furniture", id: f.id })),
+  ];
+}
+
+/** Whether a piece has (almost) no free place beside what lies on it, so that one cannot grab it there. */
+export function hidesUnder(
+  floor: Floor,
+  { kind, id }: ItemRef,
+  top: ItemRef,
+  deviceRadius: number,
+): boolean {
+  const piece = kind === "furniture" ? floor.furniture.find((f) => f.id === id) : undefined;
+  if (!piece) return false;
+  if (top.kind === "device") return Math.max(piece.w, piece.d) <= deviceRadius * 2;
+  const other = floor.furniture.find((f) => top.kind === "furniture" && f.id === top.id);
+  return other !== undefined && piece.w * piece.d < other.w * other.d;
+}
+
 /** The topmost thing at a point. `tolerance` makes thin things easier to hit. */
 export function hitTest(
   floor: Floor,
@@ -19,18 +101,16 @@ export function hitTest(
   options: { deviceRadius?: number; wiring?: boolean } = {},
 ): ItemRef | null {
   const geometry = floorGeometry(floor);
-
-  let nearest: ItemRef | null = null;
+  const [top] = itemsAt(floor, at, tolerance, options.deviceRadius);
   let best = Math.max(tolerance, options.deviceRadius ?? 0);
-  for (const d of floor.devices) {
-    const gap = distance([d.x, d.y], at);
-    if (gap <= best) {
-      best = gap;
-      nearest = { kind: "device", id: d.id };
-    }
-  }
   // While somebody works on the installation, nothing else is in the way.
   if (options.wiring) {
+    let nearest: ItemRef | null = null;
+    if (top?.kind === "device") {
+      nearest = top;
+      const device = floor.devices.find((d) => d.id === top.id)!;
+      best = distance([device.x, device.y], at);
+    }
     for (const w of floor.wiring) {
       const gap = distance([w.x, w.y], at);
       if (gap <= best) {
@@ -40,27 +120,7 @@ export function hitTest(
     }
     return nearest;
   }
-  if (nearest) return nearest;
-
-  for (const g of geometry.openings) {
-    const reach = Math.max(g.wall.wall.thickness / 2, tolerance);
-    const a = g.hinge;
-    const b = g.latch;
-    if (distanceToSegment(at, a, b) <= reach) return { kind: "opening", id: g.opening.id };
-  }
-
-  // High pieces are drawn on top of low ones.
-  const pieces = floor.furniture
-    .map((f, i) => ({ f, i }))
-    .sort((p, q) => q.f.z + q.f.h - (p.f.z + p.f.h) || q.i - p.i);
-  for (const { f } of pieces) {
-    const [x, y] = toLocal(f, at);
-    // Small things get a little more room, but not so much that they hide others.
-    const more = Math.min(tolerance / 2, 0.1);
-    if (Math.abs(x) <= f.w / 2 + more && Math.abs(y) <= f.d / 2 + more) {
-      return { kind: "furniture", id: f.id };
-    }
-  }
+  if (top) return top;
 
   // A fence is thin, and as long as a room. It gets as much space as a wall.
   const run = floor.furniture.find((f) => {

@@ -1,4 +1,5 @@
 /** The properties of what is selected, or of the floor when nothing is. */
+import { overlapping } from "../core/hit-test.ts";
 import {
   RAILINGS,
   addBalconyDoor,
@@ -1870,6 +1871,26 @@ function renderPlateLook(
 
 const NO_COLORS = { color_on: null, color_off: null, outline_on: null, outline_off: null } as const;
 
+/** What lies under or on it. On the plan, one of them covers the other. */
+function renderOverlaps(host: InspectorHost, ref: ItemRef): TemplateResult | typeof nothing {
+  const floor = host.state.committedFloor;
+  const all = overlapping(floor, ref).flatMap((other) => {
+    const device = floor.devices.find((d) => other.kind === "device" && d.id === other.id);
+    const piece = floor.furniture.find((f) => other.kind === "furniture" && f.id === other.id);
+    const name = device ? deviceName(host.hass, device) : piece && nameOfPiece(piece);
+    return name ? [{ other, name }] : [];
+  });
+  if (all.length === 0) return nothing;
+  const content = html`<p class="help">${t("overlap.help")}</p>
+    <div class="buttons">
+      ${all.map(({ other, name }) => button(name, () => host.state.select([other])))}
+    </div>`;
+  return section("overlap", t("overlap.title"), content, {
+    icon: "floors",
+    hint: all.map((o) => o.name).join(", "),
+  });
+}
+
 const lookHost = (host: InspectorHost): LookHost => ({
   hass: host.hass,
   plan: host.state.plan,
@@ -2001,8 +2022,9 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
   }
   ${parts}`;
   return html`
-    ${panelHead(nameOfPiece(f))} ${f.type === "fuse_box" ? renderMainBox(state, f) : nothing}
-    ${renderStairwell(host, f)} ${isRun(f) ? renderRun(host, f) : nothing}
+    ${panelHead(nameOfPiece(f))} ${renderOverlaps(host, { kind: "furniture", id: f.id })}
+    ${f.type === "fuse_box" ? renderMainBox(state, f) : nothing} ${renderStairwell(host, f)}
+    ${isRun(f) ? renderRun(host, f) : nothing}
     ${isLampPiece(f.type) ? renderPieceLink(host, f, change) : nothing}
     ${isLampPiece(f.type) ? renderMark(state, f, change) : nothing}
     ${section("size", t("furniture.size"), unlessLocked(lockOf(state) === true, size), {
@@ -2386,7 +2408,7 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
   const period = renderPeriod(host, d, change);
   const thresholds = renderThresholds(d, hass, change);
   return html`
-    ${panelHead(deviceName(hass, d))}
+    ${panelHead(deviceName(hass, d))} ${renderOverlaps(host, { kind: "device", id: d.id })}
     ${section("device", t("device.basics"), basics, {
       icon: "device",
       open: true,

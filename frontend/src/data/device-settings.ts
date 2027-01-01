@@ -34,6 +34,7 @@ export const SECTIONS = [
   "looks",
   "mark",
   "outside",
+  "overlap",
   "people",
   "piece_doors",
   "screen",

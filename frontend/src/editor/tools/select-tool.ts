@@ -6,7 +6,15 @@ import { nothing, svg } from "lit";
 import { shiftWall, snapMove, wallNormal, wallRun } from "../../core/arrange.ts";
 import { endsOf, fenceEnds, isRun, moveJoint, moveRun } from "../../core/fences.ts";
 import { floorGeometry, type OpeningGeometry } from "../../core/floor-geometry.ts";
-import { hitTest, itemsInside, outlineOf, toLocal } from "../../core/hit-test.ts";
+import {
+  hidesUnder,
+  hitTest,
+  itemsAt,
+  itemsInside,
+  outlineOf,
+  overlapping,
+  toLocal,
+} from "../../core/hit-test.ts";
 import { boundsOf, edges } from "../../core/geometry/polygon.ts";
 import {
   add,
@@ -102,6 +110,8 @@ export class SelectTool implements Tool {
   private turned = 0;
   /** Whether the room of the name under the pointer was selected before this press. */
   private nameWasSelected = false;
+  /** What was selected before this press, when it was one thing. */
+  private before: ItemRef | null = null;
   /** Set by the last drawing, because handles have a size in pixels. */
   private zoom = 50;
 
@@ -125,6 +135,9 @@ export class SelectTool implements Tool {
     if (isLocked(this.host.state.floor, selection[0]!)) return t("hint.locked");
     if (selection[0]!.kind === "wall") {
       return t(touch ? "hint.selected_wall_touch" : "hint.selected_wall");
+    }
+    if (!this.wiring && overlapping(this.host.state.committedFloor, selection[0]!).length > 0) {
+      return t("hint.selected_overlap");
     }
     return t(touch ? "hint.selected_touch" : "hint.selected");
   }
@@ -270,11 +283,39 @@ export class SelectTool implements Tool {
     return p.name && !through && ref?.kind !== "device" ? p.name.ref : ref;
   }
 
+  /** What a drag moves: something small that is selected, although a larger thing covers it. */
+  private grab(p: Pointer): ItemRef | null {
+    const ref = this.hit(p);
+    if (!ref || this.wiring || p.more) return ref;
+    const { floor, selection } = this.host.state;
+    const radius = 18 / this.zoom;
+    const below = itemsAt(floor, p.at, p.tolerance, radius).find(
+      (r) => selection.some((s) => sameRef(s, r)) && hidesUnder(floor, r, ref, radius),
+    );
+    return below ?? ref;
+  }
+
+  /** The next thing below the one that was selected already, and after the last one the first. */
+  private below(p: Pointer): ItemRef | null {
+    if (!this.before || this.wiring || p.more) return null;
+    const pile = itemsAt(this.host.state.floor, p.at, p.tolerance, 18 / this.zoom);
+    const i = pile.findIndex((ref) => sameRef(ref, this.before!));
+    return i < 0 || pile.length < 2 ? null : (pile[i + 1] ?? p.name?.ref ?? pile[0]!);
+  }
+
   // ---------------------------------------------------------------------------------------
   // Pointer
 
   tap(p: Pointer): void {
     const { state } = this.host;
+    const below = this.below(p);
+    if (below) {
+      const group = groupOf(state.floor, below);
+      // Inside of a group, one goes from one thing to the next.
+      const isSame = group !== null && group === groupOf(state.floor, this.before!);
+      state.select(isSame ? [below] : withGroups(state.floor, [below]));
+      return;
+    }
     // A name can cover a chair completely. The second tap goes through it.
     const ref = this.hit(p, this.nameWasSelected && !p.more);
     if (!ref) {
@@ -295,6 +336,8 @@ export class SelectTool implements Tool {
     const { state } = this.host;
     const ref = this.hit(p);
     if (ref && groupOf(state.floor, ref)) state.select([ref]);
+    // Two quick taps are two taps: the second one goes to what is below.
+    else if (this.below(p)) this.tap(p);
     if (ref?.kind !== "wall") return ref !== null;
     state.commitFloor(splitWall(state.committedFloor, ref.id, p.at));
     return true;
@@ -303,6 +346,7 @@ export class SelectTool implements Tool {
   down(p: Pointer): boolean {
     const { state } = this.host;
     const base = state.committedFloor;
+    this.before = state.single;
     this.nameWasSelected = p.name !== undefined && state.isSelected(p.name.ref);
     const grip = this.gripAt(p);
     // On a name, only a handle that one really touches wins.
@@ -310,7 +354,7 @@ export class SelectTool implements Tool {
       this.active = { kind: "grip", start: p.at, base, grip };
       return true;
     }
-    const ref = this.hit(p);
+    const ref = this.grab(p);
     if (p.name && ref === p.name.ref && !p.more && this.takeName(ref, p.name.at, p)) return true;
     if (p.more && (!ref || ref.kind === "room" || isArea(ref))) {
       this.active = { kind: "box", start: p.at, end: p.at };

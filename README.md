@@ -12,6 +12,7 @@ Draw your home once, inside Home Assistant. See the same plan live in **2D** or 
 - **One plan**: change a wall once, and both views have it.
 - **Inside and outside**: 855 pieces of furniture, 100 of them lamps, textures for floors and walls, awnings that open and roll up, and a garden with terrace, pool, paths, driveway, fences with gates, and balconies with railing, door and posts.
 - **Walk through it**: stand in your rooms at eye level, go through the doors, up the stairs and out into the garden, and switch the lamps on the way.
+- **Nothing gets lost underneath**: tap the same spot again to select the light strip under a cabinet, or pick it from a list.
 - **Groups**: keep a table with its chairs and lamp together, turn them on the plan, and change what they have in common in one step.
 - **Locks**: lock furniture and devices, so that nobody moves or deletes them by accident.
 - **More than one floor**: stairs have a real hole in the floor above, and furniture can move from one floor to another.
