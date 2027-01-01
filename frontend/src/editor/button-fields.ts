@@ -21,6 +21,7 @@ import {
 } from "../core/types.ts";
 import type { HomeAssistant } from "../data/hass.ts";
 import { entityName, nameInRoom, twoStates } from "../data/names.ts";
+import { startTyping, stopTyping, typed } from "./typing.ts";
 import { t } from "../i18n/editor.ts";
 import { icon } from "./icons.ts";
 import { button, checkField, rangeField, selectField, textField } from "./fields.ts";
@@ -101,8 +102,11 @@ function iconField(
       autocapitalize="off"
       spellcheck="false"
       placeholder="mdi:water-boiler"
-      .value=${live(value ?? "")}
+      .value=${typed(value ?? "")}
+      @input=${startTyping}
+      @blur=${stopTyping}
       @change=${(event: Event) => {
+        stopTyping(event);
         const input = event.target as HTMLInputElement;
         // What is not a name goes back to the old one.
         if (!take(input.value)) input.value = value ?? "";

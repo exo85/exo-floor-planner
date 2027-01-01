@@ -5,6 +5,7 @@ import { t } from "../i18n/editor.ts";
 import { lengthText, parseLength } from "../core/lengths.ts";
 import { icon } from "./icons.ts";
 import { currentUnit } from "./lengths.ts";
+import { startTyping, stopTyping, typed as typedValue } from "./typing.ts";
 
 /** Reads "3,5" and "3.5". People type what their keyboard has. */
 export function parseNumber(text: string): number | null {
@@ -44,6 +45,7 @@ export function numberField(options: {
     return typed === null ? null : typed / metre;
   };
   const apply = (event: Event): void => {
+    stopTyping(event);
     const input = event.target as HTMLInputElement;
     const typed = read(input.value);
     // What can not be read goes back to the old value.
@@ -58,8 +60,10 @@ export function numberField(options: {
         inputmode=${feet ? "text" : "decimal"}
         autocomplete="off"
         placeholder=${value === null ? t("field.mixed") : ""}
-        .value=${live(shown)}
+        .value=${typedValue(shown)}
+        @input=${startTyping}
         @change=${apply}
+        @blur=${stopTyping}
         @focus=${(event: Event) => (event.target as HTMLInputElement).select()}
       />
       ${feet ? nothing : html`<span class="unit">${unit}</span>`}

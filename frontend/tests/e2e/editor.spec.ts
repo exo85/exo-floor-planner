@@ -681,6 +681,73 @@ test("a camera is turned with its handles, and gets a motion sensor", async ({ p
   expect(errors).toEqual([]);
 });
 
+test.describe("a number that one has just typed", () => {
+  const start = async (page: Page): Promise<{ editor: Editor; errors: string[] }> => {
+    const editor = new Editor(page);
+    const errors = await editor.start("plan=none");
+    await editor.tool("Room");
+    await editor.drag(0, 0, 6, 5);
+    await editor.tool("Devices");
+    await page.getByPlaceholder("Search devices").fill("garage camera");
+    await page.getByRole("button", { name: /^Garage camera/ }).click();
+    await editor.tap(3, 0.4);
+    await editor.save();
+    await page.getByLabel("Direction").click();
+    await page.keyboard.type("77");
+    return { editor, errors };
+  };
+  const directionOf = async (page: Page): Promise<number> =>
+    (await savedPlan(page)).floors[0]!.devices[0]!.camera!.direction;
+
+  test("stays when a device changes meanwhile", async ({ page }) => {
+    const { editor, errors } = await start(page);
+    await setState(page, "camera.garage", "recording");
+    await editor.canvas.evaluate(async (element) => {
+      const { host } = element.getRootNode() as ShadowRoot;
+      (host as unknown as { requestUpdate(): void }).requestUpdate();
+      await (host as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    });
+    await expect(page.getByLabel("Direction")).toHaveValue("77");
+    await editor.save();
+    expect(await directionOf(page)).toBe(77);
+    expect(errors).toEqual([]);
+  });
+
+  test("is saved with Ctrl S, and one can go on typing", async ({ page }) => {
+    const { editor } = await start(page);
+    await page.keyboard.press("Control+s");
+    await expect(editor.button("Saved")).toBeVisible();
+    await expect.poll(() => directionOf(page)).toBe(77);
+    await expect(page.getByLabel("Direction")).toBeFocused();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Backspace");
+    await editor.save();
+    expect(await directionOf(page)).toBe(7);
+  });
+
+  test("is saved when the button does not take the focus, as on an iPhone", async ({ page }) => {
+    const { editor } = await start(page);
+    await expect(editor.button("Save")).toBeEnabled();
+    await editor.button("Save").evaluate((button: HTMLButtonElement) => button.click());
+    await expect.poll(() => directionOf(page)).toBe(77);
+  });
+
+  test("belongs to what was selected, not to the next thing", async ({ page }) => {
+    const { editor } = await start(page);
+    await editor.tap(5, 4);
+    await expect(page.getByRole("heading", { name: "Room", exact: true }).first()).toBeVisible();
+    await editor.save();
+    expect(await directionOf(page)).toBe(77);
+  });
+
+  test("is not thrown away when one closes the editor", async ({ page }) => {
+    await start(page);
+    await page.getByRole("button", { name: "Close the editor" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).last().click();
+    await expect.poll(() => directionOf(page)).toBe(77);
+  });
+});
+
 test("an awning is on the plan as far out as its motor says", async ({ page }) => {
   const editor = new Editor(page);
   const errors = await editor.start("plan=none");

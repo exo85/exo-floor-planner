@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.10.1
+
+**Fixed: numbers that you type in the editor are saved now.** While you typed, for example, the direction or the viewing angle of a
+camera, the field jumped back to the old number as soon as any device in your home changed. This was the case for all number fields.
+What you type now stays, and it is also saved when you press Ctrl S, close the editor or tap **Save** on an iPhone or iPad without
+leaving the field first. **Save** is active from the first digit on.
+
 ## 1.10.0
 
 **New: logos of apps on media players.** When a TV or speaker sends no picture, the plan shows the logo of the app that is running:

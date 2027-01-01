@@ -105,6 +105,7 @@ import {
   RoomTool,
   WallTool,
 } from "./tools/draw-tools.ts";
+import { finishTyping, isTyping } from "./typing.ts";
 import { DivideTool, MoveFloorTool } from "./tools/import-tools.ts";
 import {
   DeviceTool,
@@ -198,6 +199,8 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
   @state() private pictureFailed = false;
   @state() private dialog: Dialog | null = null;
   @state() private saving = false;
+  /** Somebody types a number that is not taken over yet. */
+  @state() private typing = false;
   @state() private busy: string | null = null;
   /** With `undo`, a button brings back what was there before. It is the plan of that moment. */
   @state() private message: { text: string; bad: boolean; undo?: Plan } | null = null;
@@ -241,6 +244,9 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
   override connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("keydown", this.onKeyDown, { capture: true });
+    this.addEventListener("input", this.onTyping);
+    this.addEventListener("focusout", this.onTyping);
+    this.addEventListener("pointerdown", this.onPress, { capture: true });
     window.addEventListener("beforeunload", this.onBeforeUnload);
     this.resizeObserver = new ResizeObserver(([entry]) => {
       this.compact = entry!.contentRect.width < 820;
@@ -251,6 +257,9 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     window.removeEventListener("keydown", this.onKeyDown, { capture: true });
+    this.removeEventListener("input", this.onTyping);
+    this.removeEventListener("focusout", this.onTyping);
+    this.removeEventListener("pointerdown", this.onPress, { capture: true });
     window.removeEventListener("beforeunload", this.onBeforeUnload);
     this.resizeObserver?.disconnect();
     clearTimeout(this.messageTimer);
@@ -380,6 +389,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
   }
 
   private readonly onBeforeUnload = (event: BeforeUnloadEvent): void => {
+    this.takeTyped();
     this.keepDraft();
     if (this.main.dirty || this.review) event.preventDefault();
   };
@@ -759,6 +769,21 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
   // -------------------------------------------------------------------------------------
   // Keyboard
 
+  private readonly onTyping = (event: Event): void => {
+    this.typing = event.type === "input" && isTyping(event.composedPath()[0]);
+  };
+
+  /** Not every browser leaves a field when one touches something else. */
+  private readonly onPress = (event: Event): void => {
+    if (this.typing && !isTyping(event.composedPath()[0])) this.takeTyped();
+  };
+
+  /** What somebody types right now counts as well. */
+  private takeTyped(): void {
+    finishTyping();
+    this.typing = false;
+  }
+
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     const path = event.composedPath();
     const target = path[0] as HTMLElement;
@@ -932,6 +957,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
   /** Returns whether everything is saved now. */
   async save(): Promise<boolean> {
     if (this.saving || this.review) return false;
+    this.takeTyped();
     this.state.preview(null);
     const { state } = this;
     const { plan } = state;
@@ -998,6 +1024,7 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
 
   /** Asks what to do with unsaved changes. Returns false to stay. */
   private async mayLeave(): Promise<boolean> {
+    this.takeTyped();
     if (!this.state.dirty) return true;
     const answer = await choose({
       title: t("unsaved.title"),
@@ -1852,11 +1879,11 @@ export class ExoEditor extends LitElement implements ToolHost, WiringHost, Revie
   };
 
   private renderSave(): TemplateResult {
-    const { state } = this;
+    const isNew = this.state.dirty || this.typing;
     return button(
-      this.saving ? t("editor.saving") : t(state.dirty ? "editor.save" : "editor.saved"),
+      this.saving ? t("editor.saving") : t(isNew ? "editor.save" : "editor.saved"),
       () => void this.save(),
-      { look: "main", disabled: this.saving || !state.dirty },
+      { look: "main", disabled: this.saving || !isNew },
     );
   }
 

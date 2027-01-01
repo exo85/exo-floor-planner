@@ -422,6 +422,59 @@ test("bins, post, plants and machines: a real calendar, a real timer and a real 
   ha.close();
 });
 
+test("the direction of a camera is saved, although devices change meanwhile", async ({ page }) => {
+  const ha = await connect(url);
+  const [{ id }] = await ha.ws<[{ id: string }]>({ type: "exo_floor_planner/plan/list" });
+  const load = (): Promise<{ plan: Plan; revision: number }> =>
+    ha.ws({ type: "exo_floor_planner/plan/get", plan_id: id });
+  const cameraOf = (plan: Plan) =>
+    plan.floors[0]!.devices.find((d) => d.entity_id === "camera.demo_camera")!;
+  const before = await load();
+  const { x, y } = cameraOf(before.plan);
+  await login(page, "/exo-floor-planner");
+  await page.getByRole("button", { name: "Edit" }).click();
+  const canvas = page.locator("exo-floor-planner-editor-canvas");
+  await expect(canvas).toBeVisible();
+  const position = await canvas.evaluate(
+    (element, at) => {
+      const { view, size } = element as unknown as {
+        view: { center: [number, number]; zoom: number };
+        size: { width: number; height: number };
+      };
+      return {
+        x: size.width / 2 + (at.x - view.center[0]) * view.zoom,
+        y: size.height / 2 + (at.y - view.center[1]) * view.zoom,
+      };
+    },
+    { x, y },
+  );
+  await canvas.click({ position });
+  await page.getByText("Camera", { exact: true }).first().click();
+  const direction = page.getByLabel("Direction").first();
+  await direction.click();
+  await page.keyboard.type("123");
+  for (let i = 0; i < 2; i++) {
+    await ha.ws({
+      type: "call_service",
+      domain: "light",
+      service: "toggle",
+      target: { entity_id: "light.kitchen_ceiling" },
+    });
+  }
+  // Long enough for both of them to arrive.
+  await page.waitForTimeout(800);
+  await expect(direction).toHaveValue("123");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(async () => cameraOf((await load()).plan).camera!.direction).toBe(123);
+  await ha.ws({
+    type: "exo_floor_planner/plan/save",
+    plan_id: id,
+    base_revision: (await load()).revision,
+    plan: before.plan,
+  });
+  ha.close();
+});
+
 test("the card is live: a lamp changes in both directions", async ({ page }) => {
   const ha = await connect(url);
   const lamp = "light.kitchen_ceiling";

@@ -15,6 +15,7 @@ import {
   type ThemeId,
   type WallMaterial,
 } from "../core/types.ts";
+import { startTyping, stopTyping, typed } from "./typing.ts";
 import { t } from "../i18n/editor.ts";
 import { Menus, inheritMenus } from "../ui/menus.ts";
 import { planColors } from "../ui/theme.ts";
@@ -208,8 +209,11 @@ export class ExoColorPicker extends LitElement {
           spellcheck="false"
           autocomplete="off"
           maxlength="7"
-          .value=${this.value ?? this.standard}
+          .value=${typed(this.value ?? this.standard)}
+          @input=${startTyping}
+          @blur=${stopTyping}
           @change=${(event: Event) => {
+            stopTyping(event);
             const input = event.target as HTMLInputElement;
             const color = fullHex(input.value);
             if (color) this.pick(color);

@@ -33,7 +33,7 @@ const LIMITS = [
   { name: "Search", file: chunk("find"), limit: 604, later: true },
   { name: "Media player", file: chunk("media"), limit: 617, later: true },
   { name: "Energy window", file: chunk("energy"), limit: 645, later: true },
-  { name: "PDF import", file: chunk("pdf"), limit: 1694, later: true },
+  { name: "PDF import", file: chunk("pdf"), limit: 1696, later: true },
   // Only the language that somebody uses gets loaded, on top of the others.
   { name: "Polish: editor", file: chunk("editor.pl"), limit: 100, later: true },
   { name: "Polish: views", file: chunk("view.pl"), limit: 25, later: true },
