@@ -4,7 +4,16 @@ import { furnitureParts } from "./furniture.ts";
 import type { Part } from "./furniture/parts.ts";
 import { rotate } from "./geometry/vec.ts";
 import { pieceButtons } from "./piece-buttons.ts";
-import type { Device, Floor, Furniture, PieceMark, Plan, Point } from "./types.ts";
+import { lookNow } from "./looks.ts";
+import {
+  USUAL_BUTTON,
+  type Device,
+  type Floor,
+  type Furniture,
+  type PieceMark,
+  type Plan,
+  type Point,
+} from "./types.ts";
 
 export interface MarkedPiece {
   readonly id: string;
@@ -13,24 +22,59 @@ export interface MarkedPiece {
   readonly look: Exclude<PieceMark, "none">;
   /** `null`: one colour while it is on, and another one while it is off. */
   readonly color: string | null;
+  /** How wide the line is, in pixels. */
+  readonly size: number;
   readonly isOn: boolean;
 }
 
-export function pieceMarks(
-  plan: Pick<Plan, "piece_mark" | "piece_mark_color">,
-  floor: Floor,
-  states: States | null,
-): MarkedPiece[] {
-  return pieceButtons(floor).flatMap(({ piece, device, hasIcon }): MarkedPiece[] => {
-    // One sees an icon anyway, and what does nothing is no button.
-    const isPlain = hasIcon || device.tap_action?.action === "none";
-    const look = piece.mark ?? (isPlain ? "none" : plan.piece_mark);
+const usualMark = (plan: MarkPlan, piece: Furniture): PieceMark => piece.mark ?? plan.piece_mark;
+
+type MarkPlan = Pick<Plan, "piece_mark" | "piece_mark_color" | "piece_mark_size">;
+
+export function pieceMarks(plan: MarkPlan, floor: Floor, states: States | null): MarkedPiece[] {
+  const buttons = pieceButtons(floor);
+  const known = new Set(buttons.map(({ piece }) => piece.id));
+  // Others only stand out while a condition of theirs is true.
+  const others = floor.furniture.flatMap((piece) =>
+    piece.looks.length > 0 && !known.has(piece.id) ? [{ piece, device: placeOf(piece) }] : [],
+  );
+  const markOf = (piece: Furniture, device: Device, usual: PieceMark): MarkedPiece[] => {
+    const rule = states && lookNow(piece.looks, piece.entity, states);
+    const wanted = usualMark(plan, piece);
+    const look =
+      rule?.outline === "off"
+        ? "none"
+        : rule?.outline === "on"
+          ? wanted === "none"
+            ? "outline"
+            : wanted
+          : usual;
     if (look === "none") return [];
-    const color = piece.mark_color ?? plan.piece_mark_color;
+    const color =
+      rule?.outline === "on" ? rule.outline_color : (piece.mark_color ?? plan.piece_mark_color);
+    const size = piece.mark_size ?? plan.piece_mark_size;
     const isOn = states !== null && deviceState(device, states).active;
-    return [{ id: device.id, piece, device, look, color, isOn }];
-  });
+    return [{ id: device.id, piece, device, look, color, size, isOn }];
+  };
+  return [
+    ...buttons.flatMap(({ piece, device, hasIcon }) => {
+      // One sees an icon anyway, and what does nothing is no button.
+      const isPlain = hasIcon || device.tap_action?.action === "none";
+      return markOf(piece, device, piece.mark ?? (isPlain ? "none" : plan.piece_mark));
+    }),
+    ...others.flatMap(({ piece, device }) => markOf(piece, device, "none")),
+  ];
 }
+
+/** Where the dot of a piece is that is no button. */
+const placeOf = (piece: Furniture): Device => ({
+  ...USUAL_BUTTON,
+  id: `look:${piece.id}`,
+  entity_id: "",
+  x: piece.x,
+  y: piece.y,
+  z: piece.z + piece.h,
+});
 
 type Spot = readonly [x: number, y: number, z: number];
 const ROUND = 32;

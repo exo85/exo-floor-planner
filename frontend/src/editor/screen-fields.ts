@@ -169,7 +169,8 @@ export function screenSection(
   });
 }
 
-function statesOf(hass: HomeAssistant, entity: string, now: string): string[] | null {
+/** The states that one can choose from. `null`: nobody knows them. */
+export function statesOf(hass: HomeAssistant, entity: string, now: string): string[] | null {
   const known: unknown = hass.states[entity]?.attributes["options"];
   const all = Array.isArray(known)
     ? known.map(String)

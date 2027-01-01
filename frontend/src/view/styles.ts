@@ -564,9 +564,12 @@ export const markerStyles = css`
       0 1px 3px rgba(0, 0, 0, 0.28),
       0 0 0 calc(var(--marker) * 0.04 + 1.5px) var(--line);
   }
-  .device.problem {
+  /* A tint can only come from a condition here. */
+  .device.problem:not(.tinted) {
     background: var(--ph-surface);
     color: var(--ph-text-2);
+  }
+  .device.problem {
     box-shadow: 0 0 0 1.5px var(--ph-error);
   }
   /** Only the editor shows it, so that one can select it. */
@@ -614,13 +617,13 @@ export const markerStyles = css`
   .marks path {
     fill: none;
     stroke: var(--mark);
-    stroke-width: 2.5;
+    stroke-width: var(--line);
     stroke-linejoin: round;
   }
   /* The line is visible on every floor. */
   .marks .edge {
     stroke: var(--ph-surface);
-    stroke-width: 5;
+    stroke-width: calc(var(--line) + 2.5px);
     opacity: 0.8;
   }
   .marks .on .line {
@@ -628,7 +631,7 @@ export const markerStyles = css`
   }
   .marks .glow .line {
     fill: color-mix(in srgb, var(--mark) 35%, transparent);
-    stroke-width: 9;
+    stroke-width: calc(var(--line) * 2 + 4px);
     filter: blur(4px);
   }
   .marks circle {

@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Final
 
-SCHEMA_VERSION: Final = 34
+SCHEMA_VERSION: Final = 35
 
 MAX_FLOORS: Final = 30
 MAX_ROOMS: Final = 1000
@@ -33,6 +33,7 @@ MAX_FRONT: Final = 12
 MAX_UNITS: Final = 24
 MAX_LAYERS: Final = 8
 MAX_SCREEN_RULES: Final = 10
+MAX_LOOKS: Final = 8
 MAX_CHORES: Final = 6
 MAX_LAYER_POINTS: Final = 40
 MAX_SENSORS: Final = 50
@@ -172,6 +173,9 @@ PERSON_ICONS: Final = (
     "heart",
 )
 PIECE_MARKS: Final = ("none", "outline", "glow", "dot")
+MARK_SIZES: Final = (1, 12)
+LOOK_TESTS: Final = ("is", "is_not", "above", "below")
+LOOK_OUTLINES: Final = ("same", "on", "off")
 OPEN_WARNINGS: Final = ("useful", "always", "never")
 
 WIRING_KINDS: Final = (
@@ -651,6 +655,18 @@ _screen = _object(
     }
 )
 
+_look = _object(
+    {
+        "entity": _optional(_or_none(_entity_id), None),
+        "test": _optional(_one_of(LOOK_TESTS), "is"),
+        "value": _optional(_text, ""),
+        "color": _optional(_or_none(_color), None),
+        "outline": _optional(_one_of(LOOK_OUTLINES), "same"),
+        "outline_color": _optional(_color, "#e53935"),
+    }
+)
+_looks = _optional(_list(_look, MAX_LOOKS), [])
+
 _chore = _object(
     {
         "entity": _required(_entity_id),
@@ -704,6 +720,8 @@ _furniture = _object(
         "plate_colors": _optional(_some(BUTTON_COLORS, _color), {}),
         "mark": _optional(_or_none(_one_of(PIECE_MARKS)), None),
         "mark_color": _optional(_or_none(_color), None),
+        "mark_size": _optional(_or_none(_number(*MARK_SIZES)), None),
+        "looks": _looks,
         "group": _optional(_or_none(_id), None),
         "locked": _optional(_yes_or_no, False),
         "seen_by": _seen_by,
@@ -748,6 +766,7 @@ _device = _object(
         "light": _light,
         "style": _style,
         "camera": _optional(_or_none(_camera), None),
+        "looks": _looks,
         "group": _optional(_or_none(_id), None),
         "locked": _optional(_yes_or_no, False),
         "seen_by": _seen_by,
@@ -876,6 +895,7 @@ _plan = _object(
         "warn_open": _optional(_one_of(OPEN_WARNINGS), "useful"),
         "piece_mark": _optional(_one_of(PIECE_MARKS), "none"),
         "piece_mark_color": _optional(_or_none(_color), None),
+        "piece_mark_size": _optional(_number(*MARK_SIZES), 2.5),
         "heat": _optional(_some(HEAT_SCALES, _heat_range), {}),
         "people": _optional(_list(_person, MAX_PEOPLE), []),
         "circuits": _optional(_list(_circuit, MAX_CIRCUITS), []),
@@ -1020,6 +1040,8 @@ MIGRATIONS: Final[dict[int, Callable[[Json], Json]]] = {
     32: lambda plan: plan,
     # 34 has locked furniture and devices.
     33: lambda plan: plan,
+    # 35 has conditions for the look of things, and how wide the line around it is.
+    34: lambda plan: plan,
 }
 
 

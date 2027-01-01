@@ -30,6 +30,8 @@ const onPiece = (f: Furniture, entity_id: string): Device => ({
   values: f.values,
   show_period: f.show_period,
   style: f.style,
+  // The line is around the piece itself.
+  looks: f.looks.map((look) => ({ ...look, outline: "same" })),
   ...f.plate_colors,
 });
 

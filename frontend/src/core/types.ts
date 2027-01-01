@@ -6,7 +6,7 @@
 import type { LengthSystem } from "./lengths.ts";
 
 /** Version of the plan format. Every change needs a migration in schema.ts and schema.py. */
-export const SCHEMA_VERSION = 34;
+export const SCHEMA_VERSION = 35;
 
 export type Point = readonly [x: number, y: number];
 
@@ -262,6 +262,31 @@ export type DrawerPlace = (typeof DRAWER_PLACES)[number];
 /** How furniture that is a button stands out. */
 export const PIECE_MARKS = ["none", "outline", "glow", "dot"] as const;
 export type PieceMark = (typeof PIECE_MARKS)[number];
+/** How wide its line is, in pixels. */
+export const MARK_SIZES = [1, 12] as const;
+export const USUAL_MARK_SIZE = 2.5;
+
+export const LOOK_TESTS = ["is", "is_not", "above", "below"] as const;
+export type LookTest = (typeof LOOK_TESTS)[number];
+export const LOOK_OUTLINES = ["same", "on", "off"] as const;
+export type LookOutline = (typeof LOOK_OUTLINES)[number];
+
+/** While this is true, a button or a piece of furniture looks different. */
+export interface LookRule {
+  /** `null`: the device of the thing itself. */
+  readonly entity: string | null;
+  readonly test: LookTest;
+  /** A state, or a number. */
+  readonly value: string;
+  /** The background of its button. `null`: as without the condition. */
+  readonly color: string | null;
+  /** Around its button, or around the piece of furniture. */
+  readonly outline: LookOutline;
+  readonly outline_color: string;
+}
+
+/** So many are still easy to understand. */
+export const MOST_LOOKS = 8;
 
 export interface Furniture {
   readonly id: string;
@@ -318,6 +343,9 @@ export interface Furniture {
   /** When it is a button: how one sees that. `null`: as the plan says. */
   readonly mark: PieceMark | null;
   readonly mark_color: string | null;
+  readonly mark_size: number | null;
+  /** The first one that is true counts. */
+  readonly looks: readonly LookRule[];
   /** The same for everything that belongs together, see `core/groups.ts`. */
   readonly group: string | null;
   /** In the editor, it stays where it is, see `core/locks.ts`. */
@@ -543,6 +571,8 @@ export const NO_LINKS = {
   plate_colors: {},
   mark: null,
   mark_color: null,
+  mark_size: null,
+  looks: [],
 } as const satisfies Partial<Furniture>;
 
 /** From this value on, a sensor has this colour. */
@@ -599,6 +629,8 @@ export interface Device {
   readonly style: ButtonStyle | null;
   /** Null for everything that is not a camera, and for a camera without a direction. */
   readonly camera: DeviceCamera | null;
+  /** The first one that is true counts. */
+  readonly looks: readonly LookRule[];
   /** See `group` and `locked` of furniture. */
   readonly group: string | null;
   readonly locked: boolean;
@@ -623,6 +655,7 @@ export const USUAL_BUTTON = {
   style: null,
   seen_by: null,
   camera: null,
+  looks: [],
   group: null,
   locked: false,
 } as const satisfies Partial<Device>;
@@ -848,6 +881,7 @@ export interface Plan {
   readonly piece_mark: PieceMark;
   /** `null`: it depends on whether it is on. */
   readonly piece_mark_color: string | null;
+  readonly piece_mark_size: number;
   /** Where the colours of heat maps begin and end. What is missing has the usual ones. */
   readonly heat: Readonly<Partial<Record<HeatScaleKind, HeatRange>>>;
   readonly people: readonly Person[];

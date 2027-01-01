@@ -264,7 +264,11 @@ function buttonPieceFields(
   }
   ${sharedMarkFields(
     state.plan,
-    { look: shared(pieces, (f) => f.mark), color: shared(pieces, (f) => f.mark_color) },
+    {
+      look: shared(pieces, (f) => f.mark),
+      color: shared(pieces, (f) => f.mark_color),
+      size: shared(pieces, (f) => f.mark_size),
+    },
     (patch) => change(Object.keys(patch).join(), () => patch),
   )}`;
 }

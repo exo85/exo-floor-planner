@@ -46,13 +46,15 @@ const forAll = (old: Plan): Plan["floors"] =>
       mark_color: null,
       group: null,
       locked: false,
+      looks: [],
+      mark_size: null,
       model: null,
       screen: null,
       chores: [],
       travel: null,
       out: 100,
     })),
-    devices: f.devices.map((d) => ({ ...d, ...all, group: null, locked: false })),
+    devices: f.devices.map((d) => ({ ...d, ...all, group: null, locked: false, looks: [] })),
   }));
 /** Before version 22, there were no roofs, and nobody chose the weather. */
 const NO_WEATHER = { weather: "auto", sunlight: true, lengths: "auto" };
@@ -60,10 +62,22 @@ const NO_WEATHER = { weather: "auto", sunlight: true, lengths: "auto" };
 const noSolar = (floors: Plan["floors"]): Plan["floors"] =>
   noChores(floors).map((f) => ({ ...f, roof: f.roof && { ...f.roof, solar: [] } }));
 /** What the current version has. Before version 32, no furniture stood out as a button. */
-const NOW = { schema: SCHEMA_VERSION, piece_mark: "none", piece_mark_color: null };
+const NOW = {
+  schema: SCHEMA_VERSION,
+  piece_mark: "none",
+  piece_mark_color: null,
+  piece_mark_size: 2.5,
+};
+/** Before version 35, nothing changed its look on a condition. */
+const noLooks = (floors: Plan["floors"]): Plan["floors"] =>
+  floors.map((f) => ({
+    ...f,
+    furniture: f.furniture.map((p) => ({ ...p, looks: [], mark_size: null })),
+    devices: f.devices.map((d) => ({ ...d, looks: [] })),
+  }));
 /** Before version 34, nothing was locked. */
 const noLocks = (floors: Plan["floors"]): Plan["floors"] =>
-  floors.map((f) => ({
+  noLooks(floors).map((f) => ({
     ...f,
     furniture: f.furniture.map((p) => ({ ...p, locked: false })),
     devices: f.devices.map((d) => ({ ...d, locked: false })),
@@ -642,13 +656,34 @@ describe("parsePlan", () => {
 
   test("a plan of version 32 stays as it is: nothing belongs together", () => {
     const old = files("valid").find(([name]) => name === "version-32.json")![1] as Plan;
-    const plan = { ...old, schema: SCHEMA_VERSION, floors: noGroups(old.floors) };
+    const plan = {
+      ...old,
+      schema: SCHEMA_VERSION,
+      piece_mark_size: 2.5,
+      floors: noGroups(old.floors),
+    };
     expect(parsePlan(old)).toEqual({ ok: true, plan });
   });
 
   test("a plan of version 33 stays as it is: nothing is locked", () => {
     const old = files("valid").find(([name]) => name === "version-33.json")![1] as Plan;
-    const plan = { ...old, schema: SCHEMA_VERSION, floors: noLocks(old.floors) };
+    const plan = {
+      ...old,
+      schema: SCHEMA_VERSION,
+      piece_mark_size: 2.5,
+      floors: noLocks(old.floors),
+    };
+    expect(parsePlan(old)).toEqual({ ok: true, plan });
+  });
+
+  test("a plan of version 34 stays as it is: no conditions, and lines as wide as before", () => {
+    const old = files("valid").find(([name]) => name === "version-34.json")![1] as Plan;
+    const plan = {
+      ...old,
+      schema: SCHEMA_VERSION,
+      piece_mark_size: 2.5,
+      floors: noLooks(old.floors),
+    };
     expect(parsePlan(old)).toEqual({ ok: true, plan });
   });
 

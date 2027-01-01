@@ -40,7 +40,12 @@ import {
   ROOM_SENSORS,
   OPENING_TYPES,
   OPEN_WARNINGS,
+  LOOK_OUTLINES,
+  LOOK_TESTS,
+  MARK_SIZES,
+  MOST_LOOKS,
   PIECE_MARKS,
+  USUAL_MARK_SIZE,
   BUTTON_COLORS,
   MOST_LINES,
   MOST_ROWS,
@@ -449,6 +454,21 @@ const screen = object({
   ),
 });
 
+const looks = optional(
+  list(
+    object({
+      entity: optional(orNull(entityId), null),
+      test: optional(oneOf(LOOK_TESTS), "is"),
+      value: optional(text, ""),
+      color: optional(orNull(color), null),
+      outline: optional(oneOf(LOOK_OUTLINES), "same"),
+      outline_color: optional(color, "#e53935"),
+    }),
+    MOST_LOOKS,
+  ),
+  [],
+);
+
 const chore = object({
   entity: required(entityId),
   name: optional(orNull(text), null),
@@ -497,6 +517,8 @@ const furniture = object({
   plate_colors: optional(some(BUTTON_COLORS, color), {}),
   mark: optional(orNull(oneOf(PIECE_MARKS)), null),
   mark_color: optional(orNull(color), null),
+  mark_size: optional(orNull(number(...MARK_SIZES)), null),
+  looks,
   group: optional(orNull(id), null),
   locked: optional(yesOrNo, false),
   seen_by: seenBy,
@@ -532,6 +554,7 @@ const device = object({
   light,
   style,
   camera: optional(orNull(camera), null),
+  looks,
   group: optional(orNull(id), null),
   locked: optional(yesOrNo, false),
   seen_by: seenBy,
@@ -645,6 +668,7 @@ const plan = object({
   warn_open: optional(oneOf(OPEN_WARNINGS), "useful"),
   piece_mark: optional(oneOf(PIECE_MARKS), "none"),
   piece_mark_color: optional(orNull(color), null),
+  piece_mark_size: optional(number(...MARK_SIZES), USUAL_MARK_SIZE),
   heat: optional(some(HEAT_SCALES, heatRange), {}),
   people: optional(list(person, LIMITS.people), []),
   circuits: optional(list(circuit, LIMITS.circuits), []),
@@ -779,6 +803,8 @@ export const MIGRATIONS: Readonly<Record<number, (old: Json) => Json>> = {
   32: (plan) => plan,
   // 34 has locked furniture and devices.
   33: (plan) => plan,
+  // 35 has conditions for the look of things, and how wide the line around furniture is.
+  34: (plan) => plan,
 };
 
 export function migrate(

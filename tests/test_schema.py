@@ -77,8 +77,19 @@ def test_migrate() -> None:
     }
 
 
+def _drop_version_35(plan: dict[str, Any]) -> None:
+    """Before version 35, nothing changed its look on a condition."""
+    assert plan.pop("piece_mark_size") == 2.5
+    for floor in plan["floors"]:
+        for item in floor["furniture"] + floor["devices"]:
+            assert item.pop("looks") == []
+        for piece in floor["furniture"]:
+            assert piece.pop("mark_size") is None
+
+
 def _drop_version_34(plan: dict[str, Any]) -> None:
     """Before version 34, nothing was locked."""
+    _drop_version_35(plan)
     for floor in plan["floors"]:
         for item in floor["furniture"] + floor["devices"]:
             assert item.pop("locked") is False
@@ -320,7 +331,7 @@ def test_old_plan_becomes_the_current_version() -> None:
     """Nothing of an old plan is lost, and what is new looks as before."""
     old = json.loads((PLANS / "valid" / "version-1.json").read_text())
     plan = parse_plan(old)
-    assert plan["schema"] == SCHEMA_VERSION == 34
+    assert plan["schema"] == SCHEMA_VERSION == 35
     assert plan.pop("alarm_entity") is None
     floor = plan["floors"][0]
     assert floor["devices"][0].pop("thresholds") is None
@@ -596,6 +607,14 @@ def test_version_33_stays_as_it_is() -> None:
     old = json.loads((PLANS / "valid" / "version-33.json").read_text())
     plan = parse_plan(old)
     _drop_version_34(plan)
+    assert plan == {**old, "schema": SCHEMA_VERSION}
+
+
+def test_version_34_stays_as_it_is() -> None:
+    """No conditions, and lines are as wide as before."""
+    old = json.loads((PLANS / "valid" / "version-34.json").read_text())
+    plan = parse_plan(old)
+    _drop_version_35(plan)
     assert plan == {**old, "schema": SCHEMA_VERSION}
 
 

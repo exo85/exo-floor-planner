@@ -21,6 +21,7 @@ import {
   type Room,
   type Wall,
   type WiringPoint,
+  USUAL_MARK_SIZE,
 } from "./types.ts";
 import { startUnits } from "./furniture/own-kitchen.ts";
 import { ATTIC_LADDER } from "./furniture/hatch.ts";
@@ -131,6 +132,7 @@ export const emptyPlan = (name: string, floorName: string): Plan => ({
   warn_open: "useful",
   piece_mark: "none",
   piece_mark_color: null,
+  piece_mark_size: USUAL_MARK_SIZE,
   presets: [],
   rights: { open: null, edit: [], buttons: {} },
   floors: [emptyFloor("floor1", floorName)],

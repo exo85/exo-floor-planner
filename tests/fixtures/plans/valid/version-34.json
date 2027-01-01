@@ -1,0 +1,770 @@
+{
+  "schema": 34,
+  "name": "Home",
+  "north": 0,
+  "theme": "neon",
+  "theme_night": "night",
+  "daytime": "night",
+  "weather": "weather.home",
+  "sunlight": false,
+  "lengths": "imperial",
+  "accent": "#ff0088",
+  "alarm_entity": "alarm_control_panel.home",
+  "main_box": "f1",
+  "warn_open": "always",
+  "piece_mark": "outline",
+  "piece_mark_color": "#22aa66",
+  "heat": {
+    "temperature": {
+      "from": 17,
+      "to": 25
+    },
+    "difference": {
+      "from": -3,
+      "to": 3
+    },
+    "humidity": {
+      "from": 35,
+      "to": 65
+    },
+    "co2": {
+      "from": 500,
+      "to": 1800
+    },
+    "power": {
+      "from": 0,
+      "to": 1500
+    }
+  },
+  "people": [
+    {
+      "entity": "person.robin",
+      "room_entity": "sensor.robin_room",
+      "color": "#2a78d6",
+      "icon": "woman",
+      "hidden": false
+    },
+    {
+      "entity": "person.guest",
+      "room_entity": null,
+      "color": null,
+      "icon": null,
+      "hidden": true
+    }
+  ],
+  "circuits": [
+    {
+      "id": "c1",
+      "number": "F1",
+      "name": "Kitchen sockets",
+      "color": "#2a78d6",
+      "amps": 16,
+      "rcd": "RCD 1",
+      "entity": "sensor.kitchen_power",
+      "entities": ["switch.coffee"]
+    },
+    {
+      "id": "c2",
+      "number": "",
+      "name": "",
+      "color": null,
+      "amps": null,
+      "rcd": "",
+      "entity": null,
+      "entities": []
+    }
+  ],
+  "presets": [
+    {
+      "id": "p1",
+      "name": "Night",
+      "icon": "night",
+      "theme": "night",
+      "daytime": "day",
+      "view": "3d",
+      "layer": "security",
+      "devices": false,
+      "names": false,
+      "run": "scene.good_night",
+      "when": "time",
+      "when_entity": "input_select.house_mode",
+      "when_state": "Night",
+      "from": "22:30",
+      "to": "06:15"
+    },
+    {
+      "id": "p2",
+      "name": "",
+      "icon": "star",
+      "theme": null,
+      "daytime": null,
+      "view": null,
+      "layer": null,
+      "devices": true,
+      "names": true,
+      "run": null,
+      "when": null,
+      "when_entity": null,
+      "when_state": "on",
+      "from": "22:00",
+      "to": "06:00"
+    }
+  ],
+  "rights": {
+    "open": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f", "user-2"],
+    "edit": ["user-2"],
+    "buttons": {
+      "alarm": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"],
+      "wiring": [],
+      "news": [],
+      "weather": []
+    }
+  },
+  "floors": [
+    {
+      "id": "ground",
+      "name": "Ground floor",
+      "ha_floor_id": "ground",
+      "elevation": 0,
+      "height": 2.5,
+      "background": {
+        "image_id": "0123456789abcdef0123456789abcdef",
+        "scale": 0.0125,
+        "x": -1,
+        "y": -0.5,
+        "rotation": 0,
+        "opacity": 0.5
+      },
+      "outside_color": "#a1b2c3",
+      "outside_material": "brick",
+      "outside_turn": 90,
+      "roof": {
+        "style": "hip",
+        "pitch": 42,
+        "overhang": 0.6,
+        "turn": 90,
+        "eaves": 1.2,
+        "color": "#884422",
+        "solar": ["top", "left"]
+      },
+      "rooms": [
+        {
+          "id": "r1",
+          "name": "Living room",
+          "name_at": [1.25, 3.4],
+          "area_id": null,
+          "points": [
+            [0, 0],
+            [5, 0],
+            [5, 4],
+            [0, 4]
+          ],
+          "floor_material": "wood",
+          "floor_color": "#aabbcc",
+          "floor_turn": 45,
+          "wall_material": "stripes",
+          "wall_color": null,
+          "wall_turn": 90,
+          "sensors": {
+            "temperature": ["sensor.living_room_temperature", "sensor.window_temperature"],
+            "humidity": [],
+            "co2": ["sensor.living_room_co2"],
+            "air": ["sensor.living_room_dust"],
+            "power": ["sensor.tv_power"],
+            "energy": ["sensor.tv_energy"],
+            "presence": ["binary_sensor.living_room_presence"]
+          },
+          "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"]
+        }
+      ],
+      "walls": [
+        {
+          "id": "w1",
+          "a": [0, 0],
+          "b": [5, 0],
+          "thickness": 0.12,
+          "height": null,
+          "color": "#112233",
+          "material": "metro",
+          "turn": 0
+        }
+      ],
+      "openings": [
+        {
+          "id": "o1",
+          "wall_id": "w1",
+          "offset": 2.5,
+          "type": "door",
+          "width": 0.9,
+          "height": 2.05,
+          "sill": 0,
+          "hinge": "right",
+          "swing": "out",
+          "wings": [
+            {
+              "kind": "left",
+              "share": 1,
+              "contact_entity": "binary_sensor.left_wing"
+            },
+            {
+              "kind": "fixed",
+              "share": 2.5,
+              "contact_entity": null
+            },
+            {
+              "kind": "tilt",
+              "share": 1,
+              "contact_entity": null
+            }
+          ],
+          "contact_entity": "binary_sensor.door",
+          "cover_entity": null,
+          "lock_entity": "lock.door",
+          "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"]
+        }
+      ],
+      "grounds": [
+        {
+          "id": "g1",
+          "name": "",
+          "name_at": null,
+          "area_id": null,
+          "points": [
+            [-10, -10],
+            [15, -10],
+            [15, 14],
+            [-10, 14]
+          ],
+          "material": "grass",
+          "color": null,
+          "turn": 30,
+          "height": 0,
+          "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"]
+        },
+        {
+          "id": "g2",
+          "name": "Terrace",
+          "name_at": [2.5, 7.5],
+          "area_id": "garden",
+          "points": [
+            [0, 4],
+            [5, 4],
+            [5, 7],
+            [0, 7]
+          ],
+          "material": "decking",
+          "color": "#8a6a4c",
+          "turn": 30,
+          "height": 0.05,
+          "seen_by": null
+        }
+      ],
+      "holes": [
+        {
+          "id": "h1",
+          "points": [
+            [1, 1],
+            [2, 1],
+            [2, 2.5]
+          ]
+        }
+      ],
+      "furniture": [
+        {
+          "id": "f1",
+          "type": "sofa",
+          "x": 2,
+          "y": 3,
+          "w": 2,
+          "d": 0.9,
+          "h": 0.8,
+          "z": 0.35,
+          "rotation": 90,
+          "tilt": 0,
+          "color": "#336699",
+          "wood_color": "#8a5a33",
+          "part_colors": {
+            "top": "#aabbcc",
+            "handle": "#222222"
+          },
+          "doors": 2,
+          "drawers": 3,
+          "drawers_at": "left",
+          "stairs": null,
+          "units": null,
+          "model": null,
+          "screen": {
+            "shows": "ffeeddccbbaa99887766554433221100",
+            "rules": [
+              {
+                "entity": "binary_sensor.doorbell",
+                "state": "on",
+                "shows": "camera.front_door"
+              },
+              {
+                "entity": "event.parcel",
+                "state": "",
+                "shows": "0123456789abcdef0123456789abcdef"
+              }
+            ]
+          },
+          "chores": [
+            {
+              "entity": "sensor.paper_bin",
+              "name": "Paper",
+              "color": "#3366aa",
+              "limit": 2
+            },
+            {
+              "entity": "calendar.waste",
+              "name": null,
+              "color": null,
+              "limit": null
+            }
+          ],
+          "travel": {
+            "place": "device_tracker.car",
+            "battery": "sensor.car_battery",
+            "charging": "binary_sensor.car_charging"
+          },
+          "out": 100,
+          "entity": "switch.sofa",
+          "door_entities": ["binary_sensor.left_door", null, "cover.hatch"],
+          "light": 40,
+          "tap_action": {
+            "action": "toggle"
+          },
+          "show_state": true,
+          "values": [
+            {
+              "entity": "sensor.sofa_power",
+              "name": null,
+              "period": null
+            },
+            {
+              "entity": "sensor.sofa_energy",
+              "name": "Used",
+              "period": "year"
+            }
+          ],
+          "show_period": false,
+          "style": {
+            "text": null,
+            "rows": null,
+            "show_icon": true,
+            "stacked": false,
+            "size": 50,
+            "icon": null,
+            "fill_on": "#ff7043",
+            "fill_off": "#263238",
+            "turn": 45,
+            "opacity": 0
+          },
+          "plate_colors": {
+            "color_on": "#224466",
+            "outline_off": "#abcdef"
+          },
+          "mark": "dot",
+          "mark_color": "#cc3366",
+          "group": "k1",
+          "locked": true,
+          "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"]
+        },
+        {
+          "id": "f2",
+          "type": "stairs_corner",
+          "x": 1,
+          "y": 1,
+          "w": 2.2,
+          "d": 2.4,
+          "h": 2.8,
+          "z": 0,
+          "rotation": 0,
+          "tilt": 0,
+          "color": null,
+          "wood_color": null,
+          "part_colors": {},
+          "doors": null,
+          "drawers": null,
+          "drawers_at": null,
+          "stairs": {
+            "steps": 17,
+            "railing": "both",
+            "closed": true,
+            "turn": "left"
+          },
+          "units": null,
+          "model": null,
+          "screen": null,
+          "chores": [],
+          "travel": null,
+          "out": 100,
+          "entity": null,
+          "door_entities": [],
+          "light": null,
+          "tap_action": null,
+          "show_state": false,
+          "values": [],
+          "show_period": true,
+          "style": null,
+          "plate_colors": {},
+          "mark": null,
+          "mark_color": null,
+          "group": null,
+          "locked": false,
+          "seen_by": null
+        },
+        {
+          "id": "f3",
+          "type": "own_kitchen",
+          "x": 1,
+          "y": 1,
+          "w": 1.8,
+          "d": 0.62,
+          "h": 2.15,
+          "z": 0,
+          "rotation": 0,
+          "tilt": 0,
+          "color": null,
+          "wood_color": null,
+          "part_colors": {},
+          "doors": null,
+          "drawers": null,
+          "drawers_at": null,
+          "stairs": null,
+          "units": [
+            {
+              "kind": "tall_oven",
+              "w": 0.6,
+              "above": "none"
+            },
+            {
+              "kind": "sink",
+              "w": 1.2,
+              "above": "shelf"
+            }
+          ],
+          "model": null,
+          "screen": null,
+          "chores": [],
+          "travel": null,
+          "out": 100,
+          "entity": null,
+          "door_entities": [],
+          "light": null,
+          "tap_action": null,
+          "show_state": false,
+          "values": [],
+          "show_period": true,
+          "style": null,
+          "plate_colors": {},
+          "mark": null,
+          "mark_color": null,
+          "group": null,
+          "locked": false,
+          "seen_by": null
+        },
+        {
+          "id": "f4",
+          "type": "own_model",
+          "x": 1,
+          "y": 1,
+          "w": 1.2,
+          "d": 0.8,
+          "h": 0.9,
+          "z": 0,
+          "rotation": 0,
+          "tilt": 0,
+          "color": "#8a5a3c",
+          "wood_color": null,
+          "part_colors": {},
+          "doors": null,
+          "drawers": null,
+          "drawers_at": null,
+          "stairs": null,
+          "units": null,
+          "model": {
+            "id": "00112233445566778899aabbccddeeff",
+            "name": "Armchair",
+            "color": "#8a5a3c",
+            "layers": [
+              {
+                "z0": 0,
+                "z1": 0.45,
+                "points": [
+                  [0, 0],
+                  [1, 0],
+                  [1, 1],
+                  [0, 1]
+                ]
+              },
+              {
+                "z0": 0.45,
+                "z1": 1,
+                "points": [
+                  [0, 0],
+                  [1, 0],
+                  [1, 0.25],
+                  [0, 0.25]
+                ]
+              }
+            ]
+          },
+          "screen": null,
+          "chores": [],
+          "travel": null,
+          "out": 100,
+          "entity": null,
+          "door_entities": [],
+          "light": null,
+          "tap_action": null,
+          "show_state": false,
+          "values": [],
+          "show_period": true,
+          "style": null,
+          "plate_colors": {},
+          "mark": null,
+          "mark_color": null,
+          "group": null,
+          "locked": false,
+          "seen_by": null
+        },
+        {
+          "id": "f5",
+          "type": "awning",
+          "x": 1,
+          "y": 1,
+          "w": 3.2,
+          "d": 1.8,
+          "h": 0.6,
+          "z": 2.1,
+          "rotation": 0,
+          "tilt": 0,
+          "color": null,
+          "wood_color": null,
+          "part_colors": {},
+          "doors": null,
+          "drawers": null,
+          "drawers_at": null,
+          "stairs": null,
+          "units": null,
+          "model": null,
+          "screen": null,
+          "chores": [],
+          "travel": null,
+          "out": 35,
+          "entity": null,
+          "door_entities": [],
+          "light": null,
+          "tap_action": null,
+          "show_state": false,
+          "values": [],
+          "show_period": true,
+          "style": null,
+          "plate_colors": {},
+          "mark": null,
+          "mark_color": null,
+          "group": null,
+          "locked": false,
+          "seen_by": null
+        },
+        {
+          "id": "roof-window",
+          "type": "roof_window",
+          "x": 3,
+          "y": 2,
+          "w": 0.78,
+          "d": 0.98,
+          "h": 0.26,
+          "z": 3.1,
+          "rotation": 0,
+          "tilt": 35,
+          "color": null,
+          "wood_color": null,
+          "part_colors": {},
+          "doors": null,
+          "drawers": null,
+          "drawers_at": null,
+          "stairs": null,
+          "units": null,
+          "model": null,
+          "screen": null,
+          "chores": [],
+          "travel": null,
+          "out": 100,
+          "entity": null,
+          "door_entities": ["binary_sensor.roof_window"],
+          "light": null,
+          "tap_action": null,
+          "show_state": false,
+          "values": [],
+          "show_period": true,
+          "style": null,
+          "plate_colors": {},
+          "mark": null,
+          "mark_color": null,
+          "group": null,
+          "locked": false,
+          "seen_by": null
+        }
+      ],
+      "devices": [
+        {
+          "id": "d1",
+          "entity_id": "light.example",
+          "x": 2.5,
+          "y": 2,
+          "z": 2.4,
+          "display": "label",
+          "label": "<b>Lamp</b> & more",
+          "tap_action": {
+            "action": "perform-action",
+            "perform_action": "light.turn_on",
+            "data": {
+              "brightness_pct": 50
+            },
+            "target": {
+              "entity_id": "light.example"
+            }
+          },
+          "hold_action": {
+            "action": "none"
+          },
+          "thresholds": null,
+          "color_on": "#43a047",
+          "color_off": "#E53935",
+          "outline_on": "#ffffff",
+          "outline_off": "#101010",
+          "period": null,
+          "show_period": true,
+          "values": [
+            {
+              "entity": "sensor.example_energy",
+              "name": "<i>Used</i>",
+              "period": "day"
+            }
+          ],
+          "light": 250,
+          "style": {
+            "text": "Boiler\n<b>upstairs</b>",
+            "rows": [
+              {
+                "icon": "mdi:flash",
+                "text": "<b>Now</b>",
+                "shows": ["state", "sensor.example_energy"],
+                "size": 150
+              },
+              {
+                "icon": null,
+                "text": "",
+                "shows": [],
+                "size": 50
+              }
+            ],
+            "show_icon": false,
+            "stacked": true,
+            "size": 150,
+            "icon": "mdi:water-boiler",
+            "fill_on": "#ff7043",
+            "fill_off": "#263238",
+            "turn": 45,
+            "opacity": 60
+          },
+          "camera": null,
+          "group": "k1",
+          "locked": true,
+          "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"]
+        },
+        {
+          "id": "d2",
+          "entity_id": "sensor.example",
+          "x": 1,
+          "y": 1,
+          "z": 1.2,
+          "display": "auto",
+          "label": null,
+          "tap_action": null,
+          "hold_action": null,
+          "thresholds": [
+            {
+              "from": -5.5,
+              "color": "#0288d1"
+            },
+            {
+              "from": 20,
+              "color": "#43A047"
+            }
+          ],
+          "color_on": null,
+          "color_off": null,
+          "outline_on": null,
+          "outline_off": "#43a047",
+          "period": "month",
+          "show_period": false,
+          "values": [],
+          "light": null,
+          "style": null,
+          "camera": null,
+          "group": null,
+          "locked": false,
+          "seen_by": null
+        },
+        {
+          "id": "d3",
+          "entity_id": "camera.example",
+          "x": 4.8,
+          "y": 0.2,
+          "z": 2.2,
+          "display": "picture",
+          "label": null,
+          "tap_action": null,
+          "hold_action": null,
+          "thresholds": null,
+          "color_on": null,
+          "color_off": null,
+          "outline_on": "#3b82f6",
+          "outline_off": null,
+          "period": null,
+          "show_period": true,
+          "values": [],
+          "light": null,
+          "style": null,
+          "camera": {
+            "direction": 45,
+            "angle": 110,
+            "range": 7.5,
+            "motion_entity": "binary_sensor.example_motion"
+          },
+          "group": null,
+          "locked": false,
+          "seen_by": []
+        }
+      ],
+      "wiring": [
+        {
+          "id": "e1",
+          "kind": "switch",
+          "x": 1,
+          "y": 2,
+          "z": 1.05,
+          "count": 2,
+          "label": "By the door",
+          "circuit_id": "c1",
+          "controls": ["e2", "light.kitchen"]
+        },
+        {
+          "id": "e2",
+          "kind": "light",
+          "x": 2,
+          "y": 2,
+          "z": 2.5,
+          "count": 1,
+          "label": null,
+          "circuit_id": null,
+          "controls": []
+        }
+      ],
+      "seen_by": null
+    }
+  ]
+}

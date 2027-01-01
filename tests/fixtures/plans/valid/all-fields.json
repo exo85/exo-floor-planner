@@ -1,7 +1,8 @@
 {
-  "schema": 34,
+  "schema": 35,
   "piece_mark": "outline",
   "piece_mark_color": "#22aa66",
+  "piece_mark_size": 4,
   "name": "Home",
   "north": 0,
   "alarm_entity": "alarm_control_panel.home",
@@ -229,7 +230,26 @@
                 "shows": "0123456789abcdef0123456789abcdef"
               }
             ]
-          }
+          },
+          "mark_size": 6,
+          "looks": [
+            {
+              "entity": "sensor.fridge_power",
+              "test": "below",
+              "value": "1",
+              "color": "#ffebee",
+              "outline": "on",
+              "outline_color": "#e53935"
+            },
+            {
+              "entity": null,
+              "test": "is_not",
+              "value": "on",
+              "color": null,
+              "outline": "off",
+              "outline_color": "#e53935"
+            }
+          ]
         },
         {
           "x": 1,
@@ -271,7 +291,9 @@
           "chores": [],
           "travel": null,
           "out": 100,
-          "screen": null
+          "screen": null,
+          "mark_size": null,
+          "looks": []
         },
         {
           "x": 1,
@@ -319,7 +341,9 @@
           "chores": [],
           "travel": null,
           "out": 100,
-          "screen": null
+          "screen": null,
+          "mark_size": null,
+          "looks": []
         },
         {
           "x": 1,
@@ -382,7 +406,9 @@
           "chores": [],
           "travel": null,
           "out": 100,
-          "screen": null
+          "screen": null,
+          "mark_size": null,
+          "looks": []
         },
         {
           "x": 1,
@@ -419,7 +445,9 @@
           "chores": [],
           "travel": null,
           "out": 35,
-          "screen": null
+          "screen": null,
+          "mark_size": null,
+          "looks": []
         },
         {
           "x": 3,
@@ -456,7 +484,9 @@
           "chores": [],
           "travel": null,
           "out": 100,
-          "screen": null
+          "screen": null,
+          "mark_size": null,
+          "looks": []
         }
       ],
       "devices": [
@@ -524,7 +554,17 @@
           },
           "group": "k1",
           "locked": true,
-          "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"]
+          "seen_by": ["0f3c5d7e9a1b4c6d8e0f1a2b3c4d5e6f"],
+          "looks": [
+            {
+              "entity": null,
+              "test": "is_not",
+              "value": "on",
+              "color": null,
+              "outline": "off",
+              "outline_color": "#e53935"
+            }
+          ]
         },
         {
           "id": "d2",
@@ -558,7 +598,8 @@
           "style": null,
           "group": null,
           "locked": false,
-          "seen_by": null
+          "seen_by": null,
+          "looks": []
         },
         {
           "id": "d3",
@@ -588,7 +629,8 @@
           "style": null,
           "group": null,
           "locked": false,
-          "seen_by": []
+          "seen_by": [],
+          "looks": []
         }
       ],
       "ha_floor_id": "ground",

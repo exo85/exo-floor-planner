@@ -596,17 +596,17 @@ export abstract class ExoPlanView extends LitElement {
     for (const element of elements) {
       const mark = marks.get(element.dataset["mark"]!);
       if (!mark) continue;
-      const { piece, device, look } = mark;
+      const { piece, device, look, size } = mark;
       const at = look === "dot" ? this.screenOf([device.x, device.y], device.z) : null;
       if (at) element.setAttribute("transform", `translate(${at.map((n) => n.toFixed(1)).join()})`);
-      const line = look === "dot" ? "" : this.markLine(piece);
+      const line = look === "dot" ? "" : this.markLine(piece, size);
       element.toggleAttribute("hidden", !at && !line);
       if (line) for (const path of element.querySelectorAll("path")) path.setAttribute("d", line);
     }
   }
 
   /** Around the piece with a little space, and never too small to see. */
-  private markLine(piece: Furniture): string {
+  private markLine(piece: Furniture, width: number): string {
     const seen = hull(
       silhouette(piece).flatMap(([x, y, z]): Point[] => {
         const at = this.screenOf([x, y], z);
@@ -616,7 +616,7 @@ export abstract class ExoPlanView extends LitElement {
     if (seen.length < 3) return "";
     const { minX, minY, maxX, maxY } = boundsOf(seen)!;
     const [cx, cy] = [(minX + maxX) / 2, (minY + maxY) / 2];
-    const grow = (size: number): number => Math.max(size + 6, 18) / Math.max(size, 1);
+    const grow = (size: number): number => Math.max(size + width + 3.5, 18) / Math.max(size, 1);
     const [gx, gy] = [grow(maxX - minX), grow(maxY - minY)];
     const points = seen.map(
       ([x, y]) => `${(cx + (x - cx) * gx).toFixed(1)} ${(cy + (y - cy) * gy).toFixed(1)}`,
@@ -1306,15 +1306,15 @@ export abstract class ExoPlanView extends LitElement {
       ${repeat(
         marks,
         (m) => m.id,
-        ({ id, look, color, isOn }) =>
+        ({ id, look, color, size, isOn }) =>
           svg`<g
             data-mark=${id}
             class=${isOn ? `${look} on` : look}
-            style=${color ? `--mark: ${color}` : nothing}
+            style=${`--line: ${size}px${color ? `; --mark: ${color}` : ""}`}
           >
             ${
               look === "dot"
-                ? svg`<circle r="6" />`
+                ? svg`<circle r=${3.5 + size} />`
                 : svg`${look === "outline" ? svg`<path class="edge" />` : nothing}<path class="line" />`
             }
           </g>`,

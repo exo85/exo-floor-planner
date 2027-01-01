@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.12.0
+
+**New: looks that depend on conditions.** A button or a piece of furniture can change while something is true: a red outline around
+the fridge when it is off, an orange button when it gets too warm, or no outline while a lamp is on. Select it in the editor and open
+**Look by condition**. A condition can be about the device itself or about any other one: it is, is not, is above or is below
+something. For furniture, you choose the outline. For buttons, and for furniture that shows a value, also the background. Smoke, water
+and other alarms always keep their own look.
+
+**New: how thick the outline is.** **Highlight tappable furniture** has a slider for the thickness of the outline, the glow and the
+dot. One piece, or several that you select together, can have their own thickness under **Highlight**.
+
 ## 1.11.0
 
 **New: lock furniture and devices.** Select something in the editor and tap the lock next to it, press K, or choose **Lock** at the

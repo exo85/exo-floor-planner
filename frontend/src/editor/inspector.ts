@@ -8,6 +8,7 @@ import {
   railingOf,
   setRailing,
 } from "../core/balcony.ts";
+import { lookSection, type LookHost } from "./look-fields.ts";
 import { isRoofWindow } from "../core/leaning.ts";
 import { slopeOver } from "../core/roof-windows.ts";
 import { resizing } from "./own-models.ts";
@@ -1840,13 +1841,16 @@ function renderMark(
   return own ? pieceMarkFields(state.plan, f, own.hasIcon, change) : nothing;
 }
 
+const hasPlate = (f: Furniture): boolean =>
+  f.entity !== null && (f.show_state || f.values.length > 0);
+
 /** Only when it tells something about its device on the plan. */
 function renderPlateLook(
   host: InspectorHost,
   f: Furniture,
   change: (patch: Partial<Furniture>) => void,
 ): TemplateResult | typeof nothing {
-  if (!f.entity || !(f.show_state || f.values.length > 0)) return nothing;
+  if (!f.entity || !hasPlate(f)) return nothing;
   const styled: StyledButton = {
     device: null,
     entity: f.entity,
@@ -1865,6 +1869,12 @@ function renderPlateLook(
 }
 
 const NO_COLORS = { color_on: null, color_off: null, outline_on: null, outline_off: null } as const;
+
+const lookHost = (host: InspectorHost): LookHost => ({
+  hass: host.hass,
+  plan: host.state.plan,
+  pick: (title) => host.pickEntity({ title, area: null, filter: () => true, everything: true }),
+});
 
 /** What the roof does with its window. */
 function renderInRoof(
@@ -2034,7 +2044,15 @@ function renderFurniture(host: InspectorHost, f: Furniture): TemplateResult {
       f,
       (screen) => change({ screen }),
     )}
-    ${renderPlateLook(host, f, change)} ${renderItemButtons(host, true)}
+    ${renderPlateLook(host, f, change)}
+    ${lookSection(lookHost(host), {
+      looks: f.looks,
+      entity: f.entity,
+      hasButton: hasPlate(f),
+      kind: "furniture",
+      change: (looks) => change({ looks }),
+    })}
+    ${renderItemButtons(host, true)}
   `;
 }
 
@@ -2406,6 +2424,13 @@ function renderDevice(host: InspectorHost, d: Device): TemplateResult {
         : nothing
     }
     ${buttonTextSection(host, styled)} ${buttonColorSection(host, styled)}
+    ${lookSection(lookHost(host), {
+      looks: d.looks,
+      entity: d.entity_id,
+      hasButton: true,
+      kind: "device",
+      change: (looks) => change({ looks }),
+    })}
     ${section(
       "actions",
       t("device.actions"),

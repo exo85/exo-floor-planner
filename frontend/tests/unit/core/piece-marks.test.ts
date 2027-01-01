@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildDemoPlan } from "../../../../preview/demo/build-plan.ts";
 import type { States } from "../../../src/core/device-state.ts";
 import { pieceMarks, silhouette } from "../../../src/core/piece-marks.ts";
-import type { Device, Floor, Furniture, Plan } from "../../../src/core/types.ts";
+import type { Device, Floor, Furniture, LookRule, Plan } from "../../../src/core/types.ts";
 
 const demo = buildDemoPlan();
 const first = demo.floors[0]!;
@@ -21,6 +21,8 @@ const lamp = (id: string, more: Partial<Furniture> = {}): Furniture => ({
   tap_action: null,
   mark: null,
   mark_color: null,
+  mark_size: null,
+  looks: [],
   ...more,
 });
 const floorOf = (furniture: Furniture[], devices: Device[] = []): Floor => ({
@@ -73,6 +75,41 @@ describe("furniture that is a button stands out", () => {
     const floor = floorOf([lamp("a"), lamp("b", { mark: "outline" })]);
     expect(pieceMarks(house({ piece_mark: "none" }), floor, null).map((m) => m.id)).toEqual([
       "button:b",
+    ]);
+  });
+
+  it("the line is as wide as the house says, or as this piece says", () => {
+    const plan = house({ piece_mark: "outline", piece_mark_size: 4 });
+    const floor = floorOf([lamp("a"), lamp("b", { mark_size: 9 })]);
+    expect(pieceMarks(plan, floor, null).map((m) => m.size)).toEqual([4, 9]);
+  });
+
+  it("a condition gives any piece a line, or takes it away", () => {
+    const red: LookRule = {
+      entity: null,
+      test: "is",
+      value: "off",
+      color: null,
+      outline: "on",
+      outline_color: "#e53935",
+    };
+    const fridge = lamp("c", { type: "fridge", entity: "binary_sensor.fridge", looks: [red] });
+    const plain = house({ piece_mark: "none" });
+    const of = (state: string): unknown[] =>
+      pieceMarks(plain, floorOf([fridge]), states({ "binary_sensor.fridge": state }));
+    expect(of("on")).toEqual([]);
+    expect(of("off")).toMatchObject([{ id: "look:c", look: "outline", color: "#e53935" }]);
+    // While nobody knows the states, nothing is wrong.
+    expect(pieceMarks(plain, floorOf([fridge]), null)).toEqual([]);
+
+    const hides = lamp("a", { looks: [{ ...red, value: "on", outline: "off" }] });
+    const floor = floorOf([hides, lamp("b", { looks: [{ ...red, entity: "light.a" }] })]);
+    const now = states({ "light.a": "on", "light.b": "on" });
+    expect(pieceMarks(outline, floor, now).map((m) => m.id)).toEqual(["button:b"]);
+    const later = pieceMarks(outline, floor, states({ "light.a": "off", "light.b": "on" }));
+    expect(later.map((m) => [m.id, m.color])).toEqual([
+      ["button:a", null],
+      ["button:b", "#e53935"],
     ]);
   });
 

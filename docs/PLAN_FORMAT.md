@@ -16,7 +16,7 @@ The smallest plan is:
 
 | Field              | Meaning                                                                                                                                           | If missing            |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `schema`           | Version of this format. Now `34`.                                                                                                                 | **required**          |
+| `schema`           | Version of this format. Now `35`.                                                                                                                 | **required**          |
 | `name`             | Name of the home                                                                                                                                  | `"Home"`              |
 | `north`            | Direction of north, clockwise from the top of the plan                                                                                            | `0`                   |
 | `floors`           | List of floors, from the bottom to the top, at least one                                                                                          | **required**          |
@@ -32,6 +32,7 @@ The smallest plan is:
 | `warn_open`        | When the plan warns about open windows: `useful` (nobody is at home, the alarm is on, or it rains), `always` or `never`                           | `"useful"`            |
 | `piece_mark`       | How furniture that is a button stands out: `none`, `outline`, `glow` or `dot`                                                                     | `"none"`              |
 | `piece_mark_color` | The colour for that. `null`: the main colour when it is off, yellow when it is on                                                                 | `null`                |
+| `piece_mark_size`  | How wide that line is, in pixels, 1 to 12                                                                                                         | `2.5`                 |
 | `heat`             | Colours of the heat maps, see below                                                                                                               | `{}`                  |
 | `people`           | How people are shown, see below                                                                                                                   | `[]`                  |
 | `presets`          | Looks with a name, see below                                                                                                                      | `[]`                  |
@@ -211,7 +212,8 @@ down. `tilt` is only for `roof_window` and `roof_dome`: how much the front is lo
 floor has a roof, the editor sets `z`, `rotation` and `tilt` of these, so that they lie in it. `color` changes the main colour, and `wood_color` the parts of wood. `entity` links the piece to a device,
 for example a TV. If a tap can switch this device, such as a light, the piece is a button for it.
 
-`mark` and `mark_color` are for a piece that is a button: how it stands out, like `piece_mark` and `piece_mark_color` of the plan.
+`mark`, `mark_color` and `mark_size` are for a piece that is a button: how it stands out, like `piece_mark`, `piece_mark_color` and
+`piece_mark_size` of the plan.
 `null` is what the plan says. A piece whose device has its own icon gets no mark unless `mark` says so.
 
 `group` is a short id, or `null`. Furniture and devices of a floor with the same `group` belong together: in the editor, they are
@@ -219,6 +221,17 @@ selected, moved, turned and copied as one. One that is alone in its group counts
 
 `locked` of furniture and devices: in the editor, it cannot be moved, resized, turned or deleted until somebody unlocks it. The rest
 of its group, or of its fence, is then locked as well. It changes nothing outside of the editor.
+
+`looks` of furniture and devices are up to 8 conditions that change how it looks. The first one that is true counts:
+
+| Field           | Meaning                                                                                         | If missing  |
+| --------------- | ----------------------------------------------------------------------------------------------- | ----------- |
+| `entity`        | What the condition is about. `null`: the device of the thing itself                             | `null`      |
+| `test`          | `is`, `is_not`, `above` or `below`. The last two are only for numbers                           | `"is"`      |
+| `value`         | A state, such as `off` or `unavailable`, or a number                                            | `""`        |
+| `color`         | Background of the button. `null`: as usual                                                      | `null`      |
+| `outline`       | `on`: a line around the button, or around the piece of furniture. `off`: none. `same`: as usual | `"same"`    |
+| `outline_color` | The colour of this line                                                                         | `"#e53935"` |
 
 `part_colors` gives single parts their own colour: `{"top": "#4a4f55", "front": "#7f9a8b"}`. The parts are `top`,
 `body`, `front` (doors and drawers), `handle`, `legs` and `cushion`. What is missing has the colours above.
@@ -424,6 +437,7 @@ Actions: `toggle`, `more-info`, `none`, `navigate` (with `navigation_path`) and 
 | `32`    | `piece_mark`, `piece_mark_color`; `mark` and `mark_color` for furniture                                                                                                              |
 | `33`    | `group` for furniture and devices                                                                                                                                                    |
 | `34`    | `locked` for furniture and devices                                                                                                                                                   |
+| `35`    | `piece_mark_size`; `mark_size` for furniture; `looks` for furniture and devices                                                                                                      |
 
 Plans of older versions are read as before, look the same, and are stored in the newest version when somebody saves.
 

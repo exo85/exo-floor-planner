@@ -215,6 +215,31 @@ def test_chores_do_not_tell_about_hidden_things() -> None:
     assert "sensor.paper" in access["hidden_entities"]
 
 
+def test_conditions_do_not_tell_about_hidden_things() -> None:
+    """A condition with a hidden sensor is gone. One about the thing itself stays."""
+    plan = small()
+    floor = plan["floors"][0]
+    bed = next(f for f in floor["furniture"] if f["id"] == "bed")
+    look = {
+        "test": "is",
+        "value": "on",
+        "color": None,
+        "outline": "on",
+        "outline_color": "#e53935",
+    }
+    other = {**bed, "id": "sofa", "x": 1, "y": 1, "entity": None}
+    other["looks"] = [
+        {**look, "entity": "sensor.secret"},
+        {**look, "entity": None},
+    ]
+    bed["looks"] = [{**look, "entity": "sensor.secret"}]
+    bed["seen_by"] = [ANNA]
+    floor["furniture"].append(other)
+    got, _ = seen(plan)
+    sofa = next(f for f in got["floors"][0]["furniture"] if f["id"] == "sofa")
+    assert [rule["entity"] for rule in sofa["looks"]] == [None]
+
+
 def test_a_car_does_not_tell_about_hidden_things() -> None:
     """Its battery is not named to somebody who may not see it, and vice versa."""
     plan = small()

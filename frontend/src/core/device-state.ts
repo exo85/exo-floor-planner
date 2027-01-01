@@ -2,6 +2,7 @@
  * Turns Home Assistant states into what the plan shows. Both views use this, so a lamp has
  * the same colour in 2D and in 3D.
  */
+import { lookNow } from "./looks.ts";
 import { isCloth } from "./furniture/rolled.ts";
 import type { EntityState } from "./entity-state.ts";
 import { plannedKind } from "./planned.ts";
@@ -293,6 +294,9 @@ export function deviceState(device: Device, states: States): DeviceState {
   // What is never on has only the colours for "off". A thermostat is neither.
   const isOn = active && hasTwoStates(device.entity_id);
   const isQuiet = !problem && !alert && !motion;
+  // A condition also counts while the device does not answer. Nothing hides an alert.
+  const look = alert ? null : lookNow(device.looks, device.entity_id, states);
+  const ownOutline = isQuiet ? device[isOn ? "outline_on" : "outline_off"] : null;
   return {
     domain,
     active,
@@ -302,8 +306,9 @@ export function deviceState(device: Device, states: States): DeviceState {
     alert,
     isOn,
     isQuiet,
-    tint: isQuiet ? device[isOn ? "color_on" : "color_off"] : null,
-    outline: isQuiet ? device[isOn ? "outline_on" : "outline_off"] : null,
+    tint: look?.color ?? (isQuiet ? device[isOn ? "color_on" : "color_off"] : null),
+    outline:
+      look?.outline === "on" ? look.outline_color : look?.outline === "off" ? null : ownOutline,
     asLabel:
       device.display === "label" ||
       (device.display === "auto" && (domain === "sensor" || domain === "climate")),
@@ -378,11 +383,13 @@ export function entitiesOf(floor: Floor): ReadonlySet<string> {
       found.add(d.entity_id);
       if (d.camera?.motion_entity) found.add(d.camera.motion_entity);
       for (const { entity } of d.values) found.add(entity);
+      for (const { entity } of d.looks) if (entity) found.add(entity);
     }
     for (const f of floor.furniture) {
       for (const id of screenEntities(f)) found.add(id);
       for (const { entity } of f.chores) found.add(entity);
       for (const id of travelEntities(f)) found.add(id);
+      for (const { entity } of f.looks) if (entity) found.add(entity);
       if (!f.entity) continue;
       found.add(f.entity);
       for (const { entity } of f.values) found.add(entity);

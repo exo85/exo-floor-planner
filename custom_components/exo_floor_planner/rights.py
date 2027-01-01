@@ -201,6 +201,7 @@ def _entities_of(item: Json) -> set[str]:
         *(wing["contact_entity"] for wing in item.get("wings", ())),
         *item.get("door_entities", ()),
         *(value["entity"] for value in item.get("values", ())),
+        *(look["entity"] for look in item.get("looks", ())),
         *(chore["entity"] for chore in item.get("chores", ())),
         *(item.get("travel") or {}).values(),
     }
@@ -279,6 +280,7 @@ def _forget(plan: Json, hidden: set[str], buttons: set[str]) -> None:
             ]
         for item in (*floor["furniture"], *floor["devices"]):
             item["values"] = [v for v in item["values"] if v["entity"] not in hidden]
+            item["looks"] = [k for k in item["looks"] if k["entity"] not in hidden]
             for row in (item.get("style") or {}).get("rows") or ():
                 row["shows"] = [e for e in row["shows"] if e not in hidden]
             if item.get("camera"):
